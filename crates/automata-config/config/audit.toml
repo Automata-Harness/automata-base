@@ -1,0 +1,118 @@
+version = 1
+name = "audit"
+sealed = true
+entry = "open"
+
+# An audit writes nothing: its product is a verdict about work that already
+# landed. It reports from `open` because `start` gives no lane, and it closes as
+# done on its verdict. The cancelled or superseded close is reachable from every
+# live state, because an audit that stops being worth doing is still withdrawn by
+# `dispatch.py close`.
+
+[nodes.open]
+kind = "human"
+state = "open"
+prompt = "Report the audit against the landed commit, or leave it open."
+on_enter = [
+  { human = { prompt = "Report the audit against the landed commit, or leave it open.", answers = [
+    "report",
+    "close",
+  ] }, output = "answer" },
+]
+exit = { any = [{ answer = "report" }, { answer = "close" }] }
+
+[nodes.report]
+kind = "script"
+state = "open"
+command = "dispatch.py report {id} --commit {commit}"
+on_enter = [
+  { command = "dispatch.py report {id} --commit {commit}", output = "commit" },
+]
+
+[nodes.review]
+kind = "agent"
+state = "in-review"
+role = "implementer"
+brief = "the landed commit and what the audit claims"
+output = "review_report"
+evidence = "required"
+yields_verdict = true
+on_enter = [
+  { command = "brief.py {id} --role reviewer --commit {commit}", output = "brief" },
+  { agent = { role = "implementer", brief = "{brief}", evidence = "required", yields_verdict = true }, output = "review_report", from = 1 },
+  { command = "dispatch.py review {id} --verdict {verdict} --reviewer {reviewer} --findings {findings}", output = "verdict", from = 2 },
+]
+exit = { any = [{ verdict = "pass" }, { verdict = "fail" }] }
+
+[nodes.close_done]
+kind = "script"
+state = "in-review"
+command = "dispatch.py close {id} --outcome done"
+on_enter = [
+  { command = "dispatch.py close {id} --outcome done", output = "closed" },
+]
+
+[nodes.close]
+kind = "script"
+command = "dispatch.py close {id} --outcome {outcome} --reason {reason}"
+on_enter = [
+  { human = { prompt = "Close as cancelled or superseded?", answers = [
+    "cancelled",
+    "superseded",
+  ] }, output = "outcome" },
+  { command = "dispatch.py close {id} --outcome {outcome} --reason {reason}", output = "close", from = 1 },
+]
+exit = { any = [{ outcome = "cancelled" }, { outcome = "superseded" }] }
+
+[nodes.closed]
+label = "closed: no work runs; an audit closes on its verdict"
+state = "closed"
+
+[[edges]]
+from = "open"
+to = "report"
+name = "on_success"
+when = { answer = "report" }
+
+[[edges]]
+from = "open"
+to = "close"
+name = "always"
+when = { answer = "close" }
+
+[[edges]]
+from = "report"
+to = "review"
+name = "on_success"
+
+[[edges]]
+from = "report"
+to = "close"
+name = "always"
+
+[[edges]]
+from = "review"
+to = "close_done"
+name = "verdict pass"
+when = { verdict = "pass" }
+
+[[edges]]
+from = "review"
+to = "open"
+name = "verdict fail"
+when = { verdict = "fail" }
+
+[[edges]]
+from = "review"
+to = "close"
+name = "always"
+
+[[edges]]
+from = "close_done"
+to = "closed"
+name = "on_success"
+
+[[edges]]
+from = "close"
+to = "closed"
+name = "on_success"

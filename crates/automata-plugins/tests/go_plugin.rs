@@ -1,0 +1,235 @@
+// Integration tests for the real Go UI plugin.
+use std::path::PathBuf;
+use std::process::Command;
+
+use automata_plugins::{PluginError, PluginHost, example_manifest_path};
+use serde_json::json;
+use std::time::Duration;
+
+#[expect(
+    clippy::expect_used,
+    reason = "integration test helper needs a UTF-8 path and the Go toolchain"
+)]
+fn build_plugin() -> PathBuf {
+    static BINARY: std::sync::OnceLock<PathBuf> = std::sync::OnceLock::new();
+    BINARY
+        .get_or_init(|| {
+            let dir = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../plugins/ui-panels");
+            let binary = dir.join("automata-plugin-ui-panels");
+            let status = Command::new("go")
+                .env("GOWORK", "off")
+                .args(["build", "-o", binary.to_str().expect("utf8 path"), "."])
+                .current_dir(&dir)
+                .status()
+                .expect("go build must run (Go toolchain is required for plugin tests)");
+            assert!(status.success(), "go build failed");
+            binary
+        })
+        .clone()
+}
+
+#[test]
+#[expect(
+    clippy::too_many_lines,
+    reason = "one end-to-end test exercises the complete Go plugin surface"
+)]
+fn go_ui_plugin_registers_tools_panes_hooks_and_renders_scene() {
+    let binary = build_plugin();
+    assert!(binary.is_file());
+    let manifest = example_manifest_path();
+    let mut host = PluginHost::spawn(&manifest).expect("plugin spawns");
+    let registration = host.registration().clone();
+    assert_eq!(registration.name, "ui-panels");
+    assert!(registration.tools.iter().any(|tool| tool.name == "echo"));
+    assert!(registration.panes.iter().any(|pane| pane.id == "ui-panels"));
+    let echoed = host
+        .call_tool("echo", json!({"text": "hello from rust"}))
+        .expect("tool call");
+    assert_eq!(echoed["output"], "echo:hello from rust");
+    let scene = host.pane_scene("ui-panels").expect("pane scene");
+    assert_eq!(scene["scene"]["nodes"][0]["role"], "region");
+    assert!(
+        scene["scene"]["nodes"][0]["name"]
+            .as_str()
+            .unwrap_or("")
+            .contains("Go UI plugin")
+    );
+    assert!(
+        registration
+            .controls
+            .iter()
+            .any(|control| control.id == "tui")
+    );
+    let control = host
+        .ui_control(json!({"type": "describe"}))
+        .expect("control describe");
+    assert_eq!(control["version"], 2);
+    assert!(
+        control["styles"]
+            .as_array()
+            .is_some_and(|items| !items.is_empty())
+    );
+    assert!(
+        control["themes"]
+            .as_array()
+            .is_some_and(|items| !items.is_empty())
+    );
+    assert_eq!(control["default_style"], "ayu-slate");
+    assert_eq!(control["default_theme"], "ayu-slate");
+    assert_eq!(
+        control["session_naming"]["template"],
+        "{workspace} D{day} @ {time} - {topic}"
+    );
+    assert!(
+        control["sidebar"]
+            .as_array()
+            .is_some_and(|panels| panels.iter().any(|panel| panel["id"] == "subagents")),
+        "plugin contributes the default subagents sidebar panel"
+    );
+    let style_names: Vec<&str> = control["styles"]
+        .as_array()
+        .expect("styles")
+        .iter()
+        .filter_map(|style| style["name"].as_str())
+        .collect();
+    let expected = [
+        "ayu-slate",
+        "paper-editorial",
+        "phosphor-lab",
+        "orchid-blueprint",
+        "nord-fjord",
+        "gruvbox-cabin",
+        "solarized-daylight",
+        "tokyo-signal",
+        "mono-press",
+        "ember-atelier",
+        "cobalt-ledger",
+        "rose-dusk",
+        "verdant-field",
+        "base16-tomorrow",
+    ];
+    assert_eq!(style_names, expected);
+    let theme_names: Vec<&str> = control["themes"]
+        .as_array()
+        .expect("themes")
+        .iter()
+        .filter_map(|theme| theme["name"].as_str())
+        .collect();
+    assert_eq!(theme_names, expected);
+    let bundled: serde_json::Value =
+        serde_json::from_str(include_str!("bundled_skins.json")).expect("bundled skins json");
+    assert_eq!(
+        control, bundled,
+        "bundled_skins.json drifted from the Go design catalogue; regenerate with go run ./cmd/emit"
+    );
+    let preview = host
+        .ui_control(json!({"type": "preview", "skin": "rose-dusk"}))
+        .expect("control preview");
+    assert_eq!(preview["skin"], "rose-dusk");
+    assert!(
+        preview["swatch"]
+            .as_array()
+            .is_some_and(|items| !items.is_empty())
+    );
+    assert!(
+        preview["sample"]
+            .as_array()
+            .is_some_and(|items| !items.is_empty())
+    );
+    assert!(
+        host.ui_control(json!({"type": "preview", "skin": "nope"}))
+            .is_err()
+    );
+    let applied = host
+        .ui_control(
+            json!({"type": "apply", "style": "paper-editorial", "theme": "paper-editorial"}),
+        )
+        .expect("control apply");
+    assert_eq!(applied["applied"]["style"], "paper-editorial");
+    assert_eq!(applied["applied"]["theme"], "paper-editorial");
+    assert_eq!(registration.keybindings.len(), 3);
+    assert!(
+        registration
+            .keybindings
+            .iter()
+            .any(|binding| binding.id == "ui-panels.cycle-theme" && binding.keys == vec!["alt+g"])
+    );
+    let effects = host
+        .invoke_keybinding("ui-panels.cycle-theme", json!({"tab": "conversation"}))
+        .expect("plugin keybinding action");
+    assert!(
+        matches!(
+            effects.as_slice(),
+            [automata_plugins::HostEffect::ApplyTheme { theme }] if !theme.is_empty()
+        ),
+        "unexpected effects: {effects:?}"
+    );
+    let status_effects = host
+        .invoke_keybinding("ui-panels.status", json!({"tab": "conversation"}))
+        .expect("plugin status action");
+    assert!(
+        matches!(
+            status_effects.as_slice(),
+            [automata_plugins::HostEffect::Notify { text }] if text.contains("ui-panels")
+        ),
+        "unexpected status effects: {status_effects:?}"
+    );
+    assert!(matches!(
+        host.invoke_keybinding("ui-panels.missing", json!({})),
+        Err(PluginError::CapabilityDenied(_))
+    ));
+    let hook = host
+        .observe_hook("tool.after", json!({"tool": "echo", "ok": true}))
+        .expect("observer hook");
+    assert_eq!(hook["observed"], "tool.after");
+    assert!(matches!(
+        host.call_tool("missing", json!({})),
+        Err(PluginError::CapabilityDenied(_))
+    ));
+    host.shutdown();
+}
+
+#[test]
+fn manifest_capability_gating_refuses_undeclared_ui_panes() {
+    let _binary = build_plugin();
+    let dir = std::path::PathBuf::from("/tmp/opencode")
+        .join(format!("automata-plugin-cap-{}", std::process::id()));
+    std::fs::create_dir_all(&dir).unwrap();
+    let executable = PathBuf::from(env!("CARGO_MANIFEST_DIR"))
+        .join("../../plugins/ui-panels/automata-plugin-ui-panels");
+    let manifest_path = dir.join("plugin.toml");
+    let text = format!(
+        "name = \"ui-panels\"\nversion = \"0.1.0\"\nentry = \"{}\"\ncapabilities = [\"tool:register\"]\n",
+        executable.display()
+    );
+    std::fs::write(&manifest_path, text).unwrap();
+    let result = PluginHost::spawn(&manifest_path);
+    let _ = std::fs::remove_dir_all(&dir);
+    assert!(
+        matches!(result, Err(PluginError::CapabilityDenied(_))),
+        "expected capability denial"
+    );
+}
+
+#[test]
+fn crashed_plugin_restarts_with_backoff_and_serves_again() {
+    let _binary = build_plugin();
+    let manifest = example_manifest_path();
+    let mut host = PluginHost::spawn_with_timeout(&manifest, 400).expect("plugin starts");
+    let first_pid = host.pid();
+    let status = Command::new("kill")
+        .args(["-9", &first_pid.to_string()])
+        .status()
+        .expect("kill command");
+    assert!(status.success());
+    std::thread::sleep(Duration::from_millis(80));
+    let failed = host.call_tool("echo", json!({"text": "after crash"}));
+    assert!(failed.is_err(), "crashed plugin fails before restart");
+    host.restart_with_backoff().expect("restart with backoff");
+    assert_ne!(host.pid(), first_pid);
+    let echoed = host
+        .call_tool("echo", json!({"text": "after crash"}))
+        .expect("restarted plugin call");
+    assert_eq!(echoed["output"], "echo:after crash");
+    host.shutdown();
+}

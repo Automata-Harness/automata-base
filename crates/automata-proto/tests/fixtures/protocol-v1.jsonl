@@ -1,0 +1,5 @@
+{"jsonrpc":"2.0","id":1,"method":"session.list"}
+{"jsonrpc":"2.0","method":"event","params":{"data":{},"kind":"workspace.hello","seq":1}}
+{"jsonrpc":"2.0","id":2,"result":{"ok":true}}
+{"jsonrpc":"2.0","id":"a-1","error":{"code":-32601,"message":"`session.delete` is not a method of this protocol: check the method list","data":{"code":"protocol.unknown_method","message":"`session.delete` is not a method of this protocol: check the method list","details":{"method":"session.delete"},"retryable":false}}}
+{"jsonrpc":"2.0","id":"req-3","method":"session.prompt","params":{"session":"sess_0000000000000000000000000a","text":"hi"}}

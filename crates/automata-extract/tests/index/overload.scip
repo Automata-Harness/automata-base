@@ -1,0 +1,8 @@
+
+-
+
+scip-clang
+2026-11-01file:///workspace|
+src/overload.cpp'
+scip-clang cxx . . load(int).8
+.scip-clang cxx . . load(`const std::string&`)."cpp0

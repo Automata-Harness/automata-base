@@ -1,0 +1,40 @@
+language: rust
+path: tests/fixtures/rust/demo.rs
+symbols: 19
+class Counter @6:0..10:1 bytes=160..235 public sig="pub struct Counter" doc="A counter that counts."
+  field Counter::total @8:4..8:18 bytes=203..217 public sig="pub total: u64" doc="How many."
+  field Counter::step @9:4..9:13 bytes=223..232 internal sig="step: u64" doc=-
+constant DEFAULT_STEP @13:0..13:32 bytes=273..305 public sig="pub const DEFAULT_STEP: u64 = 1;" doc="The step a counter starts with."
+constant NAME @15:0..15:30 bytes=307..337 internal sig="static NAME: &str = \"counter\";" doc=-
+method Counter::new @19:4..24:5 bytes=402..512 public sig="pub fn new() -> Self" doc="A counter that has counted nothing."
+method Counter::bump @26:4..28:5 bytes=518..577 internal sig="fn bump(&mut self)" doc=-
+method Counter::fmt @32:4..34:5 bytes=612..706 internal sig="fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result" doc=-
+function add @38:0..40:1 bytes=732..793 public sig="pub fn add(left: u64, right: u64) -> u64" doc="Adds two numbers."
+module inner @42:0..46:1 bytes=795..853 internal sig="mod inner" doc=-
+  function inner::helper @43:4..45:5 bytes=811..851 public sig="pub fn helper() -> u64" doc=-
+enum Mode @49:0..52:1 bytes=885..922 public sig="pub enum Mode" doc="How fast a counter moves."
+  constant Mode::Fast @50:4..50:8 bytes=905..909 internal sig="Fast" doc=-
+  constant Mode::Slow @51:4..51:8 bytes=915..919 internal sig="Slow" doc=-
+trait Bump @54:0..56:1 bytes=924..966 public sig="pub trait Bump" doc=-
+  method Bump::bump @55:4..55:23 bytes=945..964 internal sig="fn bump(&mut self);" doc=-
+type Index @58:0..58:38 bytes=968..1006 public sig="pub type Index = HashMap<String, u64>;" doc=-
+macro twice @60:0..64:1 bytes=1008..1072 internal sig="macro_rules! twice" doc=-
+function main @66:0..71:1 bytes=1074..1223 internal sig="fn main()" doc=-
+references: 13
+  mention Self @19:20..19:24 bytes=418..422 in=Counter::new
+  mention Counter @20:8..20:15 bytes=433..440 in=Counter::new
+  mention Display @31:5..31:12 bytes=586..593 in=-
+  mention Formatter @32:31..32:40 bytes=639..648 in=Counter::fmt
+  mention Result @32:54..32:60 bytes=662..668 in=Counter::fmt
+  macro write @33:8..33:13 bytes=679..684 in=Counter::fmt
+  mention HashMap @58:17..58:24 bytes=985..992 in=Index
+  mention String @58:25..58:31 bytes=993..999 in=Index
+  call Counter::new @67:22..67:34 bytes=1108..1120 in=main
+  call counter.bump @68:4..68:16 bytes=1128..1140 in=main
+  call add @69:16..69:19 bytes=1160..1163 in=main
+  call inner::helper @69:35..69:48 bytes=1179..1192 in=main
+  macro println @70:4..70:11 bytes=1201..1208 in=main
+imports: 2
+  std::collections::HashMap @2:4..2:29 bytes=74..99
+  std::fmt::{self, Display} @3:4..3:29 bytes=105..130
+errors: 0

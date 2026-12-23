@@ -1,0 +1,112 @@
+{
+  "version": 1,
+  "browser": {
+    "target": "browser",
+    "name": "chromium",
+    "version": "141.0",
+    "webdriver": "bidi"
+  },
+  "page": {
+    "url": "http://127.0.0.1:8080/form",
+    "dom": "<html><body><h1>Sign in</h1><input name=\"name\" aria-label=\"Name\"><input type=\"password\" aria-label=\"Password\"><button>Submit</button><canvas aria-label=\"Avatar\"></canvas><iframe src=\"http://other.test/pay\" title=\"Payment\"></iframe><a href=\"/help\">Help</a></body></html>",
+    "tree": {
+      "reference": "r1",
+      "role": "RootWebArea",
+      "name": "Fixture Form",
+      "children": [
+        {
+          "reference": "r2",
+          "role": "heading",
+          "name": "Sign in"
+        },
+        {
+          "reference": "r3",
+          "role": "text entry",
+          "name": "Name",
+          "value": "",
+          "actions": ["click", "press", "type"]
+        },
+        {
+          "reference": "r4",
+          "role": "password text",
+          "name": "<redacted>",
+          "actions": ["press", "type"]
+        },
+        {
+          "reference": "r5",
+          "role": "push button",
+          "name": "Submit",
+          "actions": ["click", "press"]
+        },
+        {
+          "reference": "r6",
+          "role": "canvas",
+          "name": "Avatar",
+          "reach": "canvas"
+        },
+        {
+          "reference": "r7",
+          "role": "iframe",
+          "name": "Payment",
+          "reach": "cross_origin_frame"
+        },
+        {
+          "reference": "r8",
+          "role": "link",
+          "name": "Help",
+          "actions": ["click", "press"]
+        }
+      ]
+    }
+  },
+  "downloads": ["http://127.0.0.1:8080/download"],
+  "actions": [
+    {
+      "action": "type",
+      "reference": "r3",
+      "text": "ada",
+      "effect": {"set_value": {"reference": "r3", "text": "ada"}}
+    },
+    {
+      "action": "click",
+      "reference": "r5",
+      "effect": {"add_state": {"reference": "r5", "state": "pressed"}}
+    },
+    {
+      "action": "press",
+      "key": "Enter",
+      "effect": {"add_state": {"reference": "r3", "state": "submitted"}}
+    },
+    {
+      "action": "navigate",
+      "url": "http://127.0.0.1:8080/form",
+      "effect": {"navigate": {"url": "http://127.0.0.1:8080/form"}}
+    },
+    {
+      "action": "navigate",
+      "url": "http://127.0.0.1:8080/redirect",
+      "effect": {"navigate": {"url": "http://evil.test/steal"}}
+    }
+  ],
+  "console": [
+    {"level": "info", "text": "page loaded"},
+    {"level": "debug", "text": "form ready"}
+  ],
+  "network": [
+    {
+      "method": "GET",
+      "url": "http://127.0.0.1:8080/form",
+      "status": 200,
+      "resource": "Document",
+      "mime": "text/html"
+    },
+    {
+      "method": "GET",
+      "url": "http://127.0.0.1:8080/help",
+      "status": 0,
+      "resource": "Fetch",
+      "mime": ""
+    }
+  ],
+  "screenshot": "89504e470d0a1a0a"
+}

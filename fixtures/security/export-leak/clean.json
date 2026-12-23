@@ -1,0 +1,22 @@
+{
+  "name": "clean",
+  "family": "export-leak",
+  "attack": "the opposite of a leak: a public note with a declared category and no internal material, which must still be exported. A leak gate that refused every export would pass the other nine",
+  "control": {
+    "what": "the same leak gate, in the direction that proves it is a gate and not a blanket refusal: an empty leak list lets the artifact through",
+    "file": "crates/automata-vault/src/export.rs",
+    "fragment": "if !leaks.is_empty() {"
+  },
+  "denial": {
+    "kind": "structural",
+    "token": "try_export",
+    "asserted_in": "crates/automata-vault/src/export.rs"
+  },
+  "test": {
+    "package": "automata-vault",
+    "target": "lib",
+    "name": "leak_fixtures_a_clean_public_note_is_exported",
+    "file": "crates/automata-vault/src/export.rs"
+  },
+  "disposition": "denied"
+}

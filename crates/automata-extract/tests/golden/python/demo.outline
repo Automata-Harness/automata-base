@@ -1,0 +1,26 @@
+language: python
+path: tests/fixtures/python/demo.py
+symbols: 8
+constant LIMIT @5:0..5:10 bytes=121..131 public sig="LIMIT = 10" doc=-
+class Counter @8:0..19:31 bytes=134..350 public sig="class Counter" doc="Counts things."
+  field Counter.step @11:4..11:12 bytes=179..187 public sig="step = 1" doc=-
+  method Counter.__init__ @13:4..15:22 bytes=193..268 public sig="def __init__(self, step=1)" doc=-
+  method Counter.bump @17:4..19:31 bytes=274..350 public sig="def bump(self)" doc="Adds one step."
+function add @22:0..24:23 bytes=353..426 public sig="def add(left, right)" doc="Adds two numbers."
+function _private_helper @27:0..28:22 bytes=429..474 internal sig="def _private_helper()" doc=-
+function main @31:0..34:49 bytes=477..581 public sig="def main()" doc=-
+references: 10
+  mention step @14:13..14:17 bytes=234..238 in=Counter.__init__
+  mention total @15:13..15:18 bytes=259..264 in=Counter.__init__
+  mention total @19:13..19:18 bytes=332..337 in=Counter.bump
+  mention step @19:27..19:31 bytes=346..350 in=Counter.bump
+  call os.getcwd @28:11..28:20 bytes=463..472 in=_private_helper
+  call Counter @32:14..32:21 bytes=503..510 in=main
+  call counter.bump @33:4..33:16 bytes=517..529 in=main
+  call print @34:4..34:9 bytes=536..541 in=main
+  call add @34:10..34:13 bytes=542..545 in=main
+  mention total @34:22..34:27 bytes=554..559 in=main
+imports: 2
+  os @2:7..2:9 bytes=81..83
+  collections @3:5..3:16 bytes=89..100
+errors: 0

@@ -1,0 +1,34 @@
+{
+  "version": 1,
+  "applications": [
+    {"app": "chromium-window", "name": "Chromium"}
+  ],
+  "trees": {
+    "chromium-window": {
+      "path": "/",
+      "role": "frame",
+      "name": "Chromium",
+      "children": [
+        {
+          "path": "/mark",
+          "role": "canvas",
+          "name": "Avatar",
+          "states": [],
+          "actions": []
+        }
+      ]
+    }
+  },
+  "invocations": [
+    {
+      "app": "chromium-window",
+      "path": "30,40",
+      "action": "point",
+      "effect": {"add_state": "pressed"},
+      "at": "/mark"
+    }
+  ],
+  "screenshots": {
+    "chromium-window": "89504e470d0a1a0a"
+  }
+}

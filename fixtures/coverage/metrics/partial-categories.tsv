@@ -1,0 +1,12 @@
+# project<TAB>symbol<TAB>category, with `sources/rust/lib.rs#helper` left out.
+# A partial map must not read as good coverage: helper is critical and
+# uncovered, so dropping it from the map would turn the true 1/2 (50%) into a
+# 1/1 (100%) over the symbols the map happens to name. The unclassified symbol
+# makes the metric unknown instead.
+kernel	sources/rust/lib.rs#open	kernel
+kernel	sources/rust/lib.rs#caller	other
+kernel	sources/rust/generated.rs#generated	other
+kernel	sources/rust/macros.rs#made	other
+runtime	sources/python/mod.py#open	other
+runtime	sources/python/mod.py#helper	other
+net	sources/cpp/load.cc#load	other

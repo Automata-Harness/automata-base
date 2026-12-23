@@ -1,0 +1,21 @@
+[package]
+name = "automata-delegates"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+publish.workspace = true
+license = "MIT OR Apache-2.0"
+description = "Child runs, their kernels and their briefs."
+
+[dependencies]
+automata-core = { version = "0.1.0", path = "../automata-core" }
+automata-kernel = { version = "0.1.0", path = "../automata-kernel" }
+automata-errors = { version = "0.1.0", path = "../automata-errors" }
+automata-roles = { version = "0.1.0", path = "../automata-roles" }
+
+[dev-dependencies]
+automata-permissions = { version = "0.1.0", path = "../automata-permissions" }
+automata-testkit = { version = "0.1.0", path = "../automata-testkit" }
+
+[lints]
+workspace = true

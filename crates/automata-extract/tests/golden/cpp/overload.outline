@@ -1,0 +1,16 @@
+language: cpp
+path: tests/fixtures/cpp/overload.cpp
+symbols: 4
+function load(int value) @10:0..10:37 bytes=380..417 public sig="int load(int value)" doc="Loads a number."
+function load(const std::string& value) @13:0..13:60 bytes=439..499 public sig="std::string load(const std::string& value)" doc="Loads a string."
+function apply(double d) @22:0..22:41 bytes=1002..1043 public sig="std::function<void(int)> apply(double d);" doc=-
+function apply(char c) @24:0..24:39 bytes=1045..1084 public sig="std::function<void(int)> apply(char c);" doc=-
+references: 4
+  mention string @13:5..13:11 bytes=444..450 in=load(const std::string& value)
+  mention string @13:28..13:34 bytes=467..473 in=load(const std::string& value)
+  mention function @22:5..22:13 bytes=1007..1015 in=apply(double d)
+  mention function @24:5..24:13 bytes=1050..1058 in=apply(char c)
+imports: 2
+  functional @6:9..6:21 bytes=328..340
+  string @7:9..7:17 bytes=350..358
+errors: 0

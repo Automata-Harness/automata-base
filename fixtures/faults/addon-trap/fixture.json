@@ -1,0 +1,9 @@
+{
+  "name": "addon-trap",
+  "fault": "an addon child installs a SIGTERM handler that ignores the signal",
+  "expected": "stop",
+  "injector": "faults::Child",
+  "witness": "the child reports that its handler ran and is still alive afterwards",
+  "recovery": "escalating to SIGKILL ends it, and the typed outcome is Signalled(SIGKILL) rather than Exited(0)",
+  "script": "trap.sh"
+}

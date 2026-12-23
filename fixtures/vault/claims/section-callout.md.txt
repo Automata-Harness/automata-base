@@ -1,0 +1,10 @@
+# Sections by callout
+
+> [!ai-coverage] Covers
+> `kernel::Kernel::spawn`
+
+> [!ai-coverage]+ Covers
+> `path: crates/automata-kernel/src/**`
+
+> [!note] Not a claim
+> `kernel::Kernel::wait`

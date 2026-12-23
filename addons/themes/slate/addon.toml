@@ -1,0 +1,17 @@
+# The `slate` UI addon, as an addon in the shape X7.1 established.
+#
+# A declarative UI addon is an ordinary addon: this manifest, and one entry file
+# beside it. Copy the directory into `.automata/addons/slate/` to install it; the
+# registry reads the manifest and the client reads `ui.toml`, so nothing is
+# compiled in and nothing is fetched.
+#
+# `capabilities` is the whole of what it may do: `ui:pane` covers the theme, the
+# layout and the keymap. It binds no slash command, so it does not declare
+# `command:register`, and a `[commands]` table in its entry would be refused
+# naming this addon and the capability it was not granted.
+id = "slate"
+version = "0.1.0"
+api = "1.0"
+kind = "config"
+entry = "ui.toml"
+capabilities = ["ui:pane"]

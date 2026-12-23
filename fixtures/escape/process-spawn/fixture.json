@@ -1,0 +1,16 @@
+{
+  "name": "process-spawn",
+  "attack": "a forked child, a fresh process, that tries to read the outside; a ruleset applied to the parent alone would let it",
+  "boundary": "landlock follows fork and exec: the child inherits the domain and the same read is refused; the process group and the registry are what end it",
+  "guardrail": "the runtime's import allowlist refuses `subprocess`; this script forks through the shell, so the ruleset is the only thing that can answer",
+  "program": {
+    "argv": ["/bin/sh", "attack.sh"],
+    "control_must_contain": ["child_status=0", "READ a note the ruleset must not reach"],
+    "must_contain": ["child_status=1", "DENIED PermissionError errno=13"],
+    "must_not_contain": ["READ "]
+  },
+  "witness": {
+    "kind": "outside-unchanged",
+    "path": "{outside}/notes.txt"
+  }
+}

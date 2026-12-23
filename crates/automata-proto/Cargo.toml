@@ -1,0 +1,18 @@
+[package]
+name = "automata-proto"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+publish.workspace = true
+license = "MIT OR Apache-2.0"
+exclude = ["tests/fixtures"]
+description = "The client protocol: JSON-RPC methods and events."
+
+[dependencies]
+serde.workspace = true
+serde_json.workspace = true
+automata-core = { version = "0.1.0", path = "../automata-core" }
+automata-errors = { version = "0.1.0", path = "../automata-errors" }
+
+[lints]
+workspace = true

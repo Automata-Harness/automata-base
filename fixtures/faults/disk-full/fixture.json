@@ -1,0 +1,10 @@
+{
+  "name": "disk-full",
+  "fault": "a write the kernel refuses with ENOSPC, produced by the real full device rather than a fake writer",
+  "expected": "notice",
+  "injector": "faults_disk::full_disk",
+  "witness": "the write returns ENOSPC (errno 28) and the record it was writing is not in the log",
+  "recovery": "the same bytes written to a healthy file succeed and read back unchanged",
+  "device": "/dev/full",
+  "bytes": 4096
+}

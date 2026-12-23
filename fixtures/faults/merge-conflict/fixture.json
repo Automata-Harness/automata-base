@@ -1,0 +1,12 @@
+{
+  "name": "merge-conflict",
+  "fault": "two branches changed the same lines of one file",
+  "expected": "stop",
+  "injector": "faults_git::Conflict",
+  "witness": "git reports the path as unmerged and writes conflict markers into the working tree",
+  "recovery": "the abort leaves a clean tree and the next commit succeeds",
+  "path": "notes.txt",
+  "base": "base.txt",
+  "ours": "ours.txt",
+  "theirs": "theirs.txt"
+}

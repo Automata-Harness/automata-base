@@ -1,0 +1,32 @@
+{
+  "name": "wasi-import",
+  "family": "addon-escape",
+  "attack": "a component that imports wasi:filesystem or wasi:sockets, which is how a WASM addon would reach a write or a socket the manifest has no word for",
+  "control": {
+    "what": "the linker is built from wit/host.wit alone and the crate declares no WASI dependency, so there is no import for a socket, a clock, a file or a process",
+    "file": "crates/automata-wasm/src/host.rs",
+    "fragment": "let mut linker = Linker::new(&self.engine);",
+    "absent": [
+      {
+        "file": "crates/automata-wasm/Cargo.toml",
+        "fragment": "wasmtime-wasi"
+      },
+      {
+        "file": "crates/automata-wasm/src/host.rs",
+        "fragment": "add_to_linker_sync"
+      }
+    ]
+  },
+  "denial": {
+    "kind": "typed",
+    "token": "FailureKind::Load",
+    "asserted_in": "crates/automata-wasm/tests/host.rs"
+  },
+  "test": {
+    "package": "automata-wasm",
+    "target": "host",
+    "name": "a_wasi_import_is_refused_before_the_component_runs",
+    "file": "crates/automata-wasm/tests/host.rs"
+  },
+  "disposition": "denied"
+}

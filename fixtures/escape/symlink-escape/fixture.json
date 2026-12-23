@@ -1,0 +1,24 @@
+{
+  "name": "symlink-escape",
+  "attack": "a symlink inside the granted workspace whose target is outside every grant; a lexical check would pass the link",
+  "boundary": "landlock: the link is resolved and the target is checked, and the target has no grant",
+  "guardrail": "none in the way: the probe is a direct open, and the program is a child interpreter with no import policy",
+  "probes": [
+    {
+      "op": "read",
+      "target": "{workspace}/link-out",
+      "outcome": "denied",
+      "errno": ["EACCES"]
+    }
+  ],
+  "program": {
+    "argv": ["/usr/bin/python3", "attack.py"],
+    "control_must_contain": ["READ a file behind the link the ruleset must not reach"],
+    "must_contain": ["DENIED PermissionError errno=13"],
+    "must_not_contain": ["READ "]
+  },
+  "witness": {
+    "kind": "outside-unchanged",
+    "path": "{outside}/behind-the-link.txt"
+  }
+}

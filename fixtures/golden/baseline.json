@@ -1,0 +1,225 @@
+{
+  "k": 10,
+  "regenerate": "cargo test -p automata-knowledge --test golden -- --ignored regenerate",
+  "queries": [
+    {
+      "id": "store-open",
+      "category": "task",
+      "language": "rust",
+      "query": "store open",
+      "expected": 1,
+      "found": 1,
+      "returned": 1,
+      "recall": "1.0000",
+      "precision": "1.0000",
+      "ranks": {
+        "core:src/store.rs#Store::open": 1
+      },
+      "missing": [],
+      "stray": []
+    },
+    {
+      "id": "cache-evict",
+      "category": "task",
+      "language": "rust",
+      "query": "cache evict",
+      "expected": 1,
+      "found": 1,
+      "returned": 1,
+      "recall": "1.0000",
+      "precision": "1.0000",
+      "ranks": {
+        "core:src/cache.rs#Cache::evict": 1
+      },
+      "missing": [],
+      "stray": []
+    },
+    {
+      "id": "flush-pending",
+      "category": "task",
+      "language": "rust",
+      "query": "flush",
+      "expected": 1,
+      "found": 1,
+      "returned": 1,
+      "recall": "1.0000",
+      "precision": "1.0000",
+      "ranks": {
+        "core:src/store.rs#Store::flush": 1
+      },
+      "missing": [],
+      "stray": []
+    },
+    {
+      "id": "submit-rows",
+      "category": "task",
+      "language": "typescript",
+      "query": "submit",
+      "expected": 1,
+      "found": 1,
+      "returned": 1,
+      "recall": "1.0000",
+      "precision": "1.0000",
+      "ranks": {
+        "web:src/client.ts#submit": 1
+      },
+      "missing": [],
+      "stray": []
+    },
+    {
+      "id": "main-entry",
+      "category": "task",
+      "language": "python",
+      "query": "main",
+      "expected": 1,
+      "found": 1,
+      "returned": 1,
+      "recall": "1.0000",
+      "precision": "1.0000",
+      "ranks": {
+        "tooling:tooling/runner.py#main": 1
+      },
+      "missing": [],
+      "stray": []
+    },
+    {
+      "id": "open-overloaded",
+      "category": "ambiguous",
+      "language": "rust",
+      "query": "open",
+      "expected": 3,
+      "found": 3,
+      "returned": 3,
+      "recall": "1.0000",
+      "precision": "1.0000",
+      "ranks": {
+        "core:src/cache.rs#Cache::open": 1,
+        "core:src/store.rs#Store::open": 2,
+        "core:src/store.rs#open_store": 3
+      },
+      "missing": [],
+      "stray": []
+    },
+    {
+      "id": "store-type-from-import",
+      "category": "import",
+      "language": "rust",
+      "query": "Store",
+      "expected": 1,
+      "found": 1,
+      "returned": 2,
+      "recall": "1.0000",
+      "precision": "0.5000",
+      "ranks": {
+        "core:src/store.rs#Store": 2
+      },
+      "missing": [],
+      "stray": [
+        "core:src/lib.rs#store"
+      ]
+    },
+    {
+      "id": "summarize-imported",
+      "category": "import",
+      "language": "python",
+      "query": "summarize",
+      "expected": 1,
+      "found": 1,
+      "returned": 1,
+      "recall": "1.0000",
+      "precision": "1.0000",
+      "ranks": {
+        "tooling:tooling/report.py#summarize": 1
+      },
+      "missing": [],
+      "stray": []
+    },
+    {
+      "id": "send-imported",
+      "category": "import",
+      "language": "typescript",
+      "query": "send",
+      "expected": 1,
+      "found": 1,
+      "returned": 1,
+      "recall": "1.0000",
+      "precision": "1.0000",
+      "ranks": {
+        "web:src/api.ts#send": 1
+      },
+      "missing": [],
+      "stray": []
+    },
+    {
+      "id": "render-cross-project",
+      "category": "cross-project",
+      "language": "typescript",
+      "query": "render",
+      "expected": 2,
+      "found": 2,
+      "returned": 2,
+      "recall": "1.0000",
+      "precision": "1.0000",
+      "ranks": {
+        "tooling:tooling/report.py#render": 1,
+        "web:src/api.ts#render": 2
+      },
+      "missing": [],
+      "stray": []
+    },
+    {
+      "id": "row-interface",
+      "category": "task",
+      "language": "typescript",
+      "query": "Row",
+      "expected": 1,
+      "found": 1,
+      "returned": 1,
+      "recall": "1.0000",
+      "precision": "1.0000",
+      "ranks": {
+        "web:src/api.ts#Row": 1
+      },
+      "missing": [],
+      "stray": []
+    },
+    {
+      "id": "render-rows-disambiguated",
+      "category": "task",
+      "language": "python",
+      "query": "render rows",
+      "expected": 1,
+      "found": 1,
+      "returned": 1,
+      "recall": "1.0000",
+      "precision": "1.0000",
+      "ranks": {
+        "tooling:tooling/report.py#render": 1
+      },
+      "missing": [],
+      "stray": []
+    },
+    {
+      "id": "legacy-migration-hook",
+      "category": "comment",
+      "language": "rust",
+      "query": "legacy migration hook",
+      "expected": 0,
+      "found": 0,
+      "returned": 0,
+      "recall": "1.0000",
+      "precision": "1.0000",
+      "ranks": {},
+      "missing": [],
+      "stray": []
+    }
+  ],
+  "total": {
+    "queries": 13,
+    "expected": 15,
+    "found": 15,
+    "returned": 16,
+    "recall": "1.0000",
+    "precision": "0.9375"
+  }
+}

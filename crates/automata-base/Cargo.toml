@@ -1,0 +1,37 @@
+[package]
+name = "automata-base"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+publish.workspace = true
+license = "MIT OR Apache-2.0"
+description = "Headless embedding facade for the Automata harness."
+
+[dependencies]
+automata-agent = { version = "0.1.0", path = "../automata-agent" }
+automata-budget = { version = "0.1.0", path = "../automata-budget" }
+automata-client = { version = "0.1.0", path = "../automata-client" }
+automata-config = { version = "0.1.0", path = "../automata-config" }
+automata-core = { version = "0.1.0", path = "../automata-core" }
+automata-errors = { version = "0.1.0", path = "../automata-errors" }
+automata-events = { version = "0.1.0", path = "../automata-events" }
+automata-kernel = { version = "0.1.0", path = "../automata-kernel" }
+automata-permissions = { version = "0.1.0", path = "../automata-permissions" }
+automata-plugins = { version = "0.1.0", path = "../automata-plugins" }
+automata-policy = { version = "0.1.0", path = "../automata-policy" }
+automata-proto = { version = "0.1.0", path = "../automata-proto" }
+automata-provider = { version = "0.1.0", path = "../automata-provider" }
+automata-repl-mcp = { version = "0.1.0", path = "../automata-repl-mcp" }
+automata-repl-tools = { version = "0.1.0", path = "../automata-repl-tools" }
+automata-sandbox = { version = "0.1.0", path = "../automata-sandbox" }
+automata-session = { version = "0.1.0", path = "../automata-session" }
+automata-skills = { version = "0.1.0", path = "../automata-skills" }
+automata-store = { version = "0.1.0", path = "../automata-store" }
+automata-tools = { version = "0.1.0", path = "../automata-tools" }
+automata-workspace = { version = "0.1.0", path = "../automata-workspace" }
+
+[dev-dependencies]
+automata-testkit = { version = "0.1.0", path = "../automata-testkit" }
+
+[lints]
+workspace = true

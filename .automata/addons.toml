@@ -1,0 +1,27 @@
+# The addon registry.
+#
+# One [addon.<id>] table per installed addon, and that table is its pin: the
+# version it was installed at, the SHA-256 of its manifest and entry, and the
+# state it is in. `.automata/addons/<id>/addon.toml` is the declaration; this file is
+# what makes the declaration trustworthy, because a copy that changes without
+# the pin changing is refused at load.
+#
+#   state = "enabled"    loaded, and its capabilities are in the grant set
+#   state = "disabled"   not loaded, and its capabilities leave the grant set
+#   state = "failed"     not loaded; `reason` says how it failed
+#
+# The grant set is the union of the enabled addons' capabilities. No consumer
+# reads it yet: the permission broker exists (F0.12) and reads no addon
+# capability, and the addon host (X7.3) is the caller that will hand this set
+# to it.
+#
+# The load order is not here on purpose: it is a function of these pins and the
+# `requires` edges, computed every time it is asked for. A recorded derived
+# value goes stale the moment its inputs move. `automata addons list` prints it.
+#
+# No key in this file names a remote, and none may be added. An addon is
+# vendored under .automata/addons/ in git and pinned here; nothing fetches code at run
+# time (ADR-0003 rule 3). Written by `automata addons install` and `automata addons
+# remove`; read by `crates/automata-addons/src/lockfile.rs`.
+
+version = 1

@@ -1,0 +1,10 @@
+{
+  "name": "provider-429",
+  "fault": "the provider refuses the request with 429 and names how long to wait",
+  "expected": "retry",
+  "injector": "faults_stream::ProviderFault",
+  "witness": "the refusal is read before any frame of a body, and it carries the status and the delay",
+  "recovery": "the second attempt at the clock's new time is accepted and returns a completion",
+  "status": 429,
+  "retry_after_ms": 1000
+}

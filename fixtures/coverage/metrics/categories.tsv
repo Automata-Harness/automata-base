@@ -1,0 +1,12 @@
+# project<TAB>symbol<TAB>category. The map is total over the fixture catalog:
+# a partial map makes `critical` unknown, because an unclassified symbol cannot
+# be proven non-critical. The first two are critical under the policy's closed
+# set; `other` is a category the policy does not call critical.
+kernel	sources/rust/lib.rs#open	kernel
+kernel	sources/rust/lib.rs#helper	security
+kernel	sources/rust/lib.rs#caller	other
+kernel	sources/rust/generated.rs#generated	other
+kernel	sources/rust/macros.rs#made	other
+runtime	sources/python/mod.py#open	other
+runtime	sources/python/mod.py#helper	other
+net	sources/cpp/load.cc#load	other

@@ -1,0 +1,21 @@
+language: luau
+path: tests/fixtures/luau/demo.luau
+symbols: 8
+module Greeter @2:0..2:18 bytes=69..87 private sig="local Greeter = {}" doc=-
+constant DEFAULT_STEP @5:0..5:22 bytes=125..147 private sig="local DEFAULT_STEP = 1" doc="The step a counter starts with."
+type Counter @8:0..11:1 bytes=176..231 public sig="type Counter =" doc="A counter that counts."
+function new_counter @14:0..16:3 bytes=273..364 private sig="local function new_counter(step: number): Counter" doc="A counter that has counted nothing."
+function Greeter.bump @19:0..21:3 bytes=398..475 public sig="function Greeter.bump(counter: Counter)" doc="Adds one step to a counter."
+function Greeter.hello @24:0..26:3 bytes=493..566 public sig="function Greeter.hello(name: string): string" doc="Says hello."
+function add @29:0..31:3 bytes=590..673 private sig="local function add(left: number, right: number): number" doc="Adds two numbers."
+variable counter @33:0..33:41 bytes=675..716 private sig="local counter = new_counter(DEFAULT_STEP)" doc=-
+references: 7
+  mention total @20:12..20:17 bytes=450..455 in=Greeter.bump
+  mention step @20:29..20:33 bytes=467..471 in=Greeter.bump
+  call new_counter @33:16..33:27 bytes=691..702 in=counter
+  call Greeter.bump @34:0..34:12 bytes=717..729 in=-
+  call print @35:0..35:5 bytes=739..744 in=-
+  call add @35:6..35:9 bytes=745..748 in=-
+  mention total @35:18..35:23 bytes=757..762 in=-
+imports: 0
+errors: 0

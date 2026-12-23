@@ -1,0 +1,4 @@
+# One entry `manifest/rust.txt` does not name. The fixture catalog has no
+# symbol called `kernel::never_seen`, so the entry is a manifest symbol the
+# compile never saw: `public_api` does not count it, and the test says so.
+pub fn kernel::never_seen() -> u8

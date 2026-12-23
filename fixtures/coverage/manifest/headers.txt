@@ -1,0 +1,4 @@
+# The public C++ headers. A header is a file-level public promise, so this
+# list is the manifest and no declaration inside a header is scanned.
+include/kernel/kernel.hpp
+include/kernel/handle.hpp

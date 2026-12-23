@@ -1,0 +1,43 @@
+# Automata configuration - canonical two-file layer (config.toml + permissions.toml).
+schema_version = 1
+
+[workspace]
+name = "automata"
+
+[providers.catalog.refuseless]
+kind = "openai"
+base_url = "https://api.refuseless.com/v1"
+default_model = "deepseek-v4.1-flash-fast"
+
+[routing]
+approved = ["refuseless"]
+
+[routing.roles]
+implementation = ["deepseek-flash-fast"]
+
+[routing.models.deepseek-flash-fast]
+provider = "refuseless"
+model = "deepseek-v4.1-flash-fast"
+context = 128000
+cost = "low"
+languages = ["rust", "python", "typescript", "shell", "toml", "markdown"]
+vision = false
+max_size = 4
+
+[network]
+# Restrict the outbound HTTP capability to a safe documentation host;
+# add hosts here when a task needs them.
+allow = ["https://example.com"]
+
+[permissions]
+allow = ["net.http:https://example.com:443/**", "mcp.call:knowledge/*"]
+
+# The tools backend selection for this workspace.
+
+[tools.backends]
+search = "ripgrep"
+diff = "imara"
+ast = "ast-grep"
+markdown = "pulldown-cmark"
+graph-layout = "sugiyama"
+

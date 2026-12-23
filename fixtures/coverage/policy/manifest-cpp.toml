@@ -1,0 +1,27 @@
+# A complete policy whose one manifest input is `[manifest.cpp] headers`. The
+# paths are fixture paths, and the order is deliberately not alphabetical so a
+# test can prove the list is read as written rather than sorted.
+
+[tiers]
+high = "required"
+medium = "reported"
+low = "reported"
+exempt = "ignored"
+
+[critical]
+categories = ["kernel", "security", "protocol", "data-format"]
+
+[module_overview]
+selector = "path"
+
+[metrics]
+public_api = true
+critical = true
+module = true
+stale = true
+orphan = true
+uncovered = true
+review_latency = true
+
+[manifest.cpp]
+headers = ["include/zeta.hpp", "include/alpha.hpp", "src/internal/mid.hpp"]

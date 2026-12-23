@@ -1,0 +1,9 @@
+version = "1.0"
+
+[[project]]
+id = "automata"
+name = "automata"
+root = "."
+default_branch = "main"
+languages = ["rust", "python", "typescript", "shell"]
+ignore = ["target/**", ".automata/worktrees/**", "tests/web/node_modules"]

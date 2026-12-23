@@ -1,0 +1,5 @@
+{
+  "name": "bench",
+  "retries": 3,
+  "endpoints": ["a", "b"],
+}

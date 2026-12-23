@@ -1,0 +1,214 @@
+version = 1
+name = "board"
+sealed = true
+entry = "open"
+
+# The lane board, as the executor runs it. The work a node does is its
+# `on_enter`; the kind is the card. The merged-tree gate runs inside
+# `dispatch.py merge`, so the merge is the pass edge's `on_transition`: a pass
+# that did not land is still a real, recorded review verdict.
+
+[nodes.open]
+kind = "human"
+state = "open"
+prompt = "Start the item, close it as cancelled or superseded, or leave it open."
+on_enter = [
+  { human = { prompt = "Start the item, close it as cancelled or superseded, or leave it open.", answers = [
+    "start",
+    "close",
+  ] }, output = "answer" },
+]
+exit = { any = [{ answer = "start" }, { answer = "close" }] }
+
+[nodes.start]
+kind = "script"
+state = "in-progress"
+command = "dispatch.py start {id}"
+on_enter = [{ command = "dispatch.py start {id}", output = "lane" }]
+
+[nodes.implement]
+kind = "agent"
+state = "in-progress"
+role = "implementer"
+brief = "the item's brief and its scope"
+output = "implementer_report"
+evidence = "required"
+on_enter = [
+  { command = "brief.py {id}", output = "brief" },
+  { agent = { role = "implementer", brief = "{brief}", evidence = "required" }, output = "commit", from = 1 },
+  { command = "dispatch.py report {id} --commit {commit}", output = "report", from = 2 },
+]
+
+[nodes.block]
+kind = "script"
+state = "in-progress"
+command = "dispatch.py report {id} --blocked {reason}"
+on_enter = [
+  { command = "dispatch.py report {id} --blocked {reason}", output = "block" },
+]
+
+[nodes.review]
+kind = "agent"
+state = "in-review"
+role = "implementer"
+brief = "the frozen commit and the item's evidence"
+output = "review_report"
+evidence = "required"
+yields_verdict = true
+on_enter = [
+  { command = "brief.py {id} --role reviewer --commit {commit}", output = "brief" },
+  { agent = { role = "implementer", brief = "{brief}", evidence = "required", yields_verdict = true }, output = "review_report", from = 1 },
+  { command = "dispatch.py review {id} --verdict {verdict} --reviewer {reviewer} --findings {findings}", output = "verdict", from = 2 },
+]
+exit = { any = [{ verdict = "pass" }, { verdict = "fail" }] }
+
+[nodes.resolve]
+kind = "agent"
+state = "in-review"
+role = "implementer"
+brief = "resolver: the merge_attempt and both sides' briefs"
+output = "resolution"
+evidence = "required"
+on_enter = [
+  { command = "brief.py {id} --role resolver", output = "brief" },
+  { agent = { role = "implementer", brief = "{brief}", evidence = "required" }, output = "resolution", from = 1 },
+  { agent = { role = "implementer", brief = "review the resolution {resolution}", evidence = "required", yields_verdict = true }, output = "review_report", from = 2 },
+  { command = "dispatch.py review {id} --verdict {verdict} --reviewer {reviewer} --commit {resolution} --findings {findings}", output = "review", from = 3 },
+]
+exit = { any = [{ review_report = "pass" }, { review_report = "fail" }] }
+
+[nodes.abandon]
+kind = "script"
+state = "in-progress"
+command = "dispatch.py abandon {id}"
+on_enter = [{ command = "dispatch.py abandon {id}", output = "abandon" }]
+
+[nodes.close]
+kind = "script"
+command = "dispatch.py close {id} --outcome {outcome} --reason {reason}"
+on_enter = [
+  { human = { prompt = "Close as cancelled or superseded?", answers = [
+    "cancelled",
+    "superseded",
+  ] }, output = "outcome" },
+  { command = "dispatch.py close {id} --outcome {outcome} --reason {reason}", output = "close", from = 1 },
+]
+exit = { any = [{ outcome = "cancelled" }, { outcome = "superseded" }] }
+
+[nodes.reopen]
+kind = "script"
+state = "closed"
+command = "dispatch.py reopen {id} --findings {findings} --reviewer {reviewer}"
+on_enter = [
+  { command = "dispatch.py reopen {id} --findings {findings} --reviewer {reviewer}", output = "reopened" },
+]
+
+[nodes.closed]
+label = "closed: no work runs; a done item's reviewer finding reopens it"
+state = "closed"
+
+[[edges]]
+from = "open"
+to = "start"
+name = "on_success"
+when = { answer = "start" }
+
+[[edges]]
+from = "open"
+to = "close"
+name = "always"
+when = { answer = "close" }
+
+[[edges]]
+from = "start"
+to = "implement"
+name = "on_success"
+
+[[edges]]
+from = "implement"
+to = "review"
+name = "on_success"
+
+[[edges]]
+from = "implement"
+to = "block"
+name = "on_error"
+when = { field = "blocked_by", present = true }
+
+[[edges]]
+from = "implement"
+to = "abandon"
+name = "on_refusal"
+
+[[edges]]
+from = "implement"
+to = "close"
+name = "always"
+
+[[edges]]
+from = "block"
+to = "open"
+name = "on_success"
+
+[[edges]]
+from = "review"
+to = "closed"
+name = "verdict pass"
+when = { verdict = "pass" }
+on_transition = [{ command = "dispatch.py merge {id}", output = "landing" }]
+
+[[edges]]
+from = "review"
+to = "implement"
+name = "verdict fail"
+when = { verdict = "fail" }
+
+[[edges]]
+from = "review"
+to = "resolve"
+name = "on_error"
+when = { field = "merge_attempt", present = true }
+
+[[edges]]
+from = "review"
+to = "close"
+name = "always"
+
+[[edges]]
+from = "resolve"
+to = "closed"
+name = "verdict pass"
+when = { review_report = "pass" }
+on_transition = [{ command = "dispatch.py merge {id}", output = "landing" }]
+
+[[edges]]
+from = "resolve"
+to = "implement"
+name = "verdict fail"
+when = { review_report = "fail" }
+
+[[edges]]
+from = "resolve"
+to = "close"
+name = "always"
+
+[[edges]]
+from = "abandon"
+to = "open"
+name = "on_success"
+
+[[edges]]
+from = "close"
+to = "closed"
+name = "on_success"
+
+[[edges]]
+from = "closed"
+to = "reopen"
+name = "on_refusal"
+when = { field = "outcome", equals = "done" }
+
+[[edges]]
+from = "reopen"
+to = "implement"
+name = "on_success"

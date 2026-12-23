@@ -1,0 +1,20 @@
+[package]
+name = "automata-agent"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+publish.workspace = true
+license = "MIT OR Apache-2.0"
+description = "The turn loop: stream, tools, cancel, retry."
+
+[dependencies]
+serde_json.workspace = true
+automata-core = { version = "0.1.0", path = "../automata-core" }
+automata-provider = { version = "0.1.0", path = "../automata-provider" }
+automata-errors = { version = "0.1.0", path = "../automata-errors" }
+automata-budget = { version = "0.1.0", path = "../automata-budget" }
+automata-context = { version = "0.1.0", path = "../automata-context" }
+automata-secrets = { version = "0.1.0", path = "../automata-secrets" }
+
+[lints]
+workspace = true

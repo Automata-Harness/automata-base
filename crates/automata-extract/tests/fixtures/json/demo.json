@@ -1,0 +1,10 @@
+{
+  "name": "demo",
+  "version": 3,
+  "private": true,
+  "scripts": {
+    "build": "cargo build",
+    "test": "cargo test"
+  },
+  "dependencies": ["serde", "serde_json"]
+}

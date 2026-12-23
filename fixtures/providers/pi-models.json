@@ -1,0 +1,48 @@
+{
+  "$schema": "https://pi.dev/models.json",
+  "providers": {
+    "refuseless": {
+      "name": "Refuseless",
+      "baseUrl": "https://api.refuseless.com/v1",
+      "api": "openai-completions",
+      "apiKey": "AUTOMATA_REFUSELESS_KEY",
+      "models": [
+        {
+          "id": "deepseek-v4.1-flash-fast",
+          "name": "DeepSeek V4.1 Flash Fast",
+          "reasoning": true,
+          "reasoningEfforts": [
+            "off",
+            "low",
+            "high",
+            "max"
+          ],
+          "input": [
+            "text",
+            "image"
+          ],
+          "contextWindow": 1048576,
+          "maxTokens": 131072,
+          "tools": true
+        },
+        {
+          "id": "glm-5.3-abliterated",
+          "name": "GLM 5.3 Refuseless",
+          "reasoning": true,
+          "reasoningEfforts": [
+            "off",
+            "low",
+            "high",
+            "max"
+          ],
+          "input": [
+            "text"
+          ],
+          "contextWindow": 1048576,
+          "maxTokens": 131072,
+          "tools": true
+        }
+      ]
+    }
+  }
+}

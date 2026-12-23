@@ -1,0 +1,1415 @@
+//! Out-of-process Go plugin host for Automata.
+//!
+//! A plugin is a standalone Go program described by `plugin.toml`. The Rust
+//! host starts it, performs a line-delimited JSON handshake, validates the
+//! declared capabilities and exposes typed tools, UI panes, blocks/themes and
+//! observer hooks. A crashed or malformed plugin is isolated behind the host
+//! boundary and reported as a typed error.
+
+use std::fs;
+use std::io::{BufRead, BufReader, BufWriter, Write};
+use std::path::{Path, PathBuf};
+use std::process::{Child, ChildStdin, Command, Stdio};
+use std::sync::mpsc::{self, Receiver};
+use std::thread;
+use std::time::Duration;
+
+use serde::{Deserialize, Serialize};
+use serde_json::{Value, json};
+
+pub mod build_cache;
+pub use build_cache::{
+    BuildOutcome, BuildPolicy, BuildReport, PluginBuildCache, build_source_plugin, go_version,
+    source_tree_hash,
+};
+
+/// Plugin host failure.
+#[derive(Debug, thiserror::Error)]
+pub enum PluginError {
+    #[error("plugin manifest could not be read: {0}")]
+    Io(#[from] std::io::Error),
+    #[error("plugin manifest is invalid: {0}")]
+    Manifest(String),
+    #[error("plugin digest mismatch: expected {expected}, got {actual}")]
+    Digest { expected: String, actual: String },
+    #[error("plugin capability denied: {0}")]
+    CapabilityDenied(String),
+    #[error("plugin protocol error: {0}")]
+    Protocol(String),
+    #[error("plugin timed out after {0} ms")]
+    Timeout(u64),
+    #[error("plugin refused: {0}")]
+    Remote(String),
+}
+
+/// The closed set of UI surfaces a Go plugin may target.
+///
+/// Shared with configuration and the client handshake as
+/// [`automata_core::Surface`]; surface applicability is never a permission.
+pub use automata_core::Surface as PluginTarget;
+
+/// All targets, the legacy/default manifest meaning.
+#[must_use]
+pub fn all_targets() -> Vec<PluginTarget> {
+    automata_core::Surface::ALL.to_vec()
+}
+
+#[derive(Deserialize)]
+#[serde(untagged)]
+enum TargetSpec {
+    Word(String),
+    List(Vec<PluginTarget>),
+}
+
+fn deserialize_targets<'de, D>(deserializer: D) -> Result<Vec<PluginTarget>, D::Error>
+where
+    D: serde::Deserializer<'de>,
+{
+    use serde::de::Error as _;
+    let spec = TargetSpec::deserialize(deserializer)?;
+    let targets = match spec {
+        TargetSpec::Word(word) if word == "all" => all_targets(),
+        TargetSpec::Word(other) => {
+            return Err(D::Error::custom(format!(
+                "targets must be \"all\" or a non-empty array of tui, web, gui; got {other:?}"
+            )));
+        }
+        TargetSpec::List(list) => list,
+    };
+    if targets.is_empty() {
+        return Err(D::Error::custom("targets must not be empty"));
+    }
+    let mut seen = std::collections::BTreeSet::new();
+    for target in &targets {
+        if !seen.insert(*target) {
+            return Err(D::Error::custom(format!(
+                "duplicate plugin target {:?}",
+                target.as_str()
+            )));
+        }
+    }
+    Ok(targets)
+}
+
+fn default_targets() -> Vec<PluginTarget> {
+    all_targets()
+}
+
+/// One validated plugin manifest.
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct PluginManifest {
+    pub name: String,
+    pub version: String,
+    #[serde(default)]
+    pub description: String,
+    /// Executable path; a relative path resolves against the manifest directory.
+    pub entry: String,
+    #[serde(default)]
+    pub capabilities: Vec<String>,
+    /// Optional BLAKE3 hex digest of the executable.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub digest: Option<String>,
+    /// UI surfaces this plugin applies to. Missing means all three (legacy);
+    /// `targets = "all"` is the explicit shorthand; any non-empty unique subset
+    /// is valid, empty/duplicates/unknown values are refused.
+    #[serde(default = "default_targets", deserialize_with = "deserialize_targets")]
+    pub targets: Vec<PluginTarget>,
+}
+
+/// Which discovery layer a plugin came from.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash)]
+pub enum PluginScope {
+    /// The workspace's `.automata/plugins`.
+    Project,
+    /// An ancestor directory's `.automata/plugins`.
+    Ancestor,
+    /// The user's `$XDG_CONFIG_HOME/automata/plugins`.
+    User,
+    /// The bundled plugins directory shipped with the harness.
+    Bundled,
+    /// An explicitly added root.
+    Custom,
+}
+
+impl PluginScope {
+    /// The short label listings use.
+    #[must_use]
+    pub fn label(self) -> &'static str {
+        match self {
+            Self::Project => "project",
+            Self::Ancestor => "ancestor",
+            Self::User => "user",
+            Self::Bundled => "bundled",
+            Self::Custom => "custom",
+        }
+    }
+}
+
+/// One discovered plugin.toml and the layer it came from.
+#[derive(Debug, Clone)]
+pub struct DiscoveredPlugin {
+    name: String,
+    path: PathBuf,
+    manifest: PluginManifest,
+    scope: PluginScope,
+    root: PathBuf,
+}
+
+impl DiscoveredPlugin {
+    /// The plugin's declared name.
+    #[must_use]
+    pub fn name(&self) -> &str {
+        &self.name
+    }
+
+    /// The manifest path.
+    #[must_use]
+    pub fn path(&self) -> &Path {
+        &self.path
+    }
+
+    /// The validated manifest.
+    #[must_use]
+    pub fn manifest(&self) -> &PluginManifest {
+        &self.manifest
+    }
+
+    /// The discovery scope.
+    #[must_use]
+    pub fn scope(&self) -> PluginScope {
+        self.scope
+    }
+
+    /// The layer root that contained the plugin.
+    #[must_use]
+    pub fn root(&self) -> &Path {
+        &self.root
+    }
+
+    /// A short source label for listings.
+    #[must_use]
+    pub fn label(&self) -> String {
+        format!("{}/plugins", self.scope.label())
+    }
+}
+
+/// A higher-precedence plugin shadowing a lower-precedence one.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct PluginShadow {
+    name: String,
+    kept: PathBuf,
+    shadowed: PathBuf,
+}
+
+impl PluginShadow {
+    /// The plugin name.
+    #[must_use]
+    pub fn name(&self) -> &str {
+        &self.name
+    }
+
+    /// The winning manifest.
+    #[must_use]
+    pub fn kept(&self) -> &Path {
+        &self.kept
+    }
+
+    /// The shadowed manifest.
+    #[must_use]
+    pub fn shadowed(&self) -> &Path {
+        &self.shadowed
+    }
+}
+
+/// A plugin declaration refused during discovery.
+#[derive(Debug)]
+pub struct RefusedPlugin {
+    path: PathBuf,
+    error: PluginError,
+}
+
+impl RefusedPlugin {
+    /// The refused manifest path.
+    #[must_use]
+    pub fn path(&self) -> &Path {
+        &self.path
+    }
+
+    /// The refusal reason.
+    #[must_use]
+    pub fn error(&self) -> &PluginError {
+        &self.error
+    }
+}
+
+impl std::fmt::Display for RefusedPlugin {
+    fn fmt(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        write!(formatter, "{}: {}", self.path.display(), self.error)
+    }
+}
+
+/// The roots one plugin discovery reads.
+#[derive(Debug, Clone, Default)]
+pub struct Discovery {
+    roots: Vec<(PluginScope, PathBuf)>,
+}
+
+impl Discovery {
+    /// No roots.
+    #[must_use]
+    pub fn new() -> Self {
+        Self { roots: Vec::new() }
+    }
+
+    /// Workspace, ancestor and global plugin roots.
+    #[must_use]
+    pub fn for_workspace_in(root: &Path, home: Option<&Path>, xdg_config: Option<&Path>) -> Self {
+        let mut discovery = Self::new();
+        for layer in automata_core::extension_layers(root, home, xdg_config) {
+            let scope = match layer.kind {
+                automata_core::ExtensionLayerKind::Workspace => PluginScope::Project,
+                automata_core::ExtensionLayerKind::Ancestor => PluginScope::Ancestor,
+                automata_core::ExtensionLayerKind::Global
+                | automata_core::ExtensionLayerKind::LegacyGlobal => PluginScope::User,
+            };
+            discovery
+                .roots
+                .push((scope, layer.directory.join("plugins")));
+        }
+        discovery
+    }
+
+    /// The standard roots plus the bundled plugin root when present.
+    #[must_use]
+    pub fn for_workspace(root: &Path) -> Self {
+        let home = std::env::var_os("HOME").map(PathBuf::from);
+        let xdg = std::env::var_os("XDG_CONFIG_HOME").map(PathBuf::from);
+        let mut discovery = Self::for_workspace_in(root, home.as_deref(), xdg.as_deref());
+        if let Some(bundled) = bundled_root()
+            && bundled.is_dir()
+        {
+            discovery.roots.push((PluginScope::Bundled, bundled));
+        }
+        discovery
+    }
+
+    /// Add an explicit root.
+    #[must_use]
+    pub fn with_root(mut self, scope: PluginScope, path: impl Into<PathBuf>) -> Self {
+        self.roots.push((scope, path.into()));
+        self
+    }
+
+    /// The roots in precedence order.
+    #[must_use]
+    pub fn roots(&self) -> Vec<(PluginScope, &Path)> {
+        self.roots
+            .iter()
+            .map(|(scope, path)| (*scope, path.as_path()))
+            .collect()
+    }
+}
+
+fn bundled_root() -> Option<PathBuf> {
+    if let Some(value) = std::env::var_os("AUTOMATA_BUNDLED_PLUGINS")
+        && !value.is_empty()
+    {
+        return Some(PathBuf::from(value));
+    }
+    if let Some(installed) = automata_core::installed_library_root() {
+        let bundled = installed.join("plugins");
+        if bundled.is_dir() {
+            return Some(bundled);
+        }
+    }
+    let dev = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../plugins");
+    dev.is_dir().then_some(dev)
+}
+
+/// The discovered plugin manifests, by precedence.
+#[derive(Debug, Default)]
+pub struct Catalog {
+    plugins: std::collections::BTreeMap<String, DiscoveredPlugin>,
+    shadowed: Vec<PluginShadow>,
+    rejected: Vec<RefusedPlugin>,
+    scanned: Vec<PathBuf>,
+}
+
+/// Configuration override for one plugin, mapped from `[extensions.plugins]`.
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub struct PluginOverride {
+    /// Whether the plugin is enabled.
+    pub enabled: bool,
+    /// Optional strict subset of the manifest's declared targets.
+    pub targets: Option<Vec<PluginTarget>>,
+}
+
+impl Catalog {
+    /// Discover every plugin.toml under the roots.
+    #[must_use]
+    pub fn load(discovery: &Discovery) -> Self {
+        let mut catalog = Self::default();
+        for (scope, root) in &discovery.roots {
+            if !root.is_dir() {
+                continue;
+            }
+            catalog.scanned.push(root.clone());
+            let Ok(entries) = fs::read_dir(root) else {
+                continue;
+            };
+            let mut directories: Vec<PathBuf> = entries
+                .filter_map(Result::ok)
+                .map(|entry| entry.path())
+                .filter(|path| path.is_dir())
+                .collect();
+            directories.sort();
+            for directory in directories {
+                let Some(directory_name) = directory.file_name().map(|name| name.to_string_lossy())
+                else {
+                    continue;
+                };
+                if directory_name.starts_with('.') {
+                    continue;
+                }
+                let path = directory.join("plugin.toml");
+                if !path.is_file() {
+                    continue;
+                }
+                match PluginManifest::load(&path) {
+                    Ok(manifest) if manifest.name != directory_name => {
+                        catalog.rejected.push(RefusedPlugin {
+                            path,
+                            error: PluginError::Manifest(format!(
+                                "plugin name '{}' does not match directory '{}'",
+                                manifest.name, directory_name
+                            )),
+                        });
+                    }
+                    Ok(manifest) => {
+                        let plugin = DiscoveredPlugin {
+                            name: manifest.name.clone(),
+                            path: path.clone(),
+                            manifest,
+                            scope: *scope,
+                            root: root.clone(),
+                        };
+                        if let Some(kept) = catalog.plugins.get(&plugin.name) {
+                            catalog.shadowed.push(PluginShadow {
+                                name: plugin.name.clone(),
+                                kept: kept.path.clone(),
+                                shadowed: path,
+                            });
+                        } else {
+                            catalog.plugins.insert(plugin.name.clone(), plugin);
+                        }
+                    }
+                    Err(error) => catalog.rejected.push(RefusedPlugin { path, error }),
+                }
+            }
+        }
+        catalog
+    }
+
+    /// Every accepted plugin, sorted by name.
+    #[must_use]
+    pub fn list(&self) -> Vec<&DiscoveredPlugin> {
+        self.plugins.values().collect()
+    }
+
+    /// One plugin by name.
+    #[must_use]
+    pub fn get(&self, name: &str) -> Option<&DiscoveredPlugin> {
+        self.plugins.get(name)
+    }
+
+    /// Accepted plugins whose manifest targets include `target`, sorted by name.
+    #[must_use]
+    pub fn for_target(&self, target: PluginTarget) -> Vec<&DiscoveredPlugin> {
+        self.plugins
+            .values()
+            .filter(|plugin| plugin.manifest.targets_surface(target))
+            .collect()
+    }
+
+    /// Accepted plugins applicable to `surface` after configuration narrowing.
+    ///
+    /// `overrides` maps a plugin name to its enabled flag and optional targets
+    /// from `[extensions.plugins]`. A configured target list is intersected
+    /// with the manifest's declared targets (never widened) and a list naming a
+    /// surface the manifest does not declare yields no surface for that plugin.
+    #[must_use]
+    pub fn for_surface(
+        &self,
+        surface: PluginTarget,
+        overrides: &std::collections::BTreeMap<String, PluginOverride>,
+    ) -> Vec<&DiscoveredPlugin> {
+        self.plugins
+            .values()
+            .filter(|plugin| {
+                if let Some(over) = overrides.get(plugin.name()) {
+                    if !over.enabled {
+                        return false;
+                    }
+                    if let Some(targets) = &over.targets {
+                        return plugin
+                            .manifest
+                            .effective_targets(Some(targets))
+                            .is_ok_and(|effective| effective.contains(&surface));
+                    }
+                }
+                plugin.manifest.targets_surface(surface)
+            })
+            .collect()
+    }
+
+    /// Plugins applicable to a headless session with no surface identity.
+    ///
+    /// Every validated plugin manifest declares at least one UI surface, and
+    /// surface applicability is not a permission grant, so a headless session
+    /// loads no target-scoped plugin contributions unless a client explicitly
+    /// announces a surface. The empty result is the contract, not an accident.
+    #[must_use]
+    pub fn for_headless(&self) -> Vec<&DiscoveredPlugin> {
+        Vec::new()
+    }
+
+    /// Shadowed lower-precedence manifests.
+    #[must_use]
+    pub fn shadowed(&self) -> &[PluginShadow] {
+        &self.shadowed
+    }
+
+    /// Refused manifests.
+    #[must_use]
+    pub fn refused(&self) -> &[RefusedPlugin] {
+        &self.rejected
+    }
+
+    /// Roots that existed and were scanned.
+    #[must_use]
+    pub fn scanned(&self) -> &[PathBuf] {
+        &self.scanned
+    }
+}
+
+/// One tool a plugin registers.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct ToolDescriptor {
+    pub name: String,
+    #[serde(default)]
+    pub description: String,
+}
+
+/// One UI pane a plugin registers.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct PaneDescriptor {
+    pub id: String,
+    pub title: String,
+}
+
+/// One control surface a plugin registers for UI customization.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct ControlDescriptor {
+    pub id: String,
+    #[serde(default)]
+    pub label: String,
+}
+
+/// One UI block kind a plugin registers.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct BlockDescriptor {
+    pub kind: String,
+    #[serde(default)]
+    pub fallback: String,
+}
+
+/// One executable keybinding registered by a UI plugin.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct PluginKeybinding {
+    /// Stable action id, usually namespaced (`ui-panels.cycle-theme`).
+    pub id: String,
+    /// Human label shown in palette/help.
+    pub label: String,
+    /// Default key bindings; user/built-in keys always win.
+    #[serde(default)]
+    pub keys: Vec<String>,
+    /// Optional context: `global`, `conversation`, or a plugin pane id.
+    #[serde(default)]
+    pub context: Option<String>,
+}
+
+/// Closed set of host effects a plugin keybinding may request.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(tag = "type", rename_all = "snake_case", deny_unknown_fields)]
+pub enum HostEffect {
+    ApplyStyle {
+        style: String,
+    },
+    ApplyTheme {
+        theme: String,
+    },
+    Notify {
+        text: String,
+    },
+    OpenPane {
+        pane: String,
+    },
+    PaletteCommand {
+        id: String,
+    },
+    /// Ask the host to perform one typed `session.goal` operation.
+    GoalAction {
+        action: String,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        objective: Option<String>,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        evidence: Option<String>,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        tokens: Option<u64>,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        turns: Option<u32>,
+    },
+}
+
+/// Registration returned by `plugin.register`.
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct PluginRegistration {
+    pub name: String,
+    pub version: String,
+    #[serde(default)]
+    pub tools: Vec<ToolDescriptor>,
+    #[serde(default)]
+    pub panes: Vec<PaneDescriptor>,
+    #[serde(default)]
+    pub blocks: Vec<BlockDescriptor>,
+    #[serde(default)]
+    pub themes: Vec<Value>,
+    #[serde(default)]
+    pub controls: Vec<ControlDescriptor>,
+    #[serde(default)]
+    pub keybindings: Vec<PluginKeybinding>,
+}
+
+/// A running plugin process under host control.
+pub struct PluginHost {
+    manifest_path: PathBuf,
+    manifest: PluginManifest,
+    executable: PathBuf,
+    child: Child,
+    stdin: BufWriter<ChildStdin>,
+    lines: Receiver<String>,
+    next_id: u64,
+    timeout_ms: u64,
+    registration: PluginRegistration,
+}
+
+impl std::fmt::Debug for PluginHost {
+    fn fmt(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        formatter
+            .debug_struct("PluginHost")
+            .field("manifest", &self.manifest)
+            .field("registration", &self.registration)
+            .finish_non_exhaustive()
+    }
+}
+
+impl PluginManifest {
+    /// Load and validate a manifest without requiring its executable to exist.
+    ///
+    /// Source plugins are shipped as `plugin.toml` plus Go sources; the
+    /// executable is produced into the ignored build cache before the strict
+    /// [`PluginManifest::load`] path accepts the plugin for discovery.
+    ///
+    /// # Errors
+    ///
+    /// Returns an error when the file is unreadable or violates the manifest
+    /// contract (`name`, `entry`, `targets`).
+    pub fn load_source(path: &Path) -> Result<Self, PluginError> {
+        let text = fs::read_to_string(path)?;
+        let manifest: Self =
+            toml::from_str(&text).map_err(|error| PluginError::Manifest(error.to_string()))?;
+        if manifest.name.trim().is_empty() || manifest.entry.trim().is_empty() {
+            return Err(PluginError::Manifest(String::from(
+                "`name` and `entry` are required",
+            )));
+        }
+        if manifest.targets.is_empty() {
+            return Err(PluginError::Manifest(String::from(
+                "`targets` must name at least one of tui, web, gui",
+            )));
+        }
+        let mut seen = std::collections::BTreeSet::new();
+        for target in &manifest.targets {
+            if !seen.insert(*target) {
+                return Err(PluginError::Manifest(format!(
+                    "duplicate plugin target `{}`",
+                    target.as_str()
+                )));
+            }
+        }
+        Ok(manifest)
+    }
+
+    /// Load and validate a `plugin.toml` manifest.
+    ///
+    /// # Errors
+    ///
+    /// Returns an error when the file is unreadable, has unknown/missing keys,
+    /// or names a missing executable.
+    pub fn load(path: &Path) -> Result<Self, PluginError> {
+        let manifest = Self::load_source(path)?;
+        let base = path.parent().unwrap_or_else(|| Path::new("."));
+        let executable = if Path::new(&manifest.entry).is_absolute() {
+            PathBuf::from(&manifest.entry)
+        } else {
+            base.join(&manifest.entry)
+        };
+        if !executable.is_file() {
+            return Err(PluginError::Manifest(format!(
+                "entry executable `{}` does not exist",
+                executable.display()
+            )));
+        }
+        if let Some(expected) = &manifest.digest {
+            let bytes = fs::read(&executable)?;
+            let actual = blake3::hash(&bytes).to_hex().to_string();
+            if &actual != expected {
+                return Err(PluginError::Digest {
+                    expected: expected.clone(),
+                    actual,
+                });
+            }
+        }
+        Ok(manifest)
+    }
+
+    /// Resolve the executable path relative to the manifest directory.
+    #[must_use]
+    pub fn executable(&self, manifest_path: &Path) -> PathBuf {
+        if Path::new(&self.entry).is_absolute() {
+            PathBuf::from(&self.entry)
+        } else {
+            manifest_path
+                .parent()
+                .unwrap_or_else(|| Path::new("."))
+                .join(&self.entry)
+        }
+    }
+
+    /// Whether a capability is declared.
+    #[must_use]
+    pub fn allows(&self, capability: &str) -> bool {
+        self.capabilities.iter().any(|item| item == capability)
+    }
+
+    /// Whether this plugin targets a surface.
+    #[must_use]
+    pub fn targets_surface(&self, target: PluginTarget) -> bool {
+        self.targets.contains(&target)
+    }
+
+    /// Effective targets when a config override narrows the manifest set.
+    ///
+    /// The override is an intersection: config may narrow or disable but never
+    /// invent a target the manifest did not declare. `None` keeps the manifest
+    /// targets. An intersection that would be empty is refused.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`PluginError::Manifest`] when the override leaves no target or
+    /// names a target outside the manifest set.
+    pub fn effective_targets(
+        &self,
+        override_targets: Option<&[PluginTarget]>,
+    ) -> Result<Vec<PluginTarget>, PluginError> {
+        let Some(override_targets) = override_targets else {
+            return Ok(self.targets.clone());
+        };
+        if override_targets.is_empty() {
+            return Err(PluginError::Manifest(String::from(
+                "configured plugin targets must not be empty; use enabled = false to disable",
+            )));
+        }
+        for target in override_targets {
+            if !self.targets.contains(target) {
+                return Err(PluginError::Manifest(format!(
+                    "configured target `{}` is not declared by the plugin manifest",
+                    target.as_str()
+                )));
+            }
+        }
+        let mut effective: Vec<PluginTarget> = self
+            .targets
+            .iter()
+            .copied()
+            .filter(|target| override_targets.contains(target))
+            .collect();
+        effective.sort();
+        effective.dedup();
+        Ok(effective)
+    }
+}
+
+fn empty_registration() -> PluginRegistration {
+    PluginRegistration {
+        name: String::new(),
+        version: String::new(),
+        tools: Vec::new(),
+        panes: Vec::new(),
+        blocks: Vec::new(),
+        themes: Vec::new(),
+        controls: Vec::new(),
+        keybindings: Vec::new(),
+    }
+}
+
+fn start_process(
+    executable: &Path,
+    directory: &Path,
+) -> Result<(Child, BufWriter<ChildStdin>, Receiver<String>), PluginError> {
+    let mut child = Command::new(executable)
+        .current_dir(directory)
+        .stdin(Stdio::piped())
+        .stdout(Stdio::piped())
+        .stderr(Stdio::inherit())
+        .spawn()?;
+    let stdin = child
+        .stdin
+        .take()
+        .ok_or_else(|| PluginError::Protocol(String::from("plugin stdin unavailable")))?;
+    let stdout = child
+        .stdout
+        .take()
+        .ok_or_else(|| PluginError::Protocol(String::from("plugin stdout unavailable")))?;
+    let (sender, lines) = mpsc::channel();
+    thread::spawn(move || {
+        let reader = BufReader::new(stdout);
+        for line in reader.lines() {
+            match line {
+                Ok(line) => {
+                    if sender.send(line).is_err() {
+                        break;
+                    }
+                }
+                Err(_) => break,
+            }
+        }
+    });
+    Ok((child, BufWriter::new(stdin), lines))
+}
+
+/// Validate a plugin's registration against its manifest-declared capabilities.
+///
+/// A manifest grants only the capabilities it declares; an omitted capability
+/// refuses the corresponding registration kind rather than silently allowing
+/// the plugin to expose it.
+///
+/// # Errors
+///
+/// Returns [`PluginError::CapabilityDenied`] when the registration declares a
+/// surface the manifest did not request, or [`PluginError::Protocol`] when the
+/// registration itself is malformed.
+pub fn validate_registration(
+    manifest: &PluginManifest,
+    registration: &PluginRegistration,
+) -> Result<(), PluginError> {
+    if !registration.tools.is_empty() && !manifest.allows("tool:register") {
+        return Err(PluginError::CapabilityDenied(String::from("tool:register")));
+    }
+    if !registration.panes.is_empty() && !manifest.allows("ui:pane") {
+        return Err(PluginError::CapabilityDenied(String::from("ui:pane")));
+    }
+    if !registration.blocks.is_empty() && !manifest.allows("ui:block") {
+        return Err(PluginError::CapabilityDenied(String::from("ui:block")));
+    }
+    if !registration.themes.is_empty() && !manifest.allows("ui:theme") {
+        return Err(PluginError::CapabilityDenied(String::from("ui:theme")));
+    }
+    if !registration.controls.is_empty() && !manifest.allows("ui:control") {
+        return Err(PluginError::CapabilityDenied(String::from("ui:control")));
+    }
+    if !registration.keybindings.is_empty() && !manifest.allows("ui:keys") {
+        return Err(PluginError::CapabilityDenied(String::from("ui:keys")));
+    }
+    let mut seen_ids = std::collections::BTreeSet::new();
+    let mut seen_keys = std::collections::BTreeSet::new();
+    for binding in &registration.keybindings {
+        if binding.id.trim().is_empty() || binding.label.trim().is_empty() {
+            return Err(PluginError::Protocol(String::from(
+                "plugin keybinding requires non-empty id and label",
+            )));
+        }
+        if !seen_ids.insert(binding.id.clone()) {
+            return Err(PluginError::Protocol(format!(
+                "duplicate plugin keybinding id `{}`",
+                binding.id
+            )));
+        }
+        for key in &binding.keys {
+            if key.trim().is_empty() {
+                return Err(PluginError::Protocol(format!(
+                    "plugin keybinding `{}` has an empty key",
+                    binding.id
+                )));
+            }
+            if !seen_keys.insert((binding.context.clone().unwrap_or_default(), key.clone())) {
+                return Err(PluginError::Protocol(format!(
+                    "plugin keybinding key `{key}` is declared twice in one plugin"
+                )));
+            }
+        }
+    }
+    Ok(())
+}
+
+impl PluginHost {
+    /// Spawn the plugin named by `manifest_path`, perform the handshake and
+    /// validate its registration against the manifest capabilities.
+    ///
+    /// # Errors
+    ///
+    /// Returns an error for manifest, process, protocol or capability failures.
+    pub fn spawn(manifest_path: &Path) -> Result<Self, PluginError> {
+        Self::spawn_with_timeout(manifest_path, 5_000)
+    }
+
+    /// Spawn with an explicit request timeout.
+    ///
+    /// # Errors
+    ///
+    /// As [`PluginHost::spawn`].
+    pub fn spawn_with_timeout(manifest_path: &Path, timeout_ms: u64) -> Result<Self, PluginError> {
+        let manifest = PluginManifest::load(manifest_path)?;
+        let executable = manifest.executable(manifest_path);
+        Self::start(manifest_path, manifest, executable, timeout_ms)
+    }
+
+    /// Spawn a source manifest with an executable resolved from the ignored
+    /// build cache instead of the plugin layer.
+    ///
+    /// The manifest is validated without requiring its tracked entry to exist;
+    /// the cache artifact's digest was verified by the build resolver before
+    /// this call. A manifest digest pin is still enforced against the supplied
+    /// executable.
+    ///
+    /// # Errors
+    ///
+    /// Returns an error for manifest, digest, process, protocol or capability
+    /// failures.
+    pub fn spawn_with_executable(
+        manifest_path: &Path,
+        executable: &Path,
+        timeout_ms: u64,
+    ) -> Result<Self, PluginError> {
+        let manifest = PluginManifest::load_source(manifest_path)?;
+        if !executable.is_file() {
+            return Err(PluginError::Manifest(format!(
+                "resolved plugin executable `{}` does not exist",
+                executable.display()
+            )));
+        }
+        if let Some(expected) = &manifest.digest {
+            let bytes = fs::read(executable)?;
+            let actual = blake3::hash(&bytes).to_hex().to_string();
+            if &actual != expected {
+                return Err(PluginError::Digest {
+                    expected: expected.clone(),
+                    actual,
+                });
+            }
+        }
+        Self::start(
+            manifest_path,
+            manifest,
+            executable.to_path_buf(),
+            timeout_ms,
+        )
+    }
+
+    fn start(
+        manifest_path: &Path,
+        manifest: PluginManifest,
+        executable: PathBuf,
+        timeout_ms: u64,
+    ) -> Result<Self, PluginError> {
+        let (child, stdin, lines) = start_process(
+            &executable,
+            manifest_path.parent().unwrap_or_else(|| Path::new(".")),
+        )?;
+        let mut host = Self {
+            manifest_path: manifest_path.to_path_buf(),
+            manifest,
+            executable,
+            child,
+            stdin,
+            lines,
+            next_id: 1,
+            timeout_ms,
+            registration: empty_registration(),
+        };
+        let registration = host.register()?;
+        host.validate_registration(&registration)?;
+        host.registration = registration;
+        Ok(host)
+    }
+
+    fn register(&mut self) -> Result<PluginRegistration, PluginError> {
+        let value = self.call(
+            "plugin.register",
+            json!({
+                "name": self.manifest.name,
+                "version": self.manifest.version,
+                "capabilities": self.manifest.capabilities,
+            }),
+        )?;
+        serde_json::from_value(value)
+            .map_err(|error| PluginError::Protocol(format!("registration: {error}")))
+    }
+
+    /// Restart a crashed plugin process with bounded exponential backoff.
+    ///
+    /// # Errors
+    ///
+    /// Returns the last startup/registration error after three attempts.
+    pub fn restart_with_backoff(&mut self) -> Result<(), PluginError> {
+        let mut last_error = None;
+        let mut delay = Duration::from_millis(50);
+        for attempt in 1..=3 {
+            let _ = self.child.kill();
+            let _ = self.child.wait();
+            match start_process(
+                &self.executable,
+                self.manifest_path
+                    .parent()
+                    .unwrap_or_else(|| Path::new(".")),
+            ) {
+                Ok((child, stdin, lines)) => {
+                    self.child = child;
+                    self.stdin = stdin;
+                    self.lines = lines;
+                    match self.register().and_then(|registration| {
+                        self.validate_registration(&registration)?;
+                        Ok(registration)
+                    }) {
+                        Ok(registration) => {
+                            self.registration = registration;
+                            return Ok(());
+                        }
+                        Err(error) => last_error = Some(error),
+                    }
+                }
+                Err(error) => last_error = Some(error),
+            }
+            if attempt < 3 {
+                thread::sleep(delay);
+                delay = delay.saturating_mul(2);
+            }
+        }
+        Err(last_error
+            .unwrap_or_else(|| PluginError::Protocol(String::from("plugin restart failed"))))
+    }
+
+    /// PID of the running plugin process.
+    #[must_use]
+    pub fn pid(&self) -> u32 {
+        self.child.id()
+    }
+
+    fn validate_registration(&self, registration: &PluginRegistration) -> Result<(), PluginError> {
+        validate_registration(&self.manifest, registration)
+    }
+
+    /// The validated manifest.
+    #[must_use]
+    pub fn manifest(&self) -> &PluginManifest {
+        &self.manifest
+    }
+
+    /// Resolved executable path.
+    #[must_use]
+    pub fn executable(&self) -> &Path {
+        &self.executable
+    }
+
+    /// The validated plugin registration.
+    #[must_use]
+    pub fn registration(&self) -> &PluginRegistration {
+        &self.registration
+    }
+
+    /// Call one runtime tool exposed by the plugin.
+    ///
+    /// # Errors
+    ///
+    /// Refuses unknown tools, missing capabilities, protocol failures and
+    /// plugin errors.
+    #[expect(
+        clippy::needless_pass_by_value,
+        reason = "the plugin protocol takes an owned JSON value from the caller"
+    )]
+    pub fn call_tool(&mut self, tool: &str, arguments: Value) -> Result<Value, PluginError> {
+        if !self.manifest.allows("tool:register") {
+            return Err(PluginError::CapabilityDenied(String::from("tool:register")));
+        }
+        if !self.registration.tools.iter().any(|item| item.name == tool) {
+            return Err(PluginError::CapabilityDenied(format!(
+                "unknown plugin tool `{tool}`"
+            )));
+        }
+        self.call("tool.call", json!({"tool": tool, "arguments": arguments}))
+    }
+
+    /// Ask a UI plugin for one validated pane scene.
+    ///
+    /// # Errors
+    ///
+    /// Refuses panes the plugin did not register or lacked capability for.
+    pub fn pane_scene(&mut self, pane: &str) -> Result<Value, PluginError> {
+        if !self.manifest.allows("ui:pane") {
+            return Err(PluginError::CapabilityDenied(String::from("ui:pane")));
+        }
+        if !self.registration.panes.iter().any(|item| item.id == pane) {
+            return Err(PluginError::CapabilityDenied(format!(
+                "unknown plugin pane `{pane}`"
+            )));
+        }
+        self.call("ui.pane", json!({"pane": pane}))
+    }
+
+    /// Invoke one registered keybinding action and validate its returned
+    /// closed set of host effects.
+    ///
+    /// # Errors
+    /// Refuses missing capability, unknown actions, timeouts, malformed
+    /// effects and plugin errors.
+    #[expect(
+        clippy::needless_pass_by_value,
+        reason = "the plugin protocol takes an owned JSON value from the caller"
+    )]
+    pub fn invoke_keybinding(
+        &mut self,
+        id: &str,
+        context: Value,
+    ) -> Result<Vec<HostEffect>, PluginError> {
+        if !self.manifest.allows("ui:keys") {
+            return Err(PluginError::CapabilityDenied(String::from("ui:keys")));
+        }
+        if !self
+            .registration
+            .keybindings
+            .iter()
+            .any(|item| item.id == id)
+        {
+            return Err(PluginError::CapabilityDenied(format!(
+                "unknown plugin keybinding `{id}`"
+            )));
+        }
+        let value = self.call("ui.action", json!({"id": id, "context": context}))?;
+        let effects = value.get("effects").cloned().unwrap_or_else(|| json!([]));
+        serde_json::from_value::<Vec<HostEffect>>(effects)
+            .map_err(|error| PluginError::Protocol(format!("invalid plugin effects: {error}")))
+    }
+
+    /// Query or apply a UI plugin control document (styles, theme colours,
+    /// key hints and panel controls).
+    ///
+    /// # Errors
+    /// Refuses when the plugin lacks the `ui:control` capability or returns a
+    /// protocol/remote error.
+    #[expect(
+        clippy::needless_pass_by_value,
+        reason = "the plugin protocol takes an owned JSON value from the caller"
+    )]
+    pub fn ui_control(&mut self, action: Value) -> Result<Value, PluginError> {
+        if !self.manifest.allows("ui:control") {
+            return Err(PluginError::CapabilityDenied(String::from("ui:control")));
+        }
+        if !self.registration.controls.is_empty() {
+            let value = self.call("ui.control", json!({"action": action}))?;
+            return Ok(value);
+        }
+        Err(PluginError::CapabilityDenied(String::from(
+            "plugin did not register any UI controls",
+        )))
+    }
+
+    /// Deliver one observe-only hook event.
+    ///
+    /// # Errors
+    ///
+    /// Refuses when the plugin has no `hook:observe` capability.
+    #[expect(
+        clippy::needless_pass_by_value,
+        reason = "the plugin protocol takes an owned JSON value from the caller"
+    )]
+    pub fn observe_hook(&mut self, event: &str, payload: Value) -> Result<Value, PluginError> {
+        if !self.manifest.allows("hook:observe") {
+            return Err(PluginError::CapabilityDenied(String::from("hook:observe")));
+        }
+        self.call("hook.event", json!({"event": event, "payload": payload}))
+    }
+
+    /// Send a line-delimited JSON-RPC request and wait for its result.
+    ///
+    /// # Errors
+    ///
+    /// Returns protocol, timeout or remote errors.
+    #[expect(
+        clippy::needless_pass_by_value,
+        reason = "the plugin protocol takes an owned JSON value from the caller"
+    )]
+    pub fn call(&mut self, method: &str, params: Value) -> Result<Value, PluginError> {
+        let id = self.next_id;
+        self.next_id = self.next_id.saturating_add(1);
+        let line = serde_json::to_string(&json!({
+            "jsonrpc": "2.0", "id": id, "method": method, "params": params,
+        }))
+        .map_err(|error| PluginError::Protocol(error.to_string()))?;
+        writeln!(self.stdin, "{line}").map_err(PluginError::Io)?;
+        self.stdin.flush().map_err(PluginError::Io)?;
+        let timeout = Duration::from_millis(self.timeout_ms);
+        loop {
+            let line = self
+                .lines
+                .recv_timeout(timeout)
+                .map_err(|error| match error {
+                    mpsc::RecvTimeoutError::Timeout => PluginError::Timeout(self.timeout_ms),
+                    mpsc::RecvTimeoutError::Disconnected => {
+                        PluginError::Protocol(String::from("plugin closed stdout"))
+                    }
+                })?;
+            let value: Value = serde_json::from_str(&line)
+                .map_err(|error| PluginError::Protocol(format!("invalid plugin JSON: {error}")))?;
+            if value.get("id").and_then(Value::as_u64) != Some(id) {
+                continue;
+            }
+            if let Some(error) = value.get("error") {
+                let message = error
+                    .get("message")
+                    .and_then(Value::as_str)
+                    .unwrap_or("plugin error")
+                    .to_owned();
+                return Err(PluginError::Remote(message));
+            }
+            return Ok(value.get("result").cloned().unwrap_or(Value::Null));
+        }
+    }
+
+    /// Ask the plugin to exit and reap it.
+    pub fn shutdown(mut self) {
+        let _ = self.call("plugin.shutdown", json!({}));
+        let _ = self.child.kill();
+        let _ = self.child.wait();
+    }
+}
+
+impl Drop for PluginHost {
+    fn drop(&mut self) {
+        let _ = self.child.kill();
+        let _ = self.child.wait();
+    }
+}
+
+/// A test helper: check a manifest without spawning it.
+///
+/// # Errors
+///
+/// Mirrors [`PluginManifest::load`].
+pub fn validate_manifest(path: &Path) -> Result<PluginManifest, PluginError> {
+    PluginManifest::load(path)
+}
+
+/// Test helper: the compile-time plugin manifest path.
+#[must_use]
+pub fn example_manifest_path() -> PathBuf {
+    PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../plugins/ui-panels/plugin.toml")
+}
+
+#[cfg(test)]
+mod tests {
+    use super::{
+        Catalog, Discovery, PluginError, PluginManifest, PluginScope, example_manifest_path,
+    };
+    use std::path::Path;
+
+    #[test]
+    fn missing_manifest_is_an_error() {
+        assert!(PluginManifest::load(Path::new("/tmp/does-not-exist-automata.toml")).is_err());
+    }
+
+    #[test]
+    fn missing_entry_is_refused() {
+        let door = std::path::PathBuf::from("/tmp/opencode")
+            .join(format!("automata-plugin-test-{}.toml", std::process::id()));
+        std::fs::write(
+            &door,
+            "name=\"bad\"\nversion=\"0.1.0\"\nentry=\"missing-bin\"\n",
+        )
+        .unwrap();
+        let result = PluginManifest::load(&door);
+        let _ = std::fs::remove_file(&door);
+        assert!(matches!(result, Err(PluginError::Manifest(_))));
+    }
+
+    #[test]
+    fn example_manifest_is_known() {
+        assert!(example_manifest_path().ends_with("plugins/ui-panels/plugin.toml"));
+    }
+
+    #[test]
+    fn host_effects_are_a_closed_set() {
+        let parsed: Vec<super::HostEffect> = serde_json::from_value(serde_json::json!([
+            {"type": "apply_theme", "theme": "rose-dusk"},
+            {"type": "notify", "text": "hello"},
+            {"type": "goal_action", "action": "set", "objective": "finish"}
+        ]))
+        .expect("known effects parse");
+        assert_eq!(parsed.len(), 3);
+        assert!(
+            serde_json::from_value::<Vec<super::HostEffect>>(
+                serde_json::json!([{"type": "run_shell", "command": "rm -rf /"}])
+            )
+            .is_err(),
+            "unknown effect is refused"
+        );
+        assert!(
+            serde_json::from_value::<Vec<super::HostEffect>>(
+                serde_json::json!([{"type": "notify", "text": "x", "extra": true}])
+            )
+            .is_err(),
+            "unknown effect field is refused"
+        );
+    }
+
+    #[test]
+    fn discovery_prefers_workspace_then_parent_then_global_and_isolates_bad()
+    -> Result<(), Box<dyn std::error::Error>> {
+        let dir = automata_testkit::TempDir::new("plugin-discovery")?;
+        let outer = dir.path().join("outer");
+        let root = outer.join("repo");
+        let home = dir.path().join("home");
+        let xdg = home.join(".automata");
+        for (base, tag) in [
+            (root.join(".automata/plugins"), "project"),
+            (outer.join(".automata/plugins"), "parent"),
+            (home.join(".automata/plugins"), "global"),
+        ] {
+            let plugin = base.join("demo");
+            std::fs::create_dir_all(&plugin)?;
+            let exe = plugin.join("run");
+            std::fs::write(&exe, "#!/bin/sh\n")?;
+            std::fs::write(
+                plugin.join("plugin.toml"),
+                format!("name = \"demo\"\nversion = \"0.1.0\"\nentry = \"run\"\n# {tag}\n"),
+            )?;
+        }
+        let broken = root.join(".automata/plugins/broken");
+        std::fs::create_dir_all(&broken)?;
+        std::fs::write(broken.join("plugin.toml"), "name = \"broken\"\n")?;
+        let catalog = Catalog::load(&Discovery::for_workspace_in(&root, Some(&home), Some(&xdg)));
+        let demo = catalog.get("demo").ok_or("demo missing")?;
+        assert_eq!(demo.scope(), PluginScope::Project);
+        assert!(demo.path().starts_with(root.join(".automata")));
+        assert_eq!(catalog.shadowed().len(), 2);
+        assert_eq!(catalog.refused().len(), 1);
+        Ok(())
+    }
+
+    #[test]
+    fn plugin_targets_parse_validate_narrow_and_filter() -> Result<(), Box<dyn std::error::Error>> {
+        let dir = automata_testkit::TempDir::new("plugin-targets")?;
+        let make = |name: &str,
+                    targets: &str|
+         -> Result<super::PluginManifest, Box<dyn std::error::Error>> {
+            let plugin = dir.path().join(name);
+            std::fs::create_dir_all(&plugin)?;
+            std::fs::write(plugin.join("run"), "#!/bin/sh\n")?;
+            let text =
+                format!("name = \"{name}\"\nversion = \"0.1.0\"\nentry = \"run\"\n{targets}\n");
+            std::fs::write(plugin.join("plugin.toml"), text)?;
+            Ok(super::PluginManifest::load(&plugin.join("plugin.toml"))?)
+        };
+        let legacy = make("legacy", "")?;
+        assert_eq!(legacy.targets, super::all_targets());
+        let all = make("allword", "targets = \"all\"")?;
+        assert_eq!(all.targets, super::all_targets());
+        let two = make("two", "targets = [\"tui\", \"web\"]")?;
+        assert!(two.targets_surface(super::PluginTarget::Tui));
+        assert!(two.targets_surface(super::PluginTarget::Web));
+        assert!(!two.targets_surface(super::PluginTarget::Gui));
+        assert!(
+            two.effective_targets(Some(&[super::PluginTarget::Tui]))
+                .is_ok()
+        );
+        assert!(
+            two.effective_targets(Some(&[super::PluginTarget::Gui]))
+                .is_err()
+        );
+        assert!(two.effective_targets(Some(&[])).is_err());
+        assert!(make("empty", "targets = []").is_err());
+        assert!(make("dup", "targets = [\"tui\", \"tui\"]").is_err());
+        assert!(make("bad", "targets = [\"cli\"]").is_err());
+        assert!(make("badword", "targets = \"some\"").is_err());
+        Ok(())
+    }
+    #[test]
+    fn manifest_need_omission_never_grants_a_registration_kind() {
+        let manifest = super::PluginManifest {
+            name: String::from("demo"),
+            version: String::from("0.1.0"),
+            description: String::new(),
+            entry: String::from("run"),
+            capabilities: Vec::new(),
+            digest: None,
+            targets: super::all_targets(),
+        };
+        let registration = super::PluginRegistration {
+            name: String::from("demo"),
+            version: String::from("0.1.0"),
+            tools: vec![super::ToolDescriptor {
+                name: String::from("echo"),
+                description: String::from("echo"),
+            }],
+            panes: vec![super::PaneDescriptor {
+                id: String::from("pane"),
+                title: String::from("Pane"),
+            }],
+            blocks: vec![super::BlockDescriptor {
+                kind: String::from("card"),
+                fallback: String::new(),
+            }],
+            themes: vec![serde_json::json!({"name": "x"})],
+            controls: vec![super::ControlDescriptor {
+                id: String::from("control"),
+                label: String::from("Control"),
+            }],
+            keybindings: vec![super::PluginKeybinding {
+                id: String::from("demo.run"),
+                label: String::from("Run"),
+                keys: vec![String::from("alt+r")],
+                context: None,
+            }],
+        };
+        let error = super::validate_registration(&manifest, &registration)
+            .err()
+            .unwrap_or_else(|| panic!("omitted manifest needs must refuse registration"));
+        assert!(matches!(error, super::PluginError::CapabilityDenied(_)));
+        // Declaring exactly one need admits only that registration kind.
+        let mut one = manifest;
+        one.capabilities = vec![String::from("tool:register")];
+        let tools_only = super::PluginRegistration {
+            tools: registration.tools.clone(),
+            panes: Vec::new(),
+            blocks: Vec::new(),
+            themes: Vec::new(),
+            controls: Vec::new(),
+            keybindings: Vec::new(),
+            ..registration.clone()
+        };
+        assert!(super::validate_registration(&one, &tools_only).is_ok());
+        assert!(
+            super::validate_registration(&one, &registration).is_err(),
+            "a tool capability must not admit panes or keybindings"
+        );
+    }
+}

@@ -1,0 +1,5 @@
+# commit<TAB>merged_at (Unix seconds). The two commits the two claims of
+# metrics-two-claims.md are reviewed against. Both times exist, so the only
+# thing the metric can refuse on is the disagreement itself.
+8f1c2a4	1700000000
+0badc0de	1700000500

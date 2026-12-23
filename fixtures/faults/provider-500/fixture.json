@@ -1,0 +1,10 @@
+{
+  "name": "provider-500",
+  "fault": "the provider answers 500 with no body worth parsing",
+  "expected": "retry",
+  "injector": "faults_stream::ProviderFault",
+  "witness": "the status is read from the response line, not from a parsed body",
+  "recovery": "the retry is bounded: the attempt after the last one is a clean stop, never a loop",
+  "status": 500,
+  "retry_after_ms": null
+}

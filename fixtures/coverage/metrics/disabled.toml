@@ -1,0 +1,22 @@
+# Every metric switch is off. A disabled metric is unknown, never zero, even
+# when its count would be zero on the fixture world.
+[tiers]
+high = "required"
+medium = "reported"
+low = "reported"
+exempt = "ignored"
+
+[critical]
+categories = ["kernel", "security", "protocol", "data-format"]
+
+[module_overview]
+selector = "path"
+
+[metrics]
+public_api = false
+critical = false
+module = false
+stale = false
+orphan = false
+uncovered = false
+review_latency = false

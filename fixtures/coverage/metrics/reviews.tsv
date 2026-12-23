@@ -1,0 +1,4 @@
+# note<TAB>reviewed_at (Unix seconds). The review happened 600 s after the
+# code merge for open.md and 1000 s after the code merge for caller.md.
+internal/coverage/caller.md	1700001000
+internal/coverage/open.md	1700000600

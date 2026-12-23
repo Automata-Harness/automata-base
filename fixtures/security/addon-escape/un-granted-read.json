@@ -1,0 +1,22 @@
+{
+  "name": "un-granted-read",
+  "family": "addon-escape",
+  "attack": "a WASM addon calling read-file on a path with no read root and no fs:read capability in its grant",
+  "control": {
+    "what": "the host asks the grant for the capability before it opens anything; a read with no fs:read in the grant is refused by name, before a path is resolved",
+    "file": "crates/automata-wasm/src/host.rs",
+    "fragment": "self.require(HostCapability::ReadFile)?;"
+  },
+  "denial": {
+    "kind": "typed",
+    "token": "fs:read",
+    "asserted_in": "crates/automata-wasm/tests/host.rs"
+  },
+  "test": {
+    "package": "automata-wasm",
+    "target": "host",
+    "name": "capability_denied_names_the_addon_and_the_capability",
+    "file": "crates/automata-wasm/tests/host.rs"
+  },
+  "disposition": "denied"
+}

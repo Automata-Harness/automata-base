@@ -1,0 +1,22 @@
+[package]
+name = "automata-vault"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+publish.workspace = true
+license = "MIT OR Apache-2.0"
+description = "The Obsidian vault: parse, index, write, export."
+
+[dependencies]
+serde.workspace = true
+automata-core = { version = "0.1.0", path = "../automata-core" }
+automata-graph = { version = "0.1.0", path = "../automata-graph" }
+automata-errors = { version = "0.1.0", path = "../automata-errors" }
+automata-labels = { version = "0.1.0", path = "../automata-labels" }
+automata-permissions = { version = "0.1.0", path = "../automata-permissions" }
+
+[dev-dependencies]
+automata-testkit = { version = "0.1.0", path = "../automata-testkit" }
+
+[lints]
+workspace = true

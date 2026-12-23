@@ -1,0 +1,27 @@
+[package]
+name = "automata-wasm"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+publish.workspace = true
+license = "MIT OR Apache-2.0"
+exclude = ["tests/fixtures"]
+description = "The WASM component host and its host functions."
+
+[dependencies]
+wasmtime = { version = "=51.0.0", default-features = false, features = [
+  "component-model",
+  "cranelift",
+  "runtime",
+  "std",
+  "wat",
+] }
+automata-core = { version = "0.1.0", path = "../automata-core" }
+automata-addons = { version = "0.1.0", path = "../automata-addons" }
+automata-errors = { version = "0.1.0", path = "../automata-errors" }
+
+[dev-dependencies]
+automata-testkit = { version = "0.1.0", path = "../automata-testkit" }
+
+[lints]
+workspace = true
