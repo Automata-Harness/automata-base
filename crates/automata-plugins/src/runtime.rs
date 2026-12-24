@@ -81,6 +81,14 @@ impl std::fmt::Debug for EventDispatch {
     }
 }
 
+struct InFlightGuard(Arc<AtomicUsize>);
+
+impl Drop for InFlightGuard {
+    fn drop(&mut self) {
+        self.0.fetch_sub(1, Ordering::AcqRel);
+    }
+}
+
 impl EventDispatch {
     /// Monotonic event sequence assigned at enqueue time.
     #[must_use]
@@ -362,11 +370,21 @@ impl PluginRuntime {
         active.sort_by_key(|entry| entry.name != "ui-panels");
         let result = active
             .into_iter()
-            .map(|entry| SurfacePlugin {
-                name: entry.name.clone(),
-                pane: entry.pane.clone(),
-                control: entry.control.clone(),
-                keybindings: entry.keybindings.clone(),
+            .map(|entry| {
+                let capabilities = entry.manifest.ui_capabilities(surface);
+                let allows = |capability: &str| capabilities.iter().any(|item| item == capability);
+                SurfacePlugin {
+                    name: entry.name.clone(),
+                    pane: allows("ui:pane").then(|| entry.pane.clone()).flatten(),
+                    control: allows("ui:control")
+                        .then(|| entry.control.clone())
+                        .flatten(),
+                    keybindings: if allows("ui:keys") {
+                        entry.keybindings.clone()
+                    } else {
+                        Vec::new()
+                    },
+                }
             })
             .collect();
         drop(entries);
@@ -1024,6 +1042,7 @@ impl PluginRuntime {
         let event = topic.to_owned();
         let payload_for_thread = payload;
         let join = thread::spawn(move || {
+            let _in_flight = InFlightGuard(Arc::clone(&runtime.events_in_flight));
             let mut deliveries = Vec::new();
             let mut was_cancelled = false;
             for (plugin, host) in subscribers {
@@ -1031,10 +1050,24 @@ impl PluginRuntime {
                     was_cancelled = true;
                     break;
                 }
-                let result = {
-                    let mut guard = lock(&host);
-                    guard.observe_hook(&event, payload_for_thread.clone())
+                let guard = loop {
+                    if cancel_flag.load(Ordering::Relaxed) {
+                        was_cancelled = true;
+                        break None;
+                    }
+                    match host.try_lock() {
+                        Ok(guard) => break Some(guard),
+                        Err(std::sync::TryLockError::Poisoned(poisoned)) => {
+                            break Some(poisoned.into_inner());
+                        }
+                        Err(std::sync::TryLockError::WouldBlock) => thread::yield_now(),
+                    }
                 };
+                let Some(mut guard) = guard else {
+                    break;
+                };
+                let result = guard.observe_hook(&event, payload_for_thread.clone());
+                drop(guard);
                 match result {
                     Ok(_) => deliveries.push(EventDeliveryResult {
                         plugin,
@@ -1056,7 +1089,6 @@ impl PluginRuntime {
                     break;
                 }
             }
-            runtime.events_in_flight.fetch_sub(1, Ordering::AcqRel);
             runtime.event_cursor.fetch_max(sequence, Ordering::Relaxed);
             let result = EventDispatchResult {
                 sequence,
@@ -1104,7 +1136,11 @@ impl PluginRuntime {
 
     fn push_event_replay(&self, result: EventDispatchResult) {
         let mut replay = lock(&self.event_replay);
-        replay.push_back(result);
+        let position = replay
+            .iter()
+            .position(|entry| entry.sequence > result.sequence)
+            .unwrap_or(replay.len());
+        replay.insert(position, result);
         while replay.len() > MAX_EVENT_REPLAY {
             replay.pop_front();
         }

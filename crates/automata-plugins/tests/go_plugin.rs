@@ -178,6 +178,33 @@ fn go_ui_plugin_registers_tools_panes_hooks_and_renders_scene() {
         host.invoke_keybinding("ui-panels.missing", json!({})),
         Err(PluginError::CapabilityDenied(_))
     ));
+    assert!(
+        registration
+            .commands
+            .iter()
+            .any(|command| command.id == "ui-panels.status"
+                && command.palette
+                && command.slash.as_deref() == Some("/status")
+                && command.keys == vec!["alt+y"])
+    );
+    assert!(registration.event_subscriptions.iter().any(|subscription| {
+        subscription.topic == "session.finished"
+            && subscription.delivery == automata_plugins::EventDelivery::Ordered
+    }));
+    let command_effects = host
+        .invoke_command("ui-panels.status", json!({"tab": "conversation"}))
+        .expect("plugin command action");
+    assert!(
+        matches!(
+            command_effects.as_slice(),
+            [automata_plugins::HostEffect::Notify { text }] if text.contains("ui-panels")
+        ),
+        "unexpected command effects: {command_effects:?}"
+    );
+    assert!(matches!(
+        host.invoke_command("ui-panels.missing", json!({})),
+        Err(PluginError::CapabilityDenied(_))
+    ));
     let hook = host
         .observe_hook("tool.after", json!({"tool": "echo", "ok": true}))
         .expect("observer hook");

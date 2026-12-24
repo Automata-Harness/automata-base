@@ -91,10 +91,16 @@ for line in sys.stdin:
     elif method == "ui.action":
         reply(ident, {"ok": True, "effects": [{"type": "notify", "text": "acted"}]})
     elif method == "command.invoke":
-        reply(ident, {"ok": True, "effects": [
-            {"type": "notify", "text": "command ran"},
-            {"type": "new_session"}
-        ]})
+        if mode == "bad_effect":
+            reply(ident, {"ok": True, "effects": [
+                {"type": "notify", "text": "partial"},
+                {"type": "unknown_effect", "path": "/tmp/escape"}
+            ]})
+        else:
+            reply(ident, {"ok": True, "effects": [
+                {"type": "notify", "text": "command ran"},
+                {"type": "new_session"}
+            ]})
     elif method == "hook.event":
         params = request.get("params", {})
         reply(ident, {"observed": params.get("event"), "accepted": True})
@@ -577,6 +583,64 @@ fn runtime_commands_events_cursor_audit_and_bounded_queue() {
             .iter()
             .any(|record| record.decision == "queue_full")
     );
+}
+
+#[test]
+fn runtime_refuses_invalid_command_effects_and_invalid_events_atomically() {
+    let (_dir, runtime) = fixture_runtime();
+    let plugin_dir = runtime
+        .state_root()
+        .parent()
+        .and_then(std::path::Path::parent)
+        .expect("workspace")
+        .join(".automata/plugins/fixture");
+    fs::write(plugin_dir.join("behavior"), "bad_effect").expect("bad effect mode");
+    let error = runtime
+        .invoke_command(
+            "fixture",
+            automata_plugins::PluginTarget::Web,
+            "fixture.status",
+            json!({"secret": "sk-command-secret"}),
+        )
+        .expect_err("unknown effect must refuse atomically");
+    assert!(matches!(error, PluginError::Protocol(_)), "{error:?}");
+    let audit = runtime.audit_records();
+    assert!(audit.iter().any(|record| {
+        record.kind == "action"
+            && record.plugin.as_deref() == Some("fixture")
+            && record.action == "fixture.status"
+            && record.decision == "protocol"
+    }));
+    let audit_json = serde_json::to_string(&audit).expect("audit json");
+    assert!(!audit_json.contains("sk-command-secret"));
+    assert!(!audit_json.contains("partial"));
+    assert!(!audit_json.contains("/tmp/escape"));
+
+    assert!(matches!(
+        runtime.dispatch_event("unknown.topic", json!({"secret": "sk-event-secret"})),
+        Err(PluginError::Protocol(_))
+    ));
+    assert!(matches!(
+        runtime.dispatch_event("session.finished", json!({"blob": "x".repeat(20_000)})),
+        Err(PluginError::Protocol(_))
+    ));
+    let audit_json = serde_json::to_string(&runtime.audit_records()).expect("audit json");
+    assert!(!audit_json.contains("sk-event-secret"));
+
+    fs::remove_file(plugin_dir.join("behavior")).expect("clear bad effect");
+    runtime.reload();
+    let effects = runtime
+        .invoke_command(
+            "fixture",
+            automata_plugins::PluginTarget::Web,
+            "fixture.status",
+            json!({}),
+        )
+        .expect("recovered command");
+    assert!(effects.iter().any(|effect| matches!(
+        effect,
+        automata_plugins::HostEffect::Notify { text } if text == "command ran"
+    )));
 }
 
 #[test]
