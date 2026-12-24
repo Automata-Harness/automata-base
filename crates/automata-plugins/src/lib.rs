@@ -22,6 +22,7 @@ pub mod build_cache;
 pub mod intercept;
 pub mod kv;
 pub mod runtime;
+pub mod schema;
 pub use build_cache::{
     BuildOutcome, BuildPolicy, BuildReport, PluginBuildCache, build_source_plugin, go_version,
     source_tree_hash,
