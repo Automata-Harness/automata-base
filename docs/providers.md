@@ -38,11 +38,12 @@ Two questions share this document, and they are not the same question
   fixture exists and the adapter does not satisfy it.
 
 Admission is a provider rule, not a permission. `docs/permissions.md` classifies
-the outbound request itself as `model.call` under `spend`, whose default is
-`deny`, and `automata run` does not consult the permission broker before a live call
-today. That gap is stated where the run is described, in
-`crates/automata-cli/src/run.rs`, rather than left for a reader to infer from an
-admitted provider that the default was asked and answered.
+the outbound request itself as `model.call` under `spend` (default `deny`)
+plus `net.http` for the endpoint. Before every live model call the pre-spend
+gate asks the workspace broker for both actions and the agent loop reserves the
+budget; a denied/ask-timeout/insufficient-budget decision is a typed refusal and
+the request is never built or sent. The scripted mock path makes no live spend
+call and is unchanged.
 
 `Failed` is the one verdict that is still a refusal. Failing fixtures are
 evidence _against_ a provider, and that distinction - evidence against versus

@@ -1431,6 +1431,7 @@ member may be added; a client that does not know a kind ignores it.
 | `reasoning.block` | `run`, `call`, `attempt`, `kind`, `displayable` - one completed provider reasoning block; opaque/unavailable blocks are labelled rather than invented |
 | `error.recorded` | `run`, `code`, `message` - a run that failed |
 | `run.finished` | `run`, `stop`, `turns`, `tool_calls`, `weighted` |
+| `spend.checked` | `action`, `resource`, `decision`, `code` - pre-spend gate audit (no prompt or credential) |
 
 `stop` is the closed set's **spelling**: the wire member is one of the ten
 strings `automata_proto::Stop` names, and `integration/ai-manager/contract.json`

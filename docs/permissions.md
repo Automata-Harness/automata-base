@@ -87,3 +87,25 @@ layer's note naming its file), the scope and the authority or refusal when one
 applies. `config.explain` explains the merged configuration value, while the
 broker consumes each layer's own table; the two answer different questions and
 neither is a second resolver.
+
+## Live model spend gate
+
+Every live provider call asks `model.call` for the model id and `net.http` for
+the query-free endpoint (`scheme://host:port/path`) before the adapter builds a
+request. The headless run defaults to deny for the `spend` and `network` classes;
+operators grant explicitly with `--allow model.call:* --allow
+net.http:https://host:443/path` (or policy rules). The daemon resolves the same
+questions from its workspace policies and can route `ask` decisions to the
+permission hub; with no client an `ask` settles to `permission.ask_timeout`.
+The same policy checks cover daemon first-prompt topic generation (under a
+one-turn preflight reservation released on every outcome; refusal falls back to
+the deterministic prompt topic) and `automata models discover`/`probe`
+(`net.http` before metadata requests, `model.call` plus `net.http` before a
+billable probe, configured permission policies only, non-interactive `ask`
+refuses). The agent loop reserves weighted tokens before the gate and releases
+the reservation when the gate refuses, so a denied call spends nothing
+(`budget` refusals are `budget.exhausted` / `stop.budget`). Decisions are
+audited as `permission.asked` / `permission.answered` (daemon also emits
+`spend.checked`) with only action, resource, decision and code; prompts and
+credentials never appear. The scripted mock provider is not live and bypasses
+the spend gate.
