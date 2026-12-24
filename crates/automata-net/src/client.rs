@@ -259,9 +259,23 @@ impl Client {
         self
     }
 
+    /// Replace the transport with an already-erased shared transport.
+    #[must_use]
+    pub fn with_shared_transport(mut self, transport: Arc<dyn Transport>) -> Self {
+        self.transport = Some(transport);
+        self
+    }
+
     /// Replace the resolver.
     #[must_use]
     pub fn with_resolver<T: Resolver + 'static>(mut self, resolver: Arc<T>) -> Self {
+        self.resolver = resolver;
+        self
+    }
+
+    /// Replace the DNS resolver with an already-erased shared resolver.
+    #[must_use]
+    pub fn with_shared_resolver(mut self, resolver: Arc<dyn Resolver>) -> Self {
         self.resolver = resolver;
         self
     }

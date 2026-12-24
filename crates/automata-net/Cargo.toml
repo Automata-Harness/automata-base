@@ -8,6 +8,9 @@ license = "MIT OR Apache-2.0"
 description = "HTTP with host policy, SSRF protection and redaction."
 
 [dependencies]
+serde.workspace = true
+serde_json.workspace = true
+toml.workspace = true
 reqwest.workspace = true
 url.workspace = true
 nix.workspace = true

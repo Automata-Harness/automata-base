@@ -77,6 +77,7 @@ pub mod headers;
 pub mod ip;
 pub mod log;
 pub mod mode;
+pub mod notify;
 pub mod policy;
 pub mod request;
 pub mod resolve;
