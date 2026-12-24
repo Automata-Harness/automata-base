@@ -426,10 +426,7 @@ pub fn merge_over_document(
 }
 
 fn appended_id_last(children: &[UiNode]) -> String {
-    children
-        .last()
-        .map(|node| node.id.clone())
-        .unwrap_or_default()
+    children.last().map_or_default(|node| node.id.clone())
 }
 
 /// Extract the visible text/title map from a resolved document by node id.
@@ -509,7 +506,7 @@ mod tests {
         for spec in PROTECTED_REGIONS {
             assert_eq!(spec.owner, "host");
             assert!(spec.protected);
-            assert!(spec.surfaces.is_empty());
+            assert_eq!(spec.surfaces, []);
             assert!(spec.limitation.contains("protected"));
             assert!(default.root.find(spec.id).is_none());
         }
