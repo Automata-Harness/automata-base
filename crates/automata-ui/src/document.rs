@@ -2041,6 +2041,8 @@ pub mod fixtures {
     /// Valid responsive panels document with session tabs, hover card and sidebar list.
     pub const RESPONSIVE_PANELS: &str =
         include_str!("../fixtures/documents/responsive_panels_v1.json");
+    /// Valid default document defining every non-protected displayed region.
+    pub const REGIONS: &str = include_str!("../fixtures/documents/regions_v1.json");
     /// Negative fixture with an unknown field.
     pub const INVALID_UNKNOWN_FIELD: &str =
         include_str!("../fixtures/documents/invalid_unknown_field.json");

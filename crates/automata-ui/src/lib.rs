@@ -11,6 +11,7 @@ pub mod markdown;
 #[cfg(not(target_arch = "wasm32"))]
 pub mod net;
 pub mod projection;
+pub mod regions;
 pub mod scene;
 pub mod selection;
 #[cfg(not(target_arch = "wasm32"))]
