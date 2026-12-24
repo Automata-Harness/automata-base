@@ -667,6 +667,7 @@ dependencies = [
  "automata-core",
  "automata-errors",
  "automata-testkit",
+ "serde",
 ]
 
 [[package]]

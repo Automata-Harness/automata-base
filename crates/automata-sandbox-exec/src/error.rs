@@ -14,6 +14,10 @@ pub const LANDLOCK_FAILED: &str = "sandbox.landlock_failed";
 /// The code for a profile that is not there, or is not this format.
 pub const PROFILE_MISSING: &str = "sandbox.profile_missing";
 
+/// The code for a host whose sandbox backend cannot enforce the profile.
+#[cfg_attr(target_os = "linux", allow(dead_code))]
+pub const BACKEND_UNAVAILABLE: &str = "sandbox.backend_unavailable";
+
 /// A refusal, with the sentence the operator reads.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Refusal {
@@ -36,6 +40,16 @@ impl Refusal {
     pub fn landlock(message: impl Into<String>) -> Self {
         Self {
             code: LANDLOCK_FAILED,
+            message: message.into(),
+        }
+    }
+
+    /// No sandbox backend on this host can enforce the profile.
+    #[cfg_attr(target_os = "linux", allow(dead_code))]
+    #[must_use]
+    pub fn backend(message: impl Into<String>) -> Self {
+        Self {
+            code: BACKEND_UNAVAILABLE,
             message: message.into(),
         }
     }

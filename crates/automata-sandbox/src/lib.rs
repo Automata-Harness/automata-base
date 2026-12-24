@@ -71,17 +71,25 @@
 
 #![forbid(clippy::print_stdout, clippy::print_stderr)]
 
+pub mod backend;
 mod error;
 mod grant;
 pub mod launcher;
 mod network;
 mod profile;
 
-pub use error::{GrantRefusal, LANDLOCK_FAILED, NetworkRefusal, PROFILE_MISSING, SandboxError};
+pub use error::{
+    BACKEND_UNAVAILABLE, GrantRefusal, LANDLOCK_FAILED, NetworkRefusal, PROFILE_MISSING,
+    SandboxError,
+};
 
 /// The workspace marker's name, re-exported so a crate that already depends on
 /// this one can build a workspace path without depending on `automata-core`.
 pub use automata_core::WORKSPACE_MARKER;
+pub use backend::{
+    BackendCapabilities, BackendKind, BackendPlan, Platform, capabilities, capability_matrix,
+    current_platform, negotiate, negotiate_for, seatbelt_profile, wsl_host_check,
+};
 pub use grant::{Access, Grant, Need};
 pub use launcher::{LAUNCHER, Launcher, path as launcher_path};
 pub use network::{Endpoint, NetworkMode};

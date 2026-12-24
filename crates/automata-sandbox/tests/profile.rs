@@ -1,3 +1,4 @@
+#![cfg(unix)]
 //! What the kernel profile grants, and what it refuses.
 //!
 //! These tests are the *prediction* layer: `Profile::decide` is the function

@@ -1,3 +1,4 @@
+#![cfg(target_os = "linux")]
 //! Every way out of the sandbox that has a name, and the ruleset's answer.
 //!
 //! Each case is a direct system call from inside the confined process, through

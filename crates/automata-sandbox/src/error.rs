@@ -22,6 +22,9 @@ pub const LANDLOCK_FAILED: &str = "sandbox.landlock_failed";
 /// writes.
 pub const PROFILE_MISSING: &str = "sandbox.profile_missing";
 
+/// The code for a platform whose sandbox backend cannot enforce the profile.
+pub const BACKEND_UNAVAILABLE: &str = "sandbox.backend_unavailable";
+
 /// Why a grant cannot become a landlock rule.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum GrantRefusal {
@@ -137,6 +140,15 @@ pub enum SandboxError {
         /// One sentence: what is missing and what it would have confined.
         detail: String,
     },
+    /// No sandbox backend on this platform can enforce the profile.
+    BackendUnavailable {
+        /// Platform name.
+        platform: &'static str,
+        /// Backend kind name.
+        backend: &'static str,
+        /// Actionable refusal sentence.
+        detail: String,
+    },
     /// The argv or the description is not the format this crate writes.
     Wire {
         /// One sentence naming the element that did not parse.
@@ -155,6 +167,7 @@ impl SandboxError {
             Self::GrantRefused { .. } | Self::NetworkRefused { .. } | Self::Unsupported { .. } => {
                 LANDLOCK_FAILED
             }
+            Self::BackendUnavailable { .. } => BACKEND_UNAVAILABLE,
         }
     }
 }
@@ -188,6 +201,15 @@ impl std::fmt::Display for SandboxError {
                 workspace.display()
             ),
             Self::Unsupported { detail } | Self::Wire { detail } => f.write_str(detail),
+            Self::BackendUnavailable {
+                platform,
+                backend,
+                detail,
+            } => write!(
+                f,
+                "platform {platform} backend {backend} refused the sandbox profile: {detail}; \
+                 a process that cannot be confined does not run"
+            ),
         }
     }
 }

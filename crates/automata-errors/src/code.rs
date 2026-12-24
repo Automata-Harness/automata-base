@@ -47,6 +47,8 @@ pub enum ErrorCode {
     SandboxLandlockFailed,
     /// The named sandbox profile does not exist.
     SandboxProfileMissing,
+    /// No sandbox backend on this platform can enforce the profile.
+    SandboxBackendUnavailable,
     /// The session's kernel is not running.
     KernelNotRunning,
     /// The kernel crashed.
@@ -163,7 +165,7 @@ impl ErrorCode {
     /// is not a variant are both red. The count is this constant's length and
     /// nowhere else: `Catalog::ENTRIES` is declared against it, and a test reads
     /// the enum's own source to prove no variant was left out of it.
-    pub const ALL: [Self; 61] = [
+    pub const ALL: [Self; 62] = [
         Self::PermissionDenied,
         Self::PermissionAskTimeout,
         Self::PermissionGrantExpired,
@@ -172,6 +174,7 @@ impl ErrorCode {
         Self::PathInvalid,
         Self::SandboxLandlockFailed,
         Self::SandboxProfileMissing,
+        Self::SandboxBackendUnavailable,
         Self::KernelNotRunning,
         Self::KernelCrashed,
         Self::KernelTimeout,
@@ -239,6 +242,7 @@ impl ErrorCode {
             Self::PathInvalid => "path.invalid",
             Self::SandboxLandlockFailed => "sandbox.landlock_failed",
             Self::SandboxProfileMissing => "sandbox.profile_missing",
+            Self::SandboxBackendUnavailable => "sandbox.backend_unavailable",
             Self::KernelNotRunning => "kernel.not_running",
             Self::KernelCrashed => "kernel.crashed",
             Self::KernelTimeout => "kernel.timeout",
@@ -310,6 +314,7 @@ impl ErrorCode {
             | Self::PathInvalid
             | Self::SandboxLandlockFailed
             | Self::SandboxProfileMissing
+            | Self::SandboxBackendUnavailable
             | Self::KernelSnapshotFailed
             | Self::KernelFailed
             | Self::ToolUnknown
@@ -374,7 +379,9 @@ impl ErrorCode {
                 Category::Permission
             }
             Self::PathOutsideWorkspace | Self::PathNotFound | Self::PathInvalid => Category::Path,
-            Self::SandboxLandlockFailed | Self::SandboxProfileMissing => Category::Sandbox,
+            Self::SandboxLandlockFailed
+            | Self::SandboxProfileMissing
+            | Self::SandboxBackendUnavailable => Category::Sandbox,
             Self::KernelNotRunning
             | Self::KernelCrashed
             | Self::KernelTimeout

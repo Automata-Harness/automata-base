@@ -1,3 +1,4 @@
+#![cfg(target_os = "linux")]
 //! Fixtures and helpers shared by the launcher's integration tests.
 //!
 //! This module is compiled into each test binary separately, so a helper one

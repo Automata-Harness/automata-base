@@ -132,6 +132,15 @@ impl Catalog {
                 "or ask for the profile to be added",
             ],
         },
+        CodeEntry {
+            code: ErrorCode::SandboxBackendUnavailable,
+            hint: "no sandbox backend on this platform can enforce the profile; the detail names \
+                   the platform, backend and missing capability",
+            next_actions: &[
+                "do not retry and do not run the process unconfined",
+                "run on Linux Landlock, macOS Seatbelt, or WSL2 with the WSL host check passing",
+            ],
+        },
         // --- kernel
         CodeEntry {
             code: ErrorCode::KernelNotRunning,

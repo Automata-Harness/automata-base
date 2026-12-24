@@ -54,13 +54,23 @@
 
 mod args;
 mod error;
+#[cfg(target_os = "linux")]
 mod landlock;
+#[cfg(target_os = "macos")]
+mod macos;
+#[cfg(target_os = "linux")]
 mod netns;
+#[cfg(target_os = "linux")]
 mod probe;
 
-use std::ffi::{OsStr, OsString};
+#[cfg(target_os = "linux")]
+use std::ffi::OsStr;
+use std::ffi::OsString;
+#[cfg(target_os = "linux")]
 use std::os::unix::process::CommandExt;
-use std::process::{Command, ExitCode};
+#[cfg(target_os = "linux")]
+use std::process::Command;
+use std::process::ExitCode;
 
 use crate::args::{Action, Plan};
 use crate::error::Refusal;
@@ -98,35 +108,52 @@ fn confine(argv: &[OsString]) -> Result<(), Refusal> {
         )));
     }
     let plan = Plan::parse(argv)?;
-    let abi = landlock::abi()?;
+    #[cfg(target_os = "linux")]
+    {
+        let abi = landlock::abi()?;
 
-    if matches!(plan.action, Action::Explain) {
-        explain(&plan, abi);
-        return Ok(());
-    }
-
-    if plan.network.needs_namespace() {
-        netns::isolate()?;
-    }
-    let applied = landlock::apply(&plan.rules, &plan.network, abi)?;
-
-    match &plan.action {
-        Action::Probe { op, target } => {
-            let observation = probe::observe(*op, target);
-            println!("{}", observation.line(&plan.describe_rules()));
-            Ok(())
+        if matches!(plan.action, Action::Explain) {
+            explain(&plan, abi);
+            return Ok(());
         }
-        Action::Exec { program, args } => hand_over(program, args, &plan, applied),
-        Action::Explain => Ok(()),
+
+        if plan.network.needs_namespace() {
+            netns::isolate()?;
+        }
+        let applied = landlock::apply(&plan.rules, &plan.network, abi)?;
+
+        match &plan.action {
+            Action::Probe { op, target } => {
+                let observation = probe::observe(*op, target);
+                println!("{}", observation.line(&plan.describe_rules()));
+                Ok(())
+            }
+            Action::Exec { program, args } => hand_over(program, args, &plan, applied),
+            Action::Explain => Ok(()),
+        }
+    }
+    #[cfg(target_os = "macos")]
+    {
+        macos::confine(&plan)
+    }
+    #[cfg(not(any(target_os = "linux", target_os = "macos")))]
+    {
+        let _ = plan;
+        Err(Refusal::backend(
+            "no sandbox backend is available on this host; native Windows is unsupported, run \
+             Automata inside WSL2 with the WSL host check passing and a Linux Landlock kernel",
+        ))
     }
 }
 
+#[cfg(target_os = "linux")]
 /// Print the ruleset that would be applied, and apply nothing.
 ///
 /// This is the hook `doctor` needs: it answers "can this host confine a kernel,
 /// and with what" without starting one. It still refuses when landlock is not
 /// there, because a doctor that reports "explainable" on a host that cannot
 /// confine anything would be the warning this item exists to forbid.
+#[cfg(target_os = "linux")]
 fn explain(plan: &Plan, abi: i32) {
     println!(
         "profile: {} grant(s), cwd {}",
@@ -152,11 +179,13 @@ fn explain(plan: &Plan, abi: i32) {
     println!("nothing has been applied; this is the ruleset the profile would build");
 }
 
+#[cfg(target_os = "linux")]
 /// Write the audit line, then replace this process with the program.
 ///
 /// The line is written **after** the ruleset is on and **before** control leaves
 /// this file, so a reader of the kernel's stderr log sees the order rather than
 /// having to trust a comment.
+#[cfg(target_os = "linux")]
 fn hand_over(
     program: &OsStr,
     args: &[OsString],

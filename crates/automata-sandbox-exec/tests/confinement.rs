@@ -1,3 +1,4 @@
+#![cfg(target_os = "linux")]
 //! The launcher's own contract: order, refusal, and what it reports.
 //!
 //! The escape tests prove the ruleset holds. These prove the three things that
