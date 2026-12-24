@@ -5,6 +5,7 @@
 //! itself; it owns the data every backend agrees on.
 
 pub mod colour;
+pub mod document;
 pub mod layout;
 pub mod markdown;
 #[cfg(not(target_arch = "wasm32"))]

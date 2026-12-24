@@ -1,0 +1,8 @@
+{
+  "schema_version": 1,
+  "root": {
+    "id": "root",
+    "kind": "stack",
+    "script": "alert(1)"
+  }
+}

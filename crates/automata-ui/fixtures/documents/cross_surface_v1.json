@@ -1,0 +1,56 @@
+{
+  "schema_version": 1,
+  "root": {
+    "id": "root.stack",
+    "kind": "stack",
+    "children": [
+      {
+        "id": "surface.heading",
+        "kind": "text",
+        "title": "Workspace",
+        "bind": {
+          "source": "workspace",
+          "field": "name",
+          "format": "{name}"
+        },
+        "fallback": "Workspace"
+      },
+      {
+        "id": "surface.tabs",
+        "kind": "tab-strip",
+        "title": "Tabs",
+        "children": [
+          {
+            "id": "surface.tab",
+            "kind": "button",
+            "text": "Open",
+            "action": "select_session"
+          }
+        ]
+      },
+      {
+        "id": "surface.details",
+        "kind": "card",
+        "children": [
+          {
+            "id": "surface.progress",
+            "kind": "progress",
+            "props": { "value": "50" },
+            "fallback": "Progress"
+          },
+          {
+            "id": "surface.diff",
+            "kind": "diff",
+            "text": "@@ -1 +1 @@",
+            "fallback": "Diff"
+          }
+        ]
+      },
+      {
+        "id": "surface.scene",
+        "kind": "scene-ref",
+        "fallback": "Embedded scene unavailable"
+      }
+    ]
+  }
+}
