@@ -18,11 +18,17 @@ use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
 
 pub mod build_cache;
+pub mod intercept;
 pub mod kv;
 pub mod runtime;
 pub use build_cache::{
     BuildOutcome, BuildPolicy, BuildReport, PluginBuildCache, build_source_plugin, go_version,
     source_tree_hash,
+};
+pub use intercept::{
+    FailurePolicy, INTERCEPTION_POINTS, InterceptorDeclaration, InterceptorMetrics,
+    InterceptorResponse, InterceptorRun, InterceptorStats, InterceptorTrace,
+    PROTECTED_INTERCEPTION_POINTS,
 };
 pub use runtime::{PluginRuntime, PluginStatus, RuntimeMetricsSnapshot, SurfacePlugin};
 
@@ -105,12 +111,13 @@ pub const LEGACY_MANIFEST_VERSION: u32 = 1;
 /// Versioned runtime/UI contribution manifest schema.
 pub const MANIFEST_VERSION: u32 = 2;
 /// Closed runtime capability set shared by manifests and registrations.
-pub const RUNTIME_CAPABILITIES: [&str; 5] = [
+pub const RUNTIME_CAPABILITIES: [&str; 6] = [
     "tool:register",
     "command:register",
     "hook:observe",
     "automation:register",
     "storage:use",
+    "interceptor:register",
 ];
 /// Closed UI contribution capability set shared by manifests and adapters.
 pub const UI_CAPABILITIES: [&str; 5] = ["ui:pane", "ui:block", "ui:theme", "ui:control", "ui:keys"];
@@ -749,6 +756,8 @@ pub struct PluginRegistration {
     pub commands: Vec<PluginCommand>,
     #[serde(default)]
     pub event_subscriptions: Vec<PluginEventSubscription>,
+    #[serde(default)]
+    pub interceptors: Vec<intercept::InterceptorDeclaration>,
 }
 
 /// A running plugin process under host control.
@@ -1134,6 +1143,7 @@ fn empty_registration() -> PluginRegistration {
         keybindings: Vec::new(),
         commands: Vec::new(),
         event_subscriptions: Vec::new(),
+        interceptors: Vec::new(),
     }
 }
 
@@ -1287,6 +1297,21 @@ pub fn validate_registration(
     }
     if !registration.event_subscriptions.is_empty() && !manifest.allows("hook:observe") {
         return Err(PluginError::CapabilityDenied(String::from("hook:observe")));
+    }
+    if !registration.interceptors.is_empty() && !manifest.allows("interceptor:register") {
+        return Err(PluginError::CapabilityDenied(String::from(
+            "interceptor:register",
+        )));
+    }
+    let mut seen_interceptors = std::collections::BTreeSet::new();
+    for declaration in &registration.interceptors {
+        intercept::validate_interceptor_declaration(declaration)?;
+        if !seen_interceptors.insert(declaration.id.clone()) {
+            return Err(PluginError::Protocol(format!(
+                "duplicate plugin interceptor id `{}`",
+                declaration.id
+            )));
+        }
     }
 
     let mut seen_ids = std::collections::BTreeSet::new();
@@ -1787,6 +1812,46 @@ impl PluginHost {
         self.call("hook.event", json!({"event": event, "payload": payload}))
     }
 
+    /// Invoke one registered interceptor declaration on a non-security point.
+    ///
+    /// # Errors
+    ///
+    /// Refuses missing `interceptor:register` capability, unregistered
+    /// declarations, protected/unknown points, malformed responses and
+    /// plugin/timeout errors.
+    #[expect(
+        clippy::needless_pass_by_value,
+        reason = "the plugin protocol takes an owned JSON value from the caller"
+    )]
+    pub fn invoke_interceptor(
+        &mut self,
+        interceptor_id: &str,
+        point: &str,
+        input: Value,
+    ) -> Result<intercept::InterceptorResponse, PluginError> {
+        if !self.manifest.allows("interceptor:register") {
+            return Err(PluginError::CapabilityDenied(String::from(
+                "interceptor:register",
+            )));
+        }
+        intercept::validate_interception_point(point)?;
+        if !self
+            .registration
+            .interceptors
+            .iter()
+            .any(|item| item.id == interceptor_id && item.point == point)
+        {
+            return Err(PluginError::CapabilityDenied(format!(
+                "unknown plugin interceptor `{interceptor_id}` for `{point}`"
+            )));
+        }
+        let value = self.call(
+            "interceptor.invoke",
+            intercept::invoke_params(interceptor_id, point, &input),
+        )?;
+        intercept::parse_interceptor_response(point, value)
+    }
+
     /// Send a line-delimited JSON-RPC request and wait for its result.
     ///
     /// # Errors
@@ -2281,6 +2346,7 @@ mod tests {
                 )]),
                 delivery: super::EventDelivery::Ordered,
             }],
+            interceptors: Vec::new(),
         };
         super::validate_registration(&manifest, &registration).expect("valid registration");
 
@@ -2344,6 +2410,93 @@ mod tests {
     }
 
     #[test]
+    fn interceptor_declarations_enforce_capability_points_and_bounds() {
+        let manifest = super::PluginManifest {
+            name: String::from("demo"),
+            version: String::from("0.1.0"),
+            description: String::new(),
+            entry: String::from("run"),
+            capabilities: Vec::new(),
+            digest: None,
+            targets: super::all_targets(),
+            manifest_version: super::MANIFEST_VERSION,
+            runtime: Some(super::RuntimePart {
+                capabilities: vec![String::from("interceptor:register")],
+            }),
+            ui: None,
+        };
+        let registration = super::PluginRegistration {
+            name: String::from("demo"),
+            version: String::from("0.1.0"),
+            tools: Vec::new(),
+            panes: Vec::new(),
+            blocks: Vec::new(),
+            themes: Vec::new(),
+            controls: Vec::new(),
+            keybindings: Vec::new(),
+            commands: Vec::new(),
+            event_subscriptions: Vec::new(),
+            interceptors: vec![super::InterceptorDeclaration {
+                id: String::from("demo.naming"),
+                point: String::from("session_naming"),
+                priority: 10,
+            }],
+        };
+        super::validate_registration(&manifest, &registration).expect("valid interceptor");
+        assert_eq!(super::INTERCEPTION_POINTS.len(), 4);
+        assert_eq!(super::PROTECTED_INTERCEPTION_POINTS.len(), 8);
+        assert_eq!(
+            super::intercept::failure_policy("prompt_augmentation"),
+            super::FailurePolicy::FailClosed
+        );
+        assert_eq!(
+            super::intercept::failure_policy("session_naming"),
+            super::FailurePolicy::FailOpen
+        );
+
+        let mut no_cap = manifest.clone();
+        no_cap.runtime = Some(super::RuntimePart {
+            capabilities: Vec::new(),
+        });
+        assert!(matches!(
+            super::validate_registration(&no_cap, &registration),
+            Err(super::PluginError::CapabilityDenied(_))
+        ));
+        let mut protected = registration.clone();
+        protected.interceptors[0].point = String::from("permissions.decide");
+        assert!(matches!(
+            super::validate_registration(&manifest, &protected),
+            Err(super::PluginError::CapabilityDenied(_))
+        ));
+        let mut unknown = registration.clone();
+        unknown.interceptors[0].point = String::from("unknown_point");
+        assert!(matches!(
+            super::validate_registration(&manifest, &unknown),
+            Err(super::PluginError::Protocol(_))
+        ));
+        let mut duplicate = registration.clone();
+        duplicate
+            .interceptors
+            .push(registration.interceptors[0].clone());
+        assert!(matches!(
+            super::validate_registration(&manifest, &duplicate),
+            Err(super::PluginError::Protocol(_))
+        ));
+        let mut priority = registration.clone();
+        priority.interceptors[0].priority = 1_001;
+        assert!(matches!(
+            super::validate_registration(&manifest, &priority),
+            Err(super::PluginError::Protocol(_))
+        ));
+        let mut bad_id = registration;
+        bad_id.interceptors[0].id = String::from("Bad ID");
+        assert!(matches!(
+            super::validate_registration(&manifest, &bad_id),
+            Err(super::PluginError::Protocol(_))
+        ));
+    }
+
+    #[test]
     fn manifest_need_omission_never_grants_a_registration_kind() {
         let manifest = super::PluginManifest {
             name: String::from("demo"),
@@ -2385,6 +2538,7 @@ mod tests {
             }],
             commands: Vec::new(),
             event_subscriptions: Vec::new(),
+            interceptors: Vec::new(),
         };
         let error = super::validate_registration(&manifest, &registration)
             .err()

@@ -12,11 +12,16 @@ use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicBool, AtomicU64, AtomicUsize, Ordering};
 use std::sync::{Arc, Mutex};
 use std::thread::{self, JoinHandle};
+use std::time::Instant;
 
 use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
 
 use crate::build_cache::{BuildOutcome, BuildPolicy, PluginBuildCache, build_source_plugin};
+use crate::intercept::{
+    self, FailurePolicy, InterceptorDeclaration, InterceptorMetrics, InterceptorResponse,
+    InterceptorRun,
+};
 use crate::kv::PluginKvStore;
 use crate::{
     Discovery, EVENT_TOPICS, HostEffect, PluginCommand, PluginError, PluginEventSubscription,
@@ -210,6 +215,7 @@ struct PluginEntry {
     control_revision: u64,
     commands: Vec<PluginCommand>,
     event_subscriptions: Vec<PluginEventSubscription>,
+    interceptors: Vec<InterceptorDeclaration>,
 }
 
 impl PluginEntry {
@@ -229,6 +235,7 @@ impl PluginEntry {
             "keybindings": self.keybindings.len(),
             "commands": self.commands.len(),
             "event_subscriptions": self.event_subscriptions.len(),
+            "interceptors": self.interceptors.len(),
         })
     }
 }
@@ -249,6 +256,7 @@ pub struct PluginRuntime {
     events_in_flight: Arc<AtomicUsize>,
     audit: Mutex<VecDeque<AuditRecord>>,
     event_replay: Mutex<VecDeque<EventDispatchResult>>,
+    interceptor_stats: intercept::InterceptorStats,
 }
 
 impl std::fmt::Debug for PluginRuntime {
@@ -297,6 +305,7 @@ impl PluginRuntime {
             events_in_flight: Arc::new(AtomicUsize::new(0)),
             audit: Mutex::new(VecDeque::new()),
             event_replay: Mutex::new(VecDeque::new()),
+            interceptor_stats: intercept::InterceptorStats::default(),
         };
         runtime.reload();
         runtime
@@ -666,6 +675,7 @@ impl PluginRuntime {
                 let keybindings = registration.keybindings.clone();
                 let commands = registration.commands.clone();
                 let event_subscriptions = registration.event_subscriptions.clone();
+                let interceptors = registration.interceptors.clone();
                 old.remove(&name);
                 next.insert(
                     name.clone(),
@@ -679,6 +689,7 @@ impl PluginRuntime {
                         keybindings,
                         commands,
                         event_subscriptions,
+                        interceptors,
                         status: PluginStatus::Running,
                         restarts: 0,
                         rpc_calls: 0,
@@ -1012,6 +1023,269 @@ impl PluginRuntime {
         lock(&self.audit).iter().cloned().collect()
     }
 
+    /// Aggregate interceptor decision and latency metrics.
+    #[must_use]
+    pub fn interceptor_metrics(&self) -> InterceptorMetrics {
+        self.interceptor_stats.snapshot()
+    }
+
+    fn ordered_interceptors(&self, point: Option<&str>) -> Vec<(String, InterceptorDeclaration)> {
+        let entries = lock(&self.entries);
+        let mut items = Vec::new();
+        for entry in entries.values() {
+            if !entry.manifest.allows("interceptor:register") {
+                continue;
+            }
+            for declaration in &entry.interceptors {
+                if point.is_some_and(|wanted| declaration.point != wanted) {
+                    continue;
+                }
+                items.push((entry.name.clone(), declaration.clone()));
+            }
+        }
+        drop(entries);
+        items.sort_by(|(plugin_a, a), (plugin_b, b)| {
+            a.point
+                .cmp(&b.point)
+                .then_with(|| b.priority.cmp(&a.priority))
+                .then_with(|| plugin_a.cmp(plugin_b))
+                .then_with(|| a.id.cmp(&b.id))
+        });
+        items
+    }
+
+    /// Deterministic ordered registry of registered interceptors with conflict
+    /// diagnostics for equal point/priority declarations.
+    #[must_use]
+    pub fn interceptor_registry(&self, point: Option<&str>) -> Vec<Value> {
+        let items = self.ordered_interceptors(point);
+        let mut counts: BTreeMap<(String, i32), usize> = BTreeMap::new();
+        for (_, declaration) in &items {
+            *counts
+                .entry((declaration.point.clone(), declaration.priority))
+                .or_default() += 1;
+        }
+        items
+            .iter()
+            .enumerate()
+            .map(|(index, (plugin, declaration))| {
+                let conflict = counts
+                    .get(&(declaration.point.clone(), declaration.priority))
+                    .copied()
+                    .unwrap_or(0)
+                    > 1;
+                json!({
+                    "order": index + 1,
+                    "plugin": plugin,
+                    "id": declaration.id,
+                    "point": declaration.point,
+                    "priority": declaration.priority,
+                    "conflict": conflict,
+                    "failure_policy": intercept::failure_policy(&declaration.point).as_str(),
+                })
+            })
+            .collect()
+    }
+
+    /// Run the deterministic interceptor chain for one non-security point.
+    ///
+    /// # Errors
+    ///
+    /// Refuses protected or unknown points, malformed inputs, explicit denial
+    /// and fail-closed timeout/crash/malformed failures.
+    #[expect(
+        clippy::too_many_lines,
+        reason = "interceptor chain keeps validation, deterministic ordering, policy and trace accounting together"
+    )]
+    pub fn intercept(
+        self: &Arc<Self>,
+        point: &str,
+        input: Value,
+    ) -> Result<InterceptorRun, PluginError> {
+        if let Err(error) = intercept::validate_interception_point(point) {
+            let decision = if intercept::is_protected_interception_point(point) {
+                "protected_refused"
+            } else {
+                "unknown_refused"
+            };
+            self.push_audit("interceptor", None, point, decision);
+            return Err(error);
+        }
+        if let Err(error) = intercept::validate_interceptor_input(point, &input) {
+            self.push_audit("interceptor", None, point, "invalid_input");
+            return Err(error);
+        }
+        let declarations = self.ordered_interceptors(Some(point));
+        if declarations.is_empty() {
+            return Ok(InterceptorRun {
+                point: point.to_owned(),
+                output: input,
+                traces: Vec::new(),
+            });
+        }
+        let hosts = {
+            let entries = lock(&self.entries);
+            declarations
+                .into_iter()
+                .map(|(plugin, declaration)| {
+                    let host = entries
+                        .get(&plugin)
+                        .and_then(|entry| entry.host.as_ref().map(Arc::clone));
+                    (plugin, declaration, host)
+                })
+                .collect::<Vec<_>>()
+        };
+        let policy = intercept::failure_policy(point);
+        let mut current = input;
+        let mut traces = Vec::new();
+        for (plugin, declaration, host) in hosts {
+            let action = format!("{}:{}", point, declaration.id);
+            let Some(host) = host else {
+                let error = PluginError::Protocol(format!(
+                    "interceptor {} on {} has no running host",
+                    declaration.id, point
+                ));
+                let label = error_label(&error);
+                let decision = match policy {
+                    FailurePolicy::FailClosed => format!("failed:{label}"),
+                    FailurePolicy::FailOpen => format!("failed_open:{label}"),
+                };
+                self.interceptor_stats.record(&decision, 0);
+                self.push_audit("interceptor", Some(&plugin), &action, &decision);
+                traces.push(intercept::trace_record(
+                    &plugin,
+                    &declaration.id,
+                    point,
+                    &decision,
+                    0,
+                ));
+                if policy == FailurePolicy::FailClosed {
+                    return Err(error);
+                }
+                continue;
+            };
+            let started = Instant::now();
+            self.counters.rpc_calls.fetch_add(1, Ordering::Relaxed);
+            let result = {
+                let mut guard = lock(&host);
+                guard.invoke_interceptor(&declaration.id, point, current.clone())
+            };
+            let latency_us = u64::try_from(started.elapsed().as_micros()).unwrap_or(u64::MAX);
+            match result {
+                Ok(InterceptorResponse::Allow) => {
+                    self.record_rpc_success(&plugin);
+                    self.interceptor_stats.record("allow", latency_us);
+                    self.push_audit("interceptor", Some(&plugin), &action, "allow");
+                    traces.push(intercept::trace_record(
+                        &plugin,
+                        &declaration.id,
+                        point,
+                        "allow",
+                        latency_us,
+                    ));
+                }
+                Ok(InterceptorResponse::Modify { output }) => {
+                    match intercept::apply_interceptor_output(point, &mut current, &output) {
+                        Ok(_changed) => {
+                            self.record_rpc_success(&plugin);
+                            self.interceptor_stats.record("modify", latency_us);
+                            self.push_audit("interceptor", Some(&plugin), &action, "modify");
+                            traces.push(intercept::trace_record(
+                                &plugin,
+                                &declaration.id,
+                                point,
+                                "modify",
+                                latency_us,
+                            ));
+                        }
+                        Err(error) => {
+                            self.record_interceptor_failure(
+                                &plugin,
+                                &host,
+                                &action,
+                                point,
+                                &declaration.id,
+                                error,
+                                latency_us,
+                                policy,
+                                &mut traces,
+                            )?;
+                        }
+                    }
+                }
+                Ok(InterceptorResponse::Deny { reason }) => {
+                    self.record_rpc_success(&plugin);
+                    self.interceptor_stats.record("deny", latency_us);
+                    self.push_audit("interceptor", Some(&plugin), &action, "deny");
+                    traces.push(intercept::trace_record(
+                        &plugin,
+                        &declaration.id,
+                        point,
+                        "deny",
+                        latency_us,
+                    ));
+                    let reason = if reason.trim().is_empty() {
+                        String::from("interceptor denied the action")
+                    } else {
+                        reason
+                    };
+                    return Err(PluginError::CapabilityDenied(reason));
+                }
+                Err(error) => {
+                    self.record_interceptor_failure(
+                        &plugin,
+                        &host,
+                        &action,
+                        point,
+                        &declaration.id,
+                        error,
+                        latency_us,
+                        policy,
+                        &mut traces,
+                    )?;
+                }
+            }
+        }
+        Ok(InterceptorRun {
+            point: point.to_owned(),
+            output: current,
+            traces,
+        })
+    }
+
+    #[expect(
+        clippy::too_many_arguments,
+        reason = "failure accounting needs plugin, action identity, latency policy and trace sink"
+    )]
+    fn record_interceptor_failure(
+        &self,
+        plugin: &str,
+        host: &Arc<Mutex<PluginHost>>,
+        action: &str,
+        point: &str,
+        id: &str,
+        error: PluginError,
+        latency_us: u64,
+        policy: FailurePolicy,
+        traces: &mut Vec<intercept::InterceptorTrace>,
+    ) -> Result<(), PluginError> {
+        let label = error_label(&error);
+        self.handle_call_failure(plugin, host, &error);
+        let decision = match policy {
+            FailurePolicy::FailClosed => format!("failed:{label}"),
+            FailurePolicy::FailOpen => format!("failed_open:{label}"),
+        };
+        self.interceptor_stats.record(&decision, latency_us);
+        self.push_audit("interceptor", Some(plugin), action, &decision);
+        traces.push(intercept::trace_record(
+            plugin, id, point, &decision, latency_us,
+        ));
+        match policy {
+            FailurePolicy::FailClosed => Err(error),
+            FailurePolicy::FailOpen => Ok(()),
+        }
+    }
+
     /// Dispatch one typed event asynchronously to subscribed plugins.
     ///
     /// Enqueue returns immediately; delivery runs on a bounded worker thread
@@ -1334,6 +1608,7 @@ impl PluginRuntime {
                     entry.keybindings = registration.keybindings;
                     entry.commands = registration.commands;
                     entry.event_subscriptions = registration.event_subscriptions;
+                    entry.interceptors = registration.interceptors;
                 }
             }
             Err(restart_error) => {
@@ -1429,6 +1704,7 @@ fn record_failure(
                 keybindings: Vec::new(),
                 commands: Vec::new(),
                 event_subscriptions: Vec::new(),
+                interceptors: Vec::new(),
                 status,
                 restarts: 0,
                 rpc_calls: 0,

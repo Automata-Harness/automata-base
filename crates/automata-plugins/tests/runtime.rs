@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
 #![allow(
     clippy::assert_is_empty,
+    clippy::literal_string_with_formatting_args,
     clippy::expect_used,
     clippy::unwrap_used,
     clippy::too_many_lines,
@@ -50,12 +51,15 @@ for line in sys.stdin:
         reply(ident, {"bye": True})
         break
     mode = behavior()
-    if method in ("tool.call", "ui.control", "ui.action", "ui.pane", "command.invoke", "hook.event"):
+    if method in ("tool.call", "ui.control", "ui.action", "ui.pane", "command.invoke", "hook.event", "interceptor.invoke"):
         if mode == "hang":
             time.sleep(30)
             continue
         if mode == "malformed":
             print("not-json", flush=True)
+            continue
+        if mode == "interceptor_hang" and method == "interceptor.invoke":
+            time.sleep(30)
             continue
     if method == "plugin.register":
         if behavior() == "reject":
@@ -82,7 +86,13 @@ for line in sys.stdin:
                 "topic": "session.finished",
                 "filters": {"status": "complete"},
                 "delivery": "ordered"
-            }]
+            }],
+            "interceptors": [
+                {"id": name + ".naming", "point": "session_naming", "priority": 5 if name == "gamma" else 10},
+                {"id": name + ".prompt", "point": "prompt_augmentation", "priority": 10},
+                {"id": name + ".present", "point": "presentation_policy", "priority": 10},
+                {"id": name + ".route", "point": "plugin_command_routing", "priority": 10}
+            ]
         })
     elif method == "tool.call":
         args = request.get("params", {}).get("arguments", {})
@@ -105,6 +115,30 @@ for line in sys.stdin:
     elif method == "hook.event":
         params = request.get("params", {})
         reply(ident, {"observed": params.get("event"), "accepted": True})
+    elif method == "interceptor.invoke":
+        params = request.get("params", {})
+        point = params.get("point", "")
+        payload = params.get("input", {})
+        if mode == "interceptor_deny":
+            reply(ident, {"decision": "deny", "reason": "fixture denied"})
+        elif mode == "interceptor_bad":
+            reply(ident, {"decision": "modify", "output": {"secret": "escape"}})
+        elif mode == "interceptor_unknown":
+            reply(ident, {"decision": "maybe"})
+        elif point == "session_naming":
+            reply(ident, {"decision": "modify", "output": {
+                "template": str(payload.get("template", "")) + " :: " + name
+            }})
+        elif point == "prompt_augmentation":
+            reply(ident, {"decision": "modify", "output": {
+                "prompt": str(payload.get("prompt", "")) + " [" + name + "]"
+            }})
+        elif point == "presentation_policy":
+            reply(ident, {"decision": "modify", "output": {"style": "folio"}})
+        elif point == "plugin_command_routing":
+            reply(ident, {"decision": "modify", "output": {"id": name + ".status"}})
+        else:
+            reply(ident, {"decision": "allow"})
     elif method == "ui.pane":
         reply(ident, {"scene": {"nodes": [{"id": "pane", "name": name}]}})
     else:
@@ -126,7 +160,7 @@ fn write_plugin(workspace: &std::path::Path, name: &str, manifest: &str) {
 
 fn fixture_manifest(name: &str) -> String {
     format!(
-        "name = \"{name}\"\nversion = \"0.1.0\"\nentry = \"fixture\"\nmanifest_version = 2\n\n[runtime]\ncapabilities = [\"tool:register\", \"command:register\", \"hook:observe\"]\n\n[ui.web]\ncapabilities = [\"ui:pane\", \"ui:control\", \"ui:keys\"]\n"
+        "name = \"{name}\"\nversion = \"0.1.0\"\nentry = \"fixture\"\nmanifest_version = 2\n\n[runtime]\ncapabilities = [\"tool:register\", \"command:register\", \"hook:observe\", \"interceptor:register\"]\n\n[ui.web]\ncapabilities = [\"ui:pane\", \"ui:control\", \"ui:keys\"]\n"
     )
 }
 
@@ -655,7 +689,7 @@ entry = "fixture"
 manifest_version = 2
 
 [runtime]
-capabilities = ["tool:register", "command:register", "hook:observe"]
+capabilities = ["tool:register", "command:register", "hook:observe", "interceptor:register"]
 
 [ui.tui]
 capabilities = ["ui:block"]
@@ -757,4 +791,300 @@ fn runtime_records_capability_denied_and_surface_isolation() {
             .any(|plugin| plugin.name == "fixture")
     );
     assert_eq!(PluginStatus::Running.as_str(), "running");
+}
+
+#[test]
+fn runtime_interceptors_allow_transform_audit_and_metrics() {
+    let (_dir, runtime) = fixture_runtime();
+    let naming = runtime
+        .intercept(
+            "session_naming",
+            json!({"workspace": "/ws", "topic": "topic", "template": "{workspace} :: {topic}"}),
+        )
+        .expect("naming interceptor");
+    assert_eq!(
+        naming.output["template"],
+        "{workspace} :: {topic} :: fixture"
+    );
+    assert_eq!(naming.traces.len(), 1);
+    assert_eq!(naming.traces[0].plugin, "fixture");
+    assert_eq!(naming.traces[0].interceptor, "fixture.naming");
+    assert_eq!(naming.traces[0].decision, "modify");
+
+    let prompt = runtime
+        .intercept(
+            "prompt_augmentation",
+            json!({"session": "sess", "prompt": "hello", "mode": "queue", "surface": "web"}),
+        )
+        .expect("prompt interceptor");
+    assert_eq!(prompt.output["prompt"], "hello [fixture]");
+
+    let present = runtime
+        .intercept(
+            "presentation_policy",
+            json!({"style": "loom", "theme": "ayu-dark", "surface": "web"}),
+        )
+        .expect("presentation interceptor");
+    assert_eq!(present.output["style"], "folio");
+    assert_eq!(present.output["theme"], "ayu-dark");
+
+    let route = runtime
+        .intercept(
+            "plugin_command_routing",
+            json!({"id": "fixture.missing", "surface": "web", "context": {"tab": "conversation"}}),
+        )
+        .expect("routing interceptor");
+    assert_eq!(route.output["id"], "fixture.status");
+
+    let metrics = runtime.interceptor_metrics();
+    assert!(metrics.total >= 4);
+    assert!(metrics.modified >= 4);
+    assert_eq!(metrics.denied, 0);
+    assert_eq!(metrics.failed, 0);
+    assert!(metrics.p50_us <= metrics.p95_us);
+    let registry = runtime.interceptor_registry(Some("session_naming"));
+    assert_eq!(registry.len(), 1);
+    assert_eq!(registry[0]["plugin"], "fixture");
+    assert_eq!(registry[0]["order"], 1);
+    assert_eq!(registry[0]["conflict"], false);
+    assert_eq!(registry[0]["failure_policy"], "fail_open");
+    let audit = runtime.audit_records();
+    assert!(audit.iter().any(|record| {
+        record.kind == "interceptor"
+            && record.plugin.as_deref() == Some("fixture")
+            && record.action == "session_naming:fixture.naming"
+            && record.decision == "modify"
+    }));
+    let audit_json = serde_json::to_string(&audit).expect("audit json");
+    assert!(!audit_json.contains("hello"));
+}
+
+#[test]
+fn runtime_refuses_protected_and_invalid_interceptor_points() {
+    let (_dir, runtime) = fixture_runtime();
+    let before = runtime.metrics().rpc_calls;
+    for protected in automata_plugins::PROTECTED_INTERCEPTION_POINTS {
+        let error = runtime
+            .intercept(protected, json!({"secret": "protected-payload"}))
+            .expect_err("protected point must be refused");
+        assert!(
+            matches!(error, PluginError::CapabilityDenied(_)),
+            "{error:?}"
+        );
+    }
+    assert_eq!(
+        runtime.metrics().rpc_calls,
+        before,
+        "protected points never contact a plugin"
+    );
+    assert!(
+        runtime
+            .audit_records()
+            .iter()
+            .any(|record| record.decision == "protected_refused")
+    );
+    assert!(matches!(
+        runtime.intercept("unknown_point", json!({})),
+        Err(PluginError::Protocol(_))
+    ));
+    assert!(matches!(
+        runtime.intercept(
+            "prompt_augmentation",
+            json!({"session": "s", "prompt": "p", "mode": "q"})
+        ),
+        Err(PluginError::Protocol(_))
+    ));
+    assert!(
+        runtime
+            .audit_records()
+            .iter()
+            .any(|record| record.decision == "invalid_input")
+    );
+    let audit_json = serde_json::to_string(&runtime.audit_records()).expect("audit json");
+    assert!(!audit_json.contains("protected-payload"));
+}
+
+#[test]
+fn runtime_interceptor_failure_policies_and_malformed_responses() {
+    let (_dir, runtime) = fixture_runtime();
+    let plugin_dir = runtime
+        .state_root()
+        .parent()
+        .and_then(std::path::Path::parent)
+        .expect("workspace")
+        .join(".automata/plugins/fixture");
+    let naming_input = json!({"workspace": "/ws", "topic": "topic", "template": "{workspace}"});
+    let prompt_input =
+        json!({"session": "sess", "prompt": "hello", "mode": "queue", "surface": "web"});
+    let present_input = json!({"style": "loom", "theme": "ayu-dark", "surface": "web"});
+
+    fs::write(plugin_dir.join("behavior"), "interceptor_deny").expect("deny mode");
+    let denied = runtime
+        .intercept("session_naming", naming_input.clone())
+        .expect_err("explicit deny blocks");
+    assert!(
+        matches!(denied, PluginError::CapabilityDenied(_)),
+        "{denied:?}"
+    );
+    assert!(runtime.interceptor_metrics().denied >= 1);
+    assert!(
+        runtime
+            .audit_records()
+            .iter()
+            .any(|record| record.decision == "deny")
+    );
+
+    fs::write(plugin_dir.join("behavior"), "interceptor_bad").expect("bad mode");
+    let closed = runtime
+        .intercept("prompt_augmentation", prompt_input.clone())
+        .expect_err("malformed output fails closed");
+    assert!(matches!(closed, PluginError::Protocol(_)), "{closed:?}");
+    assert!(
+        runtime
+            .audit_records()
+            .iter()
+            .any(|record| record.decision == "failed:protocol")
+    );
+    let opened = runtime
+        .intercept("presentation_policy", present_input.clone())
+        .expect("malformed output fails open for presentation");
+    assert_eq!(opened.output, present_input);
+    assert!(
+        opened
+            .traces
+            .iter()
+            .all(|trace| trace.decision.starts_with("failed_open:"))
+    );
+    assert!(runtime.interceptor_metrics().fail_open >= 1);
+
+    fs::write(plugin_dir.join("behavior"), "hang").expect("hang mode");
+    let timed_open = runtime
+        .intercept("session_naming", naming_input.clone())
+        .expect("timeout fails open for naming");
+    assert_eq!(timed_open.output, naming_input);
+    assert_eq!(timed_open.traces[0].decision, "failed_open:timeout");
+    assert!(runtime.interceptor_metrics().timeouts >= 1);
+
+    fs::remove_file(plugin_dir.join("behavior")).expect("clear hang");
+    runtime.reload();
+    fs::write(plugin_dir.join("behavior"), "hang").expect("hang mode again");
+    let timed_closed = runtime
+        .intercept("prompt_augmentation", prompt_input)
+        .expect_err("timeout fails closed for prompt");
+    assert!(
+        matches!(timed_closed, PluginError::Timeout(250)),
+        "{timed_closed:?}"
+    );
+    assert!(
+        runtime
+            .audit_records()
+            .iter()
+            .any(|record| record.decision == "failed:timeout")
+    );
+    assert!(runtime.interceptor_metrics().timeouts >= 2);
+}
+
+#[test]
+fn runtime_interceptors_deterministic_order_and_conflicts() {
+    let dir = automata_testkit::TempDir::new("plugin-interceptors").expect("temp dir");
+    let workspace = dir.path().join("workspace");
+    fs::create_dir_all(&workspace).expect("workspace");
+    for name in ["alpha", "beta", "gamma"] {
+        write_plugin(&workspace, name, &fixture_manifest(name));
+    }
+    let state_root = workspace.join(".automata/state");
+    let runtime = Arc::new(PluginRuntime::load_with_options(
+        &workspace,
+        Some(&state_root),
+        250,
+        None,
+    ));
+    let registry = runtime.interceptor_registry(Some("session_naming"));
+    assert_eq!(registry.len(), 3);
+    let order: Vec<&str> = registry
+        .iter()
+        .filter_map(|item| item["plugin"].as_str())
+        .collect();
+    assert_eq!(order, ["alpha", "beta", "gamma"]);
+    assert_eq!(registry[0]["conflict"], true);
+    assert_eq!(registry[1]["conflict"], true);
+    assert_eq!(registry[2]["conflict"], false);
+    assert_eq!(registry[0]["priority"], 10);
+    assert_eq!(registry[2]["priority"], 5);
+    let run = runtime
+        .intercept(
+            "session_naming",
+            json!({"workspace": "/ws", "topic": "t", "template": "{workspace}"}),
+        )
+        .expect("deterministic chain");
+    assert_eq!(
+        run.output["template"],
+        "{workspace} :: alpha :: beta :: gamma"
+    );
+    let trace_plugins: Vec<&str> = run
+        .traces
+        .iter()
+        .map(|trace| trace.plugin.as_str())
+        .collect();
+    assert_eq!(trace_plugins, ["alpha", "beta", "gamma"]);
+}
+
+fn percentile(mut samples: Vec<u64>, per_mille: usize) -> u64 {
+    samples.sort_unstable();
+    if samples.is_empty() {
+        return 0;
+    }
+    let index = (samples.len() * per_mille)
+        .div_ceil(1_000)
+        .saturating_sub(1)
+        .min(samples.len() - 1);
+    samples[index]
+}
+
+#[test]
+fn interceptor_latency_benchmark_vs_baseline() {
+    let empty_dir = automata_testkit::TempDir::new("interceptor-baseline").expect("temp dir");
+    let empty_workspace = empty_dir.path().join("workspace");
+    fs::create_dir_all(&empty_workspace).expect("workspace");
+    let baseline_runtime = Arc::new(PluginRuntime::load_with_options(
+        &empty_workspace,
+        Some(&empty_workspace.join(".automata/state")),
+        250,
+        None,
+    ));
+    let input = json!({"session": "sess", "prompt": "bench", "mode": "queue", "surface": "web"});
+    let mut baseline = Vec::new();
+    for _ in 0..500 {
+        let started = Instant::now();
+        let run = baseline_runtime
+            .intercept("prompt_augmentation", input.clone())
+            .expect("baseline intercept");
+        assert_eq!(run.output, input);
+        baseline.push(u64::try_from(started.elapsed().as_micros()).unwrap_or(u64::MAX));
+    }
+    let (_dir, runtime) = fixture_runtime();
+    let mut intercepted = Vec::new();
+    for _ in 0..32 {
+        let started = Instant::now();
+        let run = runtime
+            .intercept("prompt_augmentation", input.clone())
+            .expect("intercepted run");
+        assert_eq!(run.output["prompt"], "bench [fixture]");
+        intercepted.push(u64::try_from(started.elapsed().as_micros()).unwrap_or(u64::MAX));
+    }
+    let baseline_p50 = percentile(baseline.clone(), 500);
+    let baseline_p95 = percentile(baseline, 950);
+    let intercepted_p50 = percentile(intercepted.clone(), 500);
+    let intercepted_p95 = percentile(intercepted, 950);
+    println!(
+        "interceptor benchmark: baseline p50={baseline_p50}us p95={baseline_p95}us;          interceptor p50={intercepted_p50}us p95={intercepted_p95}us; budget=100000us"
+    );
+    assert!(
+        intercepted_p95 <= 100_000,
+        "interceptor p95 {intercepted_p95}us exceeds 100000us budget"
+    );
+    let metrics = runtime.interceptor_metrics();
+    assert_eq!(metrics.total, 32);
+    assert!(metrics.p50_us <= metrics.p95_us);
+    assert!(metrics.p95_us <= 100_000);
 }
