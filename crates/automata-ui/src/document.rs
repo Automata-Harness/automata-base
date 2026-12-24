@@ -1639,6 +1639,14 @@ pub enum ResolvedNode {
         kind: Intrinsic,
         #[serde(default, skip_serializing_if = "Option::is_none")]
         text: Option<String>,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        title: Option<String>,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        action: Option<ActionId>,
+        #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+        hints: BTreeMap<String, String>,
+        #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+        props: BTreeMap<String, Scalar>,
         #[serde(default, skip_serializing_if = "Vec::is_empty")]
         children: Vec<ResolvedNode>,
         #[serde(default, skip_serializing_if = "Vec::is_empty")]
@@ -1820,6 +1828,10 @@ fn resolve_node(
         id: node.id.clone(),
         kind: node.kind,
         text,
+        title: node.title.clone(),
+        action: node.action,
+        hints: node.hints.clone(),
+        props: node.props.clone(),
         children,
         items,
     }
