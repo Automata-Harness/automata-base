@@ -11,6 +11,9 @@ description = "The client protocol: JSON-RPC methods and events."
 [dependencies]
 serde.workspace = true
 serde_json.workspace = true
+blake3.workspace = true
+base64.workspace = true
+ring.workspace = true
 automata-core = { version = "0.1.0", path = "../automata-core" }
 automata-errors = { version = "0.1.0", path = "../automata-errors" }
 

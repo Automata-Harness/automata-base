@@ -32,6 +32,7 @@
 #![deny(missing_docs)]
 
 pub mod app;
+pub mod archive;
 pub mod auth;
 pub mod client;
 pub mod error;
@@ -48,6 +49,11 @@ pub use app::{
     AppListResult, AppNode, AppObserve, AppObserved, AppPostcondition, AppSnapshot,
     AppSnapshotTaken, AppStep, AppStepped, AppTarget, AppTree, AppWaitFor, AppWaited, Artifact,
     Coupling, Observation, Predicate, PredicateOn, REDACTED, StepMode,
+};
+pub use archive::{
+    ARCHIVE_SCHEMA_VERSION, ArchiveAttachment, ArchiveEncryption, ArchiveError, ArchiveEvent,
+    ArchiveFile, ArchiveIntegrity, ArchiveSession, ArchiveSignature, RedactionPolicy,
+    RedactionReport, SessionArchive, redact_event_body, redact_value,
 };
 pub use auth::{
     AuthAudit, AuthFailure, AuthGrant, Authenticator, Principal, RequiredScope, SCOPE_ADMIN,
