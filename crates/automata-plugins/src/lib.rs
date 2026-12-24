@@ -17,6 +17,7 @@ use std::time::Duration;
 use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
 
+pub mod automation;
 pub mod build_cache;
 pub mod intercept;
 pub mod kv;
