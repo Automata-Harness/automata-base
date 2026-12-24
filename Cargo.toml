@@ -68,6 +68,11 @@ secrecy = "0.10.3"
 # `notify-debouncer-full` is the coalescer in front of it, so no item has to
 # write a polling loop.
 blake3 = "1.8.7"
+# PF-03: OAuth PKCE needs SHA-256 and base64url, and OAuth state/verifier
+# nonces need the OS random source; all three are cached locked crates.
+sha2 = "0.10.9"
+base64 = "0.22.1"
+getrandom = "0.3.3"
 # Dependency documentation (K3.14). docs.rs serves rustdoc JSON as a zstd frame
 # (`content-type: application/zstd`), so the reader must decode before it parses
 # JSON; `zstd` is the codec the service uses, and its decompressor is the one

@@ -100,6 +100,7 @@ impl ProviderTemplate {
                         base_url: provider.base_url.clone(),
                         default_model: provider.default_model.clone(),
                         credential: None,
+                        env: None,
                     },
                 )
             })

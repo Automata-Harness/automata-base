@@ -61,6 +61,7 @@ pub mod env;
 pub mod error;
 pub mod file;
 pub mod keyring;
+pub mod oauth;
 pub mod redact;
 pub mod resolve;
 pub mod secret;
@@ -74,7 +75,12 @@ pub use file::{
     Credentials, CredentialsFile, PROVIDER_NAME_RULE, REQUIRED_MODE, current_uid,
     valid_provider_name,
 };
-pub use keyring::{Keyring, KeyringOutcome, UnavailableKeyring};
+#[cfg(target_os = "linux")]
+pub use keyring::SecretToolKeyring;
+pub use keyring::{
+    Keyring, KeyringDeleteOutcome, KeyringOutcome, KeyringWriteOutcome, MemoryKeyring,
+    SystemKeyring, UnavailableKeyring,
+};
 pub use redact::{Redactor, redact};
 pub use resolve::{Broker, Resolved};
 pub use secret::{LastFour, Secret};

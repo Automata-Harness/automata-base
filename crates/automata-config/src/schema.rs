@@ -452,6 +452,11 @@ pub struct ProviderEntry {
     /// provider's credential. Never the credential value itself.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub credential: Option<String>,
+    /// The environment variable declared for this provider's credential.
+    /// Resolution checks the OS keyring, the credentials file, then exactly
+    /// this variable; it is never derived from the provider name.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub env: Option<String>,
 }
 
 /// A provider adapter kind.

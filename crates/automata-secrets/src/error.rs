@@ -78,6 +78,11 @@ pub enum SecretError {
         /// The underlying reason.
         message: String,
     },
+    /// The OS keyring could not be written or deleted.
+    KeyringUnavailable {
+        /// Why the keyring operation failed.
+        reason: String,
+    },
 }
 
 impl SecretError {
@@ -93,7 +98,8 @@ impl SecretError {
             | SecretError::Unreadable { .. }
             | SecretError::Unwritable { .. }
             | SecretError::Malformed { .. }
-            | SecretError::Input { .. } => "secret.unreadable",
+            | SecretError::Input { .. }
+            | SecretError::KeyringUnavailable { .. } => "secret.unreadable",
         }
     }
 
@@ -109,7 +115,8 @@ impl SecretError {
             SecretError::Missing { .. }
             | SecretError::Empty { .. }
             | SecretError::InvalidProvider
-            | SecretError::Input { .. } => None,
+            | SecretError::Input { .. }
+            | SecretError::KeyringUnavailable { .. } => None,
         }
     }
 }
@@ -175,6 +182,10 @@ impl fmt::Display for SecretError {
                 path.display()
             ),
             SecretError::Input { message } => write!(f, "cannot read the value: {message}"),
+            SecretError::KeyringUnavailable { reason } => write!(
+                f,
+                "the OS keyring could not be updated: {reason}; use the credentials file or an environment variable"
+            ),
         }
     }
 }

@@ -20,7 +20,7 @@ use std::io::Read;
 use zeroize::Zeroize;
 
 use crate::error::SecretError;
-use crate::file::CredentialsFile;
+use crate::file::{Credentials, CredentialsFile};
 use crate::secret::{LastFour, Secret};
 use crate::source::Source;
 
@@ -142,6 +142,129 @@ pub fn set<R: Read>(
     Ok(summary)
 }
 
+/// Store a credential in the OS keyring.
+///
+/// Reads the value from `input` exactly as [`set`] does, never from argv.
+/// Returns a summary whose source is [`Source::Keyring`]; the value itself is
+/// dropped after the keyring write.
+///
+/// # Errors
+///
+/// Returns [`SecretError::InvalidProvider`] for an invalid provider name,
+/// [`SecretError::Input`] when reading fails, [`SecretError::Empty`] for an
+/// empty value, and [`SecretError::KeyringUnavailable`] when the OS store
+/// cannot be written.
+pub fn set_keyring<R: Read>(
+    keyring: &dyn crate::keyring::Keyring,
+    service: &str,
+    provider: &str,
+    input: R,
+) -> Result<CredentialSummary, SecretError> {
+    let secret = read_input(provider, input)?;
+    let summary = CredentialSummary::new(provider, &secret, Source::Keyring);
+    match keyring.set(service, provider, &secret) {
+        crate::keyring::KeyringWriteOutcome::Stored => Ok(summary),
+        crate::keyring::KeyringWriteOutcome::Unavailable { reason } => {
+            Err(SecretError::KeyringUnavailable { reason })
+        }
+    }
+}
+
+/// Remove one credential from the OS keyring.
+///
+/// Returns whether the keyring had an entry to remove.
+///
+/// # Errors
+///
+/// Returns [`SecretError::KeyringUnavailable`] when the store cannot be asked.
+pub fn remove_keyring(
+    keyring: &dyn crate::keyring::Keyring,
+    service: &str,
+    provider: &str,
+) -> Result<bool, SecretError> {
+    if !crate::file::valid_provider_name(provider) {
+        return Err(SecretError::InvalidProvider);
+    }
+    match keyring.delete(service, provider) {
+        crate::keyring::KeyringDeleteOutcome::Removed => Ok(true),
+        crate::keyring::KeyringDeleteOutcome::Absent => Ok(false),
+        crate::keyring::KeyringDeleteOutcome::Unavailable { reason } => {
+            Err(SecretError::KeyringUnavailable { reason })
+        }
+    }
+}
+
+/// Move every plaintext credentials-file entry into the OS keyring.
+///
+/// Each entry is written to the keyring first; the file is rewritten without
+/// the migrated entries only after all writes succeed. A keyring write failure
+/// leaves the file unchanged and returns [`SecretError::KeyringUnavailable`].
+/// Returns the providers that were migrated.
+///
+/// # Errors
+///
+/// Returns the file read/write refusals of [`CredentialsFile::read`] and
+/// [`CredentialsFile::write`], [`SecretError::KeyringUnavailable`] when any
+/// keyring write fails, or [`SecretError::Empty`] for an empty stored value.
+pub fn migrate_to_keyring(
+    file: &CredentialsFile,
+    keyring: &dyn crate::keyring::Keyring,
+    service: &str,
+) -> Result<Vec<String>, SecretError> {
+    let credentials = file.read()?;
+    let mut migrated = Vec::new();
+    for provider in credentials.providers() {
+        let Some(secret) = credentials.secret_for(provider) else {
+            continue;
+        };
+        if secret.is_empty() {
+            return Err(SecretError::Empty {
+                provider: provider.to_owned(),
+            });
+        }
+        match keyring.set(service, provider, secret) {
+            crate::keyring::KeyringWriteOutcome::Stored => migrated.push(provider.to_owned()),
+            crate::keyring::KeyringWriteOutcome::Unavailable { reason } => {
+                return Err(SecretError::KeyringUnavailable { reason });
+            }
+        }
+    }
+    if migrated.is_empty() {
+        return Ok(migrated);
+    }
+    let mut remaining = Credentials::new();
+    for provider in credentials.providers() {
+        if migrated.iter().any(|name| name == provider) {
+            continue;
+        }
+        if let Some(secret) = credentials.secret_for(provider) {
+            remaining.insert(provider, Secret::new(secret.expose()));
+        }
+    }
+    file.write(&remaining)?;
+    Ok(migrated)
+}
+
+fn read_input<R: Read>(provider: &str, mut input: R) -> Result<Secret, SecretError> {
+    let mut buffer = String::new();
+    if let Err(error) = input.read_to_string(&mut buffer) {
+        buffer.zeroize();
+        return Err(SecretError::Input {
+            message: error.to_string(),
+        });
+    }
+    let trimmed = buffer.trim_end_matches(['\n', '\r']);
+    if trimmed.is_empty() {
+        buffer.zeroize();
+        return Err(SecretError::Empty {
+            provider: provider.to_owned(),
+        });
+    }
+    let secret = Secret::new(trimmed);
+    buffer.zeroize();
+    Ok(secret)
+}
+
 /// Every provider the credentials file holds, in order.
 ///
 /// A missing file is an empty list, not an error: a machine that has never run
@@ -194,6 +317,8 @@ pub fn remove(file: &CredentialsFile, provider: &str) -> Result<bool, SecretErro
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::ProviderEntry;
+    use crate::keyring::Keyring as _;
     use std::io::Cursor;
     use std::path::PathBuf;
 
@@ -353,6 +478,69 @@ mod tests {
         assert!(
             !summaries[0].to_string().contains("abc"),
             "the short value leaked"
+        );
+    }
+
+    #[test]
+    fn keyring_set_remove_and_migrate_never_print_the_value() {
+        let (_dir, file) = temp_file("keyring-migrate");
+        stored(&file, "openai", "sk-file-0123456789abcdef");
+        stored(&file, "anthropic", "sk-file-fedcba9876543210");
+        let keyring = crate::keyring::MemoryKeyring::new();
+        let summary = set_keyring(
+            &keyring,
+            "automata",
+            "groq",
+            Cursor::new("sk-keyring-0123456789abcd\n"),
+        )
+        .expect("keyring set");
+        assert!(matches!(summary.source(), Source::Keyring));
+        assert!(!summary.to_string().contains("sk-keyring"));
+        let resolved = crate::Broker::new()
+            .with_keyring(Box::new(keyring.clone()))
+            .with_file(CredentialsFile::at(PathBuf::from("/nonexistent/c")))
+            .resolve(&ProviderEntry::new("groq"))
+            .expect("keyring resolves first");
+        assert_eq!(resolved.source(), &Source::Keyring);
+        assert_eq!(resolved.expose(), "sk-keyring-0123456789abcd");
+
+        let migrated = migrate_to_keyring(&file, &keyring, "automata").expect("migrate");
+        assert_eq!(migrated, vec!["anthropic".to_owned(), "openai".to_owned()]);
+        let remaining = list(&file).expect("list after migrate");
+        assert!(remaining.is_empty(), "file entries moved: {remaining:?}");
+        for provider in ["openai", "anthropic", "groq"] {
+            match keyring.get("automata", provider) {
+                crate::keyring::KeyringOutcome::Found(_) => {}
+                other => panic!("keyring lost {provider}: {other:?}"),
+            }
+        }
+        assert!(remove_keyring(&keyring, "automata", "groq").expect("remove"));
+        assert!(!remove_keyring(&keyring, "automata", "groq").expect("remove absent"));
+    }
+
+    #[test]
+    fn unavailable_keyring_write_refuses_and_leaves_file_intact() {
+        let (_dir, file) = temp_file("keyring-unavailable");
+        stored(&file, "openai", "sk-file-0123456789abcdef");
+        let error = set_keyring(
+            &crate::keyring::UnavailableKeyring,
+            "automata",
+            "groq",
+            Cursor::new("sk-canary-0123456789abcdef"),
+        )
+        .expect_err("unavailable keyring write");
+        assert_eq!(error.code(), "secret.unreadable");
+        assert!(!error.to_string().contains("sk-canary"));
+        let error = migrate_to_keyring(&file, &crate::keyring::UnavailableKeyring, "automata")
+            .expect_err("unavailable migrate");
+        assert!(!error.to_string().contains("sk-file"));
+        let summaries = list(&file).expect("file still intact");
+        assert_eq!(summaries.len(), 1);
+        assert!(
+            !remove_keyring(&crate::keyring::UnavailableKeyring, "automata", "openai")
+                .expect_err("unavailable remove")
+                .to_string()
+                .contains("sk-file")
         );
     }
 }

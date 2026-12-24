@@ -22,7 +22,7 @@ use core::fmt;
 use crate::env::{Environment, ProcessEnvironment};
 use crate::error::SecretError;
 use crate::file::CredentialsFile;
-use crate::keyring::{Keyring, KeyringOutcome, UnavailableKeyring};
+use crate::keyring::{Keyring, KeyringOutcome, SystemKeyring};
 use crate::secret::Secret;
 use crate::source::{ProviderEntry, Source};
 
@@ -102,7 +102,7 @@ impl Broker {
     #[must_use]
     pub fn new() -> Self {
         Self {
-            keyring: Box::new(UnavailableKeyring),
+            keyring: Box::new(SystemKeyring),
             environment: Box::new(ProcessEnvironment),
             file: CredentialsFile::at(CredentialsFile::default_path()),
         }

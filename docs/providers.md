@@ -316,12 +316,24 @@ neither `XDG_CONFIG_HOME` nor `HOME` set the store has no absolute path, so the
 verbs exit 2 rather than use a `credentials.toml` in the working directory.
 
 Resolution order, first match wins: the OS secret store, then
-`$XDG_CONFIG_HOME/automata/credentials.toml` (falling back to
-`~/.config/automata/credentials.toml`) with mode `0600`, refused if looser, then an
-environment variable named by the provider entry. A key never appears in `.automata/`,
-in a workspace file, in a log, in an artifact, in an event payload, in an error
-message, or in a model prompt. `automata auth list` prints the provider, the last four
+`~/.automata/credentials.toml` (`AUTOMATA_HOME` override when absolute) with
+mode `0600`, refused if looser, then an environment variable declared for the
+provider (the `[providers.catalog.<name>] env` field, or an uppercase
+`credential` reference). A key never appears in `.automata/`, in a workspace
+file, in a log, in an artifact, in an event payload, in an error message, or in
+a model prompt. `automata auth list` prints the provider, the last four
 characters and the source, and never the secret.
+
+The production keyring backend uses `secret-tool` (Secret Service) on Linux,
+`security` on macOS and PowerShell Credential Manager on Windows, keeping the
+value on stdin and out of argv. Credentials stored in the OS keyring are
+encrypted-at-rest by the OS; `automata auth set --keyring` writes there, and
+`automata auth migrate --to-keyring` moves existing `credentials.toml` entries
+into the keyring atomically (the file is only rewritten after every keyring
+write succeeds). An unavailable keyring is reported with its reason and falls
+back to the 0600 file for resolution; an explicit keyring write refuses with an
+actionable message instead of silently writing plaintext. The file fallback
+remains mode 0600, owner-checked and atomically rewritten.
 
 ### The credential on the wire
 
@@ -354,11 +366,13 @@ header, and spending the retry budget before the builder says so is three wasted
 requests. `mock` plays a recorded script, reaches nothing and authenticates
 nothing, so it needs no credential either.
 
-In this build the stored value comes from `credentials.toml`: `automata-secrets`'
-registry backend is not compiled in yet, and a provider entry does not declare
-the environment variable the third resolution step would read. Both are gaps in
-`automata-secrets`/`automata-config`, not in the run path, and the run's refusal names the
-command that writes the file.
+The OS keyring backend is compiled in for Linux, macOS and Windows and
+resolution checks it first; a provider entry declares its environment variable
+through `env` (or an uppercase `credential` reference), and only that declared
+variable is read. `automata auth login` runs OAuth 2.0 PKCE (loopback callback)
+or RFC 8628 device-code flows against configured endpoints, `automata auth
+refresh` refreshes tokens single-flight and `automata auth logout` revokes and
+removes them; tokens are never printed and errors never quote response bodies.
 
 The audit record a resolution produces (`Resolved::audit()`, provider and source,
 never the value) is the `credential.used` event `automata run` appends next to the
