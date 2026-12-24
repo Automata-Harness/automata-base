@@ -155,6 +155,13 @@ pub enum Error {
         /// What the transport said, bounded by [`EXCERPT_LEN`].
         message: String,
     },
+    /// A policy or spend gate refused the call before it was built or sent.
+    Denied {
+        /// Closed-set error code (permission denied/ask timeout/budget).
+        code: ErrorCode,
+        /// The refusal message, already redacted and free of prompts/secrets.
+        message: String,
+    },
     /// The network client refused, or failed, the request.
     ///
     /// The refusal stays typed rather than flattening to a string, because
@@ -212,6 +219,7 @@ impl Error {
             }
             Self::Refused { .. } => ErrorCode::ProviderRefused,
             Self::Transport { .. } => ErrorCode::ProviderTransport,
+            Self::Denied { code, .. } => *code,
             Self::Net(error) => net_code(error),
         }
     }
@@ -345,6 +353,7 @@ impl fmt::Display for Error {
                 write!(formatter, "provider refused with {status}: {message}")
             }
             Self::Transport { message } => write!(formatter, "transport failed: {message}"),
+            Self::Denied { code, message } => write!(formatter, "{code}: {message}"),
             Self::Net(error) => write!(formatter, "{error}"),
         }
     }
@@ -406,6 +415,10 @@ mod tests {
             },
             Error::Transport {
                 message: String::from("x"),
+            },
+            Error::Denied {
+                code: ErrorCode::PermissionDenied,
+                message: String::from("model.call refused"),
             },
             // One instance is enough for the `Error` census; the mapping of every
             // `automata_net` shape has its own pinning test below.
@@ -658,6 +671,7 @@ mod tests {
             Error::Server { .. } => "Server",
             Error::Refused { .. } => "Refused",
             Error::Transport { .. } => "Transport",
+            Error::Denied { .. } => "Denied",
             Error::Net(..) => "Net",
         }
     }

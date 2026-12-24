@@ -1103,6 +1103,25 @@ impl Workspace {
         Ok(path)
     }
 
+    /// Ask the broker about a non-path action before the capability acts.
+    ///
+    /// Model calls and outbound network requests use this single choke point so
+    /// permission decisions, interactive asks and refusals are the same code
+    /// path as filesystem capabilities. An `ask` with no attached client
+    /// settles to a refusal rather than a silent allow.
+    ///
+    /// # Errors
+    ///
+    /// Returns the broker refusal (`permission.denied`, `permission.ask_timeout`
+    /// or `tool.invalid_argument` for a malformed resource).
+    pub fn authorize_action(&self, action: Action, spec: &str) -> Result<(), Refusal> {
+        let resource = Resource::parse(action, spec, &self.root)
+            .map_err(|error| Refusal::from_permission(&error))?;
+        let request =
+            Request::new(action, resource).map_err(|error| Refusal::from_permission(&error))?;
+        self.settle(&request, action, spec)
+    }
+
     /// Resolve a read-class spec, which may name a skill resource.
     ///
     /// `fs.read`, `fs.list` and `fs.stat` are the three capabilities that ask

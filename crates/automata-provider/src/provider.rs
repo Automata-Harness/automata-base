@@ -61,4 +61,13 @@ pub trait Provider {
     fn complete(&self, request: &CompletionRequest) -> Result<Completion, Error> {
         self.stream(request)?.complete()
     }
+
+    /// Whether a live spend gate must authorize every call before it is sent.
+    ///
+    /// Scripted and test providers return `false` by default; live production
+    /// adapters are wrapped with `true` so permission, network and budget
+    /// enforcement sits before the first outbound request.
+    fn requires_spend_gate(&self) -> bool {
+        false
+    }
 }
