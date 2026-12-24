@@ -26,6 +26,7 @@ use crate::kv::PluginKvStore;
 use crate::{
     Discovery, EVENT_TOPICS, HostEffect, PluginCommand, PluginError, PluginEventSubscription,
     PluginHost, PluginKeybinding, PluginManifest, PluginOverride, PluginScope, PluginTarget,
+    launch, security,
 };
 
 /// Maximum plugins included in one projection snapshot.
@@ -219,6 +220,14 @@ struct PluginEntry {
     manifest_digest: String,
     scope: String,
     consent: String,
+    publisher: Option<String>,
+    trust_label: String,
+    signature: String,
+    signing_key_id: Option<String>,
+    trust_warning: Option<String>,
+    isolation: String,
+    isolation_warning: Option<String>,
+    resource_limits: bool,
 }
 
 impl PluginEntry {
@@ -244,6 +253,17 @@ impl PluginEntry {
             "manifest_digest": self.manifest_digest,
             "scope": self.scope,
             "consent": self.consent,
+            "publisher": self.publisher,
+            "trust_label": self.trust_label,
+            "signature": self.signature,
+            "signing_key_id": self.signing_key_id,
+            "trust_warning": self.trust_warning,
+            "isolation": self.isolation,
+            "isolation_warning": self.isolation_warning,
+            "resource_limits": self.resource_limits,
+            "recent_logs": self.host.as_ref()
+                .and_then(|host| host.try_lock().ok())
+                .map_or_else(Vec::new, |host| host.logs()),
             "declared_capabilities": self.manifest.declared_capabilities(),
             "ui_capabilities": PluginTarget::ALL
                 .into_iter()
@@ -562,6 +582,14 @@ impl PluginRuntime {
         let trust_gate = trust_path
             .as_ref()
             .and_then(|path| automata_config::TrustGate::new(&self.workspace, path).ok());
+        let publisher_trust = trust_path
+            .as_deref()
+            .map(security::publisher_trust_path_beside)
+            .map_or_else(
+                || Ok(security::PublisherTrust::empty()),
+                |path| security::PublisherTrust::load(&path),
+            );
+        let host_env = launch::host_environment();
         let discovery = Discovery::for_workspace(&self.workspace);
         let mut seen = std::collections::BTreeSet::new();
         for (scope, root) in discovery.roots() {
@@ -661,8 +689,28 @@ impl PluginRuntime {
                         continue;
                     }
                 };
+                let assessment = match fs::read(outcome.executable())
+                    .map_err(PluginError::Io)
+                    .and_then(|bytes| match &publisher_trust {
+                        Ok(trust) => trust.evaluate(&manifest, &bytes),
+                        Err(error) => Err(PluginError::Trust(error.to_string())),
+                    }) {
+                    Ok(assessment) => assessment,
+                    Err(error) => {
+                        record_failure(
+                            &mut next,
+                            &mut old,
+                            &name,
+                            Some(manifest),
+                            ui_targets,
+                            &error,
+                        );
+                        continue;
+                    }
+                };
                 let needs_trust = !matches!(outcome, BuildOutcome::Prebuilt(_))
-                    || Path::new(&manifest.entry).is_absolute();
+                    || Path::new(&manifest.entry).is_absolute()
+                    || assessment.signed;
                 let manifest_digest = fs::read(&manifest_path)
                     .map_or_default(|bytes| blake3::hash(&bytes).to_hex().to_string());
                 let trust_required = needs_trust
@@ -704,10 +752,17 @@ impl PluginRuntime {
                 } else {
                     scope.label().to_owned()
                 };
-                let mut host = match PluginHost::spawn_with_executable(
+                let runtime_dir = self
+                    .state_root
+                    .join("plugins")
+                    .join(launch::RUNTIME_DIR_NAME)
+                    .join(&manifest.name);
+                let mut host = match PluginHost::spawn_with_executable_in(
                     &manifest_path,
                     outcome.executable(),
                     self.timeout_ms,
+                    &runtime_dir,
+                    &host_env,
                 ) {
                     Ok(host) => host,
                     Err(error) => {
@@ -722,6 +777,7 @@ impl PluginRuntime {
                         continue;
                     }
                 };
+                let launch_report = host.launch_report().clone();
                 let control = host.ui_control(json!({"type": "describe"})).ok();
                 let pane = if manifest.name == "ui-panels" {
                     host.pane_scene("ui-panels").ok()
@@ -750,6 +806,14 @@ impl PluginRuntime {
                         manifest_digest,
                         scope: scope.label().to_owned(),
                         consent,
+                        publisher: assessment.publisher.clone(),
+                        trust_label: assessment.label.clone(),
+                        signature: assessment.signature.clone(),
+                        signing_key_id: assessment.key_id.clone(),
+                        trust_warning: assessment.warning,
+                        isolation: launch_report.isolation.clone(),
+                        isolation_warning: launch_report.warning.clone(),
+                        resource_limits: launch_report.resource_limits,
                         status: PluginStatus::Running,
                         restarts: 0,
                         rpc_calls: 0,
@@ -1779,6 +1843,14 @@ fn record_failure(
                 manifest_digest: String::new(),
                 scope: String::new(),
                 consent: String::from("refused"),
+                publisher: None,
+                trust_label: String::from("refused"),
+                signature: String::from("refused"),
+                signing_key_id: None,
+                trust_warning: None,
+                isolation: String::from("not_launched"),
+                isolation_warning: None,
+                resource_limits: false,
                 status,
                 restarts: 0,
                 rpc_calls: 0,
@@ -1800,6 +1872,10 @@ fn error_label(error: &PluginError) -> &'static str {
         PluginError::Timeout(_) => "timeout",
         PluginError::Remote(_) => "remote",
         PluginError::Storage(_) => "storage",
+        PluginError::Trust(_) => "trust",
+        PluginError::Signature(_) => "signature",
+        PluginError::Revoked(_) => "revoked",
+        PluginError::Launch(_) => "launch",
     }
 }
 

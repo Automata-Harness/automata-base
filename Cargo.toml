@@ -72,6 +72,8 @@ blake3 = "1.8.7"
 # nonces need the OS random source; all three are cached locked crates.
 sha2 = "0.10.9"
 base64 = "0.22.1"
+# PF-08: Ed25519 publisher signature verification for plugin manifests/artifacts.
+ring = "0.17.14"
 getrandom = "0.3.3"
 # Dependency documentation (K3.14). docs.rs serves rustdoc JSON as a zstd frame
 # (`content-type: application/zstd`), so the reader must decode before it parses

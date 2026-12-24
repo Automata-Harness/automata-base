@@ -6,11 +6,14 @@
 //! observer hooks. A crashed or malformed plugin is isolated behind the host
 //! boundary and reported as a typed error.
 
+use std::collections::VecDeque;
+use std::ffi::OsString;
 use std::fs;
 use std::io::{BufRead, BufReader, BufWriter, Write};
 use std::path::{Path, PathBuf};
-use std::process::{Child, ChildStdin, Command, Stdio};
+use std::process::{Child, ChildStderr, ChildStdin};
 use std::sync::mpsc::{self, Receiver};
+use std::sync::{Arc, Mutex};
 use std::thread;
 use std::time::Duration;
 
@@ -21,8 +24,10 @@ pub mod automation;
 pub mod build_cache;
 pub mod intercept;
 pub mod kv;
+pub mod launch;
 pub mod runtime;
 pub mod schema;
+pub mod security;
 pub use build_cache::{
     BuildOutcome, BuildPolicy, BuildReport, PluginBuildCache, build_source_plugin, go_version,
     source_tree_hash,
@@ -32,7 +37,9 @@ pub use intercept::{
     InterceptorResponse, InterceptorRun, InterceptorStats, InterceptorTrace,
     PROTECTED_INTERCEPTION_POINTS,
 };
+pub use launch::{LaunchReport, PreparedLaunch};
 pub use runtime::{PluginRuntime, PluginStatus, RuntimeMetricsSnapshot, SurfacePlugin};
+pub use security::{PublisherTrust, TrustAssessment};
 
 /// Plugin host failure.
 #[derive(Debug, thiserror::Error)]
@@ -53,6 +60,14 @@ pub enum PluginError {
     Storage(String),
     #[error("plugin refused: {0}")]
     Remote(String),
+    #[error("plugin publisher trust error: {0}")]
+    Trust(String),
+    #[error("plugin signature refused: {0}")]
+    Signature(String),
+    #[error("plugin publisher revoked: {0}")]
+    Revoked(String),
+    #[error("plugin launch refused: {0}")]
+    Launch(String),
 }
 
 /// The closed set of UI surfaces a Go plugin may target.
@@ -184,6 +199,27 @@ pub struct PluginManifest {
     /// Per-surface UI contributions keyed by tui/web/gui.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub ui: Option<std::collections::BTreeMap<PluginTarget, UiContribution>>,
+    /// Trusted publisher name when the manifest is signed.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub publisher: Option<String>,
+    /// Hex Ed25519 signature over the canonical manifest/artifact payload.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub signature: Option<String>,
+    /// Host environment names allowed into the plugin (secret-shaped names
+    /// are always stripped regardless of this list).
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub env: Vec<String>,
+    /// Refuse to launch unless a sandbox backend and launcher are active.
+    #[serde(default, skip_serializing_if = "is_false")]
+    pub require_sandbox: bool,
+}
+
+#[expect(
+    clippy::trivially_copy_pass_by_ref,
+    reason = "serde skip_serializing_if passes the field by reference"
+)]
+fn is_false(value: &bool) -> bool {
+    !*value
 }
 
 /// Which discovery layer a plugin came from.
@@ -767,6 +803,10 @@ pub struct PluginHost {
     manifest_path: PathBuf,
     manifest: PluginManifest,
     executable: PathBuf,
+    runtime_dir: PathBuf,
+    host_env: Vec<(OsString, OsString)>,
+    launch_report: launch::LaunchReport,
+    stderr_logs: Arc<Mutex<VecDeque<String>>>,
     child: Child,
     stdin: BufWriter<ChildStdin>,
     lines: Receiver<String>,
@@ -781,6 +821,7 @@ impl std::fmt::Debug for PluginHost {
             .debug_struct("PluginHost")
             .field("manifest", &self.manifest)
             .field("registration", &self.registration)
+            .field("launch", &self.launch_report)
             .finish_non_exhaustive()
     }
 }
@@ -864,7 +905,53 @@ impl PluginManifest {
     /// Returns [`PluginError::Manifest`] for unsupported versions, empty or
     /// duplicate declarations, unknown capability/part kinds or legacy/v2
     /// field conflicts.
+    #[expect(
+        clippy::too_many_lines,
+        reason = "one manifest validator covers version, parts, capabilities, targets and signature fields"
+    )]
     pub fn validate(&self) -> Result<(), PluginError> {
+        match (&self.publisher, &self.signature) {
+            (Some(publisher), Some(signature)) => {
+                if publisher.trim().is_empty() || publisher.chars().any(char::is_control) {
+                    return Err(PluginError::Manifest(String::from(
+                        "publisher must be a non-empty name without control characters",
+                    )));
+                }
+                if signature.len() != security::SIGNATURE_BYTES * 2
+                    || !signature.bytes().all(|byte| byte.is_ascii_hexdigit())
+                {
+                    return Err(PluginError::Manifest(format!(
+                        "signature must be {} hex characters for Ed25519",
+                        security::SIGNATURE_BYTES * 2
+                    )));
+                }
+            }
+            (None, None) => {}
+            _ => {
+                return Err(PluginError::Manifest(String::from(
+                    "publisher and signature must be declared together",
+                )));
+            }
+        }
+        if self.env.len() > 16 {
+            return Err(PluginError::Manifest(String::from(
+                "env may list at most 16 host variable names",
+            )));
+        }
+        let mut seen_env = std::collections::BTreeSet::new();
+        for name in &self.env {
+            if name.is_empty()
+                || name.len() > 64
+                || !name
+                    .bytes()
+                    .all(|byte| byte.is_ascii_uppercase() || byte.is_ascii_digit() || byte == b'_')
+                || !seen_env.insert(name.as_str())
+            {
+                return Err(PluginError::Manifest(format!(
+                    "env entries must be unique uppercase ASCII variable names: {name:?}"
+                )));
+            }
+        }
         if self.manifest_version != LEGACY_MANIFEST_VERSION
             && self.manifest_version != MANIFEST_VERSION
         {
@@ -1149,16 +1236,72 @@ fn empty_registration() -> PluginRegistration {
     }
 }
 
-fn start_process(
-    executable: &Path,
-    directory: &Path,
-) -> Result<(Child, BufWriter<ChildStdin>, Receiver<String>), PluginError> {
-    let mut child = Command::new(executable)
-        .current_dir(directory)
-        .stdin(Stdio::piped())
-        .stdout(Stdio::piped())
-        .stderr(Stdio::inherit())
-        .spawn()?;
+const MAX_LOG_LINES: usize = 32;
+const MAX_LOG_LINE_CHARS: usize = 512;
+
+/// Redact credential-shaped values before a plugin log line is retained.
+#[must_use]
+pub fn redact_plugin_log(line: &str) -> String {
+    let mut out = String::new();
+    for (index, token) in line.split_whitespace().enumerate() {
+        if index > 0 {
+            out.push(' ');
+        }
+        let upper = token.to_ascii_uppercase();
+        let assignment_secret = token
+            .split_once('=')
+            .is_some_and(|(name, _)| launch::is_secret_env_name(name));
+        let looks_secret = token.starts_with("sk-")
+            || token.starts_with("ghp_")
+            || token.starts_with("xoxb-")
+            || token.starts_with("Bearer")
+            || assignment_secret
+            || upper.contains("API_KEY=")
+            || upper.contains("TOKEN=");
+        if looks_secret {
+            out.push_str("[redacted]");
+        } else {
+            out.push_str(token);
+        }
+        if out.chars().count() >= MAX_LOG_LINE_CHARS {
+            break;
+        }
+    }
+    out.chars().take(MAX_LOG_LINE_CHARS).collect()
+}
+
+fn spawn_log_reader(stderr: Option<ChildStderr>) -> Arc<Mutex<VecDeque<String>>> {
+    let logs = Arc::new(Mutex::new(VecDeque::new()));
+    let Some(stderr) = stderr else {
+        return logs;
+    };
+    let sink = Arc::clone(&logs);
+    thread::spawn(move || {
+        let reader = BufReader::new(stderr);
+        for line in reader.lines().map_while(Result::ok) {
+            let redacted = redact_plugin_log(&line);
+            if let Ok(mut guard) = sink.lock() {
+                if guard.len() == MAX_LOG_LINES {
+                    guard.pop_front();
+                }
+                guard.push_back(redacted);
+            }
+        }
+    });
+    logs
+}
+
+type SpawnedHost = (
+    Child,
+    BufWriter<ChildStdin>,
+    Receiver<String>,
+    Arc<Mutex<VecDeque<String>>>,
+    launch::LaunchReport,
+);
+
+fn start_prepared(prepared: launch::PreparedLaunch) -> Result<SpawnedHost, PluginError> {
+    let mut command = prepared.command;
+    let mut child = command.spawn()?;
     let stdin = child
         .stdin
         .take()
@@ -1167,21 +1310,26 @@ fn start_process(
         .stdout
         .take()
         .ok_or_else(|| PluginError::Protocol(String::from("plugin stdout unavailable")))?;
+    let logs = spawn_log_reader(child.stderr.take());
     let (sender, lines) = mpsc::channel();
     thread::spawn(move || {
         let reader = BufReader::new(stdout);
-        for line in reader.lines() {
-            match line {
-                Ok(line) => {
-                    if sender.send(line).is_err() {
-                        break;
-                    }
-                }
-                Err(_) => break,
+        for line in reader.lines().map_while(Result::ok) {
+            if sender.send(line).is_err() {
+                break;
             }
         }
     });
-    Ok((child, BufWriter::new(stdin), lines))
+    Ok((child, BufWriter::new(stdin), lines, logs, prepared.report))
+}
+
+fn default_runtime_dir(manifest_path: &Path, name: &str) -> PathBuf {
+    let key = blake3::hash(manifest_path.to_string_lossy().as_bytes())
+        .to_hex()
+        .to_string();
+    std::env::temp_dir()
+        .join("automata-plugin-runtime")
+        .join(format!("{}-{name}-{}", std::process::id(), &key[..12]))
 }
 
 fn validate_safe_name(value: &str, max: usize) -> Result<(), String> {
@@ -1517,7 +1665,15 @@ impl PluginHost {
     pub fn spawn_with_timeout(manifest_path: &Path, timeout_ms: u64) -> Result<Self, PluginError> {
         let manifest = PluginManifest::load(manifest_path)?;
         let executable = manifest.executable(manifest_path);
-        Self::start(manifest_path, manifest, executable, timeout_ms)
+        let runtime_dir = default_runtime_dir(manifest_path, &manifest.name);
+        Self::start(
+            manifest_path,
+            manifest,
+            executable,
+            timeout_ms,
+            runtime_dir,
+            launch::host_environment(),
+        )
     }
 
     /// Spawn a source manifest with an executable resolved from the ignored
@@ -1554,11 +1710,56 @@ impl PluginHost {
                 });
             }
         }
+        let runtime_dir = default_runtime_dir(manifest_path, &manifest.name);
+        Self::spawn_with_executable_in(
+            manifest_path,
+            executable,
+            timeout_ms,
+            &runtime_dir,
+            &launch::host_environment(),
+        )
+    }
+
+    /// Spawn with an explicit runtime directory and host environment snapshot.
+    ///
+    /// Used by the daemon runtime so each plugin has a stable per-workspace
+    /// runtime directory, and by tests that supply a controlled host env.
+    ///
+    /// # Errors
+    ///
+    /// Returns manifest, digest, launch, process, protocol or capability
+    /// failures.
+    pub fn spawn_with_executable_in(
+        manifest_path: &Path,
+        executable: &Path,
+        timeout_ms: u64,
+        runtime_dir: &Path,
+        host_env: &[(OsString, OsString)],
+    ) -> Result<Self, PluginError> {
+        let manifest = PluginManifest::load_source(manifest_path)?;
+        if !executable.is_file() {
+            return Err(PluginError::Manifest(format!(
+                "resolved plugin executable {} does not exist",
+                executable.display()
+            )));
+        }
+        if let Some(expected) = &manifest.digest {
+            let bytes = fs::read(executable)?;
+            let actual = blake3::hash(&bytes).to_hex().to_string();
+            if &actual != expected {
+                return Err(PluginError::Digest {
+                    expected: expected.clone(),
+                    actual,
+                });
+            }
+        }
         Self::start(
             manifest_path,
             manifest,
             executable.to_path_buf(),
             timeout_ms,
+            runtime_dir.to_path_buf(),
+            host_env.to_vec(),
         )
     }
 
@@ -1567,15 +1768,21 @@ impl PluginHost {
         manifest: PluginManifest,
         executable: PathBuf,
         timeout_ms: u64,
+        runtime_dir: PathBuf,
+        host_env: Vec<(OsString, OsString)>,
     ) -> Result<Self, PluginError> {
-        let (child, stdin, lines) = start_process(
-            &executable,
-            manifest_path.parent().unwrap_or_else(|| Path::new(".")),
-        )?;
+        let plugin_dir = manifest_path.parent().unwrap_or_else(|| Path::new("."));
+        let prepared =
+            launch::prepare(&manifest, &executable, plugin_dir, &runtime_dir, &host_env)?;
+        let (child, stdin, lines, stderr_logs, launch_report) = start_prepared(prepared)?;
         let mut host = Self {
             manifest_path: manifest_path.to_path_buf(),
             manifest,
             executable,
+            runtime_dir,
+            host_env,
+            launch_report,
+            stderr_logs,
             child,
             stdin,
             lines,
@@ -1613,16 +1820,23 @@ impl PluginHost {
         for attempt in 1..=3 {
             let _ = self.child.kill();
             let _ = self.child.wait();
-            match start_process(
+            match launch::prepare(
+                &self.manifest,
                 &self.executable,
                 self.manifest_path
                     .parent()
                     .unwrap_or_else(|| Path::new(".")),
-            ) {
-                Ok((child, stdin, lines)) => {
+                &self.runtime_dir,
+                &self.host_env,
+            )
+            .and_then(start_prepared)
+            {
+                Ok((child, stdin, lines, logs, report)) => {
                     self.child = child;
                     self.stdin = stdin;
                     self.lines = lines;
+                    self.stderr_logs = logs;
+                    self.launch_report = report;
                     match self.register().and_then(|registration| {
                         self.validate_registration(&registration)?;
                         Ok(registration)
@@ -1665,6 +1879,20 @@ impl PluginHost {
     #[must_use]
     pub fn executable(&self) -> &Path {
         &self.executable
+    }
+
+    /// Isolation/environment report for this plugin process.
+    #[must_use]
+    pub fn launch_report(&self) -> &launch::LaunchReport {
+        &self.launch_report
+    }
+
+    /// Recent redacted stderr log lines.
+    #[must_use]
+    pub fn logs(&self) -> Vec<String> {
+        self.stderr_logs
+            .lock()
+            .map_or_else(|_| Vec::new(), |guard| guard.iter().cloned().collect())
     }
 
     /// The validated plugin registration.
@@ -2324,6 +2552,10 @@ mod tests {
                     capabilities: vec![String::from("ui:pane")],
                 },
             )])),
+            publisher: None,
+            signature: None,
+            env: Vec::new(),
+            require_sandbox: false,
         };
         manifest.validate().expect("valid manifest");
         let registration = super::PluginRegistration {
@@ -2431,6 +2663,10 @@ mod tests {
                 capabilities: vec![String::from("interceptor:register")],
             }),
             ui: None,
+            publisher: None,
+            signature: None,
+            env: Vec::new(),
+            require_sandbox: false,
         };
         let registration = super::PluginRegistration {
             name: String::from("demo"),
@@ -2528,6 +2764,10 @@ mod tests {
             manifest_version: super::LEGACY_MANIFEST_VERSION,
             runtime: None,
             ui: None,
+            publisher: None,
+            signature: None,
+            env: Vec::new(),
+            require_sandbox: false,
         };
         let registration = super::PluginRegistration {
             name: String::from("demo"),

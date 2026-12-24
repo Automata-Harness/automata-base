@@ -9,12 +9,14 @@ description = "Out-of-process Go plugin host for Automata."
 
 [dependencies]
 blake3.workspace = true
+ring.workspace = true
 serde.workspace = true
 serde_json.workspace = true
 thiserror.workspace = true
 toml.workspace = true
 automata-core = { version = "0.1.0", path = "../automata-core" }
 automata-config = { version = "0.1.0", path = "../automata-config" }
+automata-sandbox = { version = "0.1.0", path = "../automata-sandbox" }
 
 [dev-dependencies]
 automata-testkit = { version = "0.1.0", path = "../automata-testkit" }
