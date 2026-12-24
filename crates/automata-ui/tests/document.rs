@@ -36,6 +36,74 @@ fn valid_documents_round_trip_and_report_metadata() {
     let cross = UiDocument::parse_str(fixtures::CROSS_SURFACE).expect("cross surface");
     assert_eq!(cross.root.kind, Intrinsic::Stack);
     assert!(cross.validate().is_ok());
+
+    let responsive = UiDocument::parse_str(fixtures::RESPONSIVE_PANELS).expect("responsive panels");
+    assert_eq!(responsive.root.id, "surface.panels");
+    assert_eq!(
+        responsive.root.find("session_tabs").expect("tabs").kind,
+        Intrinsic::TabStrip
+    );
+    assert_eq!(
+        responsive
+            .root
+            .find("session_tab_hover")
+            .expect("hover")
+            .kind,
+        Intrinsic::HoverCard
+    );
+}
+
+#[test]
+fn responsive_panels_resolve_tab_and_hover_items_per_surface() {
+    let document = UiDocument::parse_str(fixtures::RESPONSIVE_PANELS).expect("responsive");
+    let snapshot = json!({
+        "open_sessions": [
+            {"id": "a", "title": "First", "status": "complete", "active": false},
+            {"id": "b", "title": "Review", "status": "permission", "active": true}
+        ],
+        "sessions": [
+            {"id": "a", "title": "First", "status": "complete", "active": false},
+            {"id": "b", "title": "Review", "status": "permission", "active": true}
+        ],
+        "workspace": {"name": "automata"}
+    });
+    for surface in UiSurface::ALL {
+        let resolved = document
+            .resolve(
+                &snapshot,
+                &automata_ui::document::SurfaceFeatures::new(surface),
+            )
+            .expect("resolve responsive");
+        assert_eq!(resolved.fallback_count(), 1);
+        let automata_ui::document::ResolvedNode::Rendered { children, .. } = resolved.root else {
+            panic!("expected rendered root");
+        };
+        let automata_ui::document::ResolvedNode::Rendered { items, .. } = &children[0] else {
+            panic!("expected rendered tabs");
+        };
+        assert_eq!(items.len(), 2);
+        assert_eq!(items[0].id, "a");
+        assert_eq!(items[0].text, "First");
+        assert!(!items[0].active);
+        assert_eq!(items[1].id, "b");
+        assert_eq!(items[1].text, "Review");
+        assert!(items[1].active);
+        let automata_ui::document::ResolvedNode::Rendered { text, .. } = &children[1] else {
+            panic!("expected rendered hover");
+        };
+        assert_eq!(text.as_deref(), Some("Review - permission"));
+        assert!(children[3].is_fallback());
+    }
+    let limited =
+        automata_ui::document::SurfaceFeatures::new(UiSurface::Web).without(Intrinsic::HoverCard);
+    let resolved = document
+        .resolve(&snapshot, &limited)
+        .expect("limited resolve");
+    assert_eq!(resolved.fallback_count(), 2);
+    let automata_ui::document::ResolvedNode::Rendered { children, .. } = resolved.root else {
+        panic!("expected rendered root");
+    };
+    assert!(children[1].is_fallback());
 }
 
 #[test]

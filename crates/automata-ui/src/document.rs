@@ -677,6 +677,24 @@ impl Binding {
         None
     }
 
+    fn format_item(&self, item: &Value) -> String {
+        if let Some(format) = &self.format {
+            return render_format(format, item);
+        }
+        if let Some(field) = &self.field {
+            return value_at(item, field).map_or_default(json_to_text);
+        }
+        for key in ["title", "name", "text", "label", "id"] {
+            if let Some(value) = item.get(key) {
+                let text = json_to_text(value);
+                if !text.is_empty() {
+                    return text;
+                }
+            }
+        }
+        String::new()
+    }
+
     fn matches_filter(&self, item: &Value) -> bool {
         self.filter.iter().all(|(field, expected)| {
             value_at(item, field).is_some_and(|value| scalar_eq(value, expected))
@@ -1623,6 +1641,8 @@ pub enum ResolvedNode {
         text: Option<String>,
         #[serde(default, skip_serializing_if = "Vec::is_empty")]
         children: Vec<ResolvedNode>,
+        #[serde(default, skip_serializing_if = "Vec::is_empty")]
+        items: Vec<ResolvedItem>,
     },
     Fallback {
         id: String,
@@ -1653,6 +1673,39 @@ impl ResolvedNode {
     pub const fn is_fallback(&self) -> bool {
         matches!(self, Self::Fallback { .. })
     }
+}
+
+/// One resolved binding item available to list and tab adapters.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct ResolvedItem {
+    pub id: String,
+    pub text: String,
+    #[serde(default, skip_serializing_if = "is_false")]
+    pub active: bool,
+}
+
+#[expect(
+    clippy::trivially_copy_pass_by_ref,
+    reason = "serde skip_serializing_if passes the field by reference"
+)]
+fn is_false(value: &bool) -> bool {
+    !*value
+}
+
+fn resolve_item(binding: &Binding, item: &Value) -> ResolvedItem {
+    let raw_id = ["id", "name", "label", "title"]
+        .iter()
+        .find_map(|key| item.get(*key).and_then(Value::as_str))
+        .filter(|value| !value.is_empty())
+        .unwrap_or("item");
+    let id: String = raw_id.chars().take(MAX_KEY_BYTES).collect();
+    let text: String = binding
+        .format_item(item)
+        .chars()
+        .take(MAX_TEXT_BYTES)
+        .collect();
+    let active = item.get("active").and_then(Value::as_bool).unwrap_or(false);
+    ResolvedItem { id, text, active }
 }
 
 /// One explicit fallback decision produced while resolving a document.
@@ -1756,11 +1809,19 @@ fn resolve_node(
             )
         })
         .collect();
+    let items = node.bind.as_ref().map_or_default(|binding| {
+        binding
+            .resolve_items(snapshot)
+            .into_iter()
+            .map(|item| resolve_item(binding, item))
+            .collect()
+    });
     ResolvedNode::Rendered {
         id: node.id.clone(),
         kind: node.kind,
         text,
         children,
+        items,
     }
 }
 
@@ -1770,6 +1831,9 @@ pub mod fixtures {
     pub const SESSION_TABS: &str = include_str!("../fixtures/documents/session_tabs_v1.json");
     /// Valid cross-surface document with one unsupported scene-ref fallback.
     pub const CROSS_SURFACE: &str = include_str!("../fixtures/documents/cross_surface_v1.json");
+    /// Valid responsive panels document with session tabs, hover card and sidebar list.
+    pub const RESPONSIVE_PANELS: &str =
+        include_str!("../fixtures/documents/responsive_panels_v1.json");
     /// Negative fixture with an unknown field.
     pub const INVALID_UNKNOWN_FIELD: &str =
         include_str!("../fixtures/documents/invalid_unknown_field.json");

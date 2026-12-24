@@ -1,0 +1,79 @@
+{
+  "schema_version": 1,
+  "root": {
+    "id": "surface.panels",
+    "kind": "stack",
+    "title": "Workspace panels",
+    "hints": {
+      "web.region": "panels",
+      "gui.region": "panels"
+    },
+    "children": [
+      {
+        "id": "session_tabs",
+        "kind": "tab-strip",
+        "title": "Session tabs",
+        "hints": {
+          "tui.width": "22",
+          "web.aria-label": "Session tabs",
+          "gui.role": "tab-list"
+        },
+        "props": {
+          "selected": "sess_review",
+          "wrap": false
+        },
+        "bind": {
+          "source": "open_sessions",
+          "field": "title",
+          "take": 8
+        },
+        "fallback": "Sessions",
+        "children": [
+          {
+            "id": "session_tabs.new",
+            "kind": "button",
+            "text": "New session",
+            "hints": {
+              "web.aria-label": "New session"
+            },
+            "action": "new_session",
+            "fallback": "New"
+          }
+        ]
+      },
+      {
+        "id": "session_tab_hover",
+        "kind": "hover-card",
+        "title": "Session details",
+        "hints": {
+          "web.aria-label": "Session details"
+        },
+        "bind": {
+          "source": "open_sessions",
+          "format": "{title} - {status}",
+          "when": { "field": "active", "equals": true }
+        },
+        "fallback": "Session details"
+      },
+      {
+        "id": "session_sidebar",
+        "kind": "list",
+        "title": "Sessions",
+        "hints": {
+          "web.aria-label": "Sessions"
+        },
+        "bind": {
+          "source": "sessions",
+          "field": "title",
+          "take": 16
+        },
+        "fallback": "No sessions"
+      },
+      {
+        "id": "surface.scene",
+        "kind": "scene-ref",
+        "fallback": "Embedded scene unavailable"
+      }
+    ]
+  }
+}
