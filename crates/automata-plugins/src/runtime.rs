@@ -1067,6 +1067,7 @@ impl PluginRuntime {
         }
         items
             .iter()
+            .take(64)
             .enumerate()
             .map(|(index, (plugin, declaration))| {
                 let conflict = counts

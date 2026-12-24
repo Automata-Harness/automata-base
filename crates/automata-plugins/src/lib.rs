@@ -1303,6 +1303,11 @@ pub fn validate_registration(
             "interceptor:register",
         )));
     }
+    if registration.interceptors.len() > 16 {
+        return Err(PluginError::Protocol(String::from(
+            "plugin may register at most 16 interceptors",
+        )));
+    }
     let mut seen_interceptors = std::collections::BTreeSet::new();
     for declaration in &registration.interceptors {
         intercept::validate_interceptor_declaration(declaration)?;
@@ -2486,6 +2491,18 @@ mod tests {
         priority.interceptors[0].priority = 1_001;
         assert!(matches!(
             super::validate_registration(&manifest, &priority),
+            Err(super::PluginError::Protocol(_))
+        ));
+        let mut overflow = registration.clone();
+        for index in 0..17 {
+            overflow.interceptors.push(super::InterceptorDeclaration {
+                id: format!("demo.extra{index}"),
+                point: String::from("session_naming"),
+                priority: 0,
+            });
+        }
+        assert!(matches!(
+            super::validate_registration(&manifest, &overflow),
             Err(super::PluginError::Protocol(_))
         ));
         let mut bad_id = registration;
