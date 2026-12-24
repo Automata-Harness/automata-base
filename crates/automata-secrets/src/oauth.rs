@@ -1038,6 +1038,31 @@ mod tests {
     }
 
     #[test]
+    fn token_manager_preserves_tokens_on_refresh_failure() {
+        let initial = TokenSet::from_json(
+            b"{\"access_token\":\"old\",\"refresh_token\":\"refresh-old\",\"expires_in\":10}",
+            0,
+        )
+        .expect("initial tokens");
+        let manager = TokenManager::new(initial);
+        let error = manager
+            .refresh_if_needed(100, 5, |_| {
+                Err(OAuthError::RateLimited {
+                    retry_after_seconds: Some(3),
+                })
+            })
+            .expect_err("refresh must fail");
+        assert_eq!(error.code(), "auth.rate_limited");
+        manager.with_tokens(|tokens| {
+            assert_eq!(tokens.access_token(), "old");
+            assert_eq!(
+                tokens.refresh_token().map(Secret::expose),
+                Some("refresh-old")
+            );
+        });
+    }
+
+    #[test]
     fn token_manager_refreshes_single_flight() {
         let initial = TokenSet::from_json(
             b"{\"access_token\":\"old\",\"refresh_token\":\"refresh-old\",\"expires_in\":10}",

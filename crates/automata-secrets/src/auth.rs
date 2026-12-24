@@ -160,6 +160,9 @@ pub fn set_keyring<R: Read>(
     provider: &str,
     input: R,
 ) -> Result<CredentialSummary, SecretError> {
+    if !crate::file::valid_provider_name(provider) {
+        return Err(SecretError::InvalidProvider);
+    }
     let secret = read_input(provider, input)?;
     let summary = CredentialSummary::new(provider, &secret, Source::Keyring);
     match keyring.set(service, provider, &secret) {
