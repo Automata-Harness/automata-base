@@ -1904,6 +1904,21 @@ fn validate_secret_fields(
 /// supported one. The bytes in that file still mean something else to its
 /// writer, and the refusal names the file that declared it.
 fn check_version(document: &Document, origin: &Origin) -> Result<(), ConfigError> {
+    if let Some(schema_version) = document
+        .table
+        .get("schema_version")
+        .and_then(toml::Value::as_integer)
+        && schema_version > i64::from(crate::bootstrap::CURRENT_SCHEMA_VERSION)
+    {
+        return Err(ConfigError::Invalid {
+            origin: origin.clone(),
+            line: crate::error::Line::unknown(),
+            message: format!(
+                "schema_version {schema_version} is newer than supported version {}",
+                crate::bootstrap::CURRENT_SCHEMA_VERSION
+            ),
+        });
+    }
     let Some(value) = document.table.get("version") else {
         return Ok(());
     };
@@ -3517,6 +3532,25 @@ blocked_interceptors = ["blocked.id", "prompt_augmentation"]
             .ok_or("unknown managed key must fail")?;
         let text = error.to_string();
         assert!(text.contains("not_a_control"), "{text}");
+        assert!(text.contains("config.toml"), "{text}");
+        Ok(())
+    }
+    #[test]
+    fn a_newer_schema_version_is_refused_per_document() -> TestResult {
+        let workspace = temp_dir("schema-per-document");
+        let marker = workspace.path().join(WORKSPACE_MARKER);
+        std::fs::create_dir_all(&marker)?;
+        write(&marker, "config.toml", "schema_version = 99\n")?;
+        write(
+            &marker,
+            "permissions.toml",
+            "schema_version = 1\n[permissions]\nmode = \"ask\"\n",
+        )?;
+        let error = resolve(&Layers::new().with_workspace(&marker))
+            .err()
+            .ok_or("newer config schema must fail even beside permissions.toml")?;
+        let text = error.to_string();
+        assert!(text.contains("newer than supported"), "{text}");
         assert!(text.contains("config.toml"), "{text}");
         Ok(())
     }

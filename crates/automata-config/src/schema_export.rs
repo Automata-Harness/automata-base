@@ -138,6 +138,22 @@ fn extension_defs() -> Map<String, Value> {
         })),
     );
     defs.insert(
+        "managed".into(),
+        object(&json!({
+            "allowed_providers": string_array(),
+            "allowed_models": string_array(),
+            "allowed_tools": string_array(),
+            "allowed_plugins": string_array(),
+            "allowed_mcp_servers": string_array(),
+            "blocked_interceptors": string_array(),
+            "allow_bypass": { "type": "boolean" },
+            "allow_auto_build": { "type": "boolean" },
+            "require_sandbox": { "type": "boolean" },
+            "require_audit": { "type": "boolean" },
+            "allow_telemetry": { "type": "boolean" }
+        })),
+    );
+    defs.insert(
         "extension".into(),
         object(&json!({
             "enabled": { "type": "boolean" },
@@ -179,7 +195,8 @@ pub fn config_schema_json() -> Value {
             "browser": { "$ref": "#/$defs/browser" },
             "network": { "$ref": "#/$defs/network" },
             "extensions": { "$ref": "#/$defs/extensions" },
-            "mcp": { "$ref": "#/$defs/mcp" }
+            "mcp": { "$ref": "#/$defs/mcp" },
+            "managed": { "$ref": "#/$defs/managed" }
         },
         "$defs": Value::Object(defs)
     })
@@ -228,6 +245,7 @@ mod tests {
             "routing",
             "extensions",
             "permissions",
+            "managed",
             "tools",
             "mcp",
         ] {
@@ -251,6 +269,12 @@ mod tests {
                 .get("ask")
                 .is_some(),
             "the config permissions schema must expose ask rules"
+        );
+        assert!(
+            config["$defs"]["managed"]["properties"]
+                .get("allowed_providers")
+                .is_some(),
+            "the config managed schema must expose the allowlists and mode flags"
         );
     }
 }
