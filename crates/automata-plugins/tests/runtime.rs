@@ -1088,3 +1088,98 @@ fn interceptor_latency_benchmark_vs_baseline() {
     assert!(metrics.p50_us <= metrics.p95_us);
     assert!(metrics.p95_us <= 100_000);
 }
+
+#[test]
+fn runtime_status_reports_capabilities_consent_and_disable_removes_contributions() {
+    let dir = automata_testkit::TempDir::new("plugin-status-consent").expect("temp dir");
+    let workspace = dir.path().join("workspace");
+    fs::create_dir_all(&workspace).expect("workspace");
+    write_plugin(&workspace, "fixture", &fixture_manifest("fixture"));
+    let state_root = workspace.join(".automata/state");
+    let runtime = PluginRuntime::load_with_options(&workspace, Some(&state_root), 250, None);
+    let projection = runtime.projection_json();
+    let entry = projection["plugins"]
+        .as_array()
+        .expect("plugins")
+        .iter()
+        .find(|item| item["name"] == "fixture")
+        .expect("fixture projection");
+    assert_eq!(entry["scope"], "project");
+    assert_eq!(entry["consent"], "project");
+    assert_eq!(entry["version"], "0.1.0");
+    assert_eq!(entry["manifest_digest"].as_str().map(str::len), Some(64));
+    assert!(
+        entry["declared_capabilities"]
+            .as_array()
+            .is_some_and(|caps| caps.iter().any(|cap| cap == "interceptor:register"))
+    );
+    assert!(
+        entry["runtime_capabilities"]
+            .as_array()
+            .is_some_and(|caps| caps.iter().any(|cap| cap == "tool:register"))
+    );
+    assert!(
+        entry["ui_capabilities"]["web"]
+            .as_array()
+            .is_some_and(|caps| caps.iter().any(|cap| cap == "ui:pane"))
+    );
+    assert!(
+        entry["ui_capabilities"]["tui"]
+            .as_array()
+            .is_some_and(Vec::is_empty)
+    );
+    assert!(
+        !runtime
+            .surface_plugins(automata_plugins::PluginTarget::Web)
+            .is_empty()
+    );
+    let old_digest = entry["manifest_digest"].clone();
+
+    let config = workspace.join(".automata/config.toml");
+    fs::write(
+        &config,
+        "schema_version = 1
+
+[extensions.plugins.fixture]
+enabled = false
+",
+    )
+    .expect("write config");
+    runtime.reload();
+    assert!(
+        !runtime
+            .surface_plugins(automata_plugins::PluginTarget::Web)
+            .iter()
+            .any(|item| item.name == "fixture"),
+        "disabled plugin contributions are removed atomically"
+    );
+    assert!(
+        !runtime
+            .command_projections(automata_plugins::PluginTarget::Web)
+            .iter()
+            .any(|command| command["plugin"] == "fixture")
+    );
+    assert!(
+        !runtime.projection_json()["plugins"]
+            .as_array()
+            .expect("plugins")
+            .iter()
+            .any(|item| item["name"] == "fixture")
+    );
+
+    fs::remove_file(&config).expect("clear config");
+    let manifest_path = workspace.join(".automata/plugins/fixture/plugin.toml");
+    let mut manifest = fixture_manifest("fixture");
+    manifest = manifest.replace("version = \"0.1.0\"", "version = \"0.2.0\"");
+    fs::write(&manifest_path, manifest).expect("update manifest");
+    runtime.reload();
+    let updated = runtime.projection_json();
+    let entry = updated["plugins"]
+        .as_array()
+        .expect("plugins")
+        .iter()
+        .find(|item| item["name"] == "fixture")
+        .expect("fixture projection after update");
+    assert_eq!(entry["version"], "0.2.0");
+    assert_ne!(entry["manifest_digest"], old_digest);
+}

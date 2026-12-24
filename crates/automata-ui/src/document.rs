@@ -37,7 +37,7 @@ pub const MAX_FORMAT_TOKENS: usize = 4;
 pub const MAX_BINDING_TAKE: u16 = 16;
 
 /// Protected authority regions that plugin documents may never claim.
-pub const PROTECTED_REGION_SEGMENTS: [&str; 10] = [
+pub const PROTECTED_REGION_SEGMENTS: [&str; 20] = [
     "permission",
     "permissions",
     "trust",
@@ -48,6 +48,56 @@ pub const PROTECTED_REGION_SEGMENTS: [&str; 10] = [
     "rename",
     "delete",
     "approval",
+    "approve",
+    "deny",
+    "secret",
+    "secrets",
+    "audit",
+    "consent",
+    "plugins",
+    "disable",
+    "warning",
+    "warnings",
+];
+
+/// Closed names of authority actions that plugin documents can never request.
+pub const PROTECTED_ACTION_NAMES: [&str; 10] = [
+    "permission_answer",
+    "approval_answer",
+    "approval_decision",
+    "trust_decision",
+    "auth_answer",
+    "secret_input",
+    "plugin_consent",
+    "plugin_disable",
+    "audit_acknowledge",
+    "policy_override",
+];
+
+/// Authority vocabulary that plugin document labels may never spoof.
+pub const PROTECTED_LABEL_TOKENS: [&str; 22] = [
+    "permission",
+    "permissions",
+    "approval",
+    "approve",
+    "approved",
+    "allow",
+    "deny",
+    "denied",
+    "trust",
+    "policy",
+    "auth",
+    "authenticate",
+    "credential",
+    "credentials",
+    "secret",
+    "secrets",
+    "audit",
+    "consent",
+    "rename",
+    "delete",
+    "disable",
+    "warning",
 ];
 
 /// A declarative intrinsic node kind supported through surface adapters.
@@ -230,6 +280,74 @@ impl ActionId {
             Self::PermissionAnswer | Self::RenameSession | Self::DeleteSession
         )
     }
+}
+
+/// Whether a raw action name is on the protected authority deny list.
+#[must_use]
+pub fn is_protected_action_name(action: &str) -> bool {
+    PROTECTED_ACTION_NAMES.contains(&action)
+}
+
+fn homoglyph_fold(text: &str) -> String {
+    let mut out = String::with_capacity(text.len());
+    for ch in text.to_lowercase().chars() {
+        let mapped = match ch {
+            'а' | 'α' => Some('a'),
+            'е' | 'ε' => Some('e'),
+            'о' | 'ο' | 'σ' => Some('o'),
+            'р' | 'ρ' => Some('p'),
+            'с' => Some('c'),
+            'у' | 'υ' => Some('y'),
+            'х' | 'χ' => Some('x'),
+            'і' | 'ι' => Some('i'),
+            'к' | 'κ' => Some('k'),
+            'м' => Some('m'),
+            'т' | 'τ' => Some('t'),
+            'в' => Some('b'),
+            'н' => Some('h'),
+            'ј' => Some('j'),
+            'ѕ' => Some('s'),
+            'ԁ' => Some('d'),
+            'ɡ' => Some('g'),
+            'ν' => Some('v'),
+            other if other.is_ascii_alphanumeric() => Some(other),
+            other if other.is_whitespace() || matches!(other, '-' | '_' | '.' | '/' | ':') => {
+                Some(' ')
+            }
+            _ => None,
+        };
+        if let Some(mapped) = mapped {
+            out.push(mapped);
+        }
+    }
+    out
+}
+
+/// Whether a document label or text spoofs a protected authority term.
+#[must_use]
+pub fn contains_protected_label(text: &str) -> bool {
+    let normalized = homoglyph_fold(text);
+    if normalized.split_whitespace().any(|token| {
+        PROTECTED_LABEL_TOKENS.contains(&token.trim_matches(|ch: char| !ch.is_ascii_alphanumeric()))
+    }) {
+        return true;
+    }
+    ["permission", "approval", "credential", "consent", "audit"]
+        .iter()
+        .any(|needle| normalized.contains(needle))
+}
+
+fn contains_format_abuse(text: &str) -> bool {
+    text.chars().any(|ch| {
+        matches!(
+            ch,
+            '\u{200b}'..='\u{200f}'
+                | '\u{202a}'..='\u{202e}'
+                | '\u{2066}'..='\u{2069}'
+                | '\u{feff}'
+                | '\u{00ad}'
+        )
+    })
 }
 
 /// UI surface identity for capability negotiation.
@@ -1083,6 +1201,7 @@ fn validate_raw_node(
                 });
             };
             check_text_limit(text, limit, path, field)?;
+            check_authority_label(text, path, id, field)?;
         }
     }
     if let Some(action) = object.get("action") {
@@ -1093,6 +1212,13 @@ fn validate_raw_node(
                 reason: String::from("action must be a string"),
             });
         };
+        if is_protected_action_name(action) {
+            return Err(DocumentError::ProtectedRegion {
+                path: path.to_owned(),
+                id: id.to_owned(),
+                reason: format!("authority action '{action}' is host-owned"),
+            });
+        }
         let Some(parsed) = ActionId::parse(action) else {
             return Err(DocumentError::InvalidAction {
                 path: path.to_owned(),
@@ -1188,12 +1314,15 @@ fn validate_typed_node(
     }
     if let Some(text) = &node.text {
         check_text_limit(text, MAX_TEXT_BYTES, path, "text")?;
+        check_authority_label(text, path, &node.id, "text")?;
     }
     if let Some(title) = &node.title {
         check_text_limit(title, MAX_TITLE_BYTES, path, "title")?;
+        check_authority_label(title, path, &node.id, "title")?;
     }
     if let Some(fallback) = &node.fallback {
         check_text_limit(fallback, MAX_TEXT_BYTES, path, "fallback")?;
+        check_authority_label(fallback, path, &node.id, "fallback")?;
     }
     validate_typed_hints(&node.hints, path)?;
     validate_typed_props(&node.props, path)?;
@@ -1252,6 +1381,29 @@ fn check_text_limit(
             reason: String::from("NUL is not allowed in text"),
         });
     }
+    if contains_format_abuse(text) {
+        return Err(DocumentError::InvalidField {
+            path: path.to_owned(),
+            field: field.to_owned(),
+            reason: String::from("bidirectional or zero-width formatting is not allowed in text"),
+        });
+    }
+    Ok(())
+}
+
+fn check_authority_label(
+    text: &str,
+    path: &str,
+    id: &str,
+    field: &str,
+) -> Result<(), DocumentError> {
+    if contains_protected_label(text) {
+        return Err(DocumentError::ProtectedRegion {
+            path: path.to_owned(),
+            id: id.to_owned(),
+            reason: format!("authority label spoof in '{field}' is host-owned"),
+        });
+    }
     Ok(())
 }
 
@@ -1279,11 +1431,17 @@ fn validate_raw_hints(value: &Value, path: &str) -> Result<(), DocumentError> {
                 reason: String::from("hint value must be a string"),
             });
         };
-        if text.len() > 256 || text.contains('\0') {
+        if text.len() > 256
+            || text.contains('\0')
+            || contains_format_abuse(text)
+            || contains_protected_label(text)
+        {
             return Err(DocumentError::InvalidField {
                 path: path.to_owned(),
                 field: format!("hints.{key}"),
-                reason: String::from("hint value must be at most 256 bytes without NUL"),
+                reason: String::from(
+                    "hint value must be at most 256 safe bytes without authority spoofing",
+                ),
             });
         }
     }
@@ -1300,11 +1458,17 @@ fn validate_typed_hints(hints: &BTreeMap<String, String>, path: &str) -> Result<
     }
     for (key, value) in hints {
         validate_hint_key(key, path)?;
-        if value.len() > 256 || value.contains('\0') {
+        if value.len() > 256
+            || value.contains('\0')
+            || contains_format_abuse(value)
+            || contains_protected_label(value)
+        {
             return Err(DocumentError::InvalidField {
                 path: path.to_owned(),
                 field: format!("hints.{key}"),
-                reason: String::from("hint value must be at most 256 bytes without NUL"),
+                reason: String::from(
+                    "hint value must be at most 256 safe bytes without authority spoofing",
+                ),
             });
         }
     }
@@ -1362,14 +1526,29 @@ fn validate_typed_props(props: &BTreeMap<String, Scalar>, path: &str) -> Result<
     }
     for (key, value) in props {
         validate_prop_key(key, path)?;
-        if let Scalar::String(text) = value
-            && (text.len() > 256 || text.contains('\0'))
-        {
-            return Err(DocumentError::InvalidField {
-                path: path.to_owned(),
-                field: format!("props.{key}"),
-                reason: String::from("prop string must be at most 256 bytes without NUL"),
-            });
+        match value {
+            Scalar::String(text)
+                if text.len() > 256
+                    || text.contains('\0')
+                    || contains_format_abuse(text)
+                    || contains_protected_label(text) =>
+            {
+                return Err(DocumentError::InvalidField {
+                    path: path.to_owned(),
+                    field: format!("props.{key}"),
+                    reason: String::from(
+                        "prop string must be at most 256 safe bytes without authority spoofing",
+                    ),
+                });
+            }
+            Scalar::Integer(number) if number.abs() > 1_000_000 => {
+                return Err(DocumentError::InvalidField {
+                    path: path.to_owned(),
+                    field: format!("props.{key}"),
+                    reason: String::from("prop integer must be within +/-1000000"),
+                });
+            }
+            _ => {}
         }
     }
     Ok(())
@@ -1394,12 +1573,28 @@ fn validate_prop_key(key: &str, path: &str) -> Result<(), DocumentError> {
 
 fn validate_raw_scalar(value: &Value, path: &str, field: &str) -> Result<(), DocumentError> {
     match value {
-        Value::Bool(_) | Value::Number(_) => Ok(()),
-        Value::String(text) if text.len() <= 256 && !text.contains('\0') => Ok(()),
+        Value::Bool(_) => Ok(()),
+        Value::Number(number)
+            if number
+                .as_i64()
+                .is_some_and(|value| value.abs() <= 1_000_000) =>
+        {
+            Ok(())
+        }
+        Value::String(text)
+            if text.len() <= 256
+                && !text.contains('\0')
+                && !contains_format_abuse(text)
+                && !contains_protected_label(text) =>
+        {
+            Ok(())
+        }
         _ => Err(DocumentError::InvalidField {
             path: path.to_owned(),
             field: field.to_owned(),
-            reason: String::from("value must be a bool, integer or string up to 256 bytes"),
+            reason: String::from(
+                "value must be a bool, bounded integer (+/-1000000) or safe string up to 256 bytes",
+            ),
         }),
     }
 }
@@ -1858,4 +2053,13 @@ pub mod fixtures {
     /// Negative fixture claiming a protected authority region.
     pub const INVALID_PROTECTED_REGION: &str =
         include_str!("../fixtures/documents/invalid_protected_region.json");
+    /// Negative fixture claiming a protected authority action.
+    pub const INVALID_PROTECTED_ACTION: &str =
+        include_str!("../fixtures/documents/invalid_protected_action.json");
+    /// Negative fixture spoofing an authority label with a homoglyph.
+    pub const INVALID_PROTECTED_LABEL: &str =
+        include_str!("../fixtures/documents/invalid_protected_label.json");
+    /// Negative fixture containing zero-width text formatting abuse.
+    pub const INVALID_FORMAT_ABUSE: &str =
+        include_str!("../fixtures/documents/invalid_format_abuse.json");
 }

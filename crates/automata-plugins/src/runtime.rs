@@ -216,6 +216,9 @@ struct PluginEntry {
     commands: Vec<PluginCommand>,
     event_subscriptions: Vec<PluginEventSubscription>,
     interceptors: Vec<InterceptorDeclaration>,
+    manifest_digest: String,
+    scope: String,
+    consent: String,
 }
 
 impl PluginEntry {
@@ -236,6 +239,16 @@ impl PluginEntry {
             "commands": self.commands.len(),
             "event_subscriptions": self.event_subscriptions.len(),
             "interceptors": self.interceptors.len(),
+            "version": self.manifest.version,
+            "description": self.manifest.description,
+            "manifest_digest": self.manifest_digest,
+            "scope": self.scope,
+            "consent": self.consent,
+            "declared_capabilities": self.manifest.declared_capabilities(),
+            "ui_capabilities": PluginTarget::ALL
+                .into_iter()
+                .map(|target| (target.as_str(), self.manifest.ui_capabilities(target)))
+                .collect::<BTreeMap<&str, Vec<String>>>(),
         })
     }
 }
@@ -611,12 +624,14 @@ impl PluginRuntime {
                 };
                 let needs_trust = !matches!(outcome, BuildOutcome::Prebuilt(_))
                     || Path::new(&manifest.entry).is_absolute();
-                if needs_trust
+                let manifest_digest = fs::read(&manifest_path)
+                    .map_or_default(|bytes| blake3::hash(&bytes).to_hex().to_string());
+                let trust_required = needs_trust
                     && matches!(
                         scope,
                         PluginScope::Project | PluginScope::Ancestor | PluginScope::Custom
-                    )
-                {
+                    );
+                let consent = if trust_required {
                     let accepted = trust_gate.as_ref().is_some_and(|gate| {
                         fs::read(&manifest_path)
                             .ok()
@@ -646,7 +661,10 @@ impl PluginRuntime {
                         );
                         continue;
                     }
-                }
+                    String::from("trusted_pin")
+                } else {
+                    scope.label().to_owned()
+                };
                 let mut host = match PluginHost::spawn_with_executable(
                     &manifest_path,
                     outcome.executable(),
@@ -690,6 +708,9 @@ impl PluginRuntime {
                         commands,
                         event_subscriptions,
                         interceptors,
+                        manifest_digest,
+                        scope: scope.label().to_owned(),
+                        consent,
                         status: PluginStatus::Running,
                         restarts: 0,
                         rpc_calls: 0,
@@ -1706,6 +1727,9 @@ fn record_failure(
                 commands: Vec::new(),
                 event_subscriptions: Vec::new(),
                 interceptors: Vec::new(),
+                manifest_digest: String::new(),
+                scope: String::new(),
+                consent: String::from("refused"),
                 status,
                 restarts: 0,
                 rpc_calls: 0,

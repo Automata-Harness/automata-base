@@ -290,6 +290,53 @@ fn protected_regions_and_authority_actions_are_refused() {
         BindingSource::parse("open_sessions"),
         Some(BindingSource::OpenSessions)
     );
+    let spoof_action = UiDocument::parse_str(fixtures::INVALID_PROTECTED_ACTION);
+    assert_eq!(code(spoof_action), "document.protected_region");
+    let spoof_label = UiDocument::parse_str(fixtures::INVALID_PROTECTED_LABEL);
+    assert_eq!(code(spoof_label), "document.protected_region");
+    let format_abuse = UiDocument::parse_str(fixtures::INVALID_FORMAT_ABUSE);
+    assert_eq!(code(format_abuse), "document.invalid_field");
+    for id in [
+        "audit.warning",
+        "secret.input",
+        "consent.panel",
+        "plugins.disable",
+        "auth.screen",
+        "warning.banner",
+    ] {
+        let result = UiDocument::parse_value(&json!({
+            "schema_version": 1,
+            "root": {"id": id, "kind": "banner"}
+        }));
+        assert_eq!(code(result), "document.protected_region", "{id}");
+    }
+    for action in [
+        "approval_answer",
+        "approval_decision",
+        "trust_decision",
+        "auth_answer",
+        "secret_input",
+        "plugin_consent",
+        "plugin_disable",
+        "audit_acknowledge",
+        "policy_override",
+    ] {
+        let result = UiDocument::parse_value(&json!({
+            "schema_version": 1,
+            "root": {"id": "ordinary.button", "kind": "button", "action": action}
+        }));
+        assert_eq!(code(result), "document.protected_region", "{action}");
+    }
+    let huge_geometry = UiDocument::parse_value(&json!({
+        "schema_version": 1,
+        "root": {"id": "ordinary.card", "kind": "card", "props": {"width": 9_999_999}}
+    }));
+    assert_eq!(code(huge_geometry), "document.invalid_field");
+    let bidi = UiDocument::parse_value(&json!({
+        "schema_version": 1,
+        "root": {"id": "ordinary.card", "kind": "card", "text": "safe\u{202e}text"}
+    }));
+    assert_eq!(code(bidi), "document.invalid_field");
 }
 
 #[test]
