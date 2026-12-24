@@ -1273,6 +1273,8 @@ struct HubState {
     /// Session id to owning principal id, recorded for authenticated remote
     /// sessions. Sessions created by trusted local clients have no owner.
     owners: BTreeMap<String, String>,
+    /// Run id to owning principal id, recorded when a prompt is accepted.
+    run_owners: BTreeMap<String, String>,
 }
 
 /// The protocol server for one workspace.
@@ -1325,6 +1327,7 @@ impl Hub {
                 subscribers: Vec::new(),
                 next_subscriber: 1,
                 owners: BTreeMap::new(),
+                run_owners: BTreeMap::new(),
             }),
             ensures: Mutex::new(()),
             ensure_hook: None,
@@ -1668,6 +1671,7 @@ impl Hub {
             return Err((failure.refusal(method.name()), false));
         }
         let mut ids: Vec<String> = Vec::new();
+        let mut runs: Vec<String> = Vec::new();
         if let Some(params) = params {
             if let Some(session) = params.get("session").and_then(Value::as_str) {
                 ids.push(session.to_owned());
@@ -1679,14 +1683,22 @@ impl Hub {
                     }
                 }
             }
+            if let Some(run) = params.get("run").and_then(Value::as_str) {
+                runs.push(run.to_owned());
+            }
         }
         let admin = principal.has_scope(SCOPE_ADMIN);
-        if !ids.is_empty() && !admin {
+        if (!ids.is_empty() || !runs.is_empty()) && !admin {
             let allowed = {
                 let state = lock(&self.state);
                 ids.iter().all(|id| {
                     state
                         .owners
+                        .get(id)
+                        .is_some_and(|owner| owner == &principal.id)
+                }) && runs.iter().all(|id| {
+                    state
+                        .run_owners
                         .get(id)
                         .is_some_and(|owner| owner == &principal.id)
                 })
@@ -1742,6 +1754,14 @@ impl Hub {
                     if !owned && !admin {
                         return Err(AuthFailure::Session);
                     }
+                }
+            }
+            Method::SessionPrompt => {
+                if let Some(run) = value.get("run").and_then(Value::as_str) {
+                    let mut state = lock(&self.state);
+                    state
+                        .run_owners
+                        .insert(run.to_owned(), principal.id.clone());
                 }
             }
             Method::SessionList if !admin => {
