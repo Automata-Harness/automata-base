@@ -95,8 +95,52 @@ fn default_targets() -> Vec<PluginTarget> {
     all_targets()
 }
 
+/// Legacy manifest version (implicit when omitted).
+pub const LEGACY_MANIFEST_VERSION: u32 = 1;
+/// Versioned runtime/UI contribution manifest schema.
+pub const MANIFEST_VERSION: u32 = 2;
+/// Closed runtime capability set shared by manifests and registrations.
+pub const RUNTIME_CAPABILITIES: [&str; 5] = [
+    "tool:register",
+    "command:register",
+    "hook:observe",
+    "automation:register",
+    "storage:use",
+];
+/// Closed UI contribution capability set shared by manifests and adapters.
+pub const UI_CAPABILITIES: [&str; 5] = ["ui:pane", "ui:block", "ui:theme", "ui:control", "ui:keys"];
+
+fn default_manifest_version() -> u32 {
+    LEGACY_MANIFEST_VERSION
+}
+
+#[expect(
+    clippy::trivially_copy_pass_by_ref,
+    reason = "serde skip_serializing_if passes the field by reference"
+)]
+fn is_legacy_manifest_version(version: &u32) -> bool {
+    *version == LEGACY_MANIFEST_VERSION
+}
+
+/// Runtime (surface-independent) part of a versioned manifest.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct RuntimePart {
+    /// Explicit runtime capabilities granted to the plugin process.
+    pub capabilities: Vec<String>,
+}
+
+/// One per-surface UI contribution part of a versioned manifest.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct UiContribution {
+    /// Explicit UI capabilities for this surface only.
+    pub capabilities: Vec<String>,
+}
+
 /// One validated plugin manifest.
-#[derive(Debug, Clone, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
 pub struct PluginManifest {
     pub name: String,
     pub version: String,
@@ -114,6 +158,18 @@ pub struct PluginManifest {
     /// is valid, empty/duplicates/unknown values are refused.
     #[serde(default = "default_targets", deserialize_with = "deserialize_targets")]
     pub targets: Vec<PluginTarget>,
+    /// Manifest schema version: omitted/1 is legacy, 2 splits runtime and UI parts.
+    #[serde(
+        default = "default_manifest_version",
+        skip_serializing_if = "is_legacy_manifest_version"
+    )]
+    pub manifest_version: u32,
+    /// Runtime part active for the workspace whenever the plugin is enabled.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub runtime: Option<RuntimePart>,
+    /// Per-surface UI contributions keyed by tui/web/gui.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub ui: Option<std::collections::BTreeMap<PluginTarget, UiContribution>>,
 }
 
 /// Which discovery layer a plugin came from.
@@ -431,12 +487,12 @@ impl Catalog {
             .collect()
     }
 
-    /// Accepted plugins applicable to `surface` after configuration narrowing.
+    /// Accepted plugins contributing UI to `surface` after configuration narrowing.
     ///
     /// `overrides` maps a plugin name to its enabled flag and optional targets
     /// from `[extensions.plugins]`. A configured target list is intersected
-    /// with the manifest's declared targets (never widened) and a list naming a
-    /// surface the manifest does not declare yields no surface for that plugin.
+    /// with the manifest's declared UI targets (never widened) and a list naming
+    /// a surface the manifest does not declare contributes nothing there.
     #[must_use]
     pub fn for_surface(
         &self,
@@ -454,7 +510,8 @@ impl Catalog {
                         return plugin
                             .manifest
                             .effective_targets(Some(targets))
-                            .is_ok_and(|effective| effective.contains(&surface));
+                            .is_ok_and(|effective| effective.contains(&surface))
+                            && plugin.manifest.targets_surface(surface);
                     }
                 }
                 plugin.manifest.targets_surface(surface)
@@ -462,15 +519,31 @@ impl Catalog {
             .collect()
     }
 
-    /// Plugins applicable to a headless session with no surface identity.
+    /// Enabled plugins owning a surface-independent runtime part.
     ///
-    /// Every validated plugin manifest declares at least one UI surface, and
-    /// surface applicability is not a permission grant, so a headless session
-    /// loads no target-scoped plugin contributions unless a client explicitly
-    /// announces a surface. The empty result is the contract, not an accident.
+    /// Configuration can disable a plugin, but target narrowing only filters
+    /// UI contributions and never unloads the runtime process.
+    #[must_use]
+    pub fn for_runtime(
+        &self,
+        overrides: &std::collections::BTreeMap<String, PluginOverride>,
+    ) -> Vec<&DiscoveredPlugin> {
+        self.plugins
+            .values()
+            .filter(|plugin| {
+                overrides.get(plugin.name()).is_none_or(|over| over.enabled)
+                    && !plugin.manifest.runtime_capabilities().is_empty()
+            })
+            .collect()
+    }
+
+    /// Plugins owning a runtime part for a headless session with no surface.
     #[must_use]
     pub fn for_headless(&self) -> Vec<&DiscoveredPlugin> {
-        Vec::new()
+        self.plugins
+            .values()
+            .filter(|plugin| !plugin.manifest.runtime_capabilities().is_empty())
+            .collect()
     }
 
     /// Shadowed lower-precedence manifests.
@@ -613,7 +686,221 @@ impl std::fmt::Debug for PluginHost {
     }
 }
 
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum CapabilityKind {
+    Runtime,
+    Ui,
+}
+
+fn is_runtime_capability(capability: &str) -> bool {
+    RUNTIME_CAPABILITIES.contains(&capability)
+}
+
+fn is_ui_capability(capability: &str) -> bool {
+    UI_CAPABILITIES.contains(&capability)
+}
+
+fn validate_target_list(targets: &[PluginTarget]) -> Result<(), PluginError> {
+    if targets.is_empty() {
+        return Err(PluginError::Manifest(String::from(
+            "targets must name at least one of tui, web, gui",
+        )));
+    }
+    let mut seen = std::collections::BTreeSet::new();
+    for target in targets {
+        if !seen.insert(*target) {
+            return Err(PluginError::Manifest(format!(
+                "duplicate plugin target `{}`",
+                target.as_str()
+            )));
+        }
+    }
+    Ok(())
+}
+
+fn validate_capability_list(
+    capabilities: &[String],
+    path: &str,
+    expected: Option<CapabilityKind>,
+) -> Result<(), PluginError> {
+    let mut seen = std::collections::BTreeSet::new();
+    for capability in capabilities {
+        if capability.is_empty() || capability.chars().any(char::is_control) {
+            return Err(PluginError::Manifest(format!(
+                "{path} contains an empty or control-character capability"
+            )));
+        }
+        if !seen.insert(capability) {
+            return Err(PluginError::Manifest(format!(
+                "{path} duplicates capability `{capability}`"
+            )));
+        }
+        match expected {
+            Some(CapabilityKind::Runtime) if !is_runtime_capability(capability) => {
+                return Err(PluginError::Manifest(format!(
+                    "{path} contains unknown runtime capability `{capability}`"
+                )));
+            }
+            Some(CapabilityKind::Ui) if !is_ui_capability(capability) => {
+                return Err(PluginError::Manifest(format!(
+                    "{path} contains unknown ui capability `{capability}`"
+                )));
+            }
+            None if !is_runtime_capability(capability) && !is_ui_capability(capability) => {
+                return Err(PluginError::Manifest(format!(
+                    "{path} contains unknown capability `{capability}`"
+                )));
+            }
+            _ => {}
+        }
+    }
+    Ok(())
+}
+
 impl PluginManifest {
+    /// Validate manifest version, contribution parts, capability sets and targets.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`PluginError::Manifest`] for unsupported versions, empty or
+    /// duplicate declarations, unknown capability/part kinds or legacy/v2
+    /// field conflicts.
+    pub fn validate(&self) -> Result<(), PluginError> {
+        if self.manifest_version != LEGACY_MANIFEST_VERSION
+            && self.manifest_version != MANIFEST_VERSION
+        {
+            return Err(PluginError::Manifest(format!(
+                "unsupported manifest_version {}; expected 1 or 2",
+                self.manifest_version
+            )));
+        }
+        if self.manifest_version == LEGACY_MANIFEST_VERSION {
+            if self.runtime.is_some() || self.ui.is_some() {
+                return Err(PluginError::Manifest(String::from(
+                    "manifest_version 1 cannot declare runtime or ui parts; use manifest_version = 2",
+                )));
+            }
+            validate_target_list(&self.targets)?;
+            validate_capability_list(&self.capabilities, "capabilities", None)?;
+            return Ok(());
+        }
+        if !self.capabilities.is_empty() {
+            return Err(PluginError::Manifest(String::from(
+                "manifest_version 2 cannot combine legacy capabilities with runtime/ui parts",
+            )));
+        }
+        if self.targets != all_targets() {
+            return Err(PluginError::Manifest(String::from(
+                "manifest_version 2 declares UI surfaces under [ui.<surface>], not legacy targets",
+            )));
+        }
+        if self.runtime.is_none() && self.ui.is_none() {
+            return Err(PluginError::Manifest(String::from(
+                "manifest_version 2 requires a runtime or ui contribution",
+            )));
+        }
+        if let Some(runtime) = &self.runtime {
+            if runtime.capabilities.is_empty() {
+                return Err(PluginError::Manifest(String::from(
+                    "runtime.capabilities must not be empty",
+                )));
+            }
+            validate_capability_list(
+                &runtime.capabilities,
+                "runtime.capabilities",
+                Some(CapabilityKind::Runtime),
+            )?;
+        }
+        if let Some(ui) = &self.ui {
+            if ui.is_empty() {
+                return Err(PluginError::Manifest(String::from(
+                    "ui must declare at least one tui, web or gui surface",
+                )));
+            }
+            for (target, contribution) in ui {
+                let path = format!("ui.{}.capabilities", target.as_str());
+                if contribution.capabilities.is_empty() {
+                    return Err(PluginError::Manifest(format!("{path} must not be empty")));
+                }
+                validate_capability_list(
+                    &contribution.capabilities,
+                    &path,
+                    Some(CapabilityKind::Ui),
+                )?;
+            }
+        }
+        Ok(())
+    }
+
+    /// Runtime capabilities active for the plugin process independent of surface.
+    #[must_use]
+    pub fn runtime_capabilities(&self) -> Vec<String> {
+        if self.manifest_version == MANIFEST_VERSION {
+            return self
+                .runtime
+                .as_ref()
+                .map_or_else(Vec::new, |part| part.capabilities.clone());
+        }
+        self.capabilities
+            .iter()
+            .filter(|capability| is_runtime_capability(capability))
+            .cloned()
+            .collect()
+    }
+
+    /// UI capabilities granted to one surface contribution.
+    #[must_use]
+    pub fn ui_capabilities(&self, surface: PluginTarget) -> Vec<String> {
+        if self.manifest_version == MANIFEST_VERSION {
+            return self
+                .ui
+                .as_ref()
+                .and_then(|ui| ui.get(&surface))
+                .map_or_else(Vec::new, |part| part.capabilities.clone());
+        }
+        if self.targets.contains(&surface) {
+            return self
+                .capabilities
+                .iter()
+                .filter(|capability| is_ui_capability(capability))
+                .cloned()
+                .collect();
+        }
+        Vec::new()
+    }
+
+    /// Declared UI surfaces sorted in canonical surface order.
+    #[must_use]
+    pub fn ui_targets(&self) -> Vec<PluginTarget> {
+        if self.manifest_version == MANIFEST_VERSION {
+            let Some(ui) = &self.ui else {
+                return Vec::new();
+            };
+            return PluginTarget::ALL
+                .into_iter()
+                .filter(|target| ui.contains_key(target))
+                .collect();
+        }
+        self.targets.clone()
+    }
+
+    /// Effective capabilities across runtime and UI parts for diagnostics.
+    #[must_use]
+    pub fn declared_capabilities(&self) -> Vec<String> {
+        if self.manifest_version != MANIFEST_VERSION {
+            return self.capabilities.clone();
+        }
+        let mut capabilities = self.runtime_capabilities();
+        for target in self.ui_targets() {
+            for capability in self.ui_capabilities(target) {
+                if !capabilities.contains(&capability) {
+                    capabilities.push(capability);
+                }
+            }
+        }
+        capabilities
+    }
+
     /// Load and validate a manifest without requiring its executable to exist.
     ///
     /// Source plugins are shipped as `plugin.toml` plus Go sources; the
@@ -633,20 +920,7 @@ impl PluginManifest {
                 "`name` and `entry` are required",
             )));
         }
-        if manifest.targets.is_empty() {
-            return Err(PluginError::Manifest(String::from(
-                "`targets` must name at least one of tui, web, gui",
-            )));
-        }
-        let mut seen = std::collections::BTreeSet::new();
-        for target in &manifest.targets {
-            if !seen.insert(*target) {
-                return Err(PluginError::Manifest(format!(
-                    "duplicate plugin target `{}`",
-                    target.as_str()
-                )));
-            }
-        }
+        manifest.validate()?;
         Ok(manifest)
     }
 
@@ -696,16 +970,26 @@ impl PluginManifest {
         }
     }
 
-    /// Whether a capability is declared.
+    /// Whether a capability is declared in the runtime or any UI part.
     #[must_use]
     pub fn allows(&self, capability: &str) -> bool {
+        if self.manifest_version == MANIFEST_VERSION {
+            return self
+                .runtime
+                .as_ref()
+                .is_some_and(|part| part.capabilities.iter().any(|item| item == capability))
+                || self.ui.as_ref().is_some_and(|ui| {
+                    ui.values()
+                        .any(|part| part.capabilities.iter().any(|item| item == capability))
+                });
+        }
         self.capabilities.iter().any(|item| item == capability)
     }
 
-    /// Whether this plugin targets a surface.
+    /// Whether this plugin contributes UI to a surface.
     #[must_use]
     pub fn targets_surface(&self, target: PluginTarget) -> bool {
-        self.targets.contains(&target)
+        self.ui_targets().contains(&target)
     }
 
     /// Effective targets when a config override narrows the manifest set.
@@ -722,8 +1006,9 @@ impl PluginManifest {
         &self,
         override_targets: Option<&[PluginTarget]>,
     ) -> Result<Vec<PluginTarget>, PluginError> {
+        let declared = self.ui_targets();
         let Some(override_targets) = override_targets else {
-            return Ok(self.targets.clone());
+            return Ok(declared);
         };
         if override_targets.is_empty() {
             return Err(PluginError::Manifest(String::from(
@@ -731,15 +1016,14 @@ impl PluginManifest {
             )));
         }
         for target in override_targets {
-            if !self.targets.contains(target) {
+            if !declared.contains(target) {
                 return Err(PluginError::Manifest(format!(
                     "configured target `{}` is not declared by the plugin manifest",
                     target.as_str()
                 )));
             }
         }
-        let mut effective: Vec<PluginTarget> = self
-            .targets
+        let mut effective: Vec<PluginTarget> = declared
             .iter()
             .copied()
             .filter(|target| override_targets.contains(target))
@@ -1352,6 +1636,241 @@ mod tests {
         assert!(make("badword", "targets = \"some\"").is_err());
         Ok(())
     }
+
+    #[test]
+    #[expect(
+        clippy::too_many_lines,
+        reason = "one table-driven test covers v2 validation and every refusal category"
+    )]
+    fn manifest_v2_validates_parts_and_refuses_conflicts() -> Result<(), Box<dyn std::error::Error>>
+    {
+        let dir = automata_testkit::TempDir::new("plugin-manifest-v2")?;
+        let make = |name: &str, body: &str| -> Result<PluginManifest, PluginError> {
+            let plugin = dir.path().join(name);
+            std::fs::create_dir_all(&plugin)
+                .map_err(|error| PluginError::Manifest(error.to_string()))?;
+            std::fs::write(plugin.join("run"), "#!/bin/sh\n")
+                .map_err(|error| PluginError::Manifest(error.to_string()))?;
+            let text = format!("name = \"{name}\"\nversion = \"0.1.0\"\nentry = \"run\"\n{body}\n");
+            std::fs::write(plugin.join("plugin.toml"), text)
+                .map_err(|error| PluginError::Manifest(error.to_string()))?;
+            PluginManifest::load(&plugin.join("plugin.toml"))
+        };
+        let valid = make(
+            "valid",
+            "manifest_version = 2\n\
+             [runtime]\ncapabilities = [\"tool:register\", \"hook:observe\"]\n\
+             [ui.tui]\ncapabilities = [\"ui:pane\", \"ui:control\"]\n\
+             [ui.web]\ncapabilities = [\"ui:pane\"]\n",
+        )?;
+        assert_eq!(valid.manifest_version, super::MANIFEST_VERSION);
+        assert_eq!(
+            valid.runtime_capabilities(),
+            vec!["tool:register", "hook:observe"]
+        );
+        assert_eq!(
+            valid.ui_capabilities(super::PluginTarget::Tui),
+            vec!["ui:pane", "ui:control"]
+        );
+        assert_eq!(
+            valid.ui_capabilities(super::PluginTarget::Web),
+            vec!["ui:pane"]
+        );
+        assert_eq!(
+            valid.ui_capabilities(super::PluginTarget::Gui),
+            Vec::<String>::new()
+        );
+        assert_eq!(
+            valid.ui_targets(),
+            vec![super::PluginTarget::Tui, super::PluginTarget::Web]
+        );
+        assert!(valid.allows("tool:register"));
+        assert!(valid.allows("ui:control"));
+        assert!(!valid.allows("ui:keys"));
+        assert_eq!(
+            valid.declared_capabilities(),
+            vec!["tool:register", "hook:observe", "ui:pane", "ui:control"]
+        );
+        let text =
+            toml::to_string(&valid).map_err(|error| PluginError::Manifest(error.to_string()))?;
+        let parsed: PluginManifest =
+            toml::from_str(&text).map_err(|error| PluginError::Manifest(error.to_string()))?;
+        assert_eq!(parsed, valid);
+        parsed.validate()?;
+
+        let cases = [
+            (
+                "empty runtime",
+                "manifest_version = 2\n[runtime]\ncapabilities = []",
+                "must not be empty",
+            ),
+            (
+                "unknown runtime",
+                "manifest_version = 2\n[runtime]\ncapabilities = [\"tool:script\"]",
+                "unknown runtime capability",
+            ),
+            (
+                "unknown ui",
+                "manifest_version = 2\n[ui.web]\ncapabilities = [\"ui:script\"]",
+                "unknown ui capability",
+            ),
+            (
+                "empty ui contribution",
+                "manifest_version = 2\n[ui.web]\ncapabilities = []",
+                "must not be empty",
+            ),
+            (
+                "empty ui table",
+                "manifest_version = 2\n[ui]",
+                "at least one tui, web or gui surface",
+            ),
+            (
+                "duplicate capability",
+                "manifest_version = 2\n[runtime]\ncapabilities = [\"tool:register\", \"tool:register\"]",
+                "duplicates capability",
+            ),
+            (
+                "unknown part",
+                "manifest_version = 2\n[desktop]\ncapabilities = [\"tool:register\"]",
+                "unknown field",
+            ),
+            (
+                "unknown surface",
+                "manifest_version = 2\n[ui.cli]\ncapabilities = [\"ui:pane\"]",
+                "unknown variant",
+            ),
+            (
+                "no parts",
+                "manifest_version = 2",
+                "requires a runtime or ui contribution",
+            ),
+            (
+                "v1 part conflict",
+                "manifest_version = 1\n[runtime]\ncapabilities = [\"tool:register\"]",
+                "cannot declare runtime or ui parts",
+            ),
+            (
+                "v2 legacy capability conflict",
+                "manifest_version = 2\ncapabilities = [\"ui:pane\"]\n[runtime]\ncapabilities = [\"tool:register\"]",
+                "cannot combine legacy capabilities",
+            ),
+            (
+                "v2 legacy target conflict",
+                "manifest_version = 2\ntargets = [\"tui\"]\n[runtime]\ncapabilities = [\"tool:register\"]",
+                "declares UI surfaces under [ui.<surface>]",
+            ),
+            (
+                "unsupported version",
+                "manifest_version = 3\ncapabilities = [\"ui:pane\"]",
+                "unsupported manifest_version",
+            ),
+        ];
+        for (index, (label, body, needle)) in cases.into_iter().enumerate() {
+            let result = make(&format!("bad-{index}"), body);
+            let error = result.expect_err(label);
+            assert!(
+                error.to_string().contains(needle),
+                "{label}: expected '{needle}' in {error}"
+            );
+        }
+        Ok(())
+    }
+
+    #[test]
+    fn catalog_keeps_runtime_part_active_and_filters_ui_per_surface()
+    -> Result<(), Box<dyn std::error::Error>> {
+        let dir = automata_testkit::TempDir::new("plugin-runtime-ui")?;
+        let root = dir.path().join("repo");
+        let plugins = root.join(".automata/plugins");
+        let write_plugin = |name: &str, manifest: &str| -> Result<(), Box<dyn std::error::Error>> {
+            let plugin = plugins.join(name);
+            std::fs::create_dir_all(&plugin)?;
+            std::fs::write(plugin.join("run"), "#!/bin/sh\n")?;
+            std::fs::write(plugin.join("plugin.toml"), manifest)?;
+            Ok(())
+        };
+        write_plugin(
+            "multi",
+            "name = \"multi\"\nversion = \"0.1.0\"\nentry = \"run\"\nmanifest_version = 2\n[runtime]\ncapabilities = [\"tool:register\"]\n[ui.web]\ncapabilities = [\"ui:pane\", \"ui:control\"]\n",
+        )?;
+        write_plugin(
+            "server",
+            "name = \"server\"\nversion = \"0.1.0\"\nentry = \"run\"\nmanifest_version = 2\n[runtime]\ncapabilities = [\"hook:observe\"]\n",
+        )?;
+        write_plugin(
+            "legacy",
+            "name = \"legacy\"\nversion = \"0.1.0\"\nentry = \"run\"\ncapabilities = [\"ui:pane\"]\ntargets = [\"tui\"]\n",
+        )?;
+        let catalog = Catalog::load(&Discovery::for_workspace_in(
+            &root,
+            Some(&dir.path().join("home")),
+            Some(&dir.path().join("xdg")),
+        ));
+        let overrides = std::collections::BTreeMap::new();
+        let runtime: Vec<&str> = catalog
+            .for_runtime(&overrides)
+            .into_iter()
+            .map(super::DiscoveredPlugin::name)
+            .collect();
+        assert_eq!(runtime, vec!["multi", "server"]);
+        let headless: Vec<&str> = catalog
+            .for_headless()
+            .into_iter()
+            .map(super::DiscoveredPlugin::name)
+            .collect();
+        assert_eq!(headless, vec!["multi", "server"]);
+        let tui: Vec<&str> = catalog
+            .for_surface(super::PluginTarget::Tui, &overrides)
+            .into_iter()
+            .map(super::DiscoveredPlugin::name)
+            .collect();
+        assert_eq!(tui, vec!["legacy"]);
+        let web: Vec<&str> = catalog
+            .for_surface(super::PluginTarget::Web, &overrides)
+            .into_iter()
+            .map(super::DiscoveredPlugin::name)
+            .collect();
+        assert_eq!(web, vec!["multi"]);
+        let mut gui = catalog
+            .for_surface(super::PluginTarget::Gui, &overrides)
+            .into_iter()
+            .map(super::DiscoveredPlugin::name);
+        assert_eq!(gui.next(), None);
+
+        let mut narrowed = std::collections::BTreeMap::new();
+        narrowed.insert(
+            String::from("multi"),
+            super::PluginOverride {
+                enabled: true,
+                targets: Some(vec![super::PluginTarget::Web]),
+            },
+        );
+        let web: Vec<&str> = catalog
+            .for_surface(super::PluginTarget::Web, &narrowed)
+            .into_iter()
+            .map(super::DiscoveredPlugin::name)
+            .collect();
+        assert_eq!(web, vec!["multi"]);
+        let runtime: Vec<&str> = catalog
+            .for_runtime(&narrowed)
+            .into_iter()
+            .map(super::DiscoveredPlugin::name)
+            .collect();
+        assert_eq!(runtime, vec!["multi", "server"]);
+        let disabled = super::PluginOverride {
+            enabled: false,
+            targets: None,
+        };
+        narrowed.insert(String::from("multi"), disabled);
+        let runtime: Vec<&str> = catalog
+            .for_runtime(&narrowed)
+            .into_iter()
+            .map(super::DiscoveredPlugin::name)
+            .collect();
+        assert_eq!(runtime, vec!["server"]);
+        Ok(())
+    }
+
     #[test]
     fn manifest_need_omission_never_grants_a_registration_kind() {
         let manifest = super::PluginManifest {
@@ -1362,6 +1881,9 @@ mod tests {
             capabilities: Vec::new(),
             digest: None,
             targets: super::all_targets(),
+            manifest_version: super::LEGACY_MANIFEST_VERSION,
+            runtime: None,
+            ui: None,
         };
         let registration = super::PluginRegistration {
             name: String::from("demo"),
