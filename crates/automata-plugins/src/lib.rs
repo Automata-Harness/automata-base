@@ -18,10 +18,13 @@ use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
 
 pub mod build_cache;
+pub mod kv;
+pub mod runtime;
 pub use build_cache::{
     BuildOutcome, BuildPolicy, BuildReport, PluginBuildCache, build_source_plugin, go_version,
     source_tree_hash,
 };
+pub use runtime::{PluginRuntime, PluginStatus, RuntimeMetricsSnapshot, SurfacePlugin};
 
 /// Plugin host failure.
 #[derive(Debug, thiserror::Error)]
@@ -38,6 +41,8 @@ pub enum PluginError {
     Protocol(String),
     #[error("plugin timed out after {0} ms")]
     Timeout(u64),
+    #[error("plugin storage error: {0}")]
+    Storage(String),
     #[error("plugin refused: {0}")]
     Remote(String),
 }

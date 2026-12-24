@@ -535,6 +535,7 @@ dependencies = [
 name = "automata-plugins"
 version = "0.1.0"
 dependencies = [
+ "automata-config",
  "automata-core",
  "automata-testkit",
  "blake3",

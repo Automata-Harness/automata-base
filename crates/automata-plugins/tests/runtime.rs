@@ -1,0 +1,398 @@
+// SPDX-License-Identifier: MIT OR Apache-2.0
+#![allow(
+    clippy::expect_used,
+    clippy::unwrap_used,
+    clippy::too_many_lines,
+    clippy::items_after_statements
+)]
+use std::fs;
+use std::time::{Duration, Instant};
+
+use automata_plugins::kv::{MAX_KEY_BYTES, MAX_VALUE_BYTES, PluginKvStore};
+use automata_plugins::{PluginError, PluginRuntime, PluginStatus, RuntimeMetricsSnapshot};
+use serde_json::json;
+
+const FIXTURE_SCRIPT: &str = r#"#!/usr/bin/env python3
+import json
+import os
+import sys
+import time
+
+def send(obj):
+    print(json.dumps(obj), flush=True)
+
+def behavior():
+    try:
+        with open("behavior") as handle:
+            return handle.read().strip()
+    except OSError:
+        return "ok"
+
+def reply(ident, result):
+    send({"jsonrpc": "2.0", "id": ident, "result": result})
+
+def fail(ident, message):
+    send({"jsonrpc": "2.0", "id": ident, "error": {"code": -1, "message": message}})
+
+name = os.path.basename(os.getcwd())
+for line in sys.stdin:
+    line = line.strip()
+    if not line:
+        continue
+    request = json.loads(line)
+    ident = request.get("id")
+    method = request.get("method")
+    if method == "plugin.shutdown":
+        reply(ident, {"bye": True})
+        break
+    mode = behavior()
+    if method in ("tool.call", "ui.control", "ui.action", "ui.pane"):
+        if mode == "hang":
+            time.sleep(30)
+            continue
+        if mode == "malformed":
+            print("not-json", flush=True)
+            continue
+    if method == "plugin.register":
+        if behavior() == "reject":
+            fail(ident, "rejected")
+            continue
+        reply(ident, {
+            "name": name,
+            "version": "0.1.0",
+            "tools": [{"name": "echo", "description": "Echo text"}],
+            "panes": [{"id": "p", "title": "Pane"}],
+            "controls": [{"id": "c", "label": "Control"}],
+            "keybindings": [{"id": name + ".act", "label": "Act", "keys": ["alt+x"], "context": "global"}],
+        })
+    elif method == "tool.call":
+        args = request.get("params", {}).get("arguments", {})
+        reply(ident, {"output": "echo:" + str(args.get("text", ""))})
+    elif method == "ui.control":
+        reply(ident, {"version": 2, "label": name + " control", "styles": [], "themes": []})
+    elif method == "ui.action":
+        reply(ident, {"ok": True, "effects": [{"type": "notify", "text": "acted"}]})
+    elif method == "ui.pane":
+        reply(ident, {"scene": {"nodes": [{"id": "pane", "name": name}]}})
+    else:
+        fail(ident, "unknown method")
+"#;
+
+fn write_plugin(workspace: &std::path::Path, name: &str, manifest: &str) {
+    let directory = workspace.join(".automata").join("plugins").join(name);
+    fs::create_dir_all(&directory).expect("plugin directory");
+    let script = directory.join("fixture");
+    fs::write(&script, FIXTURE_SCRIPT).expect("write fixture script");
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::PermissionsExt;
+        fs::set_permissions(&script, fs::Permissions::from_mode(0o755)).expect("chmod");
+    }
+    fs::write(directory.join("plugin.toml"), manifest).expect("write manifest");
+}
+
+fn fixture_manifest(name: &str) -> String {
+    format!(
+        "name = \"{name}\"\nversion = \"0.1.0\"\nentry = \"fixture\"\nmanifest_version = 2\n\n[runtime]\ncapabilities = [\"tool:register\"]\n\n[ui.web]\ncapabilities = [\"ui:pane\", \"ui:control\", \"ui:keys\"]\n"
+    )
+}
+
+fn fixture_runtime() -> (automata_testkit::TempDir, PluginRuntime) {
+    let dir = automata_testkit::TempDir::new("plugin-runtime").expect("temp dir");
+    let workspace = dir.path().join("workspace");
+    fs::create_dir_all(&workspace).expect("workspace");
+    write_plugin(&workspace, "fixture", &fixture_manifest("fixture"));
+    let state_root = workspace.join(".automata/state");
+    let runtime = PluginRuntime::load_with_options(&workspace, Some(&state_root), 250, None);
+    (dir, runtime)
+}
+
+fn plugin_status(runtime: &PluginRuntime, name: &str) -> String {
+    runtime.projection_json()["plugins"]
+        .as_array()
+        .expect("plugins")
+        .iter()
+        .find(|item| item["name"] == name)
+        .and_then(|item| item["status"].as_str())
+        .unwrap_or("")
+        .to_owned()
+}
+
+#[test]
+fn kv_store_is_namespaced_bounded_atomic_and_private() {
+    let dir = automata_testkit::TempDir::new("plugin-kv").expect("temp dir");
+    let root = dir.path().join("kv");
+    let store = PluginKvStore::new(root.clone());
+    store
+        .write("alpha", "profile", &json!({"name": "alpha", "count": 2}))
+        .expect("write alpha");
+    store
+        .write("beta", "profile", &json!({"name": "beta"}))
+        .expect("write beta");
+    assert_eq!(
+        store.read("alpha", "profile").expect("read alpha"),
+        Some(json!({"name": "alpha", "count": 2}))
+    );
+    assert_eq!(
+        store.read("beta", "profile").expect("read beta"),
+        Some(json!({"name": "beta"}))
+    );
+    assert_eq!(store.read("alpha", "missing").expect("missing"), None);
+    assert_eq!(store.list("alpha").expect("list alpha"), vec!["profile"]);
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::PermissionsExt;
+        let file_mode = fs::metadata(root.join("alpha/profile.json"))
+            .expect("file")
+            .permissions()
+            .mode()
+            & 0o777;
+        assert_eq!(file_mode, 0o600);
+        let dir_mode = fs::metadata(root.join("alpha"))
+            .expect("dir")
+            .permissions()
+            .mode()
+            & 0o777;
+        assert_eq!(dir_mode, 0o700);
+    }
+    let loaded = PluginKvStore::new(root);
+    assert_eq!(
+        loaded.read("alpha", "profile").expect("reload"),
+        Some(json!({"name": "alpha", "count": 2}))
+    );
+    store.delete("alpha", "profile").expect("delete");
+    assert_eq!(store.read("alpha", "profile").expect("deleted"), None);
+
+    assert!(matches!(
+        store.write("../escape", "k", &json!(1)),
+        Err(PluginError::Storage(_))
+    ));
+    assert!(matches!(
+        store.write("alpha", "../k", &json!(1)),
+        Err(PluginError::Storage(_))
+    ));
+    let long_key = "k".repeat(MAX_KEY_BYTES + 1);
+    assert!(matches!(
+        store.write("alpha", &long_key, &json!(1)),
+        Err(PluginError::Storage(_))
+    ));
+    let large_value = json!({"text": "x".repeat(MAX_VALUE_BYTES + 1)});
+    assert!(matches!(
+        store.write("alpha", "large", &large_value),
+        Err(PluginError::Storage(_))
+    ));
+    for index in 0..129 {
+        let result = store.write("quota", &format!("k{index}"), &json!(index));
+        if index < 128 {
+            result.expect("under quota");
+        } else {
+            assert!(matches!(result, Err(PluginError::Storage(_))));
+        }
+    }
+}
+
+#[test]
+fn runtime_caches_projections_tools_and_preserves_last_good() {
+    let (_dir, runtime) = fixture_runtime();
+    assert_eq!(plugin_status(&runtime, "fixture"), "running");
+    let initial = runtime.projection_json();
+    assert_eq!(initial["plugins"][0]["name"], "fixture");
+    assert_eq!(initial["plugins"][0]["control_available"], true);
+    assert_eq!(initial["plugins"][0]["ui_targets"], json!(["web"]));
+    let revision = runtime.revision();
+    let control: Vec<_> = runtime
+        .surface_plugins(automata_plugins::PluginTarget::Web)
+        .into_iter()
+        .filter(|plugin| plugin.name == "fixture")
+        .collect();
+    assert_eq!(control.len(), 1, "{:?}", runtime.projection_json());
+    assert_eq!(
+        control[0].control.as_ref().expect("control")["label"],
+        "fixture control"
+    );
+    assert_eq!(control[0].keybindings.len(), 1);
+    assert!(
+        !runtime
+            .surface_plugins(automata_plugins::PluginTarget::Tui)
+            .iter()
+            .any(|plugin| plugin.name == "fixture")
+    );
+
+    let metrics_before = runtime.metrics();
+    for _ in 0..40 {
+        let _ = runtime.projection_json();
+        let _ = runtime.surface_plugins(automata_plugins::PluginTarget::Web);
+    }
+    assert_eq!(runtime.metrics(), metrics_before, "cached read made no RPC");
+    assert_eq!(runtime.revision(), revision);
+
+    let echoed = runtime
+        .call_tool("fixture", "echo", json!({"text": "hello"}))
+        .expect("tool call");
+    assert_eq!(echoed["output"], "echo:hello");
+    assert_eq!(runtime.metrics().rpc_calls, metrics_before.rpc_calls + 1);
+    let acted = runtime
+        .invoke_keybinding(
+            "fixture",
+            automata_plugins::PluginTarget::Web,
+            "fixture.act",
+            json!({}),
+        )
+        .expect("keybinding");
+    assert!(matches!(
+        acted.as_slice(),
+        [automata_plugins::HostEffect::Notify { text }] if text == "acted"
+    ));
+    runtime
+        .kv_write("fixture", "state", &json!({"ok": true}))
+        .expect("runtime kv write");
+    assert_eq!(
+        runtime
+            .kv_read("fixture", "state")
+            .expect("runtime kv read"),
+        Some(json!({"ok": true}))
+    );
+    assert!(matches!(
+        runtime.kv_write("unknown", "state", &json!(true)),
+        Err(PluginError::Storage(_))
+    ));
+
+    // Hang: timeout is recorded, restart recovers, last-good control stays.
+    let plugin_dir = runtime
+        .state_root()
+        .parent()
+        .and_then(std::path::Path::parent)
+        .expect("workspace")
+        .join(".automata/plugins/fixture");
+    fs::write(plugin_dir.join("behavior"), "hang").expect("hang mode");
+    let before = Instant::now();
+    let timed_out = runtime
+        .call_tool("fixture", "echo", json!({"text": "slow"}))
+        .expect_err("hang must time out");
+    assert!(matches!(timed_out, PluginError::Timeout(250)));
+    assert!(before.elapsed() < Duration::from_secs(3));
+    let after_timeout = runtime.metrics();
+    assert_eq!(after_timeout.timeouts, 1);
+    assert!(after_timeout.restarts >= 1);
+    let projection = runtime.projection_json();
+    assert_eq!(projection["plugins"][0]["control_available"], true);
+    assert_eq!(projection["plugins"][0]["status"], "running");
+    assert!(
+        runtime
+            .surface_plugins(automata_plugins::PluginTarget::Web)
+            .iter()
+            .find(|plugin| plugin.name == "fixture")
+            .and_then(|plugin| plugin.control.as_ref())
+            .is_some()
+    );
+
+    // Reject registration after a kill: restart fails and last-good survives.
+    fs::remove_file(plugin_dir.join("behavior")).expect("clear hang");
+    assert!(plugin_dir.join("plugin.toml").is_file(), "{plugin_dir:?}");
+    runtime.reload();
+    assert_eq!(
+        plugin_status(&runtime, "fixture"),
+        "running",
+        "{:?}",
+        runtime.projection_json()
+    );
+    let pid = {
+        let guard = runtime.host_named("fixture").expect("host");
+        let guard = guard.lock().expect("host lock");
+        guard.pid()
+    };
+    let _ = std::process::Command::new("kill")
+        .args(["-9", &pid.to_string()])
+        .status();
+    fs::write(plugin_dir.join("behavior"), "reject").expect("reject mode");
+    let failed = runtime
+        .call_tool("fixture", "echo", json!({"text": "after kill"}))
+        .expect_err("killed plugin fails");
+    assert!(matches!(
+        failed,
+        PluginError::Protocol(_) | PluginError::Io(_)
+    ));
+    assert_eq!(plugin_status(&runtime, "fixture"), "failed");
+    let projection = runtime.projection_json();
+    assert_eq!(projection["plugins"][0]["control_available"], true);
+    assert_eq!(projection["plugins"][0]["restarts"], 0);
+    assert!(runtime.metrics().restarts >= 2);
+
+    // A malformed manifest reload preserves the old cached contribution.
+    let manifest = plugin_dir.join("plugin.toml");
+    let valid_manifest = fixture_manifest("fixture");
+    fs::write(
+        &manifest,
+        "name = \"fixture\"\nversion = \"0.1.0\"\nmanifest_version = 2\n",
+    )
+    .expect("broken manifest");
+    runtime.reload();
+    assert_eq!(plugin_status(&runtime, "fixture"), "failed");
+    assert!(
+        runtime
+            .surface_plugins(automata_plugins::PluginTarget::Web)
+            .iter()
+            .find(|plugin| plugin.name == "fixture")
+            .and_then(|plugin| plugin.control.as_ref())
+            .is_some()
+    );
+    fs::write(&manifest, valid_manifest).expect("restore manifest");
+    fs::remove_file(plugin_dir.join("behavior")).expect("clear reject");
+    runtime.reload();
+    assert_eq!(plugin_status(&runtime, "fixture"), "running");
+    let echoed = runtime
+        .call_tool("fixture", "echo", json!({"text": "back"}))
+        .expect("recovered tool");
+    assert_eq!(echoed["output"], "echo:back");
+
+    let summary: RuntimeMetricsSnapshot = runtime.metrics();
+    assert!(summary.rpc_calls > 1);
+    let encoded = serde_json::to_string(&runtime.projection_json()).expect("projection json");
+    assert!(encoded.len() <= automata_plugins::runtime::MAX_PROJECTION_BYTES);
+}
+
+#[test]
+fn runtime_records_capability_denied_and_surface_isolation() {
+    let dir = automata_testkit::TempDir::new("plugin-denied").expect("temp dir");
+    let workspace = dir.path().join("workspace");
+    fs::create_dir_all(&workspace).expect("workspace");
+    write_plugin(&workspace, "fixture", &fixture_manifest("fixture"));
+    write_plugin(
+        &workspace,
+        "denied",
+        "name = \"denied\"\nversion = \"0.1.0\"\nentry = \"fixture\"\nmanifest_version = 2\n\n[runtime]\ncapabilities = [\"tool:register\"]\n",
+    );
+    let runtime = PluginRuntime::load_with_options(
+        &workspace,
+        Some(&workspace.join(".automata/state")),
+        250,
+        None,
+    );
+    assert_eq!(plugin_status(&runtime, "fixture"), "running");
+    assert_eq!(plugin_status(&runtime, "denied"), "capability_denied");
+    let projections = runtime.projection_json();
+    let denied = projections["plugins"]
+        .as_array()
+        .expect("plugins")
+        .iter()
+        .find(|item| item["name"] == "denied")
+        .expect("denied entry");
+    assert_eq!(denied["status"], "capability_denied");
+    assert_eq!(denied["control_available"], false);
+    assert!(
+        runtime
+            .ui_control(
+                "fixture",
+                automata_plugins::PluginTarget::Tui,
+                json!({"type": "describe"})
+            )
+            .is_err()
+    );
+    assert!(
+        !runtime
+            .surface_plugins(automata_plugins::PluginTarget::Tui)
+            .iter()
+            .any(|plugin| plugin.name == "fixture")
+    );
+    assert_eq!(PluginStatus::Running.as_str(), "running");
+}
