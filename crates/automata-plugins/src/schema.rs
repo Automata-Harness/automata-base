@@ -7,8 +7,11 @@
 use serde_json::{Value, json};
 
 /// Render the versioned plugin/SDK schema matrix and closed catalogs.
-#[must_use]
-pub fn plugin_schema_json() -> String {
+///
+/// # Errors
+///
+/// Returns a serialization error if the schema cannot be encoded as JSON.
+pub fn plugin_schema_json() -> Result<String, serde_json::Error> {
     let schema = json!({
         "manifest_legacy": crate::LEGACY_MANIFEST_VERSION,
         "manifest_current": crate::MANIFEST_VERSION,
@@ -23,13 +26,16 @@ pub fn plugin_schema_json() -> String {
         "interception_points": crate::INTERCEPTION_POINTS,
         "protected_interception_points": crate::PROTECTED_INTERCEPTION_POINTS,
     });
-    serde_json::to_string_pretty(&schema).expect("schema serializes")
+    serde_json::to_string_pretty(&schema)
 }
 
 /// Render the schema as a JSON value for CLI consumers and tests.
-#[must_use]
-pub fn plugin_schema() -> Value {
-    serde_json::from_str(&plugin_schema_json()).expect("schema json is valid")
+///
+/// # Errors
+///
+/// Returns a parse error if the rendered schema is not valid JSON.
+pub fn plugin_schema() -> Result<Value, serde_json::Error> {
+    serde_json::from_str(&plugin_schema_json()?)
 }
 
 #[cfg(test)]
@@ -38,7 +44,9 @@ mod tests {
 
     #[test]
     fn schema_export_contains_closed_catalogs() {
-        let schema = plugin_schema();
+        let Ok(schema) = plugin_schema() else {
+            panic!("schema json parses");
+        };
         assert_eq!(schema["manifest_legacy"], 1);
         assert_eq!(schema["manifest_current"], 2);
         assert_eq!(schema["ui_document"], 1);
