@@ -20,8 +20,10 @@
 //! test: the property "no partial event" is worth nothing if a commit can be
 //! lost.
 
-use std::path::Path;
-use std::time::Duration;
+use std::fs;
+use std::path::{Path, PathBuf};
+use std::sync::atomic::{AtomicU64, Ordering};
+use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
 use automata_events::{
     Actor, Correlation, Event, EventDraft, IdempotencyKey, Payload, Seq, Timestamp,
@@ -35,6 +37,8 @@ use crate::verified::{Scratch, VerifiedLog, VerifiedWriter};
 
 /// How long a writer waits for another writer's lock before giving up.
 const BUSY_TIMEOUT: Duration = Duration::from_secs(5);
+/// Unique suffix for migration backup directories in one process.
+static MIGRATION_BACKUP_COUNTER: AtomicU64 = AtomicU64::new(0);
 
 /// The identity of an event log on disk: the device and inode it lives at.
 ///
@@ -79,6 +83,68 @@ pub struct Store {
     scratch: Option<Scratch>,
 }
 
+/// Copy an older-schema log (and WAL siblings) before a schema migration.
+///
+/// The migration itself runs inside SQLite transactions; this backup keeps the
+/// previous bytes for a documented downgrade/restore path. Fresh and already
+/// current logs write no backup.
+fn backup_before_migration(conn: &Connection, path: &Path) -> Result<(), StoreError> {
+    let found = schema::read_version(conn)?;
+    if found >= schema::supported_version() {
+        return Ok(());
+    }
+    let metadata = match fs::metadata(path) {
+        Ok(metadata) => metadata,
+        Err(error) if error.kind() == std::io::ErrorKind::NotFound => return Ok(()),
+        Err(error) => {
+            return Err(StoreError::Io {
+                path: path.to_path_buf(),
+                error,
+            });
+        }
+    };
+    if !metadata.is_file() || metadata.len() == 0 {
+        return Ok(());
+    }
+    let parent = path.parent().unwrap_or_else(|| Path::new("."));
+    let backups = parent.join("backups");
+    fs::create_dir_all(&backups).map_err(|error| StoreError::Io {
+        path: backups.clone(),
+        error,
+    })?;
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::PermissionsExt;
+        let _ = fs::set_permissions(&backups, fs::Permissions::from_mode(0o700));
+    }
+    let name = path
+        .file_name()
+        .and_then(|name| name.to_str())
+        .unwrap_or("events.sqlite");
+    let stamp = SystemTime::now()
+        .duration_since(UNIX_EPOCH)
+        .map_or(0, |duration| duration.as_nanos());
+    let suffix = MIGRATION_BACKUP_COUNTER.fetch_add(1, Ordering::Relaxed);
+    let directory = backups.join(format!("{name}.{stamp}.{suffix}.{}", std::process::id()));
+    fs::create_dir_all(&directory).map_err(|error| StoreError::Io {
+        path: directory.clone(),
+        error,
+    })?;
+    let copy = directory.join(name);
+    fs::copy(path, &copy).map_err(|error| StoreError::Io { path: copy, error })?;
+    for suffix in ["-wal", "-shm"] {
+        let sibling = PathBuf::from(format!("{}{suffix}", path.display()));
+        if sibling.is_file() {
+            let destination = directory.join(format!("{name}{suffix}"));
+            fs::copy(&sibling, &destination).map_err(|error| StoreError::Io {
+                path: destination,
+                error,
+            })?;
+        }
+    }
+    Ok(())
+}
+
 impl Store {
     /// Open the log at `path`, creating it and migrating it if needed.
     ///
@@ -94,8 +160,9 @@ impl Store {
     /// not a version, and [`StoreError::EventSchema`] when it names a different
     /// vocabulary.
     pub fn open(path: impl AsRef<Path>) -> Result<Self, StoreError> {
-        let conn = Connection::open(path)?;
-        Self::prepare(conn)
+        let target = path.as_ref().to_path_buf();
+        let conn = Connection::open(&target)?;
+        Self::prepare(conn, Some(&target))
     }
 
     /// Open the log for writing after verifying the three names it implies.
@@ -158,7 +225,8 @@ impl Store {
         )?;
         pin.confirm_log()?;
         pin.confirm_siblings()?;
-        let store = Self::prepare(conn)?;
+        let target = path.as_ref().to_path_buf();
+        let store = Self::prepare(conn, Some(&target))?;
         // And the siblings SQLite will write through are the ones that were
         // verified, or the ones it just created beside the verified log.
         pin.confirm_siblings()?;
@@ -227,11 +295,14 @@ impl Store {
     /// open can fail cannot fail here.
     pub fn open_in_memory() -> Result<Self, StoreError> {
         let conn = Connection::open_in_memory()?;
-        Self::prepare(conn)
+        Self::prepare(conn, None)
     }
 
-    fn prepare(mut conn: Connection) -> Result<Self, StoreError> {
+    fn prepare(mut conn: Connection, path: Option<&Path>) -> Result<Self, StoreError> {
         conn.busy_timeout(BUSY_TIMEOUT)?;
+        if let Some(path) = path {
+            backup_before_migration(&conn, path)?;
+        }
         // WAL: a reader is never blocked by a writer, and a crash leaves a WAL
         // that recovery can discard without touching the committed log.
         let journal_mode: String =
@@ -1118,6 +1189,62 @@ mod tests {
             Store::open(&log)?.len()?,
             1,
             "the refused open wrote the log"
+        );
+        Ok(())
+    }
+    #[test]
+    fn migration_of_an_older_log_writes_a_backup_before_changing_it()
+    -> Result<(), Box<dyn std::error::Error>> {
+        let fixture = automata_testkit::TempDir::new("store-migration-backup")?;
+        let path = fixture.join("events.sqlite");
+        {
+            let conn = Connection::open(&path)?;
+            conn.execute("CREATE TABLE legacy_marker (value INTEGER)", [])?;
+            conn.execute("INSERT INTO legacy_marker (value) VALUES (7)", [])?;
+        }
+        let store = Store::open(&path)?;
+        assert_eq!(store.schema_version()?, schema::supported_version());
+        let backups = fixture.join("backups");
+        let mut entries: Vec<_> = fs::read_dir(&backups)?
+            .filter_map(Result::ok)
+            .map(|entry| entry.path())
+            .collect();
+        entries.sort();
+        assert_eq!(
+            entries.len(),
+            1,
+            "one pre-migration backup expected: {entries:?}"
+        );
+        let backup_log = entries[0].join("events.sqlite");
+        assert!(backup_log.is_file());
+        let old = Connection::open(&backup_log)?;
+        assert_eq!(schema::read_version(&old)?, 0);
+        let marker: i64 = old.query_row("SELECT value FROM legacy_marker", [], |row| row.get(0))?;
+        assert_eq!(marker, 7);
+        Ok(())
+    }
+
+    #[test]
+    fn a_failed_migration_rolls_back_and_leaves_the_old_version()
+    -> Result<(), Box<dyn std::error::Error>> {
+        let fixture = automata_testkit::TempDir::new("store-migration-failure")?;
+        let path = fixture.join("events.sqlite");
+        {
+            let conn = Connection::open(&path)?;
+            conn.execute("CREATE TABLE events (unexpected INTEGER)", [])?;
+        }
+        let error = Store::open(&path);
+        assert!(error.is_err(), "conflicting schema must fail");
+        let conn = Connection::open(&path)?;
+        assert_eq!(schema::read_version(&conn)?, 0);
+        let meta: i64 = conn.query_row(
+            "SELECT COUNT(*) FROM sqlite_master WHERE type = 'table' AND name = 'meta'",
+            [],
+            |row| row.get(0),
+        )?;
+        assert_eq!(
+            meta, 0,
+            "the failed migration must roll back its partial DDL"
         );
         Ok(())
     }
