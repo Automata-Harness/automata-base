@@ -2589,7 +2589,11 @@ env = ["HOME"]
         let nested = root.join("components").join("base").join(WORKSPACE_MARKER);
         std::fs::create_dir_all(&nested)?;
         write(&nested, "permissions.toml", "schema_version = 1\n")?;
-        write(&nested, "config.toml", "schema_version = 1\n[workspace]\nname = \"base\"\n")?;
+        write(
+            &nested,
+            "config.toml",
+            "schema_version = 1\n[workspace]\nname = \"base\"\n",
+        )?;
         let layers = child_permission_layers(root)?;
         assert!(
             layers.is_empty(),
