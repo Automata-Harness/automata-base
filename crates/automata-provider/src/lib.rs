@@ -101,6 +101,7 @@ pub mod completion;
 pub mod conformance;
 pub mod discovery;
 pub mod error;
+pub mod gemini;
 pub mod message;
 pub mod protocol;
 pub mod provider;
@@ -129,6 +130,7 @@ pub use capability::{
 };
 pub use completion::{Completion, Event, ToolCall, TurnEnd};
 pub use error::{Error, excerpt};
+pub use gemini::GeminiProvider;
 pub use message::{Content, Conversation, Message, Part, ReasoningBlock, Role, ToolResult};
 pub use protocol::Protocol;
 pub use provider::Provider;

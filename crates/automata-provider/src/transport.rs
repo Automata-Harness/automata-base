@@ -172,6 +172,18 @@ impl Auth {
         }
     }
 
+    /// `<name>: <scheme> <secret>`, for configurable enterprise gateways.
+    ///
+    /// An empty scheme means raw value (same as [`Auth::header`]).
+    #[must_use]
+    pub fn with_scheme(name: impl Into<String>, scheme: Option<&str>) -> Self {
+        let scheme = scheme.map(str::trim).filter(|value| !value.is_empty());
+        Self {
+            name: name.into(),
+            scheme: scheme.map(str::to_owned),
+        }
+    }
+
     /// The header name the credential travels under.
     #[must_use]
     pub fn name(&self) -> &str {

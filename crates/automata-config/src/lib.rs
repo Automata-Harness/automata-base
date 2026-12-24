@@ -60,10 +60,10 @@ pub use schema::{
     Backend, BackendNameError, Browser, Config, CostTier, Coverage, Effective, EffectiveBrowser,
     EffectiveCoverage, EffectiveExtensionSettings, EffectiveExtensions, EffectiveGit,
     EffectiveNetworkGrant, EffectivePermissions, EffectiveProviders, EffectiveRouting,
-    EffectiveTools, EffectiveWorkspace, ExtensionSettings, Extensions, Git, History, Mcp,
-    McpServer, MissingDefault, ModelPrice, ModelRoute, Network, NetworkGrant, PermissionMode,
-    Permissions, PluginBuildPolicy, ProviderEntry, ProviderKind, Providers, Routing, Tools,
-    Workspace,
+    EffectiveTools, EffectiveWorkspace, ExtensionSettings, Extensions, GatewayProfile, Git,
+    History, Mcp, McpServer, MissingDefault, ModelPrice, ModelRoute, Network, NetworkGrant,
+    PermissionMode, Permissions, PluginBuildPolicy, ProviderEntry, ProviderKind, Providers,
+    Routing, Tools, Workspace,
 };
 pub use socket::{
     LOG_FILE, LOG_MODE, RUN_DIRECTORY, RUN_DIRECTORY_MODE, RunDirError, SOCKET_FILE, SOCKET_MODE,

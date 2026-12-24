@@ -273,15 +273,14 @@ fn conformance_a_provider_that_fails_a_fixture_is_refused_at_startup() -> Fallib
 }
 
 #[test]
-fn conformance_a_provider_with_no_adapter_is_unproven_and_refused() -> Fallible {
-    // Gemini speaks a native protocol this build has no adapter for. Its row is
-    // in the matrix so the hole is visible, and admitting it is refused rather
-    // than assumed.
-    let gemini = PROVIDERS
+fn conformance_a_provider_with_no_fixture_is_unproven_and_refused() -> Fallible {
+    // A provider whose cells are all holes is refused as unproven rather than
+    // assumed; the matrix renders those cells as dashes.
+    let provider = PROVIDERS
         .iter()
         .find(|provider| provider.name == "Gemini")
         .ok_or("the matrix must keep the Gemini row")?;
-    let Err(refusal) = admit(gemini) else {
+    let Err(refusal) = admit_cells(provider, &[]) else {
         return Err("a provider with no fixture was admitted".into());
     };
     assert!(refusal.unproven, "the refusal must say nothing proved it");
@@ -469,9 +468,9 @@ fn conformance_proven_is_not_a_permission() -> Fallible {
         automata_provider::conformance::Verdict::Proven
     );
     let unproven = automata_provider::admit(
-        "Gemini",
+        "Groq",
         Some(automata_provider::AdapterKind::Local),
-        &[String::from("Gemini")],
+        &[String::from("Groq")],
     )?;
     assert_eq!(
         unproven.verdict,

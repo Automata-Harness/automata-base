@@ -31,6 +31,9 @@ pub enum Protocol {
     /// `POST /messages`: named events, `content_block` deltas, `tool_use` and
     /// `thinking` blocks, and explicit `cache_control` markers.
     Messages,
+    /// `POST /models/{model}:streamGenerateContent?alt=sse`: Gemini native
+    /// `contents`/`parts`/`functionCall` streaming events.
+    Gemini,
 }
 
 impl Protocol {
@@ -40,6 +43,7 @@ impl Protocol {
             Self::ChatCompletions => "/chat/completions",
             Self::Responses => "/responses",
             Self::Messages => "/messages",
+            Self::Gemini => "/models",
         }
     }
 
@@ -49,6 +53,7 @@ impl Protocol {
             Self::ChatCompletions => "chat-completions",
             Self::Responses => "responses",
             Self::Messages => "messages",
+            Self::Gemini => "gemini",
         }
     }
 }
@@ -68,9 +73,11 @@ mod tests {
         assert_eq!(Protocol::ChatCompletions.path(), "/chat/completions");
         assert_eq!(Protocol::Responses.path(), "/responses");
         assert_eq!(Protocol::Messages.path(), "/messages");
+        assert_eq!(Protocol::Gemini.path(), "/models");
         assert_eq!(Protocol::ChatCompletions.to_string(), "chat-completions");
         assert_eq!(Protocol::Responses.to_string(), "responses");
         assert_eq!(Protocol::Messages.to_string(), "messages");
+        assert_eq!(Protocol::Gemini.to_string(), "gemini");
     }
 
     #[test]
@@ -79,6 +86,7 @@ mod tests {
             Protocol::ChatCompletions,
             Protocol::Responses,
             Protocol::Messages,
+            Protocol::Gemini,
         ];
         let mut paths: Vec<&str> = protocols.iter().map(|p| p.path()).collect();
         let mut labels: Vec<&str> = protocols.iter().map(|p| p.label()).collect();

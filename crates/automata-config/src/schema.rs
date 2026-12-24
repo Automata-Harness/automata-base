@@ -457,6 +457,32 @@ pub struct ProviderEntry {
     /// this variable; it is never derived from the provider name.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub env: Option<String>,
+    /// Optional enterprise gateway profile (Azure, Vertex, Bedrock or custom).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub gateway: Option<GatewayProfile>,
+    /// Optional header name carrying the resolved credential instead of the
+    /// adapter default (for example `api-key` for Azure `OpenAI`).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub auth_header: Option<String>,
+    /// Optional authorization scheme inserted before the credential value
+    /// (for example `Bearer` for Vertex/Bedrock gateway tokens).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub auth_scheme: Option<String>,
+}
+
+/// Named enterprise gateway profiles that adjust endpoint/auth defaults
+/// without embedding credentials in configuration.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum GatewayProfile {
+    /// Azure `OpenAI` / enterprise OpenAI-compatible deployment.
+    Azure,
+    /// Vertex AI OpenAI/Gemini-compatible endpoint with OAuth bearer token.
+    Vertex,
+    /// Bedrock gateway endpoint using an exchanged bearer token.
+    Bedrock,
+    /// Custom enterprise gateway described by `base_url`/`auth_header` fields.
+    Custom,
 }
 
 /// A provider adapter kind.
@@ -467,6 +493,8 @@ pub enum ProviderKind {
     Openai,
     /// The Anthropic messages shape.
     Anthropic,
+    /// The Gemini native generateContent shape.
+    Gemini,
     /// A server on this machine.
     Local,
     /// A recorded double, for the integration gate.
@@ -1104,6 +1132,62 @@ mod backend_name_tests {
         }
         let parsed: Table = toml::from_str(r#"backend = "ast-grep""#)?;
         assert_eq!(parsed.backend.as_str(), "ast-grep");
+        Ok(())
+    }
+}
+
+#[cfg(test)]
+mod gateway_profile_tests {
+    use super::{Config, GatewayProfile, ProviderKind};
+
+    type TestResult = Result<(), Box<dyn std::error::Error>>;
+
+    #[test]
+    fn gemini_and_gateway_profiles_parse_without_credentials() -> TestResult {
+        let parsed: Config = toml::from_str(
+            r#"schema_version = 1
+
+[providers.catalog.gemini]
+kind = "gemini"
+base_url = "https://generativelanguage.googleapis.com/v1beta"
+default_model = "gemini-2.5-flash"
+env = "GEMINI_API_KEY"
+
+[providers.catalog.azure]
+kind = "openai"
+base_url = "https://example.openai.azure.com/openai/deployments/demo"
+gateway = "azure"
+auth_header = "api-key"
+
+[providers.catalog.vertex]
+kind = "gemini"
+base_url = "https://example.vertex.invalid/v1beta"
+gateway = "vertex"
+auth_header = "authorization"
+auth_scheme = "Bearer"
+
+[providers.catalog.bedrock]
+kind = "anthropic"
+base_url = "https://gateway.example.invalid/bedrock"
+gateway = "bedrock"
+"#,
+        )?;
+        let catalog = parsed
+            .providers
+            .ok_or("providers")?
+            .catalog
+            .ok_or("catalog")?;
+        let gemini = catalog.get("gemini").ok_or("gemini")?;
+        assert_eq!(gemini.kind, Some(ProviderKind::Gemini));
+        assert_eq!(gemini.env.as_deref(), Some("GEMINI_API_KEY"));
+        let azure = catalog.get("azure").ok_or("azure")?;
+        assert_eq!(azure.gateway, Some(GatewayProfile::Azure));
+        assert_eq!(azure.auth_header.as_deref(), Some("api-key"));
+        let vertex = catalog.get("vertex").ok_or("vertex")?;
+        assert_eq!(vertex.gateway, Some(GatewayProfile::Vertex));
+        assert_eq!(vertex.auth_scheme.as_deref(), Some("Bearer"));
+        let bedrock = catalog.get("bedrock").ok_or("bedrock")?;
+        assert_eq!(bedrock.gateway, Some(GatewayProfile::Bedrock));
         Ok(())
     }
 }

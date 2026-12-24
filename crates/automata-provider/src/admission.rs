@@ -45,6 +45,7 @@ use crate::anthropic::AnthropicProvider;
 use crate::capability::{Capability, CapabilityTable, Quirks};
 use crate::conformance::{self, Record, Verdict};
 use crate::error::Error;
+use crate::gemini::GeminiProvider;
 use crate::provider::Provider;
 use crate::request::CompletionRequest;
 use crate::stream::EventStream;
@@ -66,6 +67,8 @@ pub enum AdapterKind {
     Anthropic,
     /// A server on this machine, over the `OI` shape.
     Local,
+    /// The Gemini native generateContent shape.
+    Gemini,
     /// The scripted transport `automata run` plays.
     Mock,
 }
@@ -77,6 +80,7 @@ impl AdapterKind {
             Self::Openai => "openai",
             Self::Anthropic => "anthropic",
             Self::Local => "local",
+            Self::Gemini => "gemini",
             Self::Mock => "mock",
         }
     }
@@ -259,6 +263,8 @@ pub enum Routed<T> {
     Chat(CompatibleProvider<T>),
     /// The messages protocol, which serves [`AdapterKind::Anthropic`].
     Messages(AnthropicProvider<T>),
+    /// The Gemini native protocol, which serves [`AdapterKind::Gemini`].
+    Gemini(GeminiProvider<T>),
 }
 
 impl<T: Transport> Routed<T> {
@@ -293,6 +299,7 @@ impl<T: Transport> Routed<T> {
             AdapterKind::Anthropic => {
                 Self::Messages(AnthropicProvider::new(transport, base_url, table))
             }
+            AdapterKind::Gemini => Self::Gemini(GeminiProvider::new(transport, base_url, table)),
             AdapterKind::Openai | AdapterKind::Local | AdapterKind::Mock => Self::Chat(
                 CompatibleProvider::new(transport, base_url, table)
                     .with_name(admitted.name.clone()),
@@ -308,6 +315,7 @@ impl<T: Transport> Routed<T> {
         match self {
             Self::Chat(provider) => provider.transport(),
             Self::Messages(provider) => provider.transport(),
+            Self::Gemini(provider) => provider.transport(),
         }
     }
 
@@ -317,6 +325,7 @@ impl<T: Transport> Routed<T> {
         match self {
             Self::Chat(provider) => provider.url(),
             Self::Messages(provider) => provider.url(),
+            Self::Gemini(provider) => provider.url(),
         }
     }
 }
@@ -326,6 +335,7 @@ impl<T: Transport> Provider for Routed<T> {
         match self {
             Self::Chat(provider) => provider.capabilities(model),
             Self::Messages(provider) => provider.capabilities(model),
+            Self::Gemini(provider) => provider.capabilities(model),
         }
     }
 
@@ -333,6 +343,7 @@ impl<T: Transport> Provider for Routed<T> {
         match self {
             Self::Chat(provider) => provider.stream(request),
             Self::Messages(provider) => provider.stream(request),
+            Self::Gemini(provider) => provider.stream(request),
         }
     }
 }

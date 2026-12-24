@@ -262,6 +262,8 @@ pub enum ProfileProtocol {
     Responses,
     /// Anthropic messages.
     Messages,
+    /// Gemini native generateContent.
+    Gemini,
 }
 
 impl ProfileProtocol {
@@ -271,6 +273,7 @@ impl ProfileProtocol {
             Self::ChatCompletions => "chat-completions",
             Self::Responses => "responses",
             Self::Messages => "messages",
+            Self::Gemini => "gemini",
         }
     }
 }
@@ -281,6 +284,7 @@ impl From<crate::protocol::Protocol> for ProfileProtocol {
             crate::protocol::Protocol::ChatCompletions => Self::ChatCompletions,
             crate::protocol::Protocol::Responses => Self::Responses,
             crate::protocol::Protocol::Messages => Self::Messages,
+            crate::protocol::Protocol::Gemini => Self::Gemini,
         }
     }
 }

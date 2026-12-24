@@ -383,6 +383,6 @@ pub fn protocol_headers(protocol: Protocol) -> Vec<(String, String)> {
             String::from("anthropic-version"),
             String::from("2023-06-01"),
         )],
-        Protocol::ChatCompletions | Protocol::Responses => Vec::new(),
+        Protocol::ChatCompletions | Protocol::Responses | Protocol::Gemini => Vec::new(),
     }
 }

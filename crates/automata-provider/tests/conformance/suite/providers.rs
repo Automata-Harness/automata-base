@@ -22,10 +22,12 @@
 //! provider. A fixture that needed its own arithmetic would be a fixture whose
 //! failure nobody could check by hand.
 
+use serde_json::{Value, json};
+
 use automata_provider::{
     AnthropicProvider, CacheReporting, Capability, CapabilityTable, CompatibleProvider, Completion,
-    Error, EventStream, Protocol, Provider as ProviderTrait, Reasoning, ReasoningBlock, Scripted,
-    ScriptedTransport, ToolCall, ToolDefinition, TurnEnd, Usage,
+    Error, EventStream, GeminiProvider, Protocol, Provider as ProviderTrait, Reasoning,
+    ReasoningBlock, Scripted, ScriptedTransport, ToolCall, ToolDefinition, TurnEnd, Usage,
 };
 
 /// The model every fixture registers.
@@ -241,6 +243,8 @@ pub enum CacheShape {
     /// `cache_read_input_tokens` and `cache_creation_input_tokens`, which are
     /// outside this protocol's `input_tokens` and are added back in at the edge.
     Explicit,
+    /// `cachedContentTokenCount`, Gemini's implicit cache report.
+    Implicit,
 }
 
 impl CacheShape {
@@ -254,6 +258,7 @@ impl CacheShape {
             Self::None => CacheReporting::None,
             Self::Details | Self::DeepSeek => CacheReporting::Automatic,
             Self::Explicit => CacheReporting::Explicit,
+            Self::Implicit => CacheReporting::Implicit,
         }
     }
 }
@@ -298,16 +303,16 @@ pub const PROVIDERS: &[Provider] = &[
     },
     Provider {
         name: "Gemini",
-        protocol: Protocol::ChatCompletions,
-        note: "native protocol; this build has no adapter for it",
+        protocol: Protocol::Gemini,
+        note: "native Gemini generateContent adapter",
         calls: Calls {
-            ids: true,
+            ids: false,
             serialises: true,
             omits_arguments: true,
         },
         reports_reasoning: true,
-        reasoning: Reasoning::Level,
-        cache: CacheShape::None,
+        reasoning: Reasoning::Budget,
+        cache: CacheShape::Implicit,
         stream: Stream {
             lies_about_stop: true,
             keepalives: true,
@@ -394,10 +399,12 @@ pub const PROVIDERS: &[Provider] = &[
 
 impl Provider {
     /// Whether this build has an adapter that can speak this provider's
-    /// protocol. Gemini does not: its wire is its own, and the row is here so a
-    /// reader can see that the hole is known.
+    /// protocol.
     pub fn has_adapter(&self) -> bool {
-        !matches!(self.name, "Gemini")
+        matches!(
+            self.protocol,
+            Protocol::ChatCompletions | Protocol::Responses | Protocol::Messages | Protocol::Gemini
+        )
     }
 
     /// The fixture this provider has for `quirk`.
@@ -407,6 +414,7 @@ impl Provider {
         }
         match self.protocol {
             Protocol::Messages => messages_cell(self, quirk),
+            Protocol::Gemini => gemini_cell(self, quirk),
             Protocol::ChatCompletions | Protocol::Responses => chat_cell(self, quirk),
         }
     }
@@ -427,6 +435,11 @@ impl Provider {
                 BASE_URL,
                 CapabilityTable::new().with(MODEL, automata_provider::anthropic::capability()),
             )),
+            Protocol::Gemini => Adapter::Gemini(GeminiProvider::new(
+                transport,
+                BASE_URL,
+                CapabilityTable::new().with(MODEL, automata_provider::gemini::capability()),
+            )),
             Protocol::ChatCompletions | Protocol::Responses => Adapter::Chat(
                 CompatibleProvider::new(
                     transport,
@@ -446,6 +459,8 @@ pub enum Adapter {
     Chat(CompatibleProvider<ScriptedTransport>),
     /// The messages protocol.
     Messages(AnthropicProvider<ScriptedTransport>),
+    /// The Gemini native protocol.
+    Gemini(GeminiProvider<ScriptedTransport>),
 }
 
 impl ProviderTrait for Adapter {
@@ -453,6 +468,7 @@ impl ProviderTrait for Adapter {
         match self {
             Self::Chat(provider) => provider.capabilities(model),
             Self::Messages(provider) => provider.capabilities(model),
+            Self::Gemini(provider) => provider.capabilities(model),
         }
     }
 
@@ -460,6 +476,7 @@ impl ProviderTrait for Adapter {
         match self {
             Self::Chat(provider) => provider.stream(request),
             Self::Messages(provider) => provider.stream(request),
+            Self::Gemini(provider) => provider.stream(request),
         }
     }
 }
@@ -645,7 +662,7 @@ fn chat_cache_fields(provider: &Provider) -> &'static str {
     match provider.cache {
         // The messages protocol is the only explicit one, and it never reaches
         // this function; the `None` arm shares the empty answer.
-        CacheShape::None | CacheShape::Explicit => "",
+        CacheShape::None | CacheShape::Explicit | CacheShape::Implicit => "",
         CacheShape::Details => ",\"prompt_tokens_details\":{\"cached_tokens\":64}",
         CacheShape::DeepSeek => ",\"prompt_cache_hit_tokens\":64,\"prompt_cache_miss_tokens\":36",
     }
@@ -988,7 +1005,9 @@ fn chat_cache_cell(provider: &Provider, quirk: Quirk) -> Cell {
     match quirk {
         Quirk::CacheReported => match provider.cache {
             CacheShape::None => Cell::NotApplicable("this provider reports no cache fields"),
-            CacheShape::Explicit => Cell::NotApplicable("this provider speaks another protocol"),
+            CacheShape::Explicit | CacheShape::Implicit => {
+                Cell::NotApplicable("this provider speaks another protocol")
+            }
             CacheShape::Details | CacheShape::DeepSeek => Cell::Proven(Fixture::Turn {
                 body: chat_body(&[
                     chat_text("cached"),
@@ -1009,7 +1028,7 @@ fn chat_cache_cell(provider: &Provider, quirk: Quirk) -> Cell {
         },
         Quirk::CacheUnreported => match provider.cache {
             CacheShape::None => Cell::NotApplicable("this provider reports no cache fields"),
-            CacheShape::Explicit => Cell::NotApplicable(
+            CacheShape::Explicit | CacheShape::Implicit => Cell::NotApplicable(
                 "this protocol always reports its cache counters, so a zero is a miss \
                  rather than a silence",
             ),
@@ -1087,6 +1106,167 @@ fn chat_stream_cell(provider: &Provider, quirk: Quirk) -> Cell {
             retry_after: Some(std::time::Duration::from_secs(2)),
         })),
         _ => unreachable!("not a chat_cell cell: {quirk:?}"),
+    }
+}
+
+/// The Gemini native protocol's fixtures.
+#[expect(
+    clippy::too_many_lines,
+    reason = "one match lists the Gemini fixture per quirk"
+)]
+fn gemini_cell(_provider: &Provider, quirk: Quirk) -> Cell {
+    fn gemini(json: &Value) -> String {
+        format!("data: {json}\n\n")
+    }
+    fn text(value: &str) -> Value {
+        json!({"candidates":[{"content":{"role":"model","parts":[{"text":value}]}}]})
+    }
+    fn call(name: &str, args: Option<Value>) -> Value {
+        let mut function = serde_json::Map::new();
+        function.insert(String::from("name"), json!(name));
+        if let Some(args) = args {
+            function.insert(String::from("args"), args);
+        }
+        json!({"candidates":[{"content":{"role":"model","parts":[{"functionCall":Value::Object(function)}]}}]})
+    }
+    fn finish(mut body: Value, reason: &str) -> Value {
+        if let Some(candidate) = body
+            .get_mut("candidates")
+            .and_then(Value::as_array_mut)
+            .and_then(|items| items.first_mut())
+        {
+            candidate["finishReason"] = json!(reason);
+        }
+        body
+    }
+    match quirk {
+        Quirk::StopReasonAfterToolCalls => Cell::Proven(Fixture::Turn {
+            body: [
+                gemini(&text("looking")),
+                gemini(&finish(call("repl", Some(json!({"code":"1 + 1"}))), "STOP")),
+            ]
+            .concat(),
+            expected: Completion {
+                text: String::from("looking"),
+                ..one_call("repl", "repl", "{\"code\":\"1 + 1\"}", TurnEnd::ToolCalls)
+            },
+        }),
+        Quirk::ToolIdentifiedByName => Cell::Proven(Fixture::Turn {
+            body: gemini(&finish(call("repl", Some(json!({"code":"2 + 2"}))), "STOP")),
+            expected: one_call("repl", "repl", "{\"code\":\"2 + 2\"}", TurnEnd::ToolCalls),
+        }),
+        Quirk::SerializedParallelCalls => Cell::Proven(Fixture::Turn {
+            body: gemini(&finish(
+                json!({"candidates":[{"content":{"role":"model","parts":[
+                    {"functionCall":{"name":"repl","args":{"code":"1"}}},
+                    {"functionCall":{"name":"repl","args":{"code":"2"}}}
+                ]}}]}),
+                "STOP",
+            )),
+            expected: Completion {
+                tool_calls: vec![
+                    ToolCall::new("repl", "repl", "{\"code\":\"1\"}"),
+                    ToolCall::new("repl", "repl", "{\"code\":\"2\"}"),
+                ],
+                end: TurnEnd::ToolCalls,
+                ..Completion::empty()
+            },
+        }),
+        Quirk::MissingToolArguments => Cell::Proven(Fixture::Turn {
+            body: gemini(&finish(call("list_files", None), "STOP")),
+            expected: one_call("list_files", "list_files", "{}", TurnEnd::ToolCalls),
+        }),
+        Quirk::NullToolArguments => Cell::Proven(Fixture::Turn {
+            body: gemini(&finish(call("list_files", Some(Value::Null)), "STOP")),
+            expected: one_call("list_files", "list_files", "{}", TurnEnd::ToolCalls),
+        }),
+        Quirk::TruncatedArguments => Cell::NotApplicable(
+            "Gemini functionCall args arrive as one JSON object, not fragmented deltas",
+        ),
+        Quirk::ReasoningInsideOutput => {
+            let mut body = finish(text("thinking"), "STOP");
+            body["usageMetadata"] = json!({
+                "promptTokenCount": 100,
+                "candidatesTokenCount": 40,
+                "thoughtsTokenCount": 10
+            });
+            Cell::Proven(Fixture::Turn {
+                body: gemini(&body),
+                expected: Completion {
+                    text: String::from("thinking"),
+                    usage: usage(100, 40, 10, 0),
+                    ..Completion::empty()
+                },
+            })
+        }
+        Quirk::ReasoningSeparate => {
+            let mut body = finish(text(""), "STOP");
+            body["usageMetadata"] = json!({
+                "promptTokenCount": 100,
+                "candidatesTokenCount": 30,
+                "thoughtsTokenCount": 40
+            });
+            Cell::Proven(Fixture::Turn {
+                body: gemini(&body),
+                expected: Completion {
+                    usage: usage(100, 70, 40, 0),
+                    ..Completion::empty()
+                },
+            })
+        }
+        Quirk::CacheReported => {
+            let mut body = finish(text("cached"), "STOP");
+            body["usageMetadata"] = json!({
+                "promptTokenCount": 100,
+                "candidatesTokenCount": 20,
+                "cachedContentTokenCount": 64
+            });
+            Cell::Proven(Fixture::Turn {
+                body: gemini(&body),
+                expected: Completion {
+                    text: String::from("cached"),
+                    usage: usage(100, 20, 0, 64),
+                    ..Completion::empty()
+                },
+            })
+        }
+        Quirk::CacheUnreported => {
+            let mut body = finish(text("cached"), "STOP");
+            body["usageMetadata"] = json!({
+                "promptTokenCount": 100,
+                "candidatesTokenCount": 20
+            });
+            Cell::Proven(Fixture::Turn {
+                body: gemini(&body),
+                expected: Completion {
+                    text: String::from("cached"),
+                    usage: usage(100, 20, 0, 0),
+                    ..Completion::empty()
+                },
+            })
+        }
+        Quirk::CacheDoubleCounted => Cell::Uncovered,
+        Quirk::KeepAliveAndEmptyDelta => Cell::Proven(Fixture::Turn {
+            body: [
+                String::from(": keepalive\n\n"),
+                gemini(&text("hello")),
+                gemini(&finish(text(""), "STOP")),
+            ]
+            .concat(),
+            expected: answer("hello", TurnEnd::Answer),
+        }),
+        Quirk::ErrorMidStream => Cell::Proven(Fixture::MidStream {
+            body: [
+                gemini(&text("half an ans")),
+                gemini(&json!({"error":{"code":500,"message":"upstream reset"}})),
+            ]
+            .concat(),
+            status: 500,
+            text: String::from("half an ans"),
+        }),
+        Quirk::RateLimited => Cell::Proven(Fixture::Refusal(Error::RateLimited {
+            retry_after: Some(std::time::Duration::from_secs(2)),
+        })),
     }
 }
 

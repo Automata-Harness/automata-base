@@ -101,6 +101,9 @@ impl ProviderTemplate {
                         default_model: provider.default_model.clone(),
                         credential: None,
                         env: None,
+                        gateway: None,
+                        auth_header: None,
+                        auth_scheme: None,
                     },
                 )
             })
@@ -156,6 +159,7 @@ impl ProviderTemplate {
                         match kind {
                             ProviderKind::Openai => "openai",
                             ProviderKind::Anthropic => "anthropic",
+                            ProviderKind::Gemini => "gemini",
                             ProviderKind::Local => "local",
                             ProviderKind::Mock => "mock",
                         }
@@ -242,6 +246,7 @@ impl ProviderTemplate {
             | "@ai-sdk/anthropic"
             | "anthropic"
             | "anthropic-messages" => ProviderKind::Anthropic,
+            "gemini" | "google" | "google-gemini" => ProviderKind::Gemini,
             "automata:mock" | "mock" => ProviderKind::Mock,
             "automata:local" | "local" | "ollama" => ProviderKind::Local,
             other => {

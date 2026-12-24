@@ -66,22 +66,22 @@ with a fixture.
 
 This table is the **target**: what each provider's own documentation says its
 wire can do. It is written by hand and nothing generates it, so a cell here is a
-hypothesis. The generated table under "Quirk matrix" is the measurement, and the
-two are allowed to disagree - Gemini's `native` here against `none` there is the
-clearest case: the target is a protocol this build has no adapter for yet, and
-the generated row says so. A cell here that disagrees with the generated table is
-a task, not an error, and the row's note names it.
+hypothesis. The generated table under "Quirk matrix" is the measurement; a cell
+here that disagrees with the generated table is a task, not an error, and the
+row's note names it. Gemini's native generateContent adapter is now linked and
+its fixtures cover the matrix except fragmented tool arguments (n/a for native
+JSON functionCall args).
 
-| Provider   | Protocol (target)            | Streaming tools  | Reasoning | Cache reporting          | Note                                         |
-| ---------- | ---------------------------- | ---------------- | --------- | ------------------------ | -------------------------------------------- |
-| [OI]       | chat completions + responses | yes              | effort    | automatic                | reference implementation                     |
-| Anthropic  | messages                     | yes              | budget    | explicit `cache_control` | cache-safe compaction depends on it          |
-| Gemini     | native                       | partial          | level     | implicit                 | target: no adapter yet, so no fixture either |
-| DeepSeek   | [OI]-compatible              | yes              | n/a       | automatic                | cache hit fields                             |
-| vLLM       | [OI]-compatible              | parser-dependent | n/a       | no                       | null-argument quirk                          |
-| Ollama     | [OI]-compatible + native     | partial          | n/a       | no                       | tool ids are names, not ids                  |
-| llama.cpp  | [OI]-compatible              | partial          | n/a       | no                       | no parallel tools                            |
-| OpenRouter | forbidden                    | -                | -         | -                        | withdrawn by owner direction                 |
+| Provider   | Protocol (target)            | Streaming tools  | Reasoning | Cache reporting          | Note                                        |
+| ---------- | ---------------------------- | ---------------- | --------- | ------------------------ | ------------------------------------------- |
+| [OI]       | chat completions + responses | yes              | effort    | automatic                | reference implementation                    |
+| Anthropic  | messages                     | yes              | budget    | explicit `cache_control` | cache-safe compaction depends on it         |
+| Gemini     | native generateContent       | yes              | budget    | implicit                 | native adapter with recorded quirk fixtures |
+| DeepSeek   | [OI]-compatible              | yes              | n/a       | automatic                | cache hit fields                            |
+| vLLM       | [OI]-compatible              | parser-dependent | n/a       | no                       | null-argument quirk                         |
+| Ollama     | [OI]-compatible + native     | partial          | n/a       | no                       | tool ids are names, not ids                 |
+| llama.cpp  | [OI]-compatible              | partial          | n/a       | no                       | no parallel tools                           |
+| OpenRouter | forbidden                    | -                | -         | -                        | withdrawn by owner direction                |
 
 "[OI]-compatible" is a spectrum, not a boolean. The adapter normalises; the
 conformance suite proves it. A provider entry that claims a capability its
@@ -168,7 +168,7 @@ the table red instead of quietly disagreeing with it.
 | --------- | ------ | -------- | ---------- | -------- | -------- | ------ | ------- | ------- | --------- | --------- | ------ | ----- | --------- | ----- |
 | [OI]      | ok     | ok       | -          | n/a      | ok       | ok     | ok      | ok      | ok        | -         | ok     | ok    | ok        | ok    |
 | Anthropic | n/a    | ok       | ok         | n/a      | n/a      | ok     | ok      | ok      | n/a       | -         | ok     | ok    | ok        | ok    |
-| Gemini    | -      | -        | -          | -        | -        | -      | -       | -       | -         | -         | -      | -     | -         | -     |
+| Gemini    | ok     | ok       | ok         | ok       | ok       | ok     | ok      | ok      | ok        | -         | ok     | n/a   | ok        | ok    |
 | DeepSeek  | ok     | ok       | -          | n/a      | ok       | n/a    | n/a     | ok      | ok        | ok        | ok     | ok    | ok        | ok    |
 | vLLM      | ok     | -        | ok         | n/a      | ok       | n/a    | n/a     | n/a     | n/a       | -         | ok     | ok    | ok        | ok    |
 | Ollama    | ok     | ok       | -          | ok       | -        | n/a    | n/a     | n/a     | n/a       | -         | ok     | ok    | ok        | ok    |
@@ -180,7 +180,7 @@ The rows, and the protocol each one's adapter speaks:
 | --------- | ---------------- | --------------------------------------------------- |
 | [OI]      | chat-completions | the reference implementation                        |
 | Anthropic | messages         | messages protocol, explicit cache markers           |
-| Gemini    | none             | native protocol; this build has no adapter for it   |
+| Gemini    | gemini           | native Gemini generateContent adapter               |
 | DeepSeek  | chat-completions | [OI]-compatible, cache hit and miss fields          |
 | vLLM      | chat-completions | [OI]-compatible, null arguments, no cache reporting |
 | Ollama    | chat-completions | [OI]-compatible, tool ids are names                 |
@@ -212,6 +212,7 @@ Why a cell is `n/a`, in table order:
 - `Anthropic` / `byname`: this wire sends a `tool_use` id with every call, so a result is never keyed by name
 - `Anthropic` / `serial`: this protocol has no notion of parallel calls to serialise: each block is closed before the next opens by construction
 - `Anthropic` / `nocache`: this protocol always reports its cache counters, so a zero is a miss rather than a silence
+- `Gemini` / `cut`: Gemini functionCall args arrive as one JSON object, not fragmented deltas
 - `DeepSeek` / `byname`: this wire sends a call id with every tool call, so a result is never keyed by name
 - `DeepSeek` / `r-in`: this provider has no reasoning field
 - `DeepSeek` / `r-out`: this provider has no reasoning field
@@ -551,9 +552,11 @@ answer text. The adapters map them as follows:
   separate reasoning frames and `reasoning_content` is echoed back as an
   assistant field; there is no opaque signature. Answer `content` never absorbs
   reasoning text.
-- **Gemini**: this build has no Gemini wire adapter, so no thinking signature
-  path exists yet; the capability table records `native`/no adapter and Gemini
-  reasoning remains an explicit follow-up rather than a guessed implementation.
+- **Gemini**: the native generateContent adapter maps `thought` text parts to
+  reasoning frames (kept out of the answer) and maps effort levels to
+  `generationConfig.thinkingConfig.thinkingBudget`; `usageMetadata` cache reads
+  are normalised from `cachedContentTokenCount`. Thought signatures are not
+  echoed back yet and remain a documented limitation.
 
 The daemon conversation/event-log serializer stores every reasoning block's
 kind, display text and signature verbatim so a restart and tool loop restore

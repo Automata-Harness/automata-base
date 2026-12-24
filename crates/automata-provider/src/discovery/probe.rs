@@ -126,7 +126,15 @@ pub fn probe_model<T: Transport + ?Sized>(
         report.default_effort = Fact::endpoint(default.clone(), "reasoning_default", now);
     }
     let headers = protocol_headers(protocol);
-    let url = format!("{}{}", base_url.trim_end_matches('/'), protocol.path());
+    let url = if protocol == Protocol::Gemini {
+        format!(
+            "{}/models/{}:generateContent",
+            base_url.trim_end_matches('/'),
+            crate::discovery::metadata::encode_path_segment(model)
+        )
+    } else {
+        format!("{}{}", base_url.trim_end_matches('/'), protocol.path())
+    };
 
     let basic = completion_body(protocol, model, "Reply with the single word ok.", 4);
     let response = send(transport, &url, &headers, &basic)?;
@@ -237,6 +245,10 @@ fn completion_body(protocol: Protocol, model: &str, prompt: &str, max_tokens: u3
             "model": model,
             "input": prompt,
             "max_output_tokens": max_tokens,
+        }),
+        Protocol::Gemini => json!({
+            "contents": [{"role": "user", "parts": [{"text": prompt}]}],
+            "generationConfig": {"maxOutputTokens": max_tokens},
         }),
     }
 }
@@ -670,6 +682,10 @@ fn probe_vision<T: Transport + ?Sized>(
             {"type": "text", "text": "What is this image? Reply in one word."},
             {"type": "image", "source": {"type": "base64", "media_type": "image/png", "data": TINY_PNG}}
         ]),
+        Protocol::Gemini => json!([
+            {"text": "What is this image? Reply in one word."},
+            {"inlineData": {"mimeType": "image/png", "data": TINY_PNG}}
+        ]),
     };
     let body = match protocol {
         Protocol::Responses => json!({
@@ -681,6 +697,10 @@ fn probe_vision<T: Transport + ?Sized>(
             "model": model,
             "messages": [{"role": "user", "content": content}],
             "max_tokens": 8
+        }),
+        Protocol::Gemini => json!({
+            "contents": [{"role": "user", "parts": content}],
+            "generationConfig": {"maxOutputTokens": 8}
         }),
     };
     match send(transport, url, headers, &body) {

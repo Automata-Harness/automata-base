@@ -20,6 +20,7 @@
 
 pub mod anthropic;
 pub mod chat;
+pub mod gemini;
 pub mod net;
 pub mod responses;
 
@@ -52,6 +53,7 @@ pub fn decode(protocol: Protocol, event: &SseEvent) -> Result<Decoded, Error> {
         Protocol::ChatCompletions => chat::decode(event),
         Protocol::Responses => responses::decode(event),
         Protocol::Messages => anthropic::decode(event),
+        Protocol::Gemini => gemini::decode(event),
     }
 }
 
@@ -69,6 +71,7 @@ pub fn check(
     match protocol {
         Protocol::ChatCompletions | Protocol::Responses => request.check_cache(),
         Protocol::Messages => anthropic::check(request, capability),
+        Protocol::Gemini => gemini::check(request, capability),
     }
 }
 
@@ -108,6 +111,7 @@ pub fn body(protocol: Protocol, request: &CompletionRequest, capability: &Capabi
         Protocol::ChatCompletions => chat::body(request, capability),
         Protocol::Responses => responses::body(request, capability),
         Protocol::Messages => anthropic::body(request, capability),
+        Protocol::Gemini => gemini::body(request, capability),
     }
 }
 

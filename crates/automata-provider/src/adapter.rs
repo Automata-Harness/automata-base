@@ -52,6 +52,7 @@ impl AdapterKind {
         match self {
             Self::Openai | Self::Local => Some(Auth::bearer()),
             Self::Anthropic => Some(Auth::header("x-api-key")),
+            Self::Gemini => Some(Auth::header("x-goog-api-key")),
             Self::Mock => None,
         }
     }
@@ -127,6 +128,22 @@ impl<T> CompatibleProvider<T> {
         )
     }
 
+    /// The URL a request for `model` goes to.
+    ///
+    /// Gemini names the model and streaming method in the path; other protocols
+    /// carry the model in the body and use the static `url()`.
+    pub fn url_for(&self, model: &str) -> String {
+        if self.protocol == Protocol::Gemini {
+            format!(
+                "{}/models/{}:streamGenerateContent?alt=sse",
+                self.base_url.trim_end_matches('/'),
+                model
+            )
+        } else {
+            self.url()
+        }
+    }
+
     /// What a refusal calls this provider.
     pub fn name(&self) -> &str {
         &self.name
@@ -172,9 +189,11 @@ impl<T: Transport> Provider for CompatibleProvider<T> {
             String::from("Content-Type"),
             String::from("application/json"),
         ));
-        let response = self
-            .transport
-            .send(HttpRequest::post(self.url(), headers, bytes))?;
+        let response = self.transport.send(HttpRequest::post(
+            self.url_for(&request.model),
+            headers,
+            bytes,
+        ))?;
         if !response.is_success() {
             return Err(refusal(response));
         }

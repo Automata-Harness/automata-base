@@ -169,10 +169,21 @@ pub const RECORDS: &[Record] = &[
     },
     Record {
         name: "Gemini",
-        protocol: None,
-        verdict: Verdict::Unproven,
-        quirks: Quirks::conservative(),
-        note: "native protocol; this build has no adapter for it, so it has no fixture either",
+        protocol: Some(Protocol::Gemini),
+        verdict: Verdict::Proven,
+        quirks: measured(
+            true,
+            Reasoning::Budget,
+            CacheReporting::Implicit,
+            &[
+                Field::Tools,
+                Field::ParallelTools,
+                Field::StreamingTools,
+                Field::Reasoning,
+                Field::Cache,
+            ],
+        ),
+        note: "native Gemini generateContent adapter",
     },
     Record {
         name: "DeepSeek",
@@ -271,7 +282,7 @@ mod tests {
             .filter(|record| record.protocol.is_none())
             .map(|record| record.name)
             .collect();
-        assert_eq!(without, ["mock", "Gemini"]);
+        assert_eq!(without, ["mock"]);
     }
 
     #[test]

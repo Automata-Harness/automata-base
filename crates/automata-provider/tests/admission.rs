@@ -110,7 +110,7 @@ fn admission_a_proven_row_supplies_what_its_fixtures_measured() -> Fallible {
 
 #[test]
 fn admission_an_unproven_row_supplies_defaults_everywhere() -> Fallible {
-    let admitted = admit("Gemini", Some(AdapterKind::Local), &approved("Gemini"))?;
+    let admitted = admit("Groq", Some(AdapterKind::Local), &approved("Groq"))?;
     for field in Field::ALL {
         assert_eq!(
             admitted.quirks.provenance(*field),
