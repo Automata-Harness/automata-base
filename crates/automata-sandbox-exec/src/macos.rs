@@ -4,7 +4,6 @@
 //! Applies a generated SBPL profile through /usr/bin/sandbox-exec. A missing
 //! tool is a refusal, never a fallback to unconfined execution.
 
-use std::ffi::OsString;
 use std::io;
 use std::os::unix::process::CommandExt as _;
 use std::process::Command;

@@ -72,7 +72,9 @@ use std::os::unix::process::CommandExt;
 use std::process::Command;
 use std::process::ExitCode;
 
-use crate::args::{Action, Plan};
+#[cfg(target_os = "linux")]
+use crate::args::Action;
+use crate::args::Plan;
 use crate::error::Refusal;
 
 /// The exit code for a refusal. `docs/errors.md` and `scripts/gates` both use 2
