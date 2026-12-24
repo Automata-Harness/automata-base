@@ -6,11 +6,12 @@
 //! snapshots. Render/client paths read cached projections; only explicit
 //! action or tool calls lock and talk to a plugin process.
 
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, VecDeque};
 use std::fs;
 use std::path::{Path, PathBuf};
-use std::sync::atomic::{AtomicU64, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicU64, AtomicUsize, Ordering};
 use std::sync::{Arc, Mutex};
+use std::thread::{self, JoinHandle};
 
 use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
@@ -18,8 +19,8 @@ use serde_json::{Value, json};
 use crate::build_cache::{BuildOutcome, BuildPolicy, PluginBuildCache, build_source_plugin};
 use crate::kv::PluginKvStore;
 use crate::{
-    Discovery, HostEffect, PluginError, PluginHost, PluginKeybinding, PluginManifest,
-    PluginOverride, PluginScope, PluginTarget,
+    Discovery, EVENT_TOPICS, HostEffect, PluginCommand, PluginError, PluginEventSubscription,
+    PluginHost, PluginKeybinding, PluginManifest, PluginOverride, PluginScope, PluginTarget,
 };
 
 /// Maximum plugins included in one projection snapshot.
@@ -28,6 +29,90 @@ pub const MAX_PROJECTION_PLUGINS: usize = 32;
 pub const MAX_PROJECTION_BYTES: usize = 65_536;
 /// Maximum text bytes for one projected diagnostic/error field.
 pub const MAX_PROJECTION_TEXT: usize = 512;
+/// Maximum in-flight asynchronous plugin event dispatches.
+pub const MAX_EVENTS_IN_FLIGHT: usize = 16;
+/// Maximum retained audit records exposed through the runtime.
+pub const MAX_AUDIT_RECORDS: usize = 64;
+/// Maximum retained event replay records.
+pub const MAX_EVENT_REPLAY: usize = 64;
+/// Maximum serialized event payload bytes.
+pub const MAX_EVENT_PAYLOAD_BYTES: usize = 16_384;
+
+/// One bounded audit record without payload/secret content.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct AuditRecord {
+    pub sequence: u64,
+    pub kind: String,
+    pub plugin: Option<String>,
+    pub action: String,
+    pub decision: String,
+}
+
+/// One per-plugin event delivery result.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct EventDeliveryResult {
+    pub plugin: String,
+    pub event: String,
+    pub decision: String,
+}
+
+/// Completed event dispatch summary retained for replay cursors.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct EventDispatchResult {
+    pub sequence: u64,
+    pub event: String,
+    pub deliveries: Vec<EventDeliveryResult>,
+    pub cancelled: bool,
+}
+
+/// Owning handle for one asynchronous event dispatch.
+pub struct EventDispatch {
+    sequence: u64,
+    cancelled: Arc<AtomicBool>,
+    join: Option<JoinHandle<EventDispatchResult>>,
+}
+
+impl std::fmt::Debug for EventDispatch {
+    fn fmt(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        formatter
+            .debug_struct("EventDispatch")
+            .field("sequence", &self.sequence)
+            .finish_non_exhaustive()
+    }
+}
+
+impl EventDispatch {
+    /// Monotonic event sequence assigned at enqueue time.
+    #[must_use]
+    pub const fn sequence(&self) -> u64 {
+        self.sequence
+    }
+
+    /// Request cancellation before remaining deliveries start.
+    pub fn cancel(&self) {
+        self.cancelled.store(true, Ordering::Relaxed);
+    }
+
+    /// Wait for the bounded delivery to finish and return its result.
+    pub fn wait(mut self) -> EventDispatchResult {
+        self.join.take().map_or_else(
+            || EventDispatchResult {
+                sequence: self.sequence,
+                event: String::new(),
+                deliveries: Vec::new(),
+                cancelled: true,
+            },
+            |join| {
+                join.join().unwrap_or_else(|_| EventDispatchResult {
+                    sequence: self.sequence,
+                    event: String::new(),
+                    deliveries: Vec::new(),
+                    cancelled: true,
+                })
+            },
+        )
+    }
+}
 
 /// Lifecycle state of one managed plugin process.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
@@ -115,6 +200,8 @@ struct PluginEntry {
     failures: u64,
     last_error: Option<String>,
     control_revision: u64,
+    commands: Vec<PluginCommand>,
+    event_subscriptions: Vec<PluginEventSubscription>,
 }
 
 impl PluginEntry {
@@ -132,6 +219,8 @@ impl PluginEntry {
             "pane_available": self.pane.is_some(),
             "control_available": self.control.is_some(),
             "keybindings": self.keybindings.len(),
+            "commands": self.commands.len(),
+            "event_subscriptions": self.event_subscriptions.len(),
         })
     }
 }
@@ -146,6 +235,12 @@ pub struct PluginRuntime {
     kv: PluginKvStore,
     revision: AtomicU64,
     counters: RuntimeCounters,
+    event_sequence: AtomicU64,
+    event_cursor: AtomicU64,
+    audit_sequence: AtomicU64,
+    events_in_flight: Arc<AtomicUsize>,
+    audit: Mutex<VecDeque<AuditRecord>>,
+    event_replay: Mutex<VecDeque<EventDispatchResult>>,
 }
 
 impl std::fmt::Debug for PluginRuntime {
@@ -188,6 +283,12 @@ impl PluginRuntime {
             kv: PluginKvStore::new(state_root.join("plugins").join("kv")),
             revision: AtomicU64::new(0),
             counters: RuntimeCounters::default(),
+            event_sequence: AtomicU64::new(0),
+            event_cursor: AtomicU64::new(0),
+            audit_sequence: AtomicU64::new(0),
+            events_in_flight: Arc::new(AtomicUsize::new(0)),
+            audit: Mutex::new(VecDeque::new()),
+            event_replay: Mutex::new(VecDeque::new()),
         };
         runtime.reload();
         runtime
@@ -229,10 +330,13 @@ impl PluginRuntime {
                 .map(PluginEntry::projection)
                 .collect::<Vec<_>>()
         };
+        let records = self.audit_records();
+        let audit = records.into_iter().rev().take(16).collect::<Vec<_>>();
         let value = json!({
             "revision": revision,
             "metrics": self.counters.snapshot(),
             "plugins": plugins,
+            "audit": audit,
         });
         let encoded = serde_json::to_string(&value).unwrap_or_default();
         if encoded.len() <= MAX_PROJECTION_BYTES {
@@ -529,7 +633,10 @@ impl PluginRuntime {
                 } else {
                     None
                 };
-                let keybindings = host.registration().keybindings.clone();
+                let registration = host.registration();
+                let keybindings = registration.keybindings.clone();
+                let commands = registration.commands.clone();
+                let event_subscriptions = registration.event_subscriptions.clone();
                 old.remove(&name);
                 next.insert(
                     name.clone(),
@@ -541,6 +648,8 @@ impl PluginRuntime {
                         pane,
                         control: control.clone(),
                         keybindings,
+                        commands,
+                        event_subscriptions,
                         status: PluginStatus::Running,
                         restarts: 0,
                         rpc_calls: 0,
@@ -583,10 +692,13 @@ impl PluginRuntime {
         match result {
             Ok(value) => {
                 self.record_rpc_success(plugin);
+                self.push_audit("action", Some(plugin), tool, "ok");
                 Ok(value)
             }
             Err(error) => {
+                let decision = error_label(&error);
                 self.handle_call_failure(plugin, &host, &error);
+                self.push_audit("action", Some(plugin), tool, decision);
                 Err(error)
             }
         }
@@ -625,11 +737,14 @@ impl PluginRuntime {
                     }
                 }
                 self.record_rpc_success(plugin);
+                self.push_audit("action", Some(plugin), "ui_control", "ok");
                 self.bump_revision();
                 Ok(value)
             }
             Err(error) => {
+                let decision = error_label(&error);
                 self.handle_call_failure(plugin, &host, &error);
+                self.push_audit("action", Some(plugin), "ui_control", decision);
                 Err(error)
             }
         }
@@ -662,11 +777,14 @@ impl PluginRuntime {
         match result {
             Ok(effects) => {
                 self.record_rpc_success(plugin);
+                self.push_audit("action", Some(plugin), id, "ok");
                 self.bump_revision();
                 Ok(effects)
             }
             Err(error) => {
+                let decision = error_label(&error);
                 self.handle_call_failure(plugin, &host, &error);
+                self.push_audit("action", Some(plugin), id, decision);
                 Err(error)
             }
         }
@@ -697,6 +815,300 @@ impl PluginRuntime {
                     .find(|entry| entry.ui_targets.contains(&surface))
                     .map(|entry| entry.name.clone())
             })
+    }
+
+    /// Commands exposed on one surface by enabled UI plugins.
+    #[must_use]
+    pub fn command_projections(&self, surface: PluginTarget) -> Vec<Value> {
+        let entries = lock(&self.entries);
+        let mut projections = Vec::new();
+        for entry in entries.values() {
+            if !entry.ui_targets.contains(&surface) {
+                continue;
+            }
+            for command in &entry.commands {
+                if !command.surfaces.contains(&surface) {
+                    continue;
+                }
+                projections.push(json!({
+                    "plugin": entry.name,
+                    "id": command.id,
+                    "title": command.title,
+                    "description": command.description,
+                    "contexts": command.contexts,
+                    "surfaces": command.surfaces.iter().map(|target| target.as_str()).collect::<Vec<_>>(),
+                    "palette": command.palette,
+                    "slash": command.slash,
+                    "keys": command.keys,
+                }));
+            }
+        }
+        drop(entries);
+        projections
+    }
+
+    /// Invoke one plugin command on a surface with validation and recovery.
+    ///
+    /// # Errors
+    ///
+    /// Refuses surfaces/commands without a matching declaration and returns
+    /// plugin/protocol errors after failure handling.
+    pub fn invoke_command(
+        &self,
+        plugin: &str,
+        surface: PluginTarget,
+        id: &str,
+        context: Value,
+    ) -> Result<Vec<HostEffect>, PluginError> {
+        let host = self.host_named_on(plugin, surface).ok_or_else(|| {
+            PluginError::CapabilityDenied(format!(
+                "plugin `{plugin}` has no UI contribution on {}",
+                surface.as_str()
+            ))
+        })?;
+        let declared = {
+            let entries = lock(&self.entries);
+            entries.get(plugin).is_some_and(|entry| {
+                entry
+                    .commands
+                    .iter()
+                    .any(|command| command.id == id && command.surfaces.contains(&surface))
+            })
+        };
+        if !declared {
+            return Err(PluginError::CapabilityDenied(format!(
+                "plugin `{plugin}` did not register command `{id}` on {}",
+                surface.as_str()
+            )));
+        }
+        self.counters.rpc_calls.fetch_add(1, Ordering::Relaxed);
+        let result = {
+            let mut guard = lock(&host);
+            guard.invoke_command(id, context)
+        };
+        match result {
+            Ok(effects) => {
+                self.record_rpc_success(plugin);
+                self.push_audit("action", Some(plugin), id, "ok");
+                self.bump_revision();
+                Ok(effects)
+            }
+            Err(error) => {
+                let decision = error_label(&error);
+                self.handle_call_failure(plugin, &host, &error);
+                self.push_audit("action", Some(plugin), id, decision);
+                Err(error)
+            }
+        }
+    }
+
+    /// Invoke a command registered by any surface plugin that declared it.
+    ///
+    /// # Errors
+    ///
+    /// Returns capability/protocol errors from the selected plugin.
+    pub fn invoke_command_any(
+        &self,
+        surface: PluginTarget,
+        id: &str,
+        context: Value,
+    ) -> Result<(String, Vec<HostEffect>), PluginError> {
+        let name = {
+            let entries = lock(&self.entries);
+            entries
+                .values()
+                .filter(|entry| entry.ui_targets.contains(&surface))
+                .find(|entry| {
+                    entry
+                        .commands
+                        .iter()
+                        .any(|command| command.id == id && command.surfaces.contains(&surface))
+                })
+                .map(|entry| entry.name.clone())
+        }
+        .ok_or_else(|| {
+            PluginError::CapabilityDenied(format!(
+                "no plugin command `{id}` is registered for {}",
+                surface.as_str()
+            ))
+        })?;
+        let effects = self.invoke_command(&name, surface, id, context)?;
+        Ok((name, effects))
+    }
+
+    /// Return the last completed async event cursor.
+    #[must_use]
+    pub fn event_cursor(&self) -> u64 {
+        self.event_cursor.load(Ordering::Relaxed)
+    }
+
+    /// Replay completed event summaries after a cursor in sequence order.
+    #[must_use]
+    pub fn events_since(&self, cursor: u64) -> Vec<EventDispatchResult> {
+        let replay = lock(&self.event_replay);
+        replay
+            .iter()
+            .filter(|entry| entry.sequence > cursor)
+            .cloned()
+            .collect()
+    }
+
+    /// Return retained bounded audit records in chronological order.
+    #[must_use]
+    pub fn audit_records(&self) -> Vec<AuditRecord> {
+        lock(&self.audit).iter().cloned().collect()
+    }
+
+    /// Dispatch one typed event asynchronously to subscribed plugins.
+    ///
+    /// Enqueue returns immediately; delivery runs on a bounded worker thread
+    /// with per-call plugin timeouts, cancellation and per-plugin isolation.
+    ///
+    /// # Errors
+    ///
+    /// Refuses unknown topics, oversized payloads and a full event queue.
+    #[expect(
+        clippy::too_many_lines,
+        reason = "event dispatch keeps validation, bounded admission, subscriber filtering and worker setup together"
+    )]
+    pub fn dispatch_event(
+        self: &Arc<Self>,
+        topic: &str,
+        payload: Value,
+    ) -> Result<EventDispatch, PluginError> {
+        if !EVENT_TOPICS.contains(&topic) {
+            return Err(PluginError::Protocol(format!(
+                "unknown event topic `{topic}`"
+            )));
+        }
+        let encoded = serde_json::to_vec(&payload)
+            .map_err(|error| PluginError::Protocol(error.to_string()))?;
+        if encoded.len() > MAX_EVENT_PAYLOAD_BYTES {
+            return Err(PluginError::Protocol(format!(
+                "event payload is {} bytes; limit is {MAX_EVENT_PAYLOAD_BYTES}",
+                encoded.len()
+            )));
+        }
+        let accepted =
+            self.events_in_flight
+                .try_update(Ordering::AcqRel, Ordering::Acquire, |current| {
+                    (current < MAX_EVENTS_IN_FLIGHT).then_some(current + 1)
+                });
+        if accepted.is_err() {
+            self.push_audit("event", None, topic, "queue_full");
+            return Err(PluginError::Protocol(String::from(
+                "plugin event queue is full",
+            )));
+        }
+        let sequence = self.event_sequence.fetch_add(1, Ordering::Relaxed) + 1;
+        let subscribers: Vec<(String, Arc<Mutex<PluginHost>>)> = {
+            let entries = lock(&self.entries);
+            entries
+                .values()
+                .filter_map(|entry| {
+                    if !entry.manifest.allows("hook:observe") {
+                        return None;
+                    }
+                    let host = entry.host.as_ref()?;
+                    let subscribed = entry.event_subscriptions.iter().any(|subscription| {
+                        subscription.topic == topic
+                            && event_filters_match(&subscription.filters, &payload)
+                    });
+                    subscribed.then(|| (entry.name.clone(), Arc::clone(host)))
+                })
+                .collect()
+        };
+        let cancelled = Arc::new(AtomicBool::new(false));
+        let cancel_flag = Arc::clone(&cancelled);
+        let runtime = Arc::clone(self);
+        let event = topic.to_owned();
+        let payload_for_thread = payload;
+        let join = thread::spawn(move || {
+            let mut deliveries = Vec::new();
+            let mut was_cancelled = false;
+            for (plugin, host) in subscribers {
+                if cancel_flag.load(Ordering::Relaxed) {
+                    was_cancelled = true;
+                    break;
+                }
+                let result = {
+                    let mut guard = lock(&host);
+                    guard.observe_hook(&event, payload_for_thread.clone())
+                };
+                match result {
+                    Ok(_) => deliveries.push(EventDeliveryResult {
+                        plugin,
+                        event: event.clone(),
+                        decision: String::from("observed"),
+                    }),
+                    Err(error) => {
+                        let decision = format!("failed:{}", error_label(&error));
+                        deliveries.push(EventDeliveryResult {
+                            plugin: plugin.clone(),
+                            event: event.clone(),
+                            decision,
+                        });
+                        runtime.handle_call_failure(&plugin, &host, &error);
+                    }
+                }
+                if cancel_flag.load(Ordering::Relaxed) {
+                    was_cancelled = true;
+                    break;
+                }
+            }
+            runtime.events_in_flight.fetch_sub(1, Ordering::AcqRel);
+            runtime.event_cursor.fetch_max(sequence, Ordering::Relaxed);
+            let result = EventDispatchResult {
+                sequence,
+                event: event.clone(),
+                deliveries,
+                cancelled: was_cancelled,
+            };
+            runtime.push_event_replay(result.clone());
+            let decision = if was_cancelled {
+                "cancelled"
+            } else if result
+                .deliveries
+                .iter()
+                .any(|item| item.decision.starts_with("failed"))
+            {
+                "partial_failure"
+            } else {
+                "delivered"
+            };
+            runtime.push_audit("event", None, &event, decision);
+            result
+        });
+        Ok(EventDispatch {
+            sequence,
+            cancelled,
+            join: Some(join),
+        })
+    }
+
+    fn push_audit(&self, kind: &str, plugin: Option<&str>, action: &str, decision: &str) {
+        let sequence = self.audit_sequence.fetch_add(1, Ordering::Relaxed) + 1;
+        let mut audit = lock(&self.audit);
+        audit.push_back(AuditRecord {
+            sequence,
+            kind: kind.to_owned(),
+            plugin: plugin.map(str::to_owned),
+            action: bound_text(action),
+            decision: bound_text(decision),
+        });
+        while audit.len() > MAX_AUDIT_RECORDS {
+            audit.pop_front();
+        }
+        drop(audit);
+    }
+
+    fn push_event_replay(&self, result: EventDispatchResult) {
+        let mut replay = lock(&self.event_replay);
+        replay.push_back(result);
+        while replay.len() > MAX_EVENT_REPLAY {
+            replay.pop_front();
+        }
+        drop(replay);
     }
 
     /// Invoke a keybinding action on the first surface plugin that registered it.
@@ -766,10 +1178,13 @@ impl PluginRuntime {
         match result {
             Ok(value) => {
                 self.record_rpc_success(plugin);
+                self.push_audit("action", Some(plugin), "ui_control", "ok");
                 Ok(value)
             }
             Err(error) => {
+                let decision = error_label(&error);
                 self.handle_call_failure(plugin, &host, &error);
+                self.push_audit("action", Some(plugin), "ui_control", decision);
                 Err(error)
             }
         }
@@ -817,7 +1232,7 @@ impl PluginRuntime {
         };
         match restart {
             Ok(()) => {
-                let (control, pane, keybindings) = {
+                let (control, pane, registration) = {
                     let mut guard = lock(host);
                     let control = guard.ui_control(json!({"type": "describe"})).ok();
                     let pane = if guard.manifest().name == "ui-panels" {
@@ -825,9 +1240,9 @@ impl PluginRuntime {
                     } else {
                         None
                     };
-                    let keybindings = guard.registration().keybindings.clone();
+                    let registration = guard.registration().clone();
                     drop(guard);
-                    (control, pane, keybindings)
+                    (control, pane, registration)
                 };
                 let mut entries = lock(&self.entries);
                 if let Some(entry) = entries.get_mut(plugin) {
@@ -841,7 +1256,9 @@ impl PluginRuntime {
                     if let Some(pane) = pane {
                         entry.pane = Some(pane);
                     }
-                    entry.keybindings = keybindings;
+                    entry.keybindings = registration.keybindings;
+                    entry.commands = registration.commands;
+                    entry.event_subscriptions = registration.event_subscriptions;
                 }
             }
             Err(restart_error) => {
@@ -935,6 +1352,8 @@ fn record_failure(
                 pane: None,
                 control: None,
                 keybindings: Vec::new(),
+                commands: Vec::new(),
+                event_subscriptions: Vec::new(),
                 status,
                 restarts: 0,
                 rpc_calls: 0,
@@ -944,6 +1363,37 @@ fn record_failure(
             },
         );
     }
+}
+
+fn error_label(error: &PluginError) -> &'static str {
+    match error {
+        PluginError::Io(_) => "io",
+        PluginError::Manifest(_) => "manifest",
+        PluginError::Digest { .. } => "digest",
+        PluginError::CapabilityDenied(_) => "capability_denied",
+        PluginError::Protocol(_) => "protocol",
+        PluginError::Timeout(_) => "timeout",
+        PluginError::Remote(_) => "remote",
+        PluginError::Storage(_) => "storage",
+    }
+}
+
+fn event_filters_match(filters: &BTreeMap<String, String>, payload: &Value) -> bool {
+    filters.iter().all(|(field, expected)| {
+        let mut current = payload;
+        for segment in field.split('.') {
+            let Some(next) = current.get(segment) else {
+                return false;
+            };
+            current = next;
+        }
+        match current {
+            Value::String(value) => value == expected,
+            Value::Number(value) => value.to_string() == *expected,
+            Value::Bool(value) => value.to_string() == *expected,
+            _ => false,
+        }
+    })
 }
 
 fn bound_text(text: &str) -> String {

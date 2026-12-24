@@ -616,7 +616,74 @@ pub struct PluginKeybinding {
     pub context: Option<String>,
 }
 
-/// Closed set of host effects a plugin keybinding may request.
+/// Closed command context vocabulary.
+pub const COMMAND_CONTEXTS: [&str; 4] = ["global", "conversation", "palette", "slash"];
+/// Closed event topic catalog accepted by plugin event subscriptions.
+pub const EVENT_TOPICS: [&str; 12] = [
+    "session.created",
+    "session.started",
+    "session.finished",
+    "turn.started",
+    "turn.finished",
+    "message.appended",
+    "tool.called",
+    "tool.completed",
+    "permission.requested",
+    "plugin.action",
+    "command.invoked",
+    "automation.triggered",
+];
+
+/// One command contributed by a plugin to palettes, slash and keybindings.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct PluginCommand {
+    /// Stable namespaced command id (for example `ui-panels.status`).
+    pub id: String,
+    /// Human title shown in palettes.
+    pub title: String,
+    #[serde(default)]
+    pub description: String,
+    /// Allowed command contexts.
+    pub contexts: Vec<String>,
+    /// Surfaces exposing the command; a subset of declared UI targets.
+    pub surfaces: Vec<PluginTarget>,
+    /// Whether the command is listed in command palettes.
+    #[serde(default)]
+    pub palette: bool,
+    /// Optional slash spelling beginning with `/`.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub slash: Option<String>,
+    /// Optional keybinding declarations for the command.
+    #[serde(default)]
+    pub keys: Vec<String>,
+}
+
+/// Delivery ordering preference for one event subscription.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum EventDelivery {
+    /// Deliver matching events in observed sequence order.
+    #[default]
+    Ordered,
+    /// Best-effort delivery allowed to drop under pressure.
+    BestEffort,
+}
+
+/// One typed event subscription declared at plugin registration.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct PluginEventSubscription {
+    /// Typed event topic from the closed catalog.
+    pub topic: String,
+    /// Optional top-level/dotted payload field equality filters.
+    #[serde(default)]
+    pub filters: std::collections::BTreeMap<String, String>,
+    #[serde(default)]
+    pub delivery: EventDelivery,
+}
+
+/// Closed set of host effects a plugin keybinding or command may request.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(tag = "type", rename_all = "snake_case", deny_unknown_fields)]
 pub enum HostEffect {
@@ -635,6 +702,18 @@ pub enum HostEffect {
     PaletteCommand {
         id: String,
     },
+    /// Invoke another registered plugin command through the host runtime.
+    DispatchCommand {
+        command: String,
+    },
+    /// Open a fresh session through the host snapshot/action contract.
+    NewSession,
+    /// Select an existing session by id through the host contract.
+    SelectSession {
+        session: String,
+    },
+    /// Cancel the active run through the host contract.
+    Cancel,
     /// Ask the host to perform one typed `session.goal` operation.
     GoalAction {
         action: String,
@@ -666,6 +745,10 @@ pub struct PluginRegistration {
     pub controls: Vec<ControlDescriptor>,
     #[serde(default)]
     pub keybindings: Vec<PluginKeybinding>,
+    #[serde(default)]
+    pub commands: Vec<PluginCommand>,
+    #[serde(default)]
+    pub event_subscriptions: Vec<PluginEventSubscription>,
 }
 
 /// A running plugin process under host control.
@@ -1049,6 +1132,8 @@ fn empty_registration() -> PluginRegistration {
         themes: Vec::new(),
         controls: Vec::new(),
         keybindings: Vec::new(),
+        commands: Vec::new(),
+        event_subscriptions: Vec::new(),
     }
 }
 
@@ -1087,6 +1172,77 @@ fn start_process(
     Ok((child, BufWriter::new(stdin), lines))
 }
 
+fn validate_safe_name(value: &str, max: usize) -> Result<(), String> {
+    if value.is_empty()
+        || value.len() > max
+        || !value.bytes().all(|byte| {
+            byte.is_ascii_lowercase() || byte.is_ascii_digit() || matches!(byte, b'.' | b'_' | b'-')
+        })
+    {
+        Err(format!("must be 1..={max} lowercase identifier bytes"))
+    } else {
+        Ok(())
+    }
+}
+
+fn validate_effect_name(value: &str, label: &str) -> Result<(), PluginError> {
+    validate_safe_name(value, 128)
+        .map_err(|reason| PluginError::Protocol(format!("invalid host effect {label}: {reason}")))
+}
+
+fn validate_bounded_text(value: &str, label: &str, max: usize) -> Result<(), PluginError> {
+    if value.len() > max || value.contains('\0') {
+        return Err(PluginError::Protocol(format!(
+            "invalid host effect {label}: exceeds {max} bytes or contains NUL"
+        )));
+    }
+    Ok(())
+}
+
+/// Validate one typed host effect field and size constraint.
+///
+/// # Errors
+///
+/// Returns a protocol error for unknown/empty identifiers or oversized text.
+pub fn validate_host_effect(effect: &HostEffect) -> Result<(), PluginError> {
+    match effect {
+        HostEffect::ApplyStyle { style } => validate_effect_name(style, "style"),
+        HostEffect::ApplyTheme { theme } => validate_effect_name(theme, "theme"),
+        HostEffect::OpenPane { pane } => validate_effect_name(pane, "pane"),
+        HostEffect::PaletteCommand { id } => validate_effect_name(id, "palette command"),
+        HostEffect::DispatchCommand { command } => {
+            validate_effect_name(command, "dispatch command")
+        }
+        HostEffect::Notify { text } => validate_bounded_text(text, "notify text", 4_096),
+        HostEffect::GoalAction {
+            action,
+            objective,
+            evidence,
+            ..
+        } => {
+            validate_effect_name(action, "goal action")?;
+            if let Some(objective) = objective {
+                validate_bounded_text(objective, "goal objective", 4_096)?;
+            }
+            if let Some(evidence) = evidence {
+                validate_bounded_text(evidence, "goal evidence", 4_096)?;
+            }
+            Ok(())
+        }
+        HostEffect::SelectSession { session } => validate_bounded_text(session, "session id", 128),
+        HostEffect::NewSession | HostEffect::Cancel => Ok(()),
+    }
+}
+
+fn parse_host_effects(value: Value) -> Result<Vec<HostEffect>, PluginError> {
+    let effects: Vec<HostEffect> = serde_json::from_value(value)
+        .map_err(|error| PluginError::Protocol(format!("invalid plugin effects: {error}")))?;
+    for effect in &effects {
+        validate_host_effect(effect)?;
+    }
+    Ok(effects)
+}
+
 /// Validate a plugin's registration against its manifest-declared capabilities.
 ///
 /// A manifest grants only the capabilities it declares; an omitted capability
@@ -1098,6 +1254,10 @@ fn start_process(
 /// Returns [`PluginError::CapabilityDenied`] when the registration declares a
 /// surface the manifest did not request, or [`PluginError::Protocol`] when the
 /// registration itself is malformed.
+#[expect(
+    clippy::too_many_lines,
+    reason = "registration validation checks every contribution kind and capability atomically"
+)]
 pub fn validate_registration(
     manifest: &PluginManifest,
     registration: &PluginRegistration,
@@ -1120,6 +1280,15 @@ pub fn validate_registration(
     if !registration.keybindings.is_empty() && !manifest.allows("ui:keys") {
         return Err(PluginError::CapabilityDenied(String::from("ui:keys")));
     }
+    if !registration.commands.is_empty() && !manifest.allows("command:register") {
+        return Err(PluginError::CapabilityDenied(String::from(
+            "command:register",
+        )));
+    }
+    if !registration.event_subscriptions.is_empty() && !manifest.allows("hook:observe") {
+        return Err(PluginError::CapabilityDenied(String::from("hook:observe")));
+    }
+
     let mut seen_ids = std::collections::BTreeSet::new();
     let mut seen_keys = std::collections::BTreeSet::new();
     for binding in &registration.keybindings {
@@ -1144,6 +1313,152 @@ pub fn validate_registration(
             if !seen_keys.insert((binding.context.clone().unwrap_or_default(), key.clone())) {
                 return Err(PluginError::Protocol(format!(
                     "plugin keybinding key `{key}` is declared twice in one plugin"
+                )));
+            }
+        }
+    }
+    let mut seen_commands = std::collections::BTreeSet::new();
+    let mut seen_slashes = std::collections::BTreeSet::new();
+    let declared_surfaces = manifest.ui_targets();
+    for command in &registration.commands {
+        validate_safe_name(&command.id, 64)
+            .map_err(|reason| PluginError::Protocol(format!("plugin command id: {reason}")))?;
+        if command.title.trim().is_empty() {
+            return Err(PluginError::Protocol(format!(
+                "plugin command `{}` requires a non-empty title",
+                command.id
+            )));
+        }
+        if !seen_commands.insert(command.id.clone()) {
+            return Err(PluginError::Protocol(format!(
+                "duplicate plugin command id `{}`",
+                command.id
+            )));
+        }
+        if command.contexts.is_empty() {
+            return Err(PluginError::Protocol(format!(
+                "plugin command `{}` requires at least one context",
+                command.id
+            )));
+        }
+        let mut seen_contexts = std::collections::BTreeSet::new();
+        for context in &command.contexts {
+            if !COMMAND_CONTEXTS.contains(&context.as_str()) {
+                return Err(PluginError::Protocol(format!(
+                    "plugin command `{}` has unknown context `{context}`",
+                    command.id
+                )));
+            }
+            if !seen_contexts.insert(context) {
+                return Err(PluginError::Protocol(format!(
+                    "plugin command `{}` duplicates context `{context}`",
+                    command.id
+                )));
+            }
+        }
+        if command.surfaces.is_empty() {
+            return Err(PluginError::Protocol(format!(
+                "plugin command `{}` requires at least one surface",
+                command.id
+            )));
+        }
+        let mut seen_surfaces = std::collections::BTreeSet::new();
+        for target in &command.surfaces {
+            if !declared_surfaces.contains(target) {
+                return Err(PluginError::Protocol(format!(
+                    "plugin command `{}` names undeclared surface `{}`",
+                    command.id,
+                    target.as_str()
+                )));
+            }
+            if !seen_surfaces.insert(*target) {
+                return Err(PluginError::Protocol(format!(
+                    "plugin command `{}` duplicates surface `{}`",
+                    command.id,
+                    target.as_str()
+                )));
+            }
+        }
+        if let Some(slash) = &command.slash {
+            let Some(name) = slash.strip_prefix('/') else {
+                return Err(PluginError::Protocol(format!(
+                    "plugin command `{}` slash must begin with '/'",
+                    command.id
+                )));
+            };
+            if name.is_empty()
+                || name.len() > 32
+                || !name.bytes().all(|byte| {
+                    byte.is_ascii_lowercase()
+                        || byte.is_ascii_digit()
+                        || matches!(byte, b'-' | b'_')
+                })
+            {
+                return Err(PluginError::Protocol(format!(
+                    "plugin command `{}` has invalid slash spelling",
+                    command.id
+                )));
+            }
+            if !seen_slashes.insert(slash.clone()) {
+                return Err(PluginError::Protocol(format!(
+                    "duplicate plugin command slash `{slash}`"
+                )));
+            }
+        }
+        let mut seen_command_keys = std::collections::BTreeSet::new();
+        for key in &command.keys {
+            if key.trim().is_empty() || key.len() > 64 || key.chars().any(char::is_control) {
+                return Err(PluginError::Protocol(format!(
+                    "plugin command `{}` has an invalid key",
+                    command.id
+                )));
+            }
+            if !seen_command_keys.insert(key) {
+                return Err(PluginError::Protocol(format!(
+                    "plugin command `{}` duplicates key `{key}`",
+                    command.id
+                )));
+            }
+        }
+    }
+    let mut seen_topics = std::collections::BTreeSet::new();
+    for subscription in &registration.event_subscriptions {
+        if !EVENT_TOPICS.contains(&subscription.topic.as_str()) {
+            return Err(PluginError::Protocol(format!(
+                "unknown plugin event topic `{}`",
+                subscription.topic
+            )));
+        }
+        if !seen_topics.insert(subscription.topic.clone()) {
+            return Err(PluginError::Protocol(format!(
+                "duplicate plugin event subscription `{}`",
+                subscription.topic
+            )));
+        }
+        if subscription.filters.len() > 16 {
+            return Err(PluginError::Protocol(format!(
+                "plugin event subscription `{}` has more than 16 filters",
+                subscription.topic
+            )));
+        }
+        for (field, expected) in &subscription.filters {
+            if field.is_empty()
+                || field.len() > 64
+                || !field.bytes().all(|byte| {
+                    byte.is_ascii_lowercase()
+                        || byte.is_ascii_digit()
+                        || matches!(byte, b'.' | b'_' | b'-')
+                })
+            {
+                return Err(PluginError::Protocol(format!(
+                    "plugin event subscription `{}` has invalid filter field `{field}`",
+                    subscription.topic
+                )));
+            }
+            if expected.len() > 256 || expected.chars().any(char::is_control) {
+                return Err(PluginError::Protocol(format!(
+                    "plugin event subscription `{}` filter `{field}` has an invalid value",
+                    subscription.topic
                 )));
             }
         }
@@ -1395,8 +1710,42 @@ impl PluginHost {
         }
         let value = self.call("ui.action", json!({"id": id, "context": context}))?;
         let effects = value.get("effects").cloned().unwrap_or_else(|| json!([]));
-        serde_json::from_value::<Vec<HostEffect>>(effects)
-            .map_err(|error| PluginError::Protocol(format!("invalid plugin effects: {error}")))
+        parse_host_effects(effects)
+    }
+
+    /// Invoke one registered plugin command and validate its host effects.
+    ///
+    /// # Errors
+    ///
+    /// Refuses missing command capability, unknown command ids, timeouts and
+    /// malformed/unknown host effects.
+    #[expect(
+        clippy::needless_pass_by_value,
+        reason = "the plugin protocol takes an owned JSON value from the caller"
+    )]
+    pub fn invoke_command(
+        &mut self,
+        id: &str,
+        context: Value,
+    ) -> Result<Vec<HostEffect>, PluginError> {
+        if !self.manifest.allows("command:register") {
+            return Err(PluginError::CapabilityDenied(String::from(
+                "command:register",
+            )));
+        }
+        if !self
+            .registration
+            .commands
+            .iter()
+            .any(|command| command.id == id)
+        {
+            return Err(PluginError::CapabilityDenied(format!(
+                "unknown plugin command `{id}`"
+            )));
+        }
+        let value = self.call("command.invoke", json!({"id": id, "context": context}))?;
+        let effects = value.get("effects").cloned().unwrap_or_else(|| json!([]));
+        parse_host_effects(effects)
     }
 
     /// Query or apply a UI plugin control document (styles, theme colours,
@@ -1877,6 +2226,124 @@ mod tests {
     }
 
     #[test]
+    #[expect(
+        clippy::too_many_lines,
+        reason = "one table-driven test covers command/event schema and typed host-effect refusals"
+    )]
+    fn commands_events_and_typed_host_effects_validate_atomically() {
+        let manifest = super::PluginManifest {
+            name: String::from("demo"),
+            version: String::from("0.1.0"),
+            description: String::new(),
+            entry: String::from("run"),
+            capabilities: Vec::new(),
+            digest: None,
+            targets: super::all_targets(),
+            manifest_version: super::MANIFEST_VERSION,
+            runtime: Some(super::RuntimePart {
+                capabilities: vec![
+                    String::from("command:register"),
+                    String::from("hook:observe"),
+                ],
+            }),
+            ui: Some(std::collections::BTreeMap::from([(
+                super::PluginTarget::Tui,
+                super::UiContribution {
+                    capabilities: vec![String::from("ui:pane")],
+                },
+            )])),
+        };
+        manifest.validate().expect("valid manifest");
+        let registration = super::PluginRegistration {
+            name: String::from("demo"),
+            version: String::from("0.1.0"),
+            tools: Vec::new(),
+            panes: Vec::new(),
+            blocks: Vec::new(),
+            themes: Vec::new(),
+            controls: Vec::new(),
+            keybindings: Vec::new(),
+            commands: vec![super::PluginCommand {
+                id: String::from("demo.status"),
+                title: String::from("Demo status"),
+                description: String::from("Show demo status"),
+                contexts: vec![String::from("global"), String::from("palette")],
+                surfaces: vec![super::PluginTarget::Tui],
+                palette: true,
+                slash: Some(String::from("/status")),
+                keys: vec![String::from("alt+s")],
+            }],
+            event_subscriptions: vec![super::PluginEventSubscription {
+                topic: String::from("session.finished"),
+                filters: std::collections::BTreeMap::from([(
+                    String::from("status"),
+                    String::from("complete"),
+                )]),
+                delivery: super::EventDelivery::Ordered,
+            }],
+        };
+        super::validate_registration(&manifest, &registration).expect("valid registration");
+
+        let mut missing_command_cap = manifest.clone();
+        missing_command_cap.runtime = Some(super::RuntimePart {
+            capabilities: vec![String::from("hook:observe")],
+        });
+        assert!(matches!(
+            super::validate_registration(&missing_command_cap, &registration),
+            Err(super::PluginError::CapabilityDenied(_))
+        ));
+        let mut missing_hook_cap = manifest.clone();
+        missing_hook_cap.runtime = Some(super::RuntimePart {
+            capabilities: vec![String::from("command:register")],
+        });
+        assert!(matches!(
+            super::validate_registration(&missing_hook_cap, &registration),
+            Err(super::PluginError::CapabilityDenied(_))
+        ));
+        let mut bad_command = registration.clone();
+        bad_command.commands[0].surfaces = vec![super::PluginTarget::Web];
+        assert!(super::validate_registration(&manifest, &bad_command).is_err());
+        bad_command = registration.clone();
+        bad_command.commands[0].contexts = vec![String::from("unknown")];
+        assert!(super::validate_registration(&manifest, &bad_command).is_err());
+        bad_command = registration.clone();
+        bad_command.commands[0].slash = Some(String::from("status"));
+        assert!(super::validate_registration(&manifest, &bad_command).is_err());
+        bad_command = registration.clone();
+        bad_command.commands.push(registration.commands[0].clone());
+        assert!(super::validate_registration(&manifest, &bad_command).is_err());
+        let mut bad_event = registration.clone();
+        bad_event.event_subscriptions[0].topic = String::from("unknown.topic");
+        assert!(super::validate_registration(&manifest, &bad_event).is_err());
+        bad_event = registration.clone();
+        bad_event
+            .event_subscriptions
+            .push(registration.event_subscriptions[0].clone());
+        assert!(super::validate_registration(&manifest, &bad_event).is_err());
+
+        let valid = super::parse_host_effects(serde_json::json!([
+            {"type": "dispatch_command", "command": "demo.status"},
+            {"type": "new_session"},
+            {"type": "select_session", "session": "sess_123"},
+            {"type": "cancel"}
+        ]))
+        .expect("typed effects");
+        assert_eq!(valid.len(), 4);
+        assert!(
+            super::parse_host_effects(serde_json::json!([
+                {"type": "dispatch_command", "command": ""}
+            ]))
+            .is_err()
+        );
+        assert!(
+            super::parse_host_effects(serde_json::json!([
+                {"type": "run_script", "path": "/tmp/x"}
+            ]))
+            .is_err()
+        );
+    }
+
+    #[test]
     fn manifest_need_omission_never_grants_a_registration_kind() {
         let manifest = super::PluginManifest {
             name: String::from("demo"),
@@ -1916,6 +2383,8 @@ mod tests {
                 keys: vec![String::from("alt+r")],
                 context: None,
             }],
+            commands: Vec::new(),
+            event_subscriptions: Vec::new(),
         };
         let error = super::validate_registration(&manifest, &registration)
             .err()

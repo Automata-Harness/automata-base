@@ -9,6 +9,9 @@ use std::fs;
 use std::time::{Duration, Instant};
 
 use automata_plugins::kv::{MAX_KEY_BYTES, MAX_VALUE_BYTES, PluginKvStore};
+use std::sync::Arc;
+
+use automata_plugins::runtime::MAX_EVENTS_IN_FLIGHT;
 use automata_plugins::{PluginError, PluginRuntime, PluginStatus, RuntimeMetricsSnapshot};
 use serde_json::json;
 
@@ -46,7 +49,7 @@ for line in sys.stdin:
         reply(ident, {"bye": True})
         break
     mode = behavior()
-    if method in ("tool.call", "ui.control", "ui.action", "ui.pane"):
+    if method in ("tool.call", "ui.control", "ui.action", "ui.pane", "command.invoke", "hook.event"):
         if mode == "hang":
             time.sleep(30)
             continue
@@ -64,6 +67,21 @@ for line in sys.stdin:
             "panes": [{"id": "p", "title": "Pane"}],
             "controls": [{"id": "c", "label": "Control"}],
             "keybindings": [{"id": name + ".act", "label": "Act", "keys": ["alt+x"], "context": "global"}],
+            "commands": [{
+                "id": name + ".status",
+                "title": "Fixture status",
+                "description": "Run fixture status command",
+                "contexts": ["global", "palette", "slash"],
+                "surfaces": ["web"],
+                "palette": True,
+                "slash": "/status",
+                "keys": ["alt+s"]
+            }],
+            "event_subscriptions": [{
+                "topic": "session.finished",
+                "filters": {"status": "complete"},
+                "delivery": "ordered"
+            }]
         })
     elif method == "tool.call":
         args = request.get("params", {}).get("arguments", {})
@@ -72,6 +90,14 @@ for line in sys.stdin:
         reply(ident, {"version": 2, "label": name + " control", "styles": [], "themes": []})
     elif method == "ui.action":
         reply(ident, {"ok": True, "effects": [{"type": "notify", "text": "acted"}]})
+    elif method == "command.invoke":
+        reply(ident, {"ok": True, "effects": [
+            {"type": "notify", "text": "command ran"},
+            {"type": "new_session"}
+        ]})
+    elif method == "hook.event":
+        params = request.get("params", {})
+        reply(ident, {"observed": params.get("event"), "accepted": True})
     elif method == "ui.pane":
         reply(ident, {"scene": {"nodes": [{"id": "pane", "name": name}]}})
     else:
@@ -93,17 +119,22 @@ fn write_plugin(workspace: &std::path::Path, name: &str, manifest: &str) {
 
 fn fixture_manifest(name: &str) -> String {
     format!(
-        "name = \"{name}\"\nversion = \"0.1.0\"\nentry = \"fixture\"\nmanifest_version = 2\n\n[runtime]\ncapabilities = [\"tool:register\"]\n\n[ui.web]\ncapabilities = [\"ui:pane\", \"ui:control\", \"ui:keys\"]\n"
+        "name = \"{name}\"\nversion = \"0.1.0\"\nentry = \"fixture\"\nmanifest_version = 2\n\n[runtime]\ncapabilities = [\"tool:register\", \"command:register\", \"hook:observe\"]\n\n[ui.web]\ncapabilities = [\"ui:pane\", \"ui:control\", \"ui:keys\"]\n"
     )
 }
 
-fn fixture_runtime() -> (automata_testkit::TempDir, PluginRuntime) {
+fn fixture_runtime() -> (automata_testkit::TempDir, Arc<PluginRuntime>) {
     let dir = automata_testkit::TempDir::new("plugin-runtime").expect("temp dir");
     let workspace = dir.path().join("workspace");
     fs::create_dir_all(&workspace).expect("workspace");
     write_plugin(&workspace, "fixture", &fixture_manifest("fixture"));
     let state_root = workspace.join(".automata/state");
-    let runtime = PluginRuntime::load_with_options(&workspace, Some(&state_root), 250, None);
+    let runtime = Arc::new(PluginRuntime::load_with_options(
+        &workspace,
+        Some(&state_root),
+        250,
+        None,
+    ));
     (dir, runtime)
 }
 
@@ -349,6 +380,203 @@ fn runtime_caches_projections_tools_and_preserves_last_good() {
     assert!(summary.rpc_calls > 1);
     let encoded = serde_json::to_string(&runtime.projection_json()).expect("projection json");
     assert!(encoded.len() <= automata_plugins::runtime::MAX_PROJECTION_BYTES);
+}
+
+#[test]
+fn runtime_commands_events_cursor_audit_and_bounded_queue() {
+    let (_dir, runtime) = fixture_runtime();
+    let commands = runtime.command_projections(automata_plugins::PluginTarget::Web);
+    let command = commands
+        .iter()
+        .find(|command| command["id"] == "fixture.status")
+        .expect("fixture command projected");
+    assert_eq!(command["plugin"], "fixture");
+    assert_eq!(command["title"], "Fixture status");
+    assert_eq!(command["palette"], true);
+    assert_eq!(command["slash"], "/status");
+    assert_eq!(command["keys"], json!(["alt+s"]));
+    assert!(
+        !runtime
+            .command_projections(automata_plugins::PluginTarget::Tui)
+            .iter()
+            .any(|command| command["plugin"] == "fixture")
+    );
+    let effects = runtime
+        .invoke_command(
+            "fixture",
+            automata_plugins::PluginTarget::Web,
+            "fixture.status",
+            json!({"context": "test"}),
+        )
+        .expect("command effects");
+    assert!(effects.iter().any(
+        |effect| matches!(effect, automata_plugins::HostEffect::Notify { text } if text == "command ran")
+    ));
+    assert!(
+        effects
+            .iter()
+            .any(|effect| matches!(effect, automata_plugins::HostEffect::NewSession))
+    );
+    let (plugin, nested) = runtime
+        .invoke_command_any(
+            automata_plugins::PluginTarget::Web,
+            "fixture.status",
+            json!({}),
+        )
+        .expect("command any");
+    assert_eq!(plugin, "fixture");
+    assert_eq!(nested.len(), 2);
+    assert!(
+        runtime
+            .invoke_command(
+                "fixture",
+                automata_plugins::PluginTarget::Tui,
+                "fixture.status",
+                json!({})
+            )
+            .is_err()
+    );
+    assert!(
+        runtime
+            .invoke_command_any(
+                automata_plugins::PluginTarget::Web,
+                "fixture.missing",
+                json!({})
+            )
+            .is_err()
+    );
+    let audit = runtime.audit_records();
+    assert!(audit.iter().any(|record| {
+        record.kind == "action"
+            && record.plugin.as_deref() == Some("fixture")
+            && record.action == "fixture.status"
+            && record.decision == "ok"
+    }));
+
+    let first = runtime
+        .dispatch_event(
+            "session.finished",
+            json!({"status": "complete", "token": "sk-secret-value"}),
+        )
+        .expect("dispatch event");
+    let first_sequence = first.sequence();
+    let first_result = first.wait();
+    assert!(!first_result.cancelled);
+    assert_eq!(first_result.sequence, first_sequence);
+    assert!(
+        first_result
+            .deliveries
+            .iter()
+            .any(|delivery| delivery.plugin == "fixture" && delivery.decision == "observed")
+    );
+    assert_eq!(runtime.event_cursor(), first_sequence);
+    let replay = runtime.events_since(first_sequence - 1);
+    assert_eq!(replay[0].sequence, first_sequence);
+    let audit_json = serde_json::to_string(&runtime.audit_records()).expect("audit json");
+    assert!(!audit_json.contains("sk-secret-value"));
+    assert!(!audit_json.contains("secret"));
+
+    let filtered = runtime
+        .dispatch_event("session.finished", json!({"status": "error"}))
+        .expect("filtered event")
+        .wait();
+    assert_ne!(filtered.sequence, first_sequence);
+    assert!(
+        !filtered
+            .deliveries
+            .iter()
+            .any(|delivery| delivery.plugin == "fixture")
+    );
+    assert!(runtime.event_cursor() >= filtered.sequence);
+
+    let second_a = runtime
+        .dispatch_event("session.finished", json!({"status": "complete"}))
+        .expect("event a")
+        .wait();
+    let second_b = runtime
+        .dispatch_event("session.finished", json!({"status": "complete"}))
+        .expect("event b")
+        .wait();
+    let sequences: Vec<u64> = runtime
+        .events_since(0)
+        .into_iter()
+        .map(|event| event.sequence)
+        .collect();
+    assert!(sequences.windows(2).all(|pair| pair[0] < pair[1]));
+    assert!(sequences.contains(&second_a.sequence));
+    assert!(sequences.contains(&second_b.sequence));
+
+    // Cancellation while a worker waits on a locked host skips remaining work.
+    let host = runtime.host_named("fixture").expect("host");
+    let guard = host.lock().expect("host lock");
+    let cancelled_handle = runtime
+        .dispatch_event("session.finished", json!({"status": "complete"}))
+        .expect("cancel event");
+    cancelled_handle.cancel();
+    drop(guard);
+    let cancelled = cancelled_handle.wait();
+    assert!(cancelled.cancelled);
+    assert_eq!(
+        runtime
+            .audit_records()
+            .last()
+            .map(|record| record.decision.as_str()),
+        Some("cancelled")
+    );
+
+    // Slow event delivery is bounded and does not block dispatch/cached reads.
+    let plugin_dir = runtime
+        .state_root()
+        .parent()
+        .and_then(std::path::Path::parent)
+        .expect("workspace")
+        .join(".automata/plugins/fixture");
+    fs::write(plugin_dir.join("behavior"), "hang").expect("hang mode");
+    let started = Instant::now();
+    let slow = runtime
+        .dispatch_event("session.finished", json!({"status": "complete"}))
+        .expect("slow event");
+    assert!(started.elapsed() < Duration::from_millis(50));
+    let cached_start = Instant::now();
+    let _ = runtime.projection_json();
+    assert!(cached_start.elapsed() < Duration::from_millis(50));
+    let slow_result = slow.wait();
+    assert!(
+        slow_result
+            .deliveries
+            .iter()
+            .any(|delivery| delivery.plugin == "fixture" && delivery.decision == "failed:timeout")
+    );
+    assert!(runtime.metrics().timeouts >= 1);
+    assert!(started.elapsed() < Duration::from_secs(3));
+
+    fs::remove_file(plugin_dir.join("behavior")).expect("clear hang");
+    runtime.reload();
+    let host = runtime.host_named("fixture").expect("recovered host");
+    let guard = host.lock().expect("host lock");
+    let mut queued = Vec::new();
+    for _ in 0..MAX_EVENTS_IN_FLIGHT {
+        queued.push(
+            runtime
+                .dispatch_event("session.finished", json!({"status": "complete"}))
+                .expect("queued event"),
+        );
+    }
+    let full = runtime.dispatch_event("session.finished", json!({"status": "complete"}));
+    assert!(matches!(full, Err(PluginError::Protocol(_))));
+    for handle in &queued {
+        handle.cancel();
+    }
+    drop(guard);
+    for handle in queued {
+        let _ = handle.wait();
+    }
+    assert!(
+        runtime
+            .audit_records()
+            .iter()
+            .any(|record| record.decision == "queue_full")
+    );
 }
 
 #[test]
