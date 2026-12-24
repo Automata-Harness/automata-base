@@ -270,6 +270,8 @@ pub struct PluginRuntime {
     audit: Mutex<VecDeque<AuditRecord>>,
     event_replay: Mutex<VecDeque<EventDispatchResult>>,
     interceptor_stats: intercept::InterceptorStats,
+    managed: Mutex<Option<automata_config::EffectiveManaged>>,
+    layers: automata_config::Layers,
 }
 
 impl std::fmt::Debug for PluginRuntime {
@@ -299,6 +301,22 @@ impl PluginRuntime {
         timeout_ms: u64,
         trust_path: Option<&Path>,
     ) -> Self {
+        let layers = automata_config::Layers::discover(workspace, None);
+        Self::load_with_layers(workspace, state_root, timeout_ms, trust_path, layers)
+    }
+
+    /// Load with an explicit configuration layer set (embedding and tests).
+    ///
+    /// The daemon uses the discovered layers; a host that supplies a custom
+    /// managed policy source can pass it here.
+    #[must_use]
+    pub fn load_with_layers(
+        workspace: &Path,
+        state_root: Option<&Path>,
+        timeout_ms: u64,
+        trust_path: Option<&Path>,
+        layers: automata_config::Layers,
+    ) -> Self {
         let state_root = state_root.map_or_else(
             || workspace.join(".automata").join("state"),
             Path::to_path_buf,
@@ -319,6 +337,8 @@ impl PluginRuntime {
             audit: Mutex::new(VecDeque::new()),
             event_replay: Mutex::new(VecDeque::new()),
             interceptor_stats: intercept::InterceptorStats::default(),
+            managed: Mutex::new(None),
+            layers,
         };
         runtime.reload();
         runtime
@@ -532,7 +552,8 @@ impl PluginRuntime {
     pub fn reload(&self) {
         let mut old = std::mem::take(&mut *lock(&self.entries));
         let mut next = BTreeMap::new();
-        let config = RuntimeConfig::discover(&self.workspace);
+        let config = RuntimeConfig::discover(&self.workspace, &self.layers);
+        (*lock(&self.managed)).clone_from(&config.managed);
         let cache = PluginBuildCache::new(config.cache_root);
         let trust_path = self
             .trust_path
@@ -586,6 +607,14 @@ impl PluginRuntime {
                     continue;
                 }
                 let name = manifest.name.clone();
+                if config
+                    .managed
+                    .as_ref()
+                    .is_some_and(|managed| !managed.allows_plugin(&name))
+                {
+                    old.remove(&name);
+                    continue;
+                }
                 if let Some(over) = config.overrides.get(&name)
                     && !over.enabled
                 {
@@ -608,6 +637,16 @@ impl PluginRuntime {
                     .get(&name)
                     .copied()
                     .unwrap_or(BuildPolicy::Auto);
+                let policy = if policy == BuildPolicy::Auto
+                    && config
+                        .managed
+                        .as_ref()
+                        .is_some_and(|managed| !managed.allow_auto_build)
+                {
+                    BuildPolicy::Never
+                } else {
+                    policy
+                };
                 let outcome = match build_source_plugin(&directory, &cache, policy) {
                     Ok(outcome) => outcome,
                     Err(error) => {
@@ -1052,6 +1091,7 @@ impl PluginRuntime {
 
     fn ordered_interceptors(&self, point: Option<&str>) -> Vec<(String, InterceptorDeclaration)> {
         let entries = lock(&self.entries);
+        let managed = lock(&self.managed);
         let mut items = Vec::new();
         for entry in entries.values() {
             if !entry.manifest.allows("interceptor:register") {
@@ -1061,9 +1101,15 @@ impl PluginRuntime {
                 if point.is_some_and(|wanted| declaration.point != wanted) {
                     continue;
                 }
+                if managed.as_ref().is_some_and(|managed| {
+                    managed.blocks_interceptor(&declaration.id, &declaration.point)
+                }) {
+                    continue;
+                }
                 items.push((entry.name.clone(), declaration.clone()));
             }
         }
+        drop(managed);
         drop(entries);
         items.sort_by(|(plugin_a, a), (plugin_b, b)| {
             a.point
@@ -1649,12 +1695,12 @@ struct RuntimeConfig {
     overrides: BTreeMap<String, PluginOverride>,
     policies: BTreeMap<String, BuildPolicy>,
     cache_root: PathBuf,
+    managed: Option<automata_config::EffectiveManaged>,
 }
 
 impl RuntimeConfig {
-    fn discover(workspace: &Path) -> Self {
-        let layers = automata_config::Layers::discover(workspace, None);
-        let resolved = automata_config::resolve(&layers).ok();
+    fn discover(workspace: &Path, layers: &automata_config::Layers) -> Self {
+        let resolved = automata_config::resolve(layers).ok();
         let mut overrides = BTreeMap::new();
         let mut policies = BTreeMap::new();
         if let Some(resolved) = &resolved {
@@ -1692,6 +1738,9 @@ impl RuntimeConfig {
             overrides,
             policies,
             cache_root: cache_root.join("plugins"),
+            managed: resolved
+                .as_ref()
+                .map(|resolved| resolved.config().managed.clone()),
         }
     }
 }

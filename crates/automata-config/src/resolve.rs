@@ -67,7 +67,7 @@ use automata_core::{SCHEMA, WORKSPACE_MARKER};
 
 use crate::document::{Document, known_paths};
 use crate::error::{ConfigError, Origin, Suggestions};
-use crate::schema::{Config, Effective, Permissions};
+use crate::schema::{Config, Effective, EffectiveManaged, Permissions};
 
 /// The built-in defaults, compiled in.
 pub const DEFAULTS_TOML: &str = include_str!("../config/defaults.toml");
@@ -241,6 +241,8 @@ pub struct Layers {
     workspace: Option<PathBuf>,
     project: Option<PathBuf>,
     flags: Vec<(String, String)>,
+    managed: Option<PathBuf>,
+    managed_default: bool,
 }
 
 impl Layers {
@@ -273,6 +275,8 @@ impl Layers {
             workspace: Some(root.join(WORKSPACE_MARKER)),
             project: project.map(|name| root.join(WORKSPACE_MARKER).join("projects").join(name)),
             flags: Vec::new(),
+            managed: managed_config_dir(),
+            managed_default: true,
         }
     }
 
@@ -342,6 +346,24 @@ impl Layers {
     #[must_use]
     pub fn project_dir(&self) -> Option<&Path> {
         self.project.as_deref()
+    }
+
+    /// Set the managed policy directory explicitly (embedding and tests).
+    ///
+    /// The default production location is selected by the OS and is never
+    /// overridable from a repository or an environment variable. This builder
+    /// is for a host that ships its own embedding or a test fixture.
+    #[must_use]
+    pub fn with_managed(mut self, dir: impl Into<PathBuf>) -> Self {
+        self.managed = Some(dir.into());
+        self.managed_default = false;
+        self
+    }
+
+    /// The managed policy directory, when one is configured.
+    #[must_use]
+    pub fn managed_dir(&self) -> Option<&Path> {
+        self.managed.as_deref()
     }
 
     /// Add a session flag, as `key=value`.
@@ -463,6 +485,29 @@ pub fn legacy_global_config_dir_in(
         }
     }
     home.map(|home| PathBuf::from(home).join(".config").join("automata"))
+}
+
+/// The organization-managed policy directory for this OS, when one exists.
+///
+/// The path is fixed by the operating system rather than by an environment
+/// variable so a repository or shell profile cannot redirect or disable the
+/// managed policy. Linux uses `/etc/automata/managed`; macOS uses the
+/// system Library directory; Windows uses the program data directory.
+#[must_use]
+pub fn managed_config_dir() -> Option<PathBuf> {
+    if cfg!(target_os = "windows") {
+        return std::env::var_os("ProgramData")
+            .map(|root| PathBuf::from(root).join("Automata").join("managed"));
+    }
+    if cfg!(target_os = "macos") {
+        return Some(PathBuf::from(
+            "/Library/Application Support/Automata/managed",
+        ));
+    }
+    if cfg!(target_os = "linux") {
+        return Some(PathBuf::from("/etc/automata/managed"));
+    }
+    None
 }
 
 /// One layer's typed `[permissions]` table, and where the layer lives.
@@ -592,6 +637,7 @@ pub struct Resolved {
     settings: BTreeMap<String, Vec<Setting>>,
     consulted: Vec<Origin>,
     permission_layers: Vec<PermissionLayer>,
+    managed_source: Option<PathBuf>,
     warnings: Vec<String>,
 }
 
@@ -617,6 +663,12 @@ impl Resolved {
     #[must_use]
     pub fn consulted(&self) -> &[Origin] {
         &self.consulted
+    }
+
+    /// The managed policy source path, when one is configured.
+    #[must_use]
+    pub fn managed_source(&self) -> Option<&Path> {
+        self.managed_source.as_deref()
     }
 
     /// Non-fatal resolution warnings, such as a legacy global directory read
@@ -683,6 +735,20 @@ impl Resolved {
         scored.sort();
         scored.into_iter().take(3).map(|(_, key)| key).collect()
     }
+}
+
+/// Resolve the managed policy effective for one workspace root.
+///
+/// Used by hosts that read their own files outside the layered config resolver
+/// (for example the REPL-MCP loader) so the same managed allowlist applies.
+///
+/// # Errors
+///
+/// Returns the same configuration refusal the resolver produces for an invalid
+/// layer or managed policy.
+pub fn managed_policy_for_root(root: &Path) -> Result<EffectiveManaged, ConfigError> {
+    let layers = Layers::discover(root, None);
+    Ok(resolve(&layers)?.config().managed.clone())
 }
 
 /// Explain a table as the merged values of its children.
@@ -919,6 +985,265 @@ fn read_directory(source: Source<'_>) -> Result<Vec<(PathBuf, String)>, ConfigEr
     Ok(documents)
 }
 
+/// Validate the managed policy directory and read its TOML files.
+///
+/// The managed location must be a real directory (not a symlink) and must not
+/// be writable by group or other. In the production location it must also be
+/// owned by root on Unix. Files must be regular, non-symlink and not
+/// group/other writable. A missing production directory means no managed
+/// policy; a missing explicitly configured directory is an error.
+#[allow(clippy::too_many_lines)]
+fn read_managed_directory(
+    dir: &Path,
+    default_location: bool,
+) -> Result<Vec<(PathBuf, String)>, ConfigError> {
+    let origin = Origin::managed(dir);
+    let metadata = match std::fs::symlink_metadata(dir) {
+        Ok(metadata) => metadata,
+        Err(error) if error.kind() == std::io::ErrorKind::NotFound && default_location => {
+            return Ok(Vec::new());
+        }
+        Err(error) if error.kind() == std::io::ErrorKind::NotFound => {
+            return Err(ConfigError::Invalid {
+                origin,
+                line: crate::error::Line::unknown(),
+                message: String::from(
+                    "the managed policy directory does not exist; fix its path or remove the managed source",
+                ),
+            });
+        }
+        Err(source) => {
+            return Err(ConfigError::Read {
+                origin,
+                line: crate::error::Line::unknown(),
+                source,
+            });
+        }
+    };
+    if metadata.file_type().is_symlink() || !metadata.is_dir() {
+        return Err(ConfigError::Invalid {
+            origin,
+            line: crate::error::Line::unknown(),
+            message: String::from("managed policy must be a real directory, not a symlink or file"),
+        });
+    }
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::{MetadataExt as _, PermissionsExt as _};
+        let mode = metadata.permissions().mode();
+        if mode & 0o022 != 0 {
+            return Err(ConfigError::Invalid {
+                origin,
+                line: crate::error::Line::unknown(),
+                message: format!(
+                    "managed policy directory {} is group/other writable (mode {:o}); make it read-only to non-admins (for example 0555)",
+                    dir.display(),
+                    mode & 0o777
+                ),
+            });
+        }
+        if default_location && metadata.uid() != 0 {
+            return Err(ConfigError::Invalid {
+                origin,
+                line: crate::error::Line::unknown(),
+                message: format!(
+                    "managed policy directory {} is not owned by root (uid {}); only an administrator may control it",
+                    dir.display(),
+                    metadata.uid()
+                ),
+            });
+        }
+    }
+    let entries = std::fs::read_dir(dir).map_err(|source| ConfigError::Read {
+        origin: origin.clone(),
+        line: crate::error::Line::unknown(),
+        source,
+    })?;
+    let mut paths = Vec::new();
+    for entry in entries {
+        let entry = entry.map_err(|source| ConfigError::Read {
+            origin: origin.clone(),
+            line: crate::error::Line::unknown(),
+            source,
+        })?;
+        let path = entry.path();
+        if path
+            .extension()
+            .is_some_and(|extension| extension == "toml")
+        {
+            paths.push(path);
+        }
+    }
+    paths.sort();
+    let mut documents = Vec::new();
+    for path in paths {
+        let origin = Origin::managed(&path);
+        let metadata = std::fs::symlink_metadata(&path).map_err(|source| ConfigError::Read {
+            origin: origin.clone(),
+            line: crate::error::Line::unknown(),
+            source,
+        })?;
+        if metadata.file_type().is_symlink() || !metadata.is_file() {
+            return Err(ConfigError::Invalid {
+                origin,
+                line: crate::error::Line::unknown(),
+                message: String::from(
+                    "managed policy files must be regular files, not symlinks or directories",
+                ),
+            });
+        }
+        #[cfg(unix)]
+        {
+            use std::os::unix::fs::{MetadataExt as _, PermissionsExt as _};
+            let mode = metadata.permissions().mode();
+            if mode & 0o022 != 0 {
+                return Err(ConfigError::Invalid {
+                    origin,
+                    line: crate::error::Line::unknown(),
+                    message: format!(
+                        "managed policy file {} is group/other writable (mode {:o}); make it read-only to non-admins (for example 0444)",
+                        path.display(),
+                        mode & 0o777
+                    ),
+                });
+            }
+            if default_location && metadata.uid() != 0 {
+                return Err(ConfigError::Invalid {
+                    origin,
+                    line: crate::error::Line::unknown(),
+                    message: format!(
+                        "managed policy file {} is not owned by root (uid {})",
+                        path.display(),
+                        metadata.uid()
+                    ),
+                });
+            }
+        }
+        let text = std::fs::read_to_string(&path).map_err(|source| ConfigError::Read {
+            origin,
+            line: crate::error::Line::unknown(),
+            source,
+        })?;
+        documents.push((path, text));
+    }
+    Ok(documents)
+}
+
+fn managed_name_allowed(allowed: &[String], name: &str) -> bool {
+    allowed.iter().any(|entry| entry == "*" || entry == name)
+}
+
+fn validate_managed_lists(
+    managed: &crate::schema::Managed,
+    origin: &Origin,
+) -> Result<(), ConfigError> {
+    for (key, values) in [
+        (
+            "managed.allowed_providers",
+            managed.allowed_providers.as_ref(),
+        ),
+        ("managed.allowed_models", managed.allowed_models.as_ref()),
+        ("managed.allowed_tools", managed.allowed_tools.as_ref()),
+        ("managed.allowed_plugins", managed.allowed_plugins.as_ref()),
+        (
+            "managed.allowed_mcp_servers",
+            managed.allowed_mcp_servers.as_ref(),
+        ),
+        (
+            "managed.blocked_interceptors",
+            managed.blocked_interceptors.as_ref(),
+        ),
+    ] {
+        let Some(values) = values else { continue };
+        let mut seen = std::collections::BTreeSet::new();
+        for value in values {
+            if value.trim().is_empty() {
+                return Err(ConfigError::Invalid {
+                    origin: origin.clone(),
+                    line: crate::error::Line::unknown(),
+                    message: format!("{key} contains an empty name"),
+                });
+            }
+            if !seen.insert(value.as_str()) {
+                return Err(ConfigError::Invalid {
+                    origin: origin.clone(),
+                    line: crate::error::Line::unknown(),
+                    message: format!("{key} contains duplicate name {value:?}"),
+                });
+            }
+        }
+    }
+    Ok(())
+}
+
+fn apply_managed_limits(
+    config: &mut Config,
+    managed_source: Option<&Path>,
+) -> Result<(), ConfigError> {
+    let Some(managed) = config.managed.clone() else {
+        return Ok(());
+    };
+    let origin = managed_source.map_or(Origin::Builtin, Origin::managed);
+    validate_managed_lists(&managed, &origin)?;
+    if let Some(allowed) = &managed.allowed_providers {
+        if let Some(providers) = &mut config.providers
+            && let Some(catalog) = &mut providers.catalog
+        {
+            catalog.retain(|name, _| managed_name_allowed(allowed, name));
+        }
+        if let Some(routing) = &mut config.routing {
+            if let Some(approved) = &mut routing.approved {
+                approved.retain(|name| managed_name_allowed(allowed, name));
+            }
+            if let Some(models) = &mut routing.models {
+                models.retain(|_, model| {
+                    model
+                        .provider
+                        .as_deref()
+                        .is_some_and(|provider| managed_name_allowed(allowed, provider))
+                });
+            }
+        }
+    }
+    if let Some(allowed) = &managed.allowed_models
+        && let Some(routing) = &mut config.routing
+    {
+        if let Some(models) = &mut routing.models {
+            models.retain(|name, _| managed_name_allowed(allowed, name));
+        }
+        if let Some(roles) = &mut routing.roles {
+            for names in roles.values_mut() {
+                names.retain(|model| managed_name_allowed(allowed, model));
+            }
+        }
+    }
+    if let Some(allowed) = &managed.allowed_tools {
+        if let Some(tools) = &mut config.tools
+            && let Some(backends) = &mut tools.backends
+        {
+            backends.retain(|name, _| managed_name_allowed(allowed, name));
+        }
+        if let Some(extensions) = &mut config.extensions
+            && let Some(tools) = &mut extensions.tools
+        {
+            tools.retain(|name, _| managed_name_allowed(allowed, name));
+        }
+    }
+    if let Some(allowed) = &managed.allowed_plugins
+        && let Some(extensions) = &mut config.extensions
+        && let Some(plugins) = &mut extensions.plugins
+    {
+        plugins.retain(|name, _| managed_name_allowed(allowed, name));
+    }
+    if let Some(allowed) = &managed.allowed_mcp_servers
+        && let Some(mcp) = &mut config.mcp
+        && let Some(servers) = &mut mcp.servers
+    {
+        servers.retain(|name, _| managed_name_allowed(allowed, name));
+    }
+    Ok(())
+}
+
 /// Resolve the layers into one effective configuration.
 ///
 /// # Errors
@@ -932,6 +1257,7 @@ fn read_directory(source: Source<'_>) -> Result<Vec<(PathBuf, String)>, ConfigEr
 /// [`ConfigError::Version`] when a layer names a schema version this build
 /// cannot read, and [`ConfigError::Incomplete`] when the built-in defaults are
 /// missing a table or a field.
+#[allow(clippy::too_many_lines)]
 pub fn resolve(layers: &Layers) -> Result<Resolved, ConfigError> {
     let builtin = defaults_table()?;
     let known = known_paths(&builtin);
@@ -973,6 +1299,15 @@ pub fn resolve(layers: &Layers) -> Result<Resolved, ConfigError> {
             let document = Document::parse(origin.clone(), &text, &known)?;
             reject_secret_values(&origin, &document.table)?;
             check_version(&document, &origin)?;
+            if document.table.contains_key("managed") {
+                return Err(ConfigError::Invalid {
+                    origin,
+                    line: crate::error::Line::unknown(),
+                    message: String::from(
+                        "the [managed] table is accepted only from the managed policy layer; a user, workspace or project file cannot set it",
+                    ),
+                });
+            }
             if document.table.contains_key("permissions") {
                 layer_origin = Some(origin.clone());
             }
@@ -1003,6 +1338,15 @@ pub fn resolve(layers: &Layers) -> Result<Resolved, ConfigError> {
     for document in flag_documents(&layers.flags, &known)? {
         reject_secret_values(&document.origin, &document.table)?;
         check_version(&document, &document.origin)?;
+        if document.table.contains_key("managed") {
+            return Err(ConfigError::Invalid {
+                origin: document.origin.clone(),
+                line: crate::error::Line::unknown(),
+                message: String::from(
+                    "the [managed] table is accepted only from the managed policy layer; a session flag cannot override it",
+                ),
+            });
+        }
         if document.table.contains_key("permissions") {
             flag_origin = Some(document.origin.clone());
         }
@@ -1020,7 +1364,34 @@ pub fn resolve(layers: &Layers) -> Result<Resolved, ConfigError> {
         });
     }
 
-    let fragment: Config =
+    let managed_source = layers.managed.clone();
+    if let Some(directory) = layers.managed.as_deref() {
+        let mut layer_table = Table::new();
+        let mut layer_origin: Option<Origin> = None;
+        for (path, text) in read_managed_directory(directory, layers.managed_default)? {
+            let origin = Origin::managed(path);
+            let document = Document::parse(origin.clone(), &text, &known)?;
+            reject_secret_values(&origin, &document.table)?;
+            check_version(&document, &origin)?;
+            if document.table.contains_key("permissions") {
+                layer_origin = Some(origin.clone());
+            }
+            record(&document.table, &origin, &mut settings);
+            merge_into(&mut layer_table, &document.table);
+            merge_into(&mut merged, &document.table);
+            consulted.push(origin);
+        }
+        if let Some(origin) = layer_origin
+            && let Some(permissions) = permissions_of(&origin, &layer_table)?
+        {
+            permission_layers.push(PermissionLayer {
+                origin,
+                permissions,
+            });
+        }
+    }
+
+    let mut fragment: Config =
         Value::Table(merged)
             .try_into()
             .map_err(|error| ConfigError::Invalid {
@@ -1028,6 +1399,7 @@ pub fn resolve(layers: &Layers) -> Result<Resolved, ConfigError> {
                 line: crate::error::Line::unknown(),
                 message: error.message().to_owned(),
             })?;
+    apply_managed_limits(&mut fragment, managed_source.as_deref())?;
 
     check_schema_bounds(&fragment, &settings)?;
     validate_secret_fields(&fragment, &settings)?;
@@ -1042,6 +1414,7 @@ pub fn resolve(layers: &Layers) -> Result<Resolved, ConfigError> {
         settings,
         consulted,
         permission_layers,
+        managed_source,
         warnings,
     })
 }
@@ -2822,6 +3195,329 @@ env = ["HOME"]
             .with_workspace(&workspace_layer);
         let resolved = resolve(&layers)?;
         assert_eq!(resolved.config().providers.catalog.len(), 1);
+        Ok(())
+    }
+    /// Write a managed policy directory with read-only-friendly modes.
+    fn managed_dir(
+        name: &str,
+        files: &[(&str, &str)],
+    ) -> Result<TempDir, Box<dyn std::error::Error>> {
+        let dir = TempDir::new(name)?;
+        for (file, text) in files {
+            std::fs::write(dir.path().join(file), text)?;
+        }
+        Ok(dir)
+    }
+
+    fn managed_layers(workspace: &Path, managed: &Path, flags: &[(&str, &str)]) -> Layers {
+        let mut layers = Layers::new()
+            .with_workspace(workspace.join(WORKSPACE_MARKER))
+            .with_managed(managed);
+        for (key, value) in flags {
+            layers.set(*key, *value);
+        }
+        layers
+    }
+
+    #[test]
+    fn managed_policy_precedence_cannot_be_widened_by_project_or_session() -> TestResult {
+        let root = temp_dir("managed-precedence");
+        let workspace = root.path().join("workspace");
+        std::fs::create_dir_all(workspace.join(WORKSPACE_MARKER).join("projects").join("p"))?;
+        write(
+            &workspace.join(WORKSPACE_MARKER),
+            "config.toml",
+            "[git]\nhistory = \"merge\"\n\n[providers]\nnetwork = \"on\"\n",
+        )?;
+        write(
+            &workspace.join(WORKSPACE_MARKER).join("projects").join("p"),
+            "config.toml",
+            "[git]\nhistory = \"rebase\"\n",
+        )?;
+        let managed = managed_dir(
+            "managed-precedence-policy",
+            &[(
+                "config.toml",
+                "[git]\nhistory = \"squash\"\n\n[providers]\nnetwork = \"off\"\n\n[managed]\nallowed_providers = [\"approved\"]\nallowed_models = [\"m1\"]\nallow_bypass = false\nallow_auto_build = false\nrequire_sandbox = true\nrequire_audit = true\nallow_telemetry = false\n",
+            )],
+        )?;
+        let mut layers = Layers::new()
+            .with_workspace(workspace.join(WORKSPACE_MARKER))
+            .with_project(workspace.join(WORKSPACE_MARKER).join("projects").join("p"))
+            .with_managed(managed.path());
+        layers.set("git.history", "merge");
+        layers.set("providers.network", "on");
+        let resolved = resolve(&layers)?;
+        let explanation = resolved.explain("git.history")?;
+        assert_eq!(explanation.value, "squash");
+        assert!(
+            matches!(explanation.layer, Origin::Managed(_)),
+            "{:?}",
+            explanation.layer
+        );
+        assert!(
+            explanation.render().contains("managed policy"),
+            "config explain names the managed source: {}",
+            explanation.render()
+        );
+        assert!(
+            explanation
+                .alternatives
+                .iter()
+                .any(|s| !s.layer.is_managed()),
+            "lower layers remain recorded as overridden"
+        );
+        assert_eq!(resolved.config().git.history, History::Squash);
+        assert_eq!(resolved.config().providers.network, crate::Network::Off);
+        let policy = &resolved.config().managed;
+        assert!(policy.allows_provider("approved"));
+        assert!(!policy.allows_provider("other"));
+        assert!(policy.allows_model("m1"));
+        assert!(!policy.allows_model("m2"));
+        assert!(!policy.allow_bypass);
+        assert!(!policy.allow_auto_build);
+        assert!(policy.require_sandbox);
+        assert!(policy.require_audit);
+        assert!(!policy.allow_telemetry);
+        assert_eq!(
+            resolved.managed_source(),
+            Some(managed.path()),
+            "explain can name the managed source"
+        );
+        Ok(())
+    }
+
+    #[test]
+    #[allow(clippy::too_many_lines)]
+    fn managed_allowlists_prune_effective_providers_models_tools_plugins_and_mcp() -> TestResult {
+        let root = temp_dir("managed-allowlists");
+        let workspace = root.path().join("workspace");
+        let marker = workspace.join(WORKSPACE_MARKER);
+        std::fs::create_dir_all(&marker)?;
+        write(
+            &marker,
+            "config.toml",
+            r#"[providers.catalog.allowed]
+kind = "openai"
+base_url = "https://allowed.example/v1"
+default_model = "m1"
+
+[providers.catalog.blocked]
+kind = "openai"
+base_url = "https://blocked.example/v1"
+default_model = "m2"
+
+[routing]
+approved = ["blocked", "allowed"]
+
+[routing.models.m1]
+provider = "allowed"
+model = "m1"
+context = 1000
+cost = "low"
+languages = ["rust"]
+vision = false
+max_size = 4
+
+[routing.models.m2]
+provider = "blocked"
+model = "m2"
+context = 1000
+cost = "low"
+languages = ["rust"]
+vision = false
+max_size = 4
+
+[tools.backends]
+search = "ripgrep"
+graph = "native"
+
+[extensions.plugins.allowed-plugin]
+enabled = true
+
+[extensions.plugins.blocked-plugin]
+enabled = true
+
+[mcp.servers.allowed-mcp]
+transport = "stdio"
+command = "notes"
+
+[mcp.servers.blocked-mcp]
+transport = "stdio"
+command = "other"
+"#,
+        )?;
+        let managed = managed_dir(
+            "managed-allowlists-policy",
+            &[(
+                "config.toml",
+                r#"[managed]
+allowed_providers = ["allowed"]
+allowed_models = ["m1"]
+allowed_tools = ["search"]
+allowed_plugins = ["allowed-plugin"]
+allowed_mcp_servers = ["allowed-mcp"]
+blocked_interceptors = ["blocked.id", "prompt_augmentation"]
+"#,
+            )],
+        )?;
+        let resolved = resolve(&managed_layers(&workspace, managed.path(), &[]))?;
+        let catalog = &resolved.config().providers.catalog;
+        assert!(catalog.contains_key("allowed"));
+        assert!(!catalog.contains_key("blocked"));
+        assert_eq!(
+            resolved.config().routing.approved,
+            vec![String::from("allowed")]
+        );
+        assert_eq!(
+            resolved.config().routing.models.keys().collect::<Vec<_>>(),
+            vec![&String::from("m1")]
+        );
+        assert_eq!(
+            resolved.config().tools.backends.keys().collect::<Vec<_>>(),
+            vec![&String::from("search")]
+        );
+        assert!(
+            resolved
+                .config()
+                .extensions
+                .plugins
+                .contains_key("allowed-plugin")
+        );
+        assert!(
+            !resolved
+                .config()
+                .extensions
+                .plugins
+                .contains_key("blocked-plugin")
+        );
+        let mcp = resolved.config().managed.allows_mcp_server("allowed-mcp");
+        assert!(mcp);
+        assert!(!resolved.config().managed.allows_mcp_server("blocked-mcp"));
+        assert!(
+            resolved
+                .config()
+                .managed
+                .blocks_interceptor("blocked.id", "session_naming")
+        );
+        assert!(
+            resolved
+                .config()
+                .managed
+                .blocks_interceptor("other", "prompt_augmentation")
+        );
+        assert!(
+            !resolved
+                .config()
+                .managed
+                .blocks_interceptor("ok", "session_naming")
+        );
+        Ok(())
+    }
+
+    #[test]
+    fn a_non_managed_layer_writing_managed_is_refused() -> TestResult {
+        let workspace = temp_dir("managed-unauthorized");
+        let marker = workspace.path().join(WORKSPACE_MARKER);
+        std::fs::create_dir_all(&marker)?;
+        write(
+            &marker,
+            "config.toml",
+            "[managed]\nallowed_providers = []\n",
+        )?;
+        let error = resolve(&Layers::new().with_workspace(&marker))
+            .err()
+            .ok_or("workspace managed table must be refused")?;
+        let text = error.to_string();
+        assert!(
+            text.contains("only from the managed policy layer"),
+            "{text}"
+        );
+        assert!(text.contains("config.toml"), "{text}");
+        let flags = processed_flag_refusal(&marker, "managed.allow_bypass", "false")?;
+        assert!(
+            flags.contains("only from the managed policy layer"),
+            "{flags}"
+        );
+        Ok(())
+    }
+
+    fn processed_flag_refusal(
+        marker: &Path,
+        key: &str,
+        value: &str,
+    ) -> Result<String, Box<dyn std::error::Error>> {
+        let mut layers = Layers::new().with_workspace(marker);
+        layers.set(key, value);
+        let error = resolve(&layers)
+            .err()
+            .ok_or("flag managed table must be refused")?;
+        Ok(error.to_string())
+    }
+
+    #[test]
+    fn a_writable_or_symlinked_managed_location_is_refused() -> TestResult {
+        let workspace = temp_dir("managed-readonly-workspace");
+        let marker = workspace.path().join(WORKSPACE_MARKER);
+        std::fs::create_dir_all(&marker)?;
+        let managed = managed_dir(
+            "managed-readonly",
+            &[("config.toml", "[managed]\nallowed_providers = []\n")],
+        )?;
+        #[cfg(unix)]
+        {
+            use std::os::unix::fs::PermissionsExt as _;
+            let file = managed.path().join("config.toml");
+            std::fs::set_permissions(&file, std::fs::Permissions::from_mode(0o666))?;
+            let error = resolve(&managed_layers(workspace.path(), managed.path(), &[]))
+                .err()
+                .ok_or("writable managed file must be refused")?;
+            let text = error.to_string();
+            assert!(text.contains("group/other writable"), "{text}");
+            assert!(text.contains("config.toml"), "{text}");
+            std::fs::set_permissions(&file, std::fs::Permissions::from_mode(0o644))?;
+
+            let link_dir = workspace.path().join("managed-link");
+            let real = managed.path().join("real");
+            std::fs::create_dir_all(&real)?;
+            std::fs::write(real.join("config.toml"), "[managed]\n")?;
+            #[cfg(unix)]
+            std::os::unix::fs::symlink(&real, &link_dir)?;
+            let error = resolve(&managed_layers(workspace.path(), &link_dir, &[]))
+                .err()
+                .ok_or("symlinked managed directory must be refused")?;
+            assert!(error.to_string().contains("symlink"), "{error}");
+        }
+        Ok(())
+    }
+
+    #[test]
+    fn invalid_managed_policy_fails_closed_with_an_actionable_refusal() -> TestResult {
+        let workspace = temp_dir("managed-invalid-workspace");
+        let managed = managed_dir(
+            "managed-invalid",
+            &[(
+                "config.toml",
+                "[managed]\nallowed_providers = [\"dup\", \"dup\"]\n",
+            )],
+        )?;
+        let error = resolve(&managed_layers(workspace.path(), managed.path(), &[]))
+            .err()
+            .ok_or("duplicate managed allowlist must fail")?;
+        let text = error.to_string();
+        assert!(text.contains("managed.allowed_providers"), "{text}");
+        assert!(text.contains("duplicate"), "{text}");
+        assert!(text.contains("managed policy"), "{text}");
+        let managed_bad = managed_dir(
+            "managed-invalid-key",
+            &[("config.toml", "[managed]\nnot_a_control = true\n")],
+        )?;
+        let error = resolve(&managed_layers(workspace.path(), managed_bad.path(), &[]))
+            .err()
+            .ok_or("unknown managed key must fail")?;
+        let text = error.to_string();
+        assert!(text.contains("not_a_control"), "{text}");
+        assert!(text.contains("config.toml"), "{text}");
         Ok(())
     }
 }

@@ -54,16 +54,16 @@ pub use resolve::{
     ChildPermissionLayer, DEFAULTS_TOML, Explanation, FOREIGN, GLOBAL_FOREIGN, Layers,
     PermissionLayer, Resolved, Setting, Source, child_permission_layers, defaults, defaults_table,
     defaults_text, global_config_dir, global_config_dir_in, legacy_global_config_dir,
-    legacy_global_config_dir_in, resolve,
+    legacy_global_config_dir_in, managed_config_dir, managed_policy_for_root, resolve,
 };
 pub use schema::{
     Backend, BackendNameError, Browser, Config, CostTier, Coverage, Effective, EffectiveBrowser,
     EffectiveCoverage, EffectiveExtensionSettings, EffectiveExtensions, EffectiveGit,
-    EffectiveNetworkGrant, EffectivePermissions, EffectiveProviders, EffectiveRouting,
-    EffectiveTools, EffectiveWorkspace, ExtensionSettings, Extensions, GatewayProfile, Git,
-    History, Mcp, McpServer, MissingDefault, ModelPrice, ModelRoute, Network, NetworkGrant,
-    PermissionMode, Permissions, PluginBuildPolicy, ProviderEntry, ProviderKind, Providers,
-    Routing, Tools, Workspace,
+    EffectiveManaged, EffectiveNetworkGrant, EffectivePermissions, EffectiveProviders,
+    EffectiveRouting, EffectiveTools, EffectiveWorkspace, ExtensionSettings, Extensions,
+    GatewayProfile, Git, History, Managed, Mcp, McpServer, MissingDefault, ModelPrice, ModelRoute,
+    Network, NetworkGrant, PermissionMode, Permissions, PluginBuildPolicy, ProviderEntry,
+    ProviderKind, Providers, Routing, Tools, Workspace,
 };
 pub use socket::{
     LOG_FILE, LOG_MODE, RUN_DIRECTORY, RUN_DIRECTORY_MODE, RunDirError, SOCKET_FILE, SOCKET_MODE,

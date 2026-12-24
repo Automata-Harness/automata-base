@@ -35,18 +35,26 @@ filesystem action (child layers).
 
 Configuration is read in widening-to-narrowing order:
 
-| Layer     | Where                                                                                   | Scope       |
-| --------- | --------------------------------------------------------------------------------------- | ----------- |
-| global    | `$XDG_CONFIG_HOME/automata/permissions.toml` (or `~/.config/automata/permissions.toml`) | `global`    |
-| workspace | `<workspace>/.automata/permissions.toml`                                                | `workspace` |
-| project   | `<workspace>/.automata/projects/<name>/permissions.toml`                                | `project`   |
-| session   | `--set permissions.…`                                                                   | `session`   |
-| role      | the agent role profile                                                                  | `role`      |
+| Layer     | Where                                                                                   | Scope           |
+| --------- | --------------------------------------------------------------------------------------- | --------------- |
+| global    | `$XDG_CONFIG_HOME/automata/permissions.toml` (or `~/.config/automata/permissions.toml`) | `global`        |
+| workspace | `<workspace>/.automata/permissions.toml`                                                | `workspace`     |
+| project   | `<workspace>/.automata/projects/<name>/permissions.toml`                                | `project`       |
+| session   | `--set permissions.…`                                                                   | `session`       |
+| role      | the agent role profile                                                                  | `role`          |
+| managed   | OS managed directory `permissions.toml` (read-only, highest)                            | `global` (meet) |
 
 Every layer that writes a `[permissions]` table becomes its own policy. The
 broker meets policies; it does not replace a lower layer's list with the
 effective configuration value. This is why `workspace mode = "allow"` cannot
 lift a global `deny`, and `workspace deny = []` cannot erase a global deny.
+
+The managed layer is fixed by the OS, validated as a real root-owned non-writable
+location in production, and applied above session flags. Its permissions table
+is its own meet layer, so lower layers cannot widen a managed deny; the
+`[managed]` config table is refused in every non-managed layer. See
+`docs/configuration.md` (umbrella) and
+`docs/runbooks/managed-enterprise-policy.md`.
 
 ## Child directory layers
 

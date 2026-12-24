@@ -302,7 +302,7 @@ fn child_rule(
 /// the broader test would answer `workspace` for it.
 fn scope_of(origin: &Origin, layers: &Layers) -> Scope {
     match origin {
-        Origin::Builtin => Scope::Global,
+        Origin::Builtin | Origin::Managed(_) => Scope::Global,
         Origin::SessionFlag { .. } => Scope::Session,
         Origin::File(path) => {
             if layers
@@ -746,6 +746,59 @@ mod tests {
         assert_eq!(decision("mcp.call", "server/search")?, Decision::Allow);
         assert_eq!(decision("mcp.call", "server/web_search")?, Decision::Deny);
         assert_eq!(decision("provider.tool", "search")?, Decision::Deny);
+        Ok(())
+    }
+    #[test]
+    fn managed_permission_deny_cannot_be_widened_by_workspace_or_session() -> TestResult {
+        use automata_permissions::{Broker, Consumed, Decision};
+
+        let workspace = TempDir::new("permissions-managed")?;
+        let marker = workspace.path().join(WORKSPACE_MARKER);
+        settings(
+            &marker,
+            "permissions.toml",
+            "[permissions]\nallow = [\"fs.write:**\", \"model.call:*\"]\n",
+        )?;
+        let managed = TempDir::new("permissions-managed-policy")?;
+        fs::write(
+            managed.path().join("permissions.toml"),
+            "[permissions]\ndeny = [\"fs.write:secrets/**\", \"model.call:*\"]\n",
+        )?;
+        let mut layers = Layers::new()
+            .with_workspace(&marker)
+            .with_managed(managed.path());
+        layers.set("permissions.allow", r#"["model.call:*"]"#);
+        let resolved = resolve(&layers)?;
+        let policies = policies(&resolved, &layers)?;
+        assert!(
+            resolved
+                .permission_layers()
+                .iter()
+                .any(|layer| matches!(layer.origin, Origin::Managed(_))),
+            "the managed permissions table is its own policy layer"
+        );
+        let broker = policies
+            .into_iter()
+            .fold(Broker::new(workspace.path())?, |broker, policy| {
+                broker.with_policy(policy)
+            });
+        let write = broker.request("fs.write", "secrets/key.txt")?;
+        assert_eq!(
+            broker.decide(&write, 0, &Consumed::none()).decision(),
+            Decision::Deny,
+            "workspace allow cannot widen a managed deny"
+        );
+        let model = broker.request("model.call", "m1")?;
+        assert_eq!(
+            broker.decide(&model, 0, &Consumed::none()).decision(),
+            Decision::Deny
+        );
+        let normal = broker.request("fs.write", "src/lib.rs")?;
+        assert_eq!(
+            broker.decide(&normal, 0, &Consumed::none()).decision(),
+            Decision::Allow,
+            "managed deny is scoped to its pattern"
+        );
         Ok(())
     }
 }

@@ -19,6 +19,8 @@ use automata_core::VersionMismatch;
 pub enum Origin {
     /// A file on disk.
     File(PathBuf),
+    /// A file delivered by an organization's managed policy layer.
+    Managed(PathBuf),
     /// A `--set key=value` session flag.
     SessionFlag {
         /// The flag as it was written.
@@ -34,11 +36,22 @@ impl Origin {
         Origin::File(path.into())
     }
 
+    /// A managed-policy file origin.
+    pub fn managed(path: impl Into<PathBuf>) -> Self {
+        Origin::Managed(path.into())
+    }
+
+    /// Whether this origin is the organization-managed policy layer.
+    #[must_use]
+    pub fn is_managed(&self) -> bool {
+        matches!(self, Origin::Managed(_))
+    }
+
     /// The path behind this origin, when it is a file.
     #[must_use]
     pub fn path(&self) -> Option<&Path> {
         match self {
-            Origin::File(path) => Some(path),
+            Origin::File(path) | Origin::Managed(path) => Some(path),
             Origin::SessionFlag { .. } | Origin::Builtin => None,
         }
     }
@@ -48,6 +61,7 @@ impl fmt::Display for Origin {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
             Origin::File(path) => write!(f, "{}", path.display()),
+            Origin::Managed(path) => write!(f, "managed policy {}", path.display()),
             Origin::SessionFlag { flag } => write!(f, "session flag `{flag}`"),
             Origin::Builtin => f.write_str("built-in defaults"),
         }

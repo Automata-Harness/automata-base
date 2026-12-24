@@ -79,6 +79,52 @@ pub struct Config {
     /// REPL-MCP server declarations folded into the canonical config file.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub mcp: Option<Mcp>,
+    /// Organization-managed policy controls (managed policy layer only).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub managed: Option<Managed>,
+}
+
+/// The organization-managed policy table.
+///
+/// This table is accepted only from the managed policy source; a user,
+/// workspace, project or session layer that writes it is refused by name.
+/// Absent lists mean no restriction; a present empty list allows nothing.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Managed {
+    /// Provider names allowed to run. Absent means every admitted provider.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub allowed_providers: Option<Vec<String>>,
+    /// Model ids allowed to run. Absent means every admitted model.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub allowed_models: Option<Vec<String>>,
+    /// Tool/backend names allowed. Absent means every configured tool.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub allowed_tools: Option<Vec<String>>,
+    /// Plugin names allowed to load and run. Absent means every plugin.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub allowed_plugins: Option<Vec<String>>,
+    /// MCP server names allowed to mount. Absent means every declared server.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub allowed_mcp_servers: Option<Vec<String>>,
+    /// Interceptor ids or interception points blocked from running.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub blocked_interceptors: Option<Vec<String>>,
+    /// Whether operator auto-answer (bypass) mode may be enabled.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub allow_bypass: Option<bool>,
+    /// Whether source plugins may build automatically when no prebuilt exists.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub allow_auto_build: Option<bool>,
+    /// Whether a sandboxed launcher is required for runs.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub require_sandbox: Option<bool>,
+    /// Whether kernel audit logging is required for runs.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub require_audit: Option<bool>,
+    /// Whether opt-in telemetry export is allowed.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub allow_telemetry: Option<bool>,
 }
 
 /// The `[mcp]` table.
@@ -682,6 +728,80 @@ pub struct Effective {
     pub network: EffectiveNetworkGrant,
     /// Extension enablement and surface narrowing.
     pub extensions: EffectiveExtensions,
+    /// Organization-managed policy controls.
+    pub managed: EffectiveManaged,
+}
+
+/// The resolved managed policy controls.
+#[derive(Debug, Clone, PartialEq, Eq)]
+#[allow(clippy::struct_excessive_bools)]
+pub struct EffectiveManaged {
+    /// Provider allowlist; None means open.
+    pub allowed_providers: Option<Vec<String>>,
+    /// Model allowlist; None means open.
+    pub allowed_models: Option<Vec<String>>,
+    /// Tool/backend allowlist; None means open.
+    pub allowed_tools: Option<Vec<String>>,
+    /// Plugin allowlist; None means open.
+    pub allowed_plugins: Option<Vec<String>>,
+    /// MCP server allowlist; None means open.
+    pub allowed_mcp_servers: Option<Vec<String>>,
+    /// Blocked interceptor ids or points.
+    pub blocked_interceptors: Vec<String>,
+    /// Whether operator auto-answer mode may be enabled.
+    pub allow_bypass: bool,
+    /// Whether source plugins may auto-build.
+    pub allow_auto_build: bool,
+    /// Whether a sandboxed launcher is required.
+    pub require_sandbox: bool,
+    /// Whether kernel audit logging is required.
+    pub require_audit: bool,
+    /// Whether opt-in telemetry is allowed.
+    pub allow_telemetry: bool,
+}
+
+impl EffectiveManaged {
+    fn named(list: Option<&[String]>, name: &str) -> bool {
+        list.is_none_or(|items| items.iter().any(|item| item == "*" || item == name))
+    }
+
+    /// Whether the provider name is allowed by managed policy.
+    #[must_use]
+    pub fn allows_provider(&self, name: &str) -> bool {
+        Self::named(self.allowed_providers.as_deref(), name)
+    }
+
+    /// Whether the model id is allowed by managed policy.
+    #[must_use]
+    pub fn allows_model(&self, model: &str) -> bool {
+        Self::named(self.allowed_models.as_deref(), model)
+    }
+
+    /// Whether the tool/backend name is allowed by managed policy.
+    #[must_use]
+    pub fn allows_tool(&self, tool: &str) -> bool {
+        Self::named(self.allowed_tools.as_deref(), tool)
+    }
+
+    /// Whether the plugin name is allowed by managed policy.
+    #[must_use]
+    pub fn allows_plugin(&self, plugin: &str) -> bool {
+        Self::named(self.allowed_plugins.as_deref(), plugin)
+    }
+
+    /// Whether the MCP server name is allowed by managed policy.
+    #[must_use]
+    pub fn allows_mcp_server(&self, server: &str) -> bool {
+        Self::named(self.allowed_mcp_servers.as_deref(), server)
+    }
+
+    /// Whether an interceptor id or point is blocked by managed policy.
+    #[must_use]
+    pub fn blocks_interceptor(&self, id: &str, point: &str) -> bool {
+        self.blocked_interceptors
+            .iter()
+            .any(|entry| entry == "*" || entry == id || entry == point)
+    }
 }
 
 /// The resolved `[extensions]` table.
@@ -839,6 +959,7 @@ impl Effective {
     ///
     /// [`MissingDefault`] naming the table or field the built-in defaults did
     /// not set.
+    #[allow(clippy::too_many_lines)]
     pub fn from_config(config: Config) -> Result<Self, MissingDefault> {
         let workspace = config.workspace.ok_or(MissingDefault("workspace"))?;
         let tools = config.tools.ok_or(MissingDefault("tools"))?;
@@ -854,6 +975,7 @@ impl Effective {
             .plugins
             .ok_or(MissingDefault("extensions.plugins"))?;
         let tool_settings = extensions.tools.ok_or(MissingDefault("extensions.tools"))?;
+        let managed = config.managed.ok_or(MissingDefault("managed"))?;
 
         Ok(Self {
             version: config.version.ok_or(MissingDefault("version"))?,
@@ -938,6 +1060,29 @@ impl Effective {
             extensions: EffectiveExtensions {
                 tools: resolve_extensions(tool_settings),
                 plugins: resolve_extensions(plugin_settings),
+            },
+            managed: EffectiveManaged {
+                allowed_providers: managed.allowed_providers,
+                allowed_models: managed.allowed_models,
+                allowed_tools: managed.allowed_tools,
+                allowed_plugins: managed.allowed_plugins,
+                allowed_mcp_servers: managed.allowed_mcp_servers,
+                blocked_interceptors: managed.blocked_interceptors.unwrap_or_default(),
+                allow_bypass: managed
+                    .allow_bypass
+                    .ok_or(MissingDefault("managed.allow_bypass"))?,
+                allow_auto_build: managed
+                    .allow_auto_build
+                    .ok_or(MissingDefault("managed.allow_auto_build"))?,
+                require_sandbox: managed
+                    .require_sandbox
+                    .ok_or(MissingDefault("managed.require_sandbox"))?,
+                require_audit: managed
+                    .require_audit
+                    .ok_or(MissingDefault("managed.require_audit"))?,
+                allow_telemetry: managed
+                    .allow_telemetry
+                    .ok_or(MissingDefault("managed.allow_telemetry"))?,
             },
         })
     }
@@ -1077,6 +1222,7 @@ mod effective_tests {
             network: None,
             extensions: None,
             mcp: None,
+            managed: None,
         };
         let Err(error) = Effective::from_config(config) else {
             panic!("a missing table must be a MissingDefault");

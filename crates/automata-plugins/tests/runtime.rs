@@ -1183,3 +1183,50 @@ enabled = false
     assert_eq!(entry["version"], "0.2.0");
     assert_ne!(entry["manifest_digest"], old_digest);
 }
+
+#[test]
+fn managed_policy_blocks_plugin_and_interceptors() {
+    let dir = automata_testkit::TempDir::new("plugin-managed").expect("temp dir");
+    let workspace = dir.path().join("workspace");
+    std::fs::create_dir_all(&workspace).expect("workspace");
+    write_plugin(&workspace, "fixture", &fixture_manifest("fixture"));
+    let managed = dir.path().join("managed");
+    std::fs::create_dir_all(&managed).expect("managed dir");
+    let managed_file = managed.join("config.toml");
+    std::fs::write(&managed_file, "[managed]\nallowed_plugins = [\"other\"]\n")
+        .expect("managed plugin deny");
+    let layers = automata_config::Layers::discover(&workspace, None).with_managed(&managed);
+    let state_root = workspace.join(".automata/state");
+    let runtime =
+        PluginRuntime::load_with_layers(&workspace, Some(&state_root), 250, None, layers.clone());
+    assert!(
+        runtime.projection_json()["plugins"]
+            .as_array()
+            .is_some_and(Vec::is_empty),
+        "a disallowed plugin must not load even when the workspace declares it"
+    );
+    std::fs::write(
+    &managed_file,
+    "[managed]\nallowed_plugins = [\"fixture\"]\nblocked_interceptors = [\"fixture.naming\", \"prompt_augmentation\"]\n",
+)
+.expect("managed interceptor block");
+    let runtime = PluginRuntime::load_with_layers(&workspace, Some(&state_root), 250, None, layers);
+    let projection = runtime.projection_json();
+    assert!(
+        projection["plugins"]
+            .as_array()
+            .is_some_and(|plugins| plugins.iter().any(|item| item["name"] == "fixture")),
+        "an allowed plugin loads"
+    );
+    let registry = runtime.interceptor_registry(None);
+    assert!(
+        !registry.iter().any(|item| {
+            item["id"] == "fixture.naming" || item["point"] == "prompt_augmentation"
+        }),
+        "blocked interceptor id and point are absent: {registry:?}"
+    );
+    assert!(
+        registry.iter().any(|item| item["id"] == "fixture.present"),
+        "unblocked interceptors remain registered"
+    );
+}

@@ -147,3 +147,20 @@ approved = ["mock"]
 # Folded REPL-MCP servers; validated by automata-repl-mcp.
 
 [mcp.servers]
+
+[managed]
+# Organization-managed policy controls. The defaults are open so a machine
+# without a managed policy behaves exactly as before; the managed policy layer
+# is the only layer allowed to set this table. A star list means open; an empty
+# list in a managed policy means nothing is allowed.
+allowed_providers = ["*"]
+allowed_models = ["*"]
+allowed_tools = ["*"]
+allowed_plugins = ["*"]
+allowed_mcp_servers = ["*"]
+blocked_interceptors = []
+allow_bypass = true
+allow_auto_build = true
+require_sandbox = false
+require_audit = false
+allow_telemetry = true
