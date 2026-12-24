@@ -385,6 +385,19 @@ is an artifact, and an audit line that carried a secret would be a durable copy
 of it. One live run emits one such fact, from the same `Resolved` the transport
 and the context filter share.
 
+### Gemini and enterprise gateway profiles
+
+The native Gemini adapter uses `POST /models/{model}:streamGenerateContent?alt=sse`
+with `x-goog-api-key`, `contents`/`parts` streaming, `functionCall` tool turns,
+`thought` reasoning frames and `usageMetadata`/cache accounting, with recorded
+quirk fixtures. Enterprise gateways are config profiles: `gateway = "azure"`
+selects `api-key`, `vertex`/`bedrock` select OAuth Bearer tokens, and
+`auth_header`/`auth_scheme` override any compatible endpoint; credentials always
+come from the PF-03 keyring/file/env/OAuth chain, never config. Direct AWS SigV4
+signing and Gemini thought-signature round-tripping remain documented
+limitations; live conformance is opt-in with CI secrets and offline replay uses
+committed fixtures.
+
 ## Network mode
 
 `[providers] network` says whether a live provider request may open a socket. It

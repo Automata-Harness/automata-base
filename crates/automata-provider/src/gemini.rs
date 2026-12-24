@@ -335,6 +335,25 @@ mod tests {
     }
 
     #[test]
+    fn recorded_gemini_fixture_replays_offline() -> Fallible {
+        let body = include_str!("../tests/fixtures/gemini/streaming-text.sse");
+        let completion = provider(body).complete(&CompletionRequest::new(MODEL))?;
+        assert_eq!(completion.text, "fixture-ok");
+        assert_eq!(completion.end, TurnEnd::Answer);
+        assert_eq!(
+            completion.usage,
+            Usage {
+                input: 12,
+                cache_read: 4,
+                cache_write: 0,
+                output: 3,
+                reasoning: 0,
+            }
+        );
+        Ok(())
+    }
+
+    #[test]
     fn gemini_completion_does_not_leak_wire_field_names() -> Fallible {
         let completion = provider(TEXT_BODY).complete(&CompletionRequest::new(MODEL))?;
         let json = serde_json::to_string(&completion)?;
