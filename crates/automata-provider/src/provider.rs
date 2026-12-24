@@ -70,4 +70,9 @@ pub trait Provider {
     fn requires_spend_gate(&self) -> bool {
         false
     }
+
+    /// The provider name and endpoint base URL for the spend gate, when live.
+    fn spend_endpoint(&self) -> Option<(&str, &str)> {
+        None
+    }
 }
