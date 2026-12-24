@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
 #![allow(
+    clippy::assert_is_empty,
     clippy::expect_used,
     clippy::unwrap_used,
     clippy::too_many_lines,

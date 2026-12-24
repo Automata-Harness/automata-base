@@ -1085,24 +1085,28 @@ impl PluginRuntime {
                     was_cancelled = true;
                     break;
                 }
-                let guard = loop {
+                let result = loop {
                     if cancel_flag.load(Ordering::Relaxed) {
                         was_cancelled = true;
                         break None;
                     }
                     match host.try_lock() {
-                        Ok(guard) => break Some(guard),
+                        Ok(mut guard) => {
+                            break Some(guard.observe_hook(&event, payload_for_thread.clone()));
+                        }
                         Err(std::sync::TryLockError::Poisoned(poisoned)) => {
-                            break Some(poisoned.into_inner());
+                            break Some(
+                                poisoned
+                                    .into_inner()
+                                    .observe_hook(&event, payload_for_thread.clone()),
+                            );
                         }
                         Err(std::sync::TryLockError::WouldBlock) => thread::yield_now(),
                     }
                 };
-                let Some(mut guard) = guard else {
+                let Some(result) = result else {
                     break;
                 };
-                let result = guard.observe_hook(&event, payload_for_thread.clone());
-                drop(guard);
                 match result {
                     Ok(_) => deliveries.push(EventDeliveryResult {
                         plugin,
