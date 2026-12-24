@@ -47,7 +47,7 @@
 //! ends. There is no idle timeout: a client waiting between prompts is not
 //! misbehaving, and reaping it for being quiet would be the wrong trade.
 
-use std::collections::VecDeque;
+use std::collections::{BTreeMap, VecDeque};
 use std::io::{BufReader, Read, Write};
 use std::sync::{Arc, Condvar, Mutex, MutexGuard};
 use std::thread::{self, JoinHandle};
@@ -61,6 +61,7 @@ use crate::app::{
     AppObserved, AppSnapshot, AppSnapshotTaken, AppStep, AppStepped, AppTree, AppWaitFor,
     AppWaited,
 };
+use crate::auth::{self, AuthAudit, AuthFailure, Authenticator, Principal, SCOPE_ADMIN};
 use crate::error::Refusal;
 use crate::event::{EVENT_METHOD, EventEnvelope, PendingEvent, SubscriptionFilter};
 use crate::frame::{self, FrameError};
@@ -1260,6 +1261,8 @@ struct Subscriber {
     filter: SubscriptionFilter,
     outbox: Arc<Outbox>,
     disconnect: Arc<dyn Disconnect>,
+    principal: Option<String>,
+    admin: bool,
 }
 
 struct HubState {
@@ -1267,6 +1270,9 @@ struct HubState {
     head: u64,
     subscribers: Vec<Subscriber>,
     next_subscriber: u64,
+    /// Session id to owning principal id, recorded for authenticated remote
+    /// sessions. Sessions created by trusted local clients have no owner.
+    owners: BTreeMap<String, String>,
 }
 
 /// The protocol server for one workspace.
@@ -1287,6 +1293,10 @@ pub struct Hub {
     ensure_hook: Option<Arc<EnsureHook>>,
     /// The durable mirror of published envelopes, when a host installed one.
     recorder: Option<Arc<dyn EventRecorder>>,
+    /// Bearer-token verifier for authenticated connections. Absent on a
+    /// loopback-only hub; remote listeners require every connection to present
+    /// a token when this is installed.
+    authenticator: Option<Arc<dyn Authenticator>>,
 }
 
 /// A seam `Hub::ensure` enters before it takes its lock.
@@ -1314,11 +1324,20 @@ impl Hub {
                 head: 0,
                 subscribers: Vec::new(),
                 next_subscriber: 1,
+                owners: BTreeMap::new(),
             }),
             ensures: Mutex::new(()),
             ensure_hook: None,
             recorder: None,
+            authenticator: None,
         }
+    }
+
+    /// Install the bearer-token verifier used by authenticated attachments.
+    #[must_use]
+    pub fn with_authenticator(mut self, authenticator: Arc<dyn Authenticator>) -> Self {
+        self.authenticator = Some(authenticator);
+        self
     }
 
     /// Seed the hub log with envelopes a previous process persisted.
@@ -1387,12 +1406,42 @@ impl Hub {
         R: Read + Send + 'static,
         W: Write + Send + 'static,
     {
+        let require_auth = self.authenticator.is_some();
+        self.spawn_connection(reader, writer, disconnect, require_auth)
+    }
+
+    /// Attach a trusted local connection (peer-UID already checked) that does
+    /// not present a bearer token even when remote auth is configured.
+    pub fn attach_local<R, W>(
+        self: &Arc<Self>,
+        reader: R,
+        writer: W,
+        disconnect: Arc<dyn Disconnect>,
+    ) -> JoinHandle<()>
+    where
+        R: Read + Send + 'static,
+        W: Write + Send + 'static,
+    {
+        self.spawn_connection(reader, writer, disconnect, false)
+    }
+
+    fn spawn_connection<R, W>(
+        self: &Arc<Self>,
+        reader: R,
+        writer: W,
+        disconnect: Arc<dyn Disconnect>,
+        require_auth: bool,
+    ) -> JoinHandle<()>
+    where
+        R: Read + Send + 'static,
+        W: Write + Send + 'static,
+    {
         let hub = Arc::clone(self);
         let outbox = Arc::new(Outbox::new(self.limits.max_queue));
         thread::spawn(move || {
             let writer_outbox = Arc::clone(&outbox);
             let writer_thread = thread::spawn(move || write_loop(writer, &writer_outbox));
-            serve_connection(&hub, reader, &outbox, &disconnect);
+            serve_connection(&hub, reader, &outbox, &disconnect, require_auth);
             outbox.close();
             // The writer drains what was queued, then returns; a failed join
             // means the writer panicked, which closes the connection anyway.
@@ -1424,7 +1473,14 @@ impl Publisher for Hub {
         // nothing is encoded at all when no subscriber matches.
         let mut encoded: Option<Message> = None;
         for subscriber in &state.subscribers {
-            if !subscriber.filter.matches(&envelope) {
+            if !subscriber.filter.matches(&envelope)
+                || !event_visible(
+                    subscriber.principal.as_deref(),
+                    subscriber.admin,
+                    &state.owners,
+                    &envelope,
+                )
+            {
                 continue;
             }
             let message = if let Some(message) = &encoded {
@@ -1467,20 +1523,47 @@ struct ConnectionState {
     client: Option<ClientInfo>,
     features: FeatureSet,
     subscription: Option<u64>,
+    require_auth: bool,
+    principal: Option<Principal>,
+    token: Option<String>,
 }
 
 impl ConnectionState {
-    fn new() -> Self {
+    fn new(require_auth: bool) -> Self {
         Self {
             client: None,
             features: FeatureSet::new(),
             subscription: None,
+            require_auth,
+            principal: None,
+            token: None,
         }
     }
 
     fn handshaked(&self) -> bool {
         self.client.is_some()
     }
+}
+
+/// Whether one subscriber may see an event: local subscribers see everything,
+/// admins see everything, and a scoped principal sees only sessions it owns.
+fn event_visible(
+    principal: Option<&str>,
+    admin: bool,
+    owners: &BTreeMap<String, String>,
+    envelope: &EventEnvelope,
+) -> bool {
+    let Some(principal) = principal else {
+        return true;
+    };
+    if admin {
+        return true;
+    }
+    envelope
+        .session
+        .as_ref()
+        .and_then(|session| owners.get(&session.to_string()))
+        .is_some_and(|owner| owner == principal)
 }
 
 /// Whether the connection keeps reading.
@@ -1495,9 +1578,10 @@ fn serve_connection<R: Read>(
     reader: R,
     outbox: &Arc<Outbox>,
     disconnect: &Arc<dyn Disconnect>,
+    require_auth: bool,
 ) {
     let mut reader = BufReader::new(reader);
-    let mut conn = ConnectionState::new();
+    let mut conn = ConnectionState::new(require_auth);
     loop {
         let frame = match frame::read_frame(&mut reader, hub.limits.max_frame_bytes) {
             Ok(Some(frame)) => frame,
@@ -1531,6 +1615,151 @@ fn serve_connection<R: Read>(
 }
 
 impl Hub {
+    fn audit(&self, event: AuthAudit<'_>) {
+        if let Some(authenticator) = &self.authenticator {
+            authenticator.audit(event);
+        }
+    }
+
+    /// Revalidate the token and enforce scope plus session ownership.
+    fn check_request(
+        &self,
+        conn: &mut ConnectionState,
+        method: Method,
+        params: Option<&Value>,
+    ) -> Result<(), (Refusal, bool)> {
+        if let Some(authenticator) = &self.authenticator
+            && let (Some(token), Some(principal)) = (conn.token.as_deref(), conn.principal.as_ref())
+        {
+            match authenticator.authenticate(token) {
+                Ok(grant) => {
+                    if grant.principal.id != principal.id {
+                        self.audit(AuthAudit {
+                            action: "reauth",
+                            principal: Some(principal.id.as_str()),
+                            outcome: "denied",
+                            reason: "identity_changed",
+                        });
+                        return Err((AuthFailure::Invalid.refusal(method.name()), true));
+                    }
+                    conn.principal = Some(grant.principal);
+                }
+                Err(failure) => {
+                    self.audit(AuthAudit {
+                        action: "reauth",
+                        principal: Some(principal.id.as_str()),
+                        outcome: "denied",
+                        reason: failure.reason(),
+                    });
+                    return Err((failure.refusal(method.name()), true));
+                }
+            }
+        }
+        let Some(principal) = conn.principal.as_ref() else {
+            return Ok(());
+        };
+        if let Err(failure) = auth::authorize(principal, method) {
+            self.audit(AuthAudit {
+                action: "authorize",
+                principal: Some(principal.id.as_str()),
+                outcome: "denied",
+                reason: failure.reason(),
+            });
+            return Err((failure.refusal(method.name()), false));
+        }
+        let mut ids: Vec<String> = Vec::new();
+        if let Some(params) = params {
+            if let Some(session) = params.get("session").and_then(Value::as_str) {
+                ids.push(session.to_owned());
+            }
+            if let Some(sessions) = params.get("sessions").and_then(Value::as_array) {
+                for session in sessions {
+                    if let Some(session) = session.as_str() {
+                        ids.push(session.to_owned());
+                    }
+                }
+            }
+        }
+        let admin = principal.has_scope(SCOPE_ADMIN);
+        if !ids.is_empty() && !admin {
+            let allowed = {
+                let state = lock(&self.state);
+                ids.iter().all(|id| {
+                    state
+                        .owners
+                        .get(id)
+                        .is_some_and(|owner| owner == &principal.id)
+                })
+            };
+            if !allowed {
+                let failure = AuthFailure::Session;
+                self.audit(AuthAudit {
+                    action: "authorize",
+                    principal: Some(principal.id.as_str()),
+                    outcome: "denied",
+                    reason: failure.reason(),
+                });
+                return Err((failure.refusal(method.name()), false));
+            }
+        }
+        Ok(())
+    }
+
+    /// Record or filter a backend result according to session ownership.
+    fn apply_result(
+        &self,
+        conn: &ConnectionState,
+        method: Method,
+        value: &mut Value,
+    ) -> Result<(), AuthFailure> {
+        let Some(principal) = conn.principal.as_ref() else {
+            return Ok(());
+        };
+        let admin = principal.has_scope(SCOPE_ADMIN);
+        match method {
+            Method::SessionCreate => {
+                if let Some(session) = value.get("session").and_then(Value::as_str) {
+                    let mut state = lock(&self.state);
+                    match state.owners.get(session) {
+                        Some(owner) if owner != &principal.id && !admin => {
+                            return Err(AuthFailure::Session);
+                        }
+                        Some(_) => {}
+                        None => {
+                            state
+                                .owners
+                                .insert(session.to_owned(), principal.id.clone());
+                        }
+                    }
+                }
+            }
+            Method::SessionEnsure => {
+                if let Some(session) = value.get("session").and_then(Value::as_str) {
+                    let owned = lock(&self.state)
+                        .owners
+                        .get(session)
+                        .is_some_and(|owner| owner == &principal.id);
+                    if !owned && !admin {
+                        return Err(AuthFailure::Session);
+                    }
+                }
+            }
+            Method::SessionList if !admin => {
+                if let Some(sessions) = value.get_mut("sessions").and_then(Value::as_array_mut) {
+                    let state = lock(&self.state);
+                    sessions.retain(|item| {
+                        item.get("session")
+                            .and_then(Value::as_str)
+                            .and_then(|session| state.owners.get(session))
+                            .is_some_and(|owner| owner == &principal.id)
+                    });
+                }
+            }
+            _ => {}
+        }
+        Ok(())
+    }
+
     /// Handle one frame. Returns whether the connection keeps reading.
     fn handle_frame(
         self: &Arc<Self>,
@@ -1581,21 +1810,41 @@ impl Hub {
                 return Control::Continue;
             }
         };
-        match method {
-            Method::Hello => self.handle_hello(conn, request, outbox),
-            Method::Subscribe => self.handle_subscribe(conn, request, outbox, disconnect),
-            _ => {
-                if !conn.handshaked() {
-                    push_refusal(outbox, request.id, Refusal::handshake_required());
-                    return Control::Continue;
-                }
-                match self.call_backend(method, request.params.as_ref(), conn.client.as_ref()) {
-                    Ok(value) => push_result(outbox, request.id, value),
-                    Err(refusal) => push_refusal(outbox, request.id, refusal),
-                }
-                Control::Continue
-            }
+        if method == Method::Hello {
+            return self.handle_hello(conn, request, outbox);
         }
+        if !conn.handshaked() {
+            push_refusal(outbox, request.id, Refusal::handshake_required());
+            return Control::Continue;
+        }
+        if let Err((refusal, stop)) = self.check_request(conn, method, request.params.as_ref()) {
+            push_refusal(outbox, request.id, refusal);
+            return if stop {
+                Control::Stop
+            } else {
+                Control::Continue
+            };
+        }
+        if method == Method::Subscribe {
+            return self.handle_subscribe(conn, request, outbox, disconnect);
+        }
+        match self.call_backend(method, request.params.as_ref(), conn.client.as_ref()) {
+            Ok(mut value) => {
+                if let Err(failure) = self.apply_result(conn, method, &mut value) {
+                    self.audit(AuthAudit {
+                        action: "authorize",
+                        principal: conn.principal.as_ref().map(|p| p.id.as_str()),
+                        outcome: "denied",
+                        reason: failure.reason(),
+                    });
+                    push_refusal(outbox, request.id, failure.refusal(method.name()));
+                } else {
+                    push_result(outbox, request.id, value);
+                }
+            }
+            Err(refusal) => push_refusal(outbox, request.id, refusal),
+        }
+        Control::Continue
     }
 
     fn handle_hello(
@@ -1636,7 +1885,54 @@ impl Hub {
                 return Control::Continue;
             }
         };
-        let welcome = Welcome::new(PROTOCOL, self.identity.clone(), FeatureSet::server());
+        let mut issued_token = None;
+        if conn.require_auth {
+            let Some(authenticator) = &self.authenticator else {
+                push_refusal(
+                    outbox,
+                    request.id,
+                    Refusal::internal("an authenticated connection has no authenticator"),
+                );
+                return Control::Stop;
+            };
+            let Some(token) = hello.auth.as_deref() else {
+                let failure = AuthFailure::Missing;
+                self.audit(AuthAudit {
+                    action: "handshake",
+                    principal: None,
+                    outcome: "denied",
+                    reason: failure.reason(),
+                });
+                push_refusal(outbox, request.id, failure.refusal("handshake"));
+                return Control::Stop;
+            };
+            match authenticator.authenticate(token) {
+                Ok(grant) => {
+                    let principal_id = grant.principal.id.clone();
+                    issued_token.clone_from(&grant.issued_token);
+                    conn.token = Some(grant.issued_token.unwrap_or_else(|| token.to_owned()));
+                    conn.principal = Some(grant.principal);
+                    self.audit(AuthAudit {
+                        action: "handshake",
+                        principal: Some(principal_id.as_str()),
+                        outcome: "ok",
+                        reason: "authenticated",
+                    });
+                }
+                Err(failure) => {
+                    self.audit(AuthAudit {
+                        action: "handshake",
+                        principal: None,
+                        outcome: "denied",
+                        reason: failure.reason(),
+                    });
+                    push_refusal(outbox, request.id, failure.refusal("handshake"));
+                    return Control::Stop;
+                }
+            }
+        }
+        let welcome = Welcome::new(PROTOCOL, self.identity.clone(), FeatureSet::server())
+            .with_auth_token(issued_token);
         conn.features = welcome.negotiated(&hello.features);
         conn.client = Some(hello.client);
         match to_value(&welcome) {
@@ -1646,6 +1942,7 @@ impl Hub {
         Control::Continue
     }
 
+    #[allow(clippy::too_many_lines)]
     fn handle_subscribe(
         &self,
         conn: &mut ConnectionState,
@@ -1687,6 +1984,14 @@ impl Hub {
             },
         };
         let from = params.from.unwrap_or(0);
+        let principal = conn
+            .principal
+            .as_ref()
+            .map(|principal| principal.id.clone());
+        let admin = conn
+            .principal
+            .as_ref()
+            .is_some_and(|principal| principal.has_scope(SCOPE_ADMIN));
 
         // One critical section: count the backlog, answer, register and replay.
         // `publish` takes the same lock, so an event is either replayed or
@@ -1714,7 +2019,11 @@ impl Hub {
         let replay: Vec<EventEnvelope> = state
             .log
             .iter()
-            .filter(|event| event.seq > from && filter.matches(event))
+            .filter(|event| {
+                event.seq > from
+                    && filter.matches(event)
+                    && event_visible(principal.as_deref(), admin, &state.owners, event)
+            })
             .take(capacity)
             .cloned()
             .collect();
@@ -1729,7 +2038,11 @@ impl Hub {
         let more = state
             .log
             .iter()
-            .filter(|event| event.seq > cursor && filter.matches(event))
+            .filter(|event| {
+                event.seq > cursor
+                    && filter.matches(event)
+                    && event_visible(principal.as_deref(), admin, &state.owners, event)
+            })
             .take(1)
             .count()
             > 0;
@@ -1761,6 +2074,8 @@ impl Hub {
             filter,
             outbox: Arc::clone(outbox),
             disconnect: Arc::clone(disconnect),
+            principal,
+            admin,
         });
         for message in replay {
             outbox.push(message);
@@ -2178,7 +2493,7 @@ mod tests {
 
     /// A backend with just enough state to be worth speaking to.
     #[derive(Default)]
-    struct RecordingBackend {
+    pub(super) struct RecordingBackend {
         sessions: StdMutex<Vec<SessionSummary>>,
         runs: StdMutex<Vec<RunSummary>>,
         prompts: StdMutex<Vec<String>>,
@@ -3884,6 +4199,247 @@ mod backpressure {
             "a refused subscription is not registered"
         );
         connection.finish()?;
+        Ok(())
+    }
+}
+
+#[cfg(all(test, unix))]
+mod auth_tests {
+    use super::*;
+    use crate::auth::AuthGrant;
+    use crate::client::{Client, ClientError};
+    use crate::error::Code;
+    use crate::handshake::{ClientInfo, FeatureSet, Hello};
+    use crate::method::{
+        PromptAccepted, SessionCreate, SessionCreated, SessionList, SessionListResult,
+        SessionPrompt, Subscribe, Subscription,
+    };
+    use automata_core::PROTOCOL;
+    use std::error::Error;
+    use std::io::BufReader;
+    use std::os::unix::net::UnixStream;
+    use std::sync::Mutex as StdMutex;
+    use std::time::Duration;
+
+    const DEADLINE: Duration = Duration::from_secs(20);
+
+    struct TokenAuth {
+        revoked: Arc<StdMutex<Option<String>>>,
+    }
+
+    impl Authenticator for TokenAuth {
+        fn authenticate(&self, token: &str) -> Result<AuthGrant, AuthFailure> {
+            if lock(&self.revoked).as_deref() == Some(token) {
+                return Err(AuthFailure::Revoked);
+            }
+            let principal = match token {
+                "read" => Principal::new("reader", [crate::auth::SCOPE_READ]),
+                "alice" => {
+                    Principal::new("alice", [crate::auth::SCOPE_READ, crate::auth::SCOPE_WRITE])
+                }
+                "bob" => Principal::new("bob", [crate::auth::SCOPE_READ, crate::auth::SCOPE_WRITE]),
+                "expired" => return Err(AuthFailure::Expired),
+                "revoked" => return Err(AuthFailure::Revoked),
+                _ => return Err(AuthFailure::Invalid),
+            };
+            Ok(AuthGrant::new(principal))
+        }
+    }
+
+    fn backend() -> Arc<dyn Backend> {
+        Arc::new(super::tests::RecordingBackend::default())
+    }
+
+    fn auth_hub() -> (Arc<Hub>, Arc<StdMutex<Option<String>>>) {
+        let revoked = Arc::new(StdMutex::new(None));
+        let auth: Arc<dyn Authenticator> = Arc::new(TokenAuth {
+            revoked: Arc::clone(&revoked),
+        });
+        let hub = Arc::new(
+            Hub::new(
+                backend(),
+                ServerIdentity::new("automatad", "test"),
+                Limits::default(),
+            )
+            .with_authenticator(auth),
+        );
+        (hub, revoked)
+    }
+
+    fn connect(
+        hub: &Arc<Hub>,
+    ) -> Result<Client<BufReader<UnixStream>, UnixStream>, Box<dyn Error>> {
+        let (server, client) = UnixStream::pair()?;
+        client.set_read_timeout(Some(DEADLINE))?;
+        client.set_write_timeout(Some(DEADLINE))?;
+        let reader = server.try_clone()?;
+        let disconnect: Arc<dyn Disconnect> = Arc::new(server.try_clone()?);
+        Hub::attach(hub, reader, server, disconnect);
+        Ok(Client::new(BufReader::new(client.try_clone()?), client))
+    }
+
+    fn hello_with_auth(
+        client: &mut Client<BufReader<UnixStream>, UnixStream>,
+        token: Option<&str>,
+    ) -> Result<Welcome, ClientError> {
+        let mut hello = Hello::new(
+            PROTOCOL,
+            ClientInfo::new("test-client", Some("0.1.0".to_owned())),
+            FeatureSet::server(),
+        );
+        if let Some(token) = token {
+            hello = hello.with_auth(token);
+        }
+        client.handshake(hello)
+    }
+
+    #[test]
+    fn remote_handshake_requires_a_valid_token() -> Result<(), Box<dyn Error>> {
+        let (hub, _) = auth_hub();
+        let mut missing = connect(&hub)?;
+        let error = hello_with_auth(&mut missing, None).expect_err("missing token refused");
+        assert_eq!(error.code(), Some(Code::PermissionDenied));
+        assert!(error.to_string().contains("bearer token"), "{error}");
+
+        for (token, needle) in [
+            ("bogus", "not valid"),
+            ("expired", "expired"),
+            ("revoked", "revoked"),
+        ] {
+            let mut client = connect(&hub)?;
+            let error =
+                hello_with_auth(&mut client, Some(token)).expect_err("bad token must be refused");
+            assert_eq!(error.code(), Some(Code::PermissionDenied));
+            assert!(error.to_string().contains(needle), "{token}: {error}");
+        }
+        let mut reader = connect(&hub)?;
+        let welcome = hello_with_auth(&mut reader, Some("read"))?;
+        assert_eq!(welcome.protocol, PROTOCOL);
+        Ok(())
+    }
+
+    #[test]
+    fn scoped_tokens_are_enforced_per_method() -> Result<(), Box<dyn Error>> {
+        let (hub, _) = auth_hub();
+        let mut read = connect(&hub)?;
+        hello_with_auth(&mut read, Some("read"))?;
+        let _listed: SessionListResult = read.call(Method::SessionList, &SessionList {})?;
+        let refused = read.call::<_, SessionCreated>(
+            Method::SessionCreate,
+            &SessionCreate {
+                title: Some("no".to_owned()),
+                agent: None,
+            },
+        );
+        let error = refused.expect_err("read scope cannot create");
+        assert_eq!(error.code(), Some(Code::PermissionDenied));
+        assert!(error.to_string().contains("scope 'write'"), "{error}");
+        Ok(())
+    }
+
+    #[test]
+    fn sessions_are_owned_by_their_principal() -> Result<(), Box<dyn Error>> {
+        let (hub, _) = auth_hub();
+        let mut alice = connect(&hub)?;
+        let mut bob = connect(&hub)?;
+        hello_with_auth(&mut alice, Some("alice"))?;
+        hello_with_auth(&mut bob, Some("bob"))?;
+        let alice_session: SessionCreated = alice.call(
+            Method::SessionCreate,
+            &SessionCreate {
+                title: Some("alice".to_owned()),
+                agent: None,
+            },
+        )?;
+        let bob_session: SessionCreated = bob.call(
+            Method::SessionCreate,
+            &SessionCreate {
+                title: Some("bob".to_owned()),
+                agent: None,
+            },
+        )?;
+        let alice_list: SessionListResult = alice.call(Method::SessionList, &SessionList {})?;
+        let bob_list: SessionListResult = bob.call(Method::SessionList, &SessionList {})?;
+        assert_eq!(alice_list.sessions.len(), 1);
+        assert_eq!(alice_list.sessions[0].session, alice_session.session);
+        assert_eq!(bob_list.sessions.len(), 1);
+        assert_eq!(bob_list.sessions[0].session, bob_session.session);
+
+        let cross = bob.call::<_, PromptAccepted>(
+            Method::SessionPrompt,
+            &SessionPrompt {
+                session: alice_session.session,
+                text: String::from("steal"),
+            },
+        );
+        let error = cross.expect_err("cross-principal prompt must be refused");
+        assert_eq!(error.code(), Some(Code::PermissionDenied));
+        assert!(error.to_string().contains("another principal"), "{error}");
+
+        let subscribe = bob.call::<_, Subscription>(
+            Method::Subscribe,
+            &Subscribe {
+                from: None,
+                sessions: Some(vec![alice_session.session]),
+            },
+        );
+        let error = subscribe.expect_err("cross-principal subscribe must be refused");
+        assert_eq!(error.code(), Some(Code::PermissionDenied));
+        Ok(())
+    }
+
+    #[test]
+    fn revoked_token_is_rejected_on_the_next_request() -> Result<(), Box<dyn Error>> {
+        let (hub, revoked) = auth_hub();
+        let mut alice = connect(&hub)?;
+        hello_with_auth(&mut alice, Some("alice"))?;
+        let _created: SessionCreated = alice.call(
+            Method::SessionCreate,
+            &SessionCreate {
+                title: None,
+                agent: None,
+            },
+        )?;
+        *lock(&revoked) = Some(String::from("alice"));
+        let error = alice
+            .call::<_, SessionListResult>(Method::SessionList, &SessionList {})
+            .expect_err("revoked token must fail on reauth");
+        assert_eq!(error.code(), Some(Code::PermissionDenied));
+        assert!(error.to_string().contains("revoked"), "{error}");
+        Ok(())
+    }
+
+    #[test]
+    fn event_replay_is_filtered_to_the_principals_sessions() -> Result<(), Box<dyn Error>> {
+        let (hub, _) = auth_hub();
+        let mut alice = connect(&hub)?;
+        let mut bob = connect(&hub)?;
+        hello_with_auth(&mut alice, Some("alice"))?;
+        hello_with_auth(&mut bob, Some("bob"))?;
+        let session: SessionCreated = alice.call(
+            Method::SessionCreate,
+            &SessionCreate {
+                title: Some("private".to_owned()),
+                agent: None,
+            },
+        )?;
+        let _accepted: PromptAccepted = alice.call(
+            Method::SessionPrompt,
+            &SessionPrompt {
+                session: session.session,
+                text: String::from("secret"),
+            },
+        )?;
+        let subscription = bob.call::<_, Subscription>(
+            Method::Subscribe,
+            &Subscribe {
+                from: None,
+                sessions: None,
+            },
+        )?;
+        assert_eq!(subscription.cursor, 0, "bob sees no alice events");
+        assert!(!subscription.more);
+        assert_eq!(bob.pending_events(), 0);
         Ok(())
     }
 }

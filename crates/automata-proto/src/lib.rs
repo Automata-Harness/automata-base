@@ -32,6 +32,7 @@
 #![deny(missing_docs)]
 
 pub mod app;
+pub mod auth;
 pub mod client;
 pub mod error;
 pub mod event;
@@ -47,6 +48,10 @@ pub use app::{
     AppListResult, AppNode, AppObserve, AppObserved, AppPostcondition, AppSnapshot,
     AppSnapshotTaken, AppStep, AppStepped, AppTarget, AppTree, AppWaitFor, AppWaited, Artifact,
     Coupling, Observation, Predicate, PredicateOn, REDACTED, StepMode,
+};
+pub use auth::{
+    AuthAudit, AuthFailure, AuthGrant, Authenticator, Principal, RequiredScope, SCOPE_ADMIN,
+    SCOPE_READ, SCOPE_WRITE,
 };
 pub use automata_core::Surface;
 pub use client::{Client, ClientError};

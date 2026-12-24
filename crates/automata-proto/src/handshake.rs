@@ -184,20 +184,35 @@ pub struct Hello {
     /// What the client understands.
     #[serde(default)]
     pub features: FeatureSet,
+    /// Bearer token for an authenticated remote connection.
+    ///
+    /// Local Unix-socket clients omit it and are identified by the peer-UID
+    /// check on the socket. A remote listener requires it and never accepts an
+    /// unauthenticated handshake.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub auth: Option<String>,
 }
 
 impl Hello {
     /// The members `params` may carry.
-    pub const FIELDS: &'static [&'static str] = &["protocol", "client", "features"];
+    pub const FIELDS: &'static [&'static str] = &["protocol", "client", "features", "auth"];
 
-    /// Build a hello.
+    /// Build a hello without a bearer token.
     #[must_use]
     pub fn new(protocol: Version, client: ClientInfo, features: FeatureSet) -> Self {
         Self {
             protocol,
             client,
             features,
+            auth: None,
         }
+    }
+
+    /// Carry a bearer token (or one-time pairing code) in this hello.
+    #[must_use]
+    pub fn with_auth(mut self, token: impl Into<String>) -> Self {
+        self.auth = Some(token.into());
+        self
     }
 }
 
@@ -211,11 +226,14 @@ pub struct Welcome {
     pub server: ServerIdentity,
     /// What the daemon supports.
     pub features: FeatureSet,
+    /// A durable bearer token issued when a one-time pairing code was accepted.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub auth_token: Option<String>,
 }
 
 impl Welcome {
     /// The members of the result object.
-    pub const FIELDS: &'static [&'static str] = &["protocol", "server", "features"];
+    pub const FIELDS: &'static [&'static str] = &["protocol", "server", "features", "auth_token"];
 
     /// Build a welcome.
     #[must_use]
@@ -224,7 +242,15 @@ impl Welcome {
             protocol,
             server,
             features,
+            auth_token: None,
         }
+    }
+
+    /// Include the durable token issued by a pairing exchange.
+    #[must_use]
+    pub fn with_auth_token(mut self, token: Option<String>) -> Self {
+        self.auth_token = token;
+        self
     }
 
     /// The flags this connection may actually use.
