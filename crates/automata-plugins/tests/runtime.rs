@@ -644,6 +644,75 @@ fn runtime_refuses_invalid_command_effects_and_invalid_events_atomically() {
 }
 
 #[test]
+fn runtime_filters_ui_contributions_per_surface_capabilities() {
+    let dir = automata_testkit::TempDir::new("plugin-surface-caps").expect("temp dir");
+    let workspace = dir.path().join("workspace");
+    fs::create_dir_all(&workspace).expect("workspace");
+    let manifest = r#"name = "ui-panels"
+version = "0.1.0"
+entry = "fixture"
+manifest_version = 2
+
+[runtime]
+capabilities = ["tool:register", "command:register", "hook:observe"]
+
+[ui.tui]
+capabilities = ["ui:block"]
+
+[ui.web]
+capabilities = ["ui:pane", "ui:control", "ui:keys"]
+"#;
+    write_plugin(&workspace, "ui-panels", manifest);
+    let state_root = workspace.join(".automata/state");
+    let runtime = PluginRuntime::load_with_options(&workspace, Some(&state_root), 250, None);
+    let web = runtime
+        .surface_plugins(automata_plugins::PluginTarget::Web)
+        .into_iter()
+        .find(|plugin| plugin.name == "ui-panels")
+        .expect("web surface plugin");
+    assert!(web.control.is_some());
+    assert!(!web.keybindings.is_empty());
+    let tui = runtime
+        .surface_plugins(automata_plugins::PluginTarget::Tui)
+        .into_iter()
+        .find(|plugin| plugin.name == "ui-panels")
+        .expect("tui surface entry still visible for declared target");
+    assert!(tui.pane.is_none());
+    assert!(tui.control.is_none());
+    assert!(tui.keybindings.is_empty());
+    assert!(
+        runtime
+            .invoke_keybinding(
+                "fixture",
+                automata_plugins::PluginTarget::Tui,
+                "fixture.act",
+                json!({})
+            )
+            .is_err()
+    );
+    assert!(
+        runtime
+            .ui_control(
+                "fixture",
+                automata_plugins::PluginTarget::Tui,
+                json!({"type": "describe"})
+            )
+            .is_err()
+    );
+    assert!(
+        runtime
+            .command_projections(automata_plugins::PluginTarget::Web)
+            .iter()
+            .any(|command| command["id"] == "ui-panels.status")
+    );
+    assert!(
+        runtime
+            .command_projections(automata_plugins::PluginTarget::Tui)
+            .is_empty()
+    );
+}
+
+#[test]
 fn runtime_records_capability_denied_and_surface_isolation() {
     let dir = automata_testkit::TempDir::new("plugin-denied").expect("temp dir");
     let workspace = dir.path().join("workspace");

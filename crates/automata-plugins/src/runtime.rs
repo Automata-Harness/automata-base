@@ -417,6 +417,17 @@ impl PluginRuntime {
         host
     }
 
+    fn surface_allows(&self, name: &str, surface: PluginTarget, capability: &str) -> bool {
+        let entries = lock(&self.entries);
+        entries.get(name).is_some_and(|entry| {
+            entry
+                .manifest
+                .ui_capabilities(surface)
+                .iter()
+                .any(|item| item == capability)
+        })
+    }
+
     /// First UI plugin host applicable to a surface (preferring ui-panels).
     #[must_use]
     pub fn host_on(&self, surface: PluginTarget) -> Option<Arc<Mutex<PluginHost>>> {
@@ -734,6 +745,18 @@ impl PluginRuntime {
         surface: PluginTarget,
         request: Value,
     ) -> Result<Value, PluginError> {
+        if !self.surface_allows(plugin, surface, "ui:control") {
+            return Err(PluginError::CapabilityDenied(format!(
+                "plugin `{plugin}` has no ui:control contribution on {}",
+                surface.as_str()
+            )));
+        }
+        if !self.surface_allows(plugin, surface, "ui:control") {
+            return Err(PluginError::CapabilityDenied(format!(
+                "plugin `{plugin}` has no ui:control contribution on {}",
+                surface.as_str()
+            )));
+        }
         let host = self.host_named_on(plugin, surface).ok_or_else(|| {
             PluginError::CapabilityDenied(format!(
                 "plugin `{plugin}` has no UI contribution on {}",
@@ -781,6 +804,12 @@ impl PluginRuntime {
         id: &str,
         context: Value,
     ) -> Result<Vec<HostEffect>, PluginError> {
+        if !self.surface_allows(plugin, surface, "ui:keys") {
+            return Err(PluginError::CapabilityDenied(format!(
+                "plugin `{plugin}` has no ui:keys contribution on {}",
+                surface.as_str()
+            )));
+        }
         let host = self.host_named_on(plugin, surface).ok_or_else(|| {
             PluginError::CapabilityDenied(format!(
                 "plugin `{plugin}` has no UI contribution on {}",
@@ -816,21 +845,27 @@ impl PluginRuntime {
         requested: Option<&str>,
     ) -> Option<String> {
         let entries = lock(&self.entries);
+        let allows = |entry: &PluginEntry| {
+            entry.ui_targets.contains(&surface)
+                && entry
+                    .manifest
+                    .ui_capabilities(surface)
+                    .iter()
+                    .any(|capability| capability == "ui:control")
+        };
         if let Some(name) = requested
-            && entries
-                .get(name)
-                .is_some_and(|entry| entry.ui_targets.contains(&surface))
+            && entries.get(name).is_some_and(allows)
         {
             return Some(name.to_owned());
         }
         entries
             .get("ui-panels")
-            .filter(|entry| entry.ui_targets.contains(&surface))
+            .filter(|entry| allows(entry))
             .map(|entry| entry.name.clone())
             .or_else(|| {
                 entries
                     .values()
-                    .find(|entry| entry.ui_targets.contains(&surface))
+                    .find(|entry| allows(entry))
                     .map(|entry| entry.name.clone())
             })
     }
