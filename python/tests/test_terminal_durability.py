@@ -98,14 +98,19 @@ def test_registry_persists_every_field_subscriptions_tombstones_and_restart_inte
         "terminal_update",
         {"id": "worker", "purpose": "updated purpose"},
     )
-    host.call_json_tool("owner", "main", "terminal_notify", {"id": "worker"})
-    host.call_json_tool("obs", "obs", "terminal_notify", {"id": "worker"})
     run = as_dict(
         host.call_json_tool(
             "owner", "main", "terminal_run", {"id": "worker", "code": "print('hello')"}
         )
     )
     assert run["state"] == "ok"
+    run_id = str(run["run_id"])
+    host.call_json_tool(
+        "owner", "main", "terminal_notify", {"id": "worker", "run_id": run_id}
+    )
+    host.call_json_tool(
+        "obs", "obs", "terminal_notify", {"id": "worker", "run_id": run_id}
+    )
     host.call_json_tool("owner", "main", "terminal_create", {"id": "dead"})
     host.call_json_tool(
         "owner",
@@ -250,6 +255,7 @@ def test_compaction_snapshot_and_exactly_once_notification_delivery(  # noqa: PL
         state_dir=state,
         clock=clock,
         workspaces={"obs": ws},
+        yield_ms=0,
     )
     for terminal_id, purpose in (
         ("alpha", "long running terminal"),
@@ -262,8 +268,6 @@ def test_compaction_snapshot_and_exactly_once_notification_delivery(  # noqa: PL
             "terminal_create",
             {"id": terminal_id, "purpose": purpose},
         )
-    host.call_json_tool("owner", "main", "terminal_notify", {"id": "alpha"})
-    host.call_json_tool("obs", "obs", "terminal_notify", {"id": "alpha"})
     result: dict[str, object] = {}
 
     def run_loop() -> None:
@@ -285,6 +289,8 @@ def test_compaction_snapshot_and_exactly_once_notification_delivery(  # noqa: PL
     thread = threading.Thread(target=run_loop)
     thread.start()
     wait_for_state(host, "owner", "alpha", "running")
+    host.call_json_tool("owner", "main", "terminal_notify", {"id": "alpha"})
+    host.call_json_tool("obs", "obs", "terminal_notify", {"id": "alpha"})
     during = as_dict(host.begin_compaction("owner"))
     assert during["generated_from"] == "compaction"
     assert during["compacting"] is True
@@ -325,6 +331,7 @@ def test_compaction_snapshot_and_exactly_once_notification_delivery(  # noqa: PL
         state_dir=state,
         clock=clock,
         workspaces={"obs": ws},
+        yield_ms=0,
     )
     resumed = as_dict(reloaded.snapshot("owner", generated_from="compaction"))
     assert resumed["compacting"] is True
@@ -451,7 +458,7 @@ def test_golden_snapshots_zero_one_many_states_and_compact_budget(  # noqa: PLR0
 
     states_ws = tmp_path / "states"
     states_ws.mkdir()
-    states = TerminalHost(states_ws, clock=Clock())
+    states = TerminalHost(states_ws, clock=Clock(), yield_ms=0)
     states.call_json_tool(
         "chat",
         "main",

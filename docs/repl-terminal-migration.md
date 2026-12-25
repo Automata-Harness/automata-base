@@ -95,3 +95,9 @@ T-09 persists the terminal registry/transcripts/subscriptions/notifications in
 adds registry deltas, compaction-window snapshots and exactly-once pending
 notification delivery; see `docs/terminal-snapshots.md` and
 `docs/golden/terminal-snapshots/`.
+
+T-10 adds wait `met`/`timed_out`/cancel semantics, self-wait refusal,
+one-shot run/terminal notify subscriptions, auto-subscribe on yielding runs,
+durable safe-boundary notification delivery with bounded coalescing and
+untrusted observer payloads; see the umbrella security review at
+`docs/security/terminal-notifications.md`.

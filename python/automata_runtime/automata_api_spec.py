@@ -565,6 +565,7 @@ MODULES: dict[str, tuple[ToolSpec, ...]] = {
             DICT,
             _p("id", "str", description="Terminal id."),
             _p("cursor", "str | None", None, "Opaque cursor."),
+            _p("run_id", "str | None", None, "Optional known run id target."),
         ),
         _t(
             "terminal",

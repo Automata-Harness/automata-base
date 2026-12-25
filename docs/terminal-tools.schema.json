@@ -149,6 +149,12 @@
           "annotation": "str",
           "description": "Terminal id.",
           "required": true
+        },
+        "run_id": {
+          "annotation": "str | None",
+          "default": null,
+          "description": "Optional known run id target.",
+          "required": false
         }
       }
     },

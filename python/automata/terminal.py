@@ -174,15 +174,20 @@ def wait(
     )
 
 
-def notify(id: str, cursor: str | None = None) -> dict[str, object]:  # noqa: A002
+def notify(
+    id: str,  # noqa: A002
+    cursor: str | None = None,
+    run_id: str | None = None,
+) -> dict[str, object]:
     """Register a bounded notification subscription.
 
     Signature:
-        automata.terminal.notify(id: str, cursor: str | None = None) -> dict[str, object]
+        automata.terminal.notify(id: str, cursor: str | None = None, run_id: str | None = None) -> dict[str, object]
 
     Args:
         id: Terminal id.
         cursor: Opaque cursor.
+        run_id: Optional known run id target.
 
     """
     return cast(
@@ -192,6 +197,7 @@ def notify(id: str, cursor: str | None = None) -> dict[str, object]:  # noqa: A0
             {
                 "id": id,
                 "cursor": cursor,
+                "run_id": run_id,
             },
         ),
     )

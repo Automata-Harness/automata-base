@@ -193,14 +193,22 @@ def test_exhaustive_acl_matrix_owner_observer_other_workspace_and_terminated(
             == "permission.denied"
         )
 
-    owner_sub = as_dict(
-        host.call_json_tool("owner", "main", "terminal_notify", {"id": "worker"})
+    assert (
+        denied_code(
+            lambda: host.call_json_tool(
+                "owner", "main", "terminal_notify", {"id": "worker"}
+            )
+        )
+        == "terminal.no_active_run"
     )
-    assert owner_sub["read_only"] is False
-    observer_sub = as_dict(
-        host.call_json_tool("obs", "obs", "terminal_notify", {"id": "worker"})
+    assert (
+        denied_code(
+            lambda: host.call_json_tool(
+                "obs", "obs", "terminal_notify", {"id": "worker"}
+            )
+        )
+        == "terminal.no_active_run"
     )
-    assert observer_sub["read_only"] is True
     assert (
         denied_code(
             lambda: host.call_json_tool(
@@ -412,6 +420,14 @@ def test_exhaustive_acl_matrix_owner_observer_other_workspace_and_terminated(
     thread = threading.Thread(target=run_loop)
     thread.start()
     wait_for_running(host, "owner", "worker")
+    owner_running_sub = as_dict(
+        host.call_json_tool("owner", "main", "terminal_notify", {"id": "worker"})
+    )
+    assert owner_running_sub["read_only"] is False
+    observer_running_sub = as_dict(
+        host.call_json_tool("obs", "obs", "terminal_notify", {"id": "worker"})
+    )
+    assert observer_running_sub["read_only"] is True
     assert (
         denied_code(
             lambda: host.call_json_tool(
@@ -464,11 +480,6 @@ def test_observer_streams_running_output_waits_notifies_and_cannot_touch_owner_k
     host.call_json_tool(
         "owner", "main", "terminal_create", {"id": "worker", "purpose": "run"}
     )
-    observer_sub = as_dict(
-        host.call_json_tool("obs", "obs", "terminal_notify", {"id": "worker"})
-    )
-    assert observer_sub["read_only"] is True
-    host.call_json_tool("owner", "main", "terminal_notify", {"id": "worker"})
     result: dict[str, object] = {}
 
     def run_loop() -> None:
@@ -490,6 +501,11 @@ def test_observer_streams_running_output_waits_notifies_and_cannot_touch_owner_k
     thread = threading.Thread(target=run_loop)
     thread.start()
     wait_for_running(host, "owner", "worker")
+    observer_sub = as_dict(
+        host.call_json_tool("obs", "obs", "terminal_notify", {"id": "worker"})
+    )
+    assert observer_sub["read_only"] is True
+    host.call_json_tool("owner", "main", "terminal_notify", {"id": "worker"})
     streamed = wait_for_text(host, "obs", "worker", "streamed line")
     assert streamed["read_only"] is True
     assert "streamed line" in str(streamed["text"])
@@ -589,8 +605,6 @@ def test_secret_redaction_covers_output_arguments_env_errors_snapshot_journal_an
         "terminal_create",
         {"id": "prog", "kind": "program"},
     )
-    host.call_json_tool("obs", "obs", "terminal_notify", {"id": "worker"})
-    host.call_json_tool("owner", "main", "terminal_notify", {"id": "worker"})
     code = (
         "automata.fs.write('note.txt', '" + secret + "')\n"
         "print('out " + secret + "')\n"
@@ -605,6 +619,13 @@ def test_secret_redaction_covers_output_arguments_env_errors_snapshot_journal_an
     assert secret not in json.dumps(run)
     assert "[REDACTED]" in str(run["exception"])
     assert "[REDACTED]" in str(run["stdout_text"])
+    run_id = str(run["run_id"])
+    host.call_json_tool(
+        "obs", "obs", "terminal_notify", {"id": "worker", "run_id": run_id}
+    )
+    host.call_json_tool(
+        "owner", "main", "terminal_notify", {"id": "worker", "run_id": run_id}
+    )
     owner_read = as_dict(
         host.call_json_tool(
             "owner", "main", "terminal_read", {"id": "worker", "cursor": None}
