@@ -514,6 +514,12 @@ MODULES: dict[str, tuple[ToolSpec, ...]] = {
             _p("id", "str", description="Terminal slug."),
             _p("kind", "str", "python", "Terminal kind."),
             _p("purpose", "str", "", "Purpose metadata."),
+            _p(
+                "environment",
+                "str | dict[str, object] | None",
+                None,
+                "Named classic environment profile or typed profile parameters.",
+            ),
         ),
         _t(
             "terminal",
@@ -530,6 +536,12 @@ MODULES: dict[str, tuple[ToolSpec, ...]] = {
                 "Allowlisted environment overrides.",
             ),
             _p("stdin", "str | None", None, "Optional initial stdin text."),
+            _p(
+                "environment",
+                "str | dict[str, object] | None",
+                None,
+                "Named classic environment profile for this program run.",
+            ),
         ),
         _t(
             "terminal",
@@ -598,6 +610,21 @@ MODULES: dict[str, tuple[ToolSpec, ...]] = {
             DICT,
             _p("id", "str", description="Terminal id."),
             _p("purpose", "str", description="New purpose."),
+        ),
+    ),
+    "environment": (
+        _t(
+            "environment",
+            "prepare",
+            "Prepare and cache a named classic Nix environment profile.",
+            DICT,
+            _p("profile", "str", description="Environment profile name."),
+            _p(
+                "parameters",
+                "dict[str, str] | None",
+                None,
+                "Typed extension parameters allowed by the profile.",
+            ),
         ),
     ),
 }

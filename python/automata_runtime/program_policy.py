@@ -43,6 +43,11 @@ SHELL_NAMES = frozenset(
         "powershell",
         "cmd",
         "cmd.exe",
+        "nix-shell",
+        "nix",
+        "nix-build",
+        "nix-instantiate",
+        "nix-env",
     }
 )
 ALLOWED_ENV_KEYS = frozenset(
@@ -282,7 +287,11 @@ def _validate_argv(argv: object) -> list[str]:
     return result
 
 
-def _build_env(requested: object, workspace_root: pathlib.Path) -> dict[str, str]:
+def _build_env(
+    requested: object,
+    workspace_root: pathlib.Path,
+    base_env: dict[str, str] | None = None,
+) -> dict[str, str]:
     if requested is None:
         requested = {}
     if not isinstance(requested, dict):
@@ -294,6 +303,17 @@ def _build_env(requested: object, workspace_root: pathlib.Path) -> dict[str, str
         "LANG": "C",
         "LC_ALL": "C",
     }
+    if base_env is not None:
+        env.update(
+            {
+                key: value
+                for key, value in base_env.items()
+                if key
+                and "\x00" not in key
+                and "\x00" not in value
+                and len(value) <= MAX_ENV_VALUE_CHARS
+            }
+        )
     for key, value in requested.items():
         if not isinstance(key, str) or key not in ALLOWED_ENV_KEYS:
             raise ProgramPolicyError(
@@ -364,13 +384,14 @@ def _resolve_executable(
     return launch, resolved
 
 
-def validate_program_request(
+def validate_program_request(  # noqa: PLR0913
     argv: object,
     *,
     workspace_root: pathlib.Path,
     cwd: object = ".",
     env: object = None,
     stdin: object = None,
+    base_env: dict[str, str] | None = None,
 ) -> ProgramRequest:
     """Validate one direct-argv request and refuse every shell form."""
     raw_argv = _validate_argv(argv)
@@ -385,7 +406,7 @@ def validate_program_request(
             )
         if "\x00" in stdin:
             raise ProgramPolicyError(INVALID_ARGUMENT, "stdin must not contain NUL")
-    built_env = _build_env(env, workspace_root)
+    built_env = _build_env(env, workspace_root, base_env)
     resolved_cwd, cwd_relative = _resolve_cwd(workspace_root, cwd)
     launch_path, executable = _resolve_executable(raw_argv[0], resolved_cwd, built_env)
     if _is_shell_name(_basename(str(executable))) or _is_known_shell_binary(executable):

@@ -46,6 +46,16 @@ from automata_runtime.automata_api_spec import (
     TOOLS_BY_CANONICAL,
     ToolSpec,
 )
+from automata_runtime.environment_profiles import (
+    EnvironmentProfileError,
+    EnvironmentSnapshot,
+    parse_profiles,
+    resolve_parameters,
+    run_classic_setup,
+)
+from automata_runtime.environment_profiles import (
+    snapshot_for as environment_snapshot_for,
+)
 from automata_runtime.fs_host import WorkspaceFs
 from automata_runtime.journal import (
     JournalRecord,
@@ -377,6 +387,8 @@ class TerminalSession:
     program_process: subprocess.Popen[bytes] | None = None
     program_result: dict[str, object] | None = None
     interrupt_reason: str = ""
+    environment: dict[str, object] | None = None
+    environment_env: dict[str, str] | None = None
 
     def summary(self, caller_chat_session_id: str) -> dict[str, object]:
         """Return the closed terminal summary projection for one caller."""
@@ -394,6 +406,7 @@ class TerminalSession:
             "unread": self.unread,
             "active_run_id": self.active_run_id,
             "program": self.program,
+            "environment": copy.deepcopy(self.environment),
         }
 
 
@@ -673,6 +686,11 @@ class TerminalHost:
         self._read_only_chats: set[str] = set()
         self._repl_tools_history: dict[str, ReplToolsSnapshot] = {}
         self._repl_tools_events: list[dict[str, object]] = []
+        self._environment_trusted: set[str] | None = None
+        self._environment_history: dict[str, EnvironmentSnapshot] = {}
+        self._environment_events: list[dict[str, object]] = []
+        self._environment_cache: dict[str, dict[str, object]] = {}
+        self._environment_snapshot = self._stage_initial_environments()
         self._repl_tools_snapshot = self._stage_initial_repl_tools()
         self._packages = self._repl_tools_snapshot.packages
         self._packages_by_root = {
@@ -733,6 +751,7 @@ class TerminalHost:
             "run_seq": session.run_seq,
             "program_result": copy.deepcopy(session.program_result),
             "interrupt_reason": session.interrupt_reason,
+            "environment": copy.deepcopy(session.environment),
         }
 
     def _session_from_dict(
@@ -765,6 +784,12 @@ class TerminalHost:
             run_seq=_as_int(data.get("run_seq")),
             program_result=cast("dict[str, object] | None", program_result),
             interrupt_reason=str(data.get("interrupt_reason", "")),
+            environment=cast(
+                "dict[str, object] | None",
+                data.get("environment")
+                if isinstance(data.get("environment"), dict)
+                else None,
+            ),
         )
         if state != "interrupted":
             session.state = "interrupted"
@@ -1159,6 +1184,293 @@ class TerminalHost:
             )
         return packages
 
+    def _stage_initial_environments(self) -> EnvironmentSnapshot:
+        path = self.workspace_root / ".automata" / "environments.toml"
+        if not path.is_file():
+            return environment_snapshot_for(1, {})
+        try:
+            text = path.read_text(encoding="utf-8")
+        except OSError as error:
+            snapshot = environment_snapshot_for(1, {})
+            snapshot.diagnostics = [
+                {
+                    "component": "environments",
+                    "file": ".automata/environments.toml",
+                    "profile": "",
+                    "message": str(error),
+                }
+            ]
+            return snapshot
+        profiles, diagnostics = parse_profiles(self.workspace_root, text, None)
+        snapshot = environment_snapshot_for(1, profiles)
+        snapshot.diagnostics = diagnostics
+        return snapshot
+
+    def _current_environments(self) -> EnvironmentSnapshot:
+        return self._environment_snapshot
+
+    def environments_info(self) -> dict[str, object]:
+        """Return the active environment profile snapshot and diagnostics."""
+        snapshot = self._current_environments()
+        return {
+            "generation": snapshot.generation,
+            "id": snapshot.id,
+            "hash": snapshot.hash,
+            "profiles": {
+                name: {
+                    "description": profile.description,
+                    "hash": profile.hash,
+                    "shell": profile.shell,
+                    "packages": list(profile.packages),
+                    "parameters": list(profile.parameters),
+                    "env_keys": sorted(profile.env),
+                    "setup_timeout_ms": profile.timeout_ms,
+                }
+                for name, profile in sorted(snapshot.profiles.items())
+            },
+            "diagnostics": copy.deepcopy(snapshot.diagnostics),
+        }
+
+    def environment_events(self) -> list[dict[str, object]]:
+        """Return environment reload events in order."""
+        return copy.deepcopy(self._environment_events)
+
+    def set_environment_trusted(self, names: Iterable[str] | None) -> None:
+        """Set trusted profile names whose workspace shell files may run."""
+        self._environment_trusted = None if names is None else set(names)
+
+    def reload_environments(self, generation: int | None = None) -> dict[str, object]:
+        """Stage and commit classic environment profile definitions."""
+        with self._lock:
+            previous = self._current_environments()
+            next_generation = (
+                generation if generation is not None else previous.generation + 1
+            )
+            path = self.workspace_root / ".automata" / "environments.toml"
+            if path.is_file():
+                try:
+                    text = path.read_text(encoding="utf-8")
+                    profiles, diagnostics = parse_profiles(
+                        self.workspace_root, text, self._environment_trusted
+                    )
+                except OSError as error:
+                    profiles, diagnostics = (
+                        {},
+                        [
+                            {
+                                "component": "environments",
+                                "file": ".automata/environments.toml",
+                                "profile": "",
+                                "message": str(error),
+                            }
+                        ],
+                    )
+            else:
+                profiles, diagnostics = {}, []
+            if diagnostics:
+                event: dict[str, object] = {
+                    "event": "environments.changed",
+                    "generation": previous.generation,
+                    "kept_generation": previous.generation,
+                    "attempted_generation": next_generation,
+                    "id": previous.id,
+                    "hash": previous.hash,
+                    "rejected": True,
+                    "diagnostics": copy.deepcopy(diagnostics),
+                    "file": diagnostics[0].get("file", ""),
+                    "profile": diagnostics[0].get("profile", ""),
+                    "message": diagnostics[0].get("message", ""),
+                }
+                self._environment_events.append(event)
+                return {
+                    "generation": previous.generation,
+                    "attempted_generation": next_generation,
+                    "id": previous.id,
+                    "hash": previous.hash,
+                    "profiles": sorted(previous.profiles),
+                    "diagnostics": diagnostics,
+                    "rejected": True,
+                }
+            snapshot = environment_snapshot_for(next_generation, profiles)
+            if snapshot.hash == previous.hash:
+                return {
+                    "generation": previous.generation,
+                    "id": previous.id,
+                    "hash": previous.hash,
+                    "profiles": sorted(previous.profiles),
+                    "diagnostics": [],
+                    "rejected": False,
+                    "unchanged": True,
+                }
+            self._environment_history[previous.id] = previous
+            self._environment_snapshot = snapshot
+            self._generation = self._compute_generation()
+            event: dict[str, object] = {
+                "event": "environments.changed",
+                "generation": snapshot.generation,
+                "kept_generation": snapshot.generation,
+                "id": snapshot.id,
+                "hash": snapshot.hash,
+                "rejected": False,
+                "profiles": sorted(snapshot.profiles),
+                "diagnostics": [],
+            }
+            self._environment_events.append(event)
+            return {
+                "generation": snapshot.generation,
+                "id": snapshot.id,
+                "hash": snapshot.hash,
+                "profiles": sorted(snapshot.profiles),
+                "diagnostics": [],
+                "rejected": False,
+            }
+
+    def _environment_argument(
+        self, value: object
+    ) -> tuple[str, dict[str, object]] | None:
+        if value is None:
+            return None
+        if isinstance(value, str):
+            if not value:
+                raise AutomataToolError(
+                    "environment.invalid_argument", "environment profile name is empty"
+                )
+            return value, {}
+        if not isinstance(value, dict):
+            raise AutomataToolError(
+                "environment.invalid_argument",
+                "environment must be a profile name or {profile, parameters}",
+            )
+        raw = cast("dict[str, object]", value)
+        forbidden = sorted(set(raw) & {"setup", "bash", "command", "script", "flake"})
+        if forbidden:
+            raise AutomataToolError(
+                "environment.invalid_argument",
+                f"free-form setup/bash is refused; use a named profile (got {forbidden})",
+            )
+        unknown = sorted(set(raw) - {"profile", "parameters"})
+        if unknown:
+            raise AutomataToolError(
+                "environment.invalid_argument",
+                f"unknown environment keys: {unknown}",
+            )
+        profile = raw.get("profile")
+        if not isinstance(profile, str) or not profile:
+            raise AutomataToolError(
+                "environment.invalid_argument", "environment.profile must be a name"
+            )
+        parameters = raw.get("parameters", {})
+        if not isinstance(parameters, dict):
+            raise AutomataToolError(
+                "environment.invalid_argument",
+                "environment.parameters must be an object",
+            )
+        return profile, cast("dict[str, object]", parameters)
+
+    def _prepare_environment_internal(
+        self,
+        name: str,
+        parameters: dict[str, object] | None = None,
+        *,
+        use_cache: bool = True,
+    ) -> tuple[dict[str, object], dict[str, str]]:
+        snapshot = self._current_environments()
+        profile = snapshot.profiles.get(name)
+        if profile is None:
+            raise AutomataToolError(
+                "environment.unknown_profile",
+                f"unknown environment profile {name!r}",
+                catalog=tuple(sorted(snapshot.profiles)),
+            )
+        try:
+            profile_env, secret_values = resolve_parameters(profile, parameters)
+        except EnvironmentProfileError as error:
+            raise AutomataToolError(error.code, error.message) from error
+        for secret in secret_values.values():
+            self.redactor.add_secret(secret)
+        spec_hash = sha256_json(
+            {"profile": profile.hash, "parameters": parameters or {}}
+        )
+        cached = self._environment_cache.get(spec_hash)
+        if cached is not None and use_cache:
+            metadata = cast("dict[str, object]", copy.deepcopy(cached["metadata"]))
+            metadata["generation"] = snapshot.generation
+            metadata["cached"] = True
+            env = cast("dict[str, str]", cached["env"])
+            return metadata, dict(env)
+        setup_parent = (
+            self.state_dir or (self.workspace_root / ".automata" / "state")
+        ) / "environments"
+        try:
+            result = run_classic_setup(
+                profile,
+                profile_env,
+                workspace_root=self.workspace_root,
+                setup_parent=setup_parent,
+            )
+        except EnvironmentProfileError as error:
+            raise AutomataToolError(error.code, error.message) from error
+        for secret in result.secret_values:
+            self.redactor.add_secret(secret)
+        redacted_env = cast("dict[str, str]", self.redactor.redact(result.env).value)
+        env_hash = sha256_json({"keys": sorted(result.env), "env": redacted_env})
+        setup_output = str(self.redactor.redact_text(result.output)[0])
+        metadata: dict[str, object] = {
+            "profile": profile.name,
+            "hash": profile.hash,
+            "spec_hash": spec_hash,
+            "generation": snapshot.generation,
+            "interpreter": result.interpreter,
+            "store_mounts": list(result.store_mounts),
+            "env_hash": env_hash,
+            "env_keys": sorted(result.env),
+            "setup_output": setup_output,
+            "cached": False,
+        }
+        self._environment_cache[spec_hash] = {
+            "metadata": copy.deepcopy(metadata),
+            "env": dict(result.env),
+        }
+        return metadata, dict(result.env)
+
+    def prepare_environment(
+        self,
+        name: str,
+        parameters: dict[str, object] | None = None,
+        *,
+        use_cache: bool = True,
+    ) -> dict[str, object]:
+        """Prepare or fetch a cached classic Nix environment profile."""
+        metadata, _env = self._prepare_environment_internal(
+            name, parameters, use_cache=use_cache
+        )
+        return metadata
+
+    def _prepare_environment_argument(
+        self, value: object
+    ) -> tuple[dict[str, object], dict[str, str]] | None:
+        parsed = self._environment_argument(value)
+        if parsed is None:
+            return None
+        name, parameters = parsed
+        return self._prepare_environment_internal(name, parameters)
+
+    def _call_environment(self, arguments: dict[str, object]) -> dict[str, object]:
+        profile = arguments.get("profile")
+        if not isinstance(profile, str) or not profile:
+            raise AutomataToolError(
+                "environment.invalid_argument", "profile must be a name"
+            )
+        parameters = arguments.get("parameters")
+        if parameters is not None and not isinstance(parameters, dict):
+            raise AutomataToolError(
+                "environment.invalid_argument", "parameters must be an object"
+            )
+        return self.prepare_environment(
+            profile,
+            cast("dict[str, object] | None", parameters),
+        )
+
     def _stage_initial_repl_tools(self) -> ReplToolsSnapshot:
         if self._package_descriptors is not None:
             descriptors = self._package_descriptors
@@ -1549,6 +1861,15 @@ class TerminalHost:
                 if snapshot is not None
                 else {}
             ),
+            "environments": (
+                {
+                    "generation": self._environment_snapshot.generation,
+                    "id": self._environment_snapshot.id,
+                    "hash": self._environment_snapshot.hash,
+                }
+                if hasattr(self, "_environment_snapshot")
+                else {}
+            ),
             "python": sys.version.split()[0],
         }
         return "gen-" + sha256_json(payload)[:16]
@@ -1599,7 +1920,20 @@ class TerminalHost:
                 },
             }
         )
-        env_hash = self._env_digest()
+        env_snapshot = getattr(self, "_environment_snapshot", None)
+        if env_snapshot is not None and env_snapshot.profiles:
+            env_hash = sha256_json(
+                {
+                    "env": self._env_digest(),
+                    "profiles": {
+                        "generation": env_snapshot.generation,
+                        "id": env_snapshot.id,
+                        "hash": env_snapshot.hash,
+                    },
+                }
+            )
+        else:
+            env_hash = self._env_digest()
         return {
             "config": {"id": f"config-{config_hash[:12]}", "hash": config_hash},
             "provider": {"id": f"provider-{provider_hash[:12]}", "hash": provider_hash},
@@ -1903,6 +2237,13 @@ class TerminalHost:
                     ),
                     "hash": str(extra.get("tool_hash") or ""),
                 }
+            if extra is not None and isinstance(extra.get("environment_hash"), str):
+                env_hash_value = str(extra.get("environment_hash") or "")
+                if env_hash_value:
+                    generations["environment"] = {
+                        "id": f"environment-{env_hash_value[:12]}",
+                        "hash": env_hash_value,
+                    }
             runtime_controls = self._runtime_controls()
             request_id = host_call_id or f"req-{caller_chat}-{seq}"
             record = JournalRecord(
@@ -3688,6 +4029,26 @@ class TerminalHost:
                         "secret_refs": raw_args_refs,
                     }
                 )
+        if method in {
+            "automata.terminal.run",
+            "automata.terminal.start",
+            "automata.terminal.wait",
+            "automata.terminal.read",
+            "automata.terminal.status",
+            "automata.terminal.update",
+        }:
+            chat_state = self._chats.get(caller_chat_session_id)
+            target_id = args_redacted.get("id", caller_terminal_id)
+            target_session = (
+                chat_state.terminals.get(target_id)
+                if chat_state is not None and isinstance(target_id, str)
+                else None
+            )
+            if target_session is not None and target_session.environment is not None:
+                extra["environment_generation"] = target_session.environment.get(
+                    "generation", 0
+                )
+                extra["environment_hash"] = target_session.environment.get("hash", "")
         span = self._journal_begin(
             caller_chat_session_id,
             caller_terminal_id,
@@ -3773,6 +4134,8 @@ class TerminalHost:
                 )
             elif spec.module == "fs":
                 result = self._call_fs(caller_chat_session_id, spec.name, bound)
+            elif spec.module == "environment":
+                result = self._call_environment(bound)
             else:
                 result = self._call_domain(
                     spec,
@@ -4536,6 +4899,9 @@ class TerminalHost:
                 "terminal.limit_reached",
                 f"live terminal limit {max_terminals} reached",
             )
+        prepared_environment = self._prepare_environment_argument(
+            arguments.get("environment")
+        )
         session = TerminalSession(
             id=terminal_id,
             chat_session_id=caller_chat,
@@ -4543,6 +4909,12 @@ class TerminalHost:
             purpose=purpose,
             created_at_ms=self._clock(),
             namespace=fresh_terminal_globals(),
+            environment=(
+                prepared_environment[0] if prepared_environment is not None else None
+            ),
+            environment_env=(
+                prepared_environment[1] if prepared_environment is not None else None
+            ),
         )
         chat.terminals[terminal_id] = session
         summary = session.summary(caller_chat)
@@ -5167,6 +5539,20 @@ class TerminalHost:
                     "terminal.invalid_state",
                     f"{session.id} is {session.state}, not idle or exited",
                 )
+            prepared_environment = self._prepare_environment_argument(
+                arguments.get("environment")
+            )
+            if prepared_environment is not None:
+                run_environment = prepared_environment[0]
+                run_environment_env = prepared_environment[1]
+            elif (
+                session.environment is not None and session.environment_env is not None
+            ):
+                run_environment = session.environment
+                run_environment_env = session.environment_env
+            else:
+                run_environment = None
+                run_environment_env = None
             try:
                 request = validate_program_request(
                     arguments["argv"],
@@ -5174,6 +5560,7 @@ class TerminalHost:
                     cwd=arguments["cwd"],
                     env=arguments["env"],
                     stdin=arguments["stdin"],
+                    base_env=run_environment_env,
                 )
             except ProgramPolicyError as error:
                 hint = f"; {error.hint}" if error.hint else ""
@@ -5214,6 +5601,7 @@ class TerminalHost:
             session.program = {
                 "argv": redacted_argv,
                 "cgroup": f"pgroup:{session.chat_session_id}:{session.id}",
+                "environment": copy.deepcopy(run_environment),
             }
             self._append_event(session, "run_started", run_id)
             self._record_delta(
@@ -5308,6 +5696,7 @@ class TerminalHost:
                 "state": terminal_state,
                 "run_state": run_state,
                 "timed_out": False,
+                "environment": copy.deepcopy(run_environment),
             }
             session.program_result = result
             self._publish_notifications(session, run_id, run_state, process.returncode)

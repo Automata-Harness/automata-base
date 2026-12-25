@@ -101,6 +101,7 @@ pub const DEFAULTS_TOML: &str = include_str!("../config/defaults.toml");
 pub const FOREIGN: &[&str] = &[
     "addons.toml",
     "coverage.toml",
+    "environments.toml",
     "labels.toml",
     "projects.toml",
     "repl-mcp.toml",

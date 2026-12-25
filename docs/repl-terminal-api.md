@@ -77,8 +77,8 @@ Generated from automata_runtime/automata_api_spec.py by
 
 | Canonical tool | Signature | Summary |
 | --- | --- | --- |
-| `automata.terminal.create` | `automata.terminal.create(id: str, kind: str = "python", purpose: str = "") -> dict[str, object]` | Create a sibling terminal. |
-| `automata.terminal.start` | `automata.terminal.start(id: str, argv: Sequence[str], cwd: str = ".", env: dict[str, str] | None = None, stdin: str | None = None) -> dict[str, object]` | Start a direct-argv program terminal. |
+| `automata.terminal.create` | `automata.terminal.create(id: str, kind: str = "python", purpose: str = "", environment: str | dict[str, object] | None = None) -> dict[str, object]` | Create a sibling terminal. |
+| `automata.terminal.start` | `automata.terminal.start(id: str, argv: Sequence[str], cwd: str = ".", env: dict[str, str] | None = None, stdin: str | None = None, environment: str | dict[str, object] | None = None) -> dict[str, object]` | Start a direct-argv program terminal. |
 | `automata.terminal.run` | `automata.terminal.run(code: str, id: str = "main", timeout_ms: int = 30000) -> dict[str, object]` | Run Python code in a terminal. |
 | `automata.terminal.read` | `automata.terminal.read(id: str = "main", cursor: str | None = None, limit: int = 16384) -> dict[str, object]` | Read bounded terminal output from a cursor. |
 | `automata.terminal.wait` | `automata.terminal.wait(id: str = "main", cursor: str | None = None, timeout_ms: int = 30000) -> dict[str, object]` | Wait for terminal state or output at a cursor. |
@@ -88,3 +88,9 @@ Generated from automata_runtime/automata_api_spec.py by
 | `automata.terminal.interrupt` | `automata.terminal.interrupt(id: str) -> dict[str, object]` | Interrupt the active run. |
 | `automata.terminal.terminate` | `automata.terminal.terminate(id: str, reason: str, transcript_ref: str) -> dict[str, object]` | Retire a terminal into a tombstone. |
 | `automata.terminal.update` | `automata.terminal.update(id: str, purpose: str) -> dict[str, object]` | Update terminal purpose metadata. |
+
+## automata.environment
+
+| Canonical tool | Signature | Summary |
+| --- | --- | --- |
+| `automata.environment.prepare` | `automata.environment.prepare(profile: str, parameters: dict[str, str] | None = None) -> dict[str, object]` | Prepare and cache a named classic Nix environment profile. |

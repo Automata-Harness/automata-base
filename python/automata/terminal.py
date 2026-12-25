@@ -31,16 +31,22 @@ __all__ = [
 ]
 
 
-def create(id: str, kind: str = "python", purpose: str = "") -> dict[str, object]:  # noqa: A002
+def create(
+    id: str,  # noqa: A002
+    kind: str = "python",
+    purpose: str = "",
+    environment: str | dict[str, object] | None = None,
+) -> dict[str, object]:
     """Create a sibling terminal.
 
     Signature:
-        automata.terminal.create(id: str, kind: str = "python", purpose: str = "") -> dict[str, object]
+        automata.terminal.create(id: str, kind: str = "python", purpose: str = "", environment: str | dict[str, object] | None = None) -> dict[str, object]
 
     Args:
         id: Terminal slug.
         kind: Terminal kind.
         purpose: Purpose metadata.
+        environment: Named classic environment profile or typed profile parameters.
 
     """
     return cast(
@@ -51,22 +57,24 @@ def create(id: str, kind: str = "python", purpose: str = "") -> dict[str, object
                 "id": id,
                 "kind": kind,
                 "purpose": purpose,
+                "environment": environment,
             },
         ),
     )
 
 
-def start(
+def start(  # noqa: PLR0913, PLR0917
     id: str,  # noqa: A002
     argv: Sequence[str],
     cwd: str = ".",
     env: dict[str, str] | None = None,
     stdin: str | None = None,
+    environment: str | dict[str, object] | None = None,
 ) -> dict[str, object]:
     """Start a direct-argv program terminal.
 
     Signature:
-        automata.terminal.start(id: str, argv: Sequence[str], cwd: str = ".", env: dict[str, str] | None = None, stdin: str | None = None) -> dict[str, object]
+        automata.terminal.start(id: str, argv: Sequence[str], cwd: str = ".", env: dict[str, str] | None = None, stdin: str | None = None, environment: str | dict[str, object] | None = None) -> dict[str, object]
 
     Args:
         id: Terminal slug.
@@ -74,6 +82,7 @@ def start(
         cwd: Workspace-relative virtual cwd.
         env: Allowlisted environment overrides.
         stdin: Optional initial stdin text.
+        environment: Named classic environment profile for this program run.
 
     """
     return cast(
@@ -86,6 +95,7 @@ def start(
                 "cwd": cwd,
                 "env": env,
                 "stdin": stdin,
+                "environment": environment,
             },
         ),
     )
