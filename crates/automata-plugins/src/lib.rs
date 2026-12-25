@@ -25,6 +25,7 @@ pub mod build_cache;
 pub mod intercept;
 pub mod kv;
 pub mod launch;
+pub mod manager;
 pub mod registry;
 pub mod runtime;
 pub mod schema;

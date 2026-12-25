@@ -55,6 +55,7 @@ fn signed_version(
         version: version.to_owned(),
         digest: blake3::hash(artifact).to_hex().to_string(),
         signature: "00".repeat(64),
+        artifact: None,
         manifest_version,
         schema_version,
         yanked: false,

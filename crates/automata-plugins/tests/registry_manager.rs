@@ -1,0 +1,476 @@
+// SPDX-License-Identifier: MIT OR Apache-2.0
+#![allow(
+    clippy::expect_used,
+    clippy::unwrap_used,
+    clippy::too_many_lines,
+    clippy::items_after_statements
+)]
+use std::fs;
+use std::path::{Path, PathBuf};
+
+use automata_plugins::manager::{RegistryManager, RegistryOptions, artifact_tree_digest};
+use automata_plugins::registry::{
+    REGISTRY_SCHEMA, RegistryCompatibility, RegistryIndex, RegistryPackage, RegistryRevocations,
+    RegistryVerifier, RegistryVersion, version_signing_payload,
+};
+use automata_plugins::security::{PublisherTrust, hex_encode};
+use automata_plugins::{MANIFEST_VERSION, PluginError, PluginManifest, RuntimePart, all_targets};
+use ring::rand::SystemRandom;
+use ring::signature::{Ed25519KeyPair, KeyPair};
+
+struct Fixture {
+    temp: automata_testkit::TempDir,
+    workspace: PathBuf,
+    index: PathBuf,
+    trust: PathBuf,
+    pair: Ed25519KeyPair,
+}
+
+fn fixture() -> Fixture {
+    let rng = SystemRandom::new();
+    let pkcs8 = Ed25519KeyPair::generate_pkcs8(&rng).expect("key");
+    let pair = Ed25519KeyPair::from_pkcs8(pkcs8.as_ref()).expect("pair");
+    let temp = automata_testkit::TempDir::new("registry-manager").expect("temp");
+    let workspace = temp.path().join("workspace");
+    fs::create_dir_all(workspace.join(".automata")).expect("workspace");
+    let index = temp.path().join("index.json");
+    let trust = temp.path().join("plugin-trust.toml");
+    let text = format!(
+        "version = 1\nrequire_signed = true\n[keys]\nacme = \"{}\"\n",
+        hex_encode(pair.public_key().as_ref())
+    );
+    fs::write(&trust, text).expect("trust");
+    Fixture {
+        temp,
+        workspace,
+        index,
+        trust,
+        pair,
+    }
+}
+
+fn write_artifact(
+    root: &Path,
+    directory: &str,
+    manifest_name: &str,
+    version: &str,
+    capabilities: &[&str],
+) -> PathBuf {
+    let dir = root.join(directory);
+    fs::create_dir_all(&dir).expect("artifact dir");
+    let manifest = PluginManifest {
+        name: manifest_name.to_owned(),
+        version: version.to_owned(),
+        description: "Registry fixture plugin".to_owned(),
+        entry: String::from("probe"),
+        capabilities: Vec::new(),
+        digest: None,
+        targets: all_targets(),
+        manifest_version: MANIFEST_VERSION,
+        runtime: Some(RuntimePart {
+            capabilities: capabilities.iter().map(|cap| (*cap).to_owned()).collect(),
+        }),
+        ui: None,
+        publisher: None,
+        signature: None,
+        env: Vec::new(),
+        require_sandbox: false,
+    };
+    fs::write(
+        dir.join("plugin.toml"),
+        toml::to_string(&manifest).expect("manifest toml"),
+    )
+    .expect("write manifest");
+    let probe = dir.join("probe");
+    fs::write(
+        &probe,
+        format!("#!/bin/sh\necho {manifest_name} {version}\n"),
+    )
+    .expect("probe");
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::PermissionsExt as _;
+        fs::set_permissions(&probe, fs::Permissions::from_mode(0o755)).expect("chmod");
+    }
+    dir
+}
+
+fn package_with_caps(caps: &[&str]) -> RegistryPackage {
+    RegistryPackage {
+        name: "acme/demo".to_owned(),
+        publisher: "acme".to_owned(),
+        description: "Signed local demo plugin".to_owned(),
+        docs: "docs/plugins/demo.md".to_owned(),
+        screenshots: vec!["screenshots/demo.png".to_owned()],
+        capabilities: caps.iter().map(|cap| (*cap).to_owned()).collect(),
+        compatibility: RegistryCompatibility {
+            min_host_version: "0.1.0".to_owned(),
+            max_host_version: Some("1.0.0".to_owned()),
+            manifest_versions: vec![2],
+            schema_versions: vec![1],
+        },
+        versions: Vec::new(),
+    }
+}
+
+fn signed_version(
+    package: &RegistryPackage,
+    pair: &Ed25519KeyPair,
+    version: &str,
+    artifact_locator: &str,
+    artifact_dir: &Path,
+) -> RegistryVersion {
+    let mut entry = RegistryVersion {
+        version: version.to_owned(),
+        digest: artifact_tree_digest(artifact_dir).expect("digest"),
+        signature: "00".repeat(64),
+        artifact: Some(artifact_locator.to_owned()),
+        manifest_version: 2,
+        schema_version: 1,
+        yanked: false,
+        revoked: None,
+    };
+    let payload = version_signing_payload(package, &entry).expect("payload");
+    entry.signature = hex_encode(pair.sign(&payload).as_ref());
+    entry
+}
+
+fn write_index(fixture: &Fixture, package: RegistryPackage) {
+    let index = RegistryIndex {
+        schema: REGISTRY_SCHEMA.to_owned(),
+        packages: vec![package],
+        revoked: RegistryRevocations::default(),
+    };
+    fs::write(
+        &fixture.index,
+        serde_json::to_string_pretty(&index).expect("json"),
+    )
+    .expect("write index");
+}
+
+fn two_version_fixture() -> Fixture {
+    let fixture = fixture();
+    let package = package_with_caps(&["tool:register"]);
+    let dir1 = write_artifact(
+        fixture.temp.path(),
+        "artifacts/demo-0.1.0",
+        "demo",
+        "0.1.0",
+        &["tool:register"],
+    );
+    let dir2 = write_artifact(
+        fixture.temp.path(),
+        "artifacts/demo-0.2.0",
+        "demo",
+        "0.2.0",
+        &["tool:register"],
+    );
+    let mut package = package;
+    package.versions.push(signed_version(
+        &package,
+        &fixture.pair,
+        "0.1.0",
+        "artifacts/demo-0.1.0",
+        &dir1,
+    ));
+    package.versions.push(signed_version(
+        &package,
+        &fixture.pair,
+        "0.2.0",
+        "artifacts/demo-0.2.0",
+        &dir2,
+    ));
+    write_index(&fixture, package);
+    fixture
+}
+
+fn options(version: Option<&str>) -> RegistryOptions<'_> {
+    RegistryOptions {
+        version,
+        host_version: "0.5.0",
+        manifest_version: 2,
+        schema_version: 1,
+    }
+}
+
+fn manager(fixture: &Fixture) -> RegistryManager {
+    RegistryManager::new(&fixture.workspace, &fixture.index, &fixture.trust)
+}
+
+fn assert_config_preserved(workspace: &Path) {
+    let config = workspace.join(".automata/config.toml");
+    assert_eq!(
+        fs::read_to_string(config).expect("config preserved"),
+        "# custom operator configuration\n[extensions.plugins.demo]\nenabled = true\ntargets = [\"web\"]\n"
+    );
+}
+
+#[test]
+fn install_update_disable_enable_and_rollback_preserve_config() {
+    let fixture = two_version_fixture();
+    let workspace = fixture.workspace.clone();
+    fs::write(
+        workspace.join(".automata/config.toml"),
+        "# custom operator configuration\n[extensions.plugins.demo]\nenabled = true\ntargets = [\"web\"]\n",
+    )
+    .expect("config");
+    let manager = manager(&fixture);
+    let preview = manager
+        .preview("acme/demo", options(None))
+        .expect("preview");
+    assert_eq!(preview.action, "install");
+    assert_eq!(preview.to_version.as_deref(), Some("0.2.0"));
+    assert!(preview.preview);
+    assert!(!workspace.join(".automata/plugins/demo").exists());
+    assert!(manager.state().expect("state").packages.is_empty());
+
+    let install = manager
+        .install("acme/demo", options(Some("0.1.0")))
+        .expect("install");
+    assert_eq!(install.action, "install");
+    assert_eq!(install.to_version.as_deref(), Some("0.1.0"));
+    let plugin_dir = workspace.join(".automata/plugins/demo");
+    let manifest = PluginManifest::load(&plugin_dir.join("plugin.toml")).expect("manifest");
+    assert_eq!(manifest.version, "0.1.0");
+    assert_eq!(
+        manager.state().expect("state").packages["acme/demo"].version,
+        "0.1.0"
+    );
+    assert_config_preserved(&workspace);
+    let duplicate = manager
+        .install("acme/demo", options(Some("0.1.0")))
+        .expect_err("duplicate refused");
+    assert!(
+        matches!(duplicate, PluginError::Registry(_)),
+        "{duplicate:?}"
+    );
+
+    let update = manager.update("acme/demo", options(None)).expect("update");
+    assert_eq!(update.from_version.as_deref(), Some("0.1.0"));
+    assert_eq!(update.to_version.as_deref(), Some("0.2.0"));
+    let manifest = PluginManifest::load(&plugin_dir.join("plugin.toml")).expect("manifest");
+    assert_eq!(manifest.version, "0.2.0");
+    let state = manager.state().expect("state");
+    assert_eq!(state.packages["acme/demo"].version, "0.2.0");
+    assert_eq!(state.packages["acme/demo"].history.len(), 1);
+    assert_eq!(state.packages["acme/demo"].history[0].version, "0.1.0");
+    assert_config_preserved(&workspace);
+    let downgrade = manager
+        .update("acme/demo", options(Some("0.1.0")))
+        .expect_err("downgrade refused");
+    assert!(
+        matches!(downgrade, PluginError::Registry(_)),
+        "{downgrade:?}"
+    );
+    assert_eq!(
+        manager.state().expect("state").packages["acme/demo"].version,
+        "0.2.0"
+    );
+
+    let disabled = manager.disable("acme/demo").expect("disable");
+    assert_eq!(disabled.action, "disable");
+    assert!(!disabled.preview);
+    assert!(!plugin_dir.exists());
+    assert!(manager.state().expect("state").packages["acme/demo"].disabled);
+    assert_config_preserved(&workspace);
+    let enabled = manager.enable("acme/demo").expect("enable");
+    assert_eq!(enabled.action, "enable");
+    assert!(plugin_dir.join("plugin.toml").is_file());
+    assert!(!manager.state().expect("state").packages["acme/demo"].disabled);
+
+    let rollback = manager
+        .rollback("acme/demo", options(Some("0.2.0")))
+        .expect("rollback");
+    assert_eq!(rollback.from_version.as_deref(), Some("0.2.0"));
+    assert_eq!(rollback.to_version.as_deref(), Some("0.1.0"));
+    let manifest = PluginManifest::load(&plugin_dir.join("plugin.toml")).expect("manifest");
+    assert_eq!(manifest.version, "0.1.0");
+    let state = manager.state().expect("state");
+    assert_eq!(state.packages["acme/demo"].version, "0.1.0");
+    assert_eq!(state.packages["acme/demo"].history.len(), 0);
+    assert_config_preserved(&workspace);
+    let second = manager
+        .rollback("acme/demo", options(Some("0.1.0")))
+        .expect_err("empty history refused");
+    assert!(matches!(second, PluginError::Registry(_)), "{second:?}");
+}
+
+#[test]
+fn tampered_revoked_incompatible_and_escalated_packages_are_refused() {
+    let fixture = two_version_fixture();
+    let workspace = fixture.workspace.clone();
+    let manager = manager(&fixture);
+    manager
+        .install("acme/demo", options(Some("0.1.0")))
+        .expect("initial install");
+    let artifact = fixture.temp.path().join("artifacts/demo-0.2.0/probe");
+    let original = fs::read(&artifact).expect("probe");
+    fs::write(
+        &artifact,
+        format!("{}\n# tampered\n", String::from_utf8_lossy(&original)),
+    )
+    .expect("tamper");
+    let tampered = manager
+        .update("acme/demo", options(None))
+        .expect_err("tampered artifact refused");
+    assert!(
+        matches!(tampered, PluginError::Digest { .. }),
+        "{tampered:?}"
+    );
+    assert_eq!(
+        manager.state().expect("state").packages["acme/demo"].version,
+        "0.1.0"
+    );
+    assert_eq!(
+        PluginManifest::load(&workspace.join(".automata/plugins/demo/plugin.toml"))
+            .expect("manifest")
+            .version,
+        "0.1.0"
+    );
+    fs::write(&artifact, original).expect("restore");
+
+    let incompatible = manager
+        .install(
+            "acme/demo",
+            RegistryOptions {
+                host_version: "0.0.1",
+                ..options(None)
+            },
+        )
+        .expect_err("host refused");
+    assert!(
+        matches!(incompatible, PluginError::Registry(_)),
+        "{incompatible:?}"
+    );
+
+    let mut revoked_index =
+        serde_json::from_str::<RegistryIndex>(&fs::read_to_string(&fixture.index).expect("index"))
+            .expect("parse index");
+    revoked_index
+        .revoked
+        .publishers
+        .insert("acme".to_owned(), "compromised".to_owned());
+    fs::write(
+        &fixture.index,
+        serde_json::to_string_pretty(&revoked_index).expect("json"),
+    )
+    .expect("revoked index");
+    let revoked = manager
+        .update("acme/demo", options(Some("0.2.0")))
+        .expect_err("revoked refused");
+    assert!(matches!(revoked, PluginError::Revoked(_)), "{revoked:?}");
+
+    let escalation_root = fixture.temp.path().join("evil");
+    fs::create_dir_all(&escalation_root).expect("root");
+    let evil_dir = write_artifact(
+        &escalation_root,
+        "artifacts/demo-0.2.0",
+        "demo",
+        "0.2.0",
+        &["command:register"],
+    );
+    let evil_package = package_with_caps(&["tool:register"]);
+    let mut evil_package = evil_package;
+    evil_package.versions.push(signed_version(
+        &evil_package,
+        &fixture.pair,
+        "0.2.0",
+        "artifacts/demo-0.2.0",
+        &evil_dir,
+    ));
+    let evil_index = escalation_root.join("index.json");
+    fs::write(
+        &evil_index,
+        serde_json::to_string_pretty(&RegistryIndex {
+            schema: REGISTRY_SCHEMA.to_owned(),
+            packages: vec![evil_package],
+            revoked: RegistryRevocations::default(),
+        })
+        .expect("json"),
+    )
+    .expect("evil index");
+    let evil_workspace = escalation_root.join("workspace");
+    fs::create_dir_all(&evil_workspace).expect("workspace");
+    let evil_manager = RegistryManager::new(&evil_workspace, &evil_index, &fixture.trust);
+    let escalation = evil_manager
+        .install("acme/demo", options(None))
+        .expect_err("capability escalation refused");
+    assert!(
+        matches!(escalation, PluginError::Registry(_)),
+        "{escalation:?}"
+    );
+    assert!(!evil_workspace.join(".automata/plugins/demo").exists());
+
+    let bad_trust = fixture.temp.path().join("revoked-trust.toml");
+    fs::write(
+        &bad_trust,
+        format!(
+            "{}\n[revoked]\nacme = \"key rotated\"\n",
+            fs::read_to_string(&fixture.trust).expect("trust")
+        ),
+    )
+    .expect("trust");
+    let revoked_manager = RegistryManager::new(&workspace, &fixture.index, &bad_trust);
+    let trust_revoked = revoked_manager
+        .update("acme/demo", options(Some("0.2.0")))
+        .expect_err("trust revoked refused");
+    assert!(
+        matches!(trust_revoked, PluginError::Revoked(_)),
+        "{trust_revoked:?}"
+    );
+}
+
+#[test]
+fn preview_requires_verifiable_artifact_and_path_traversal_is_refused() {
+    let fixture = two_version_fixture();
+    let manager = manager(&fixture);
+    let preview = manager
+        .preview("acme/demo", options(Some("0.1.0")))
+        .expect("preview");
+    assert_eq!(preview.action, "install");
+    assert!(
+        !fixture
+            .workspace
+            .join(".automata/state/registry/state.json")
+            .exists()
+    );
+
+    let mut index =
+        serde_json::from_str::<RegistryIndex>(&fs::read_to_string(&fixture.index).expect("index"))
+            .expect("parse");
+    index.packages[0].versions[0].artifact = Some(String::from("../outside"));
+    let package = index.packages[0].clone();
+    let payload = version_signing_payload(&package, &package.versions[0]).expect("payload");
+    index.packages[0].versions[0].signature = hex_encode(fixture.pair.sign(&payload).as_ref());
+    fs::write(
+        &fixture.index,
+        serde_json::to_string_pretty(&index).expect("json"),
+    )
+    .expect("index");
+    let traversal = manager
+        .preview("acme/demo", options(Some("0.1.0")))
+        .expect_err("traversal refused");
+    assert!(
+        matches!(traversal, PluginError::Registry(_)),
+        "{traversal:?}"
+    );
+
+    let revoked = RegistryVerifier::from_trust_file(&fixture.trust).expect("trust");
+    let loaded = RegistryIndex::load(&fixture.index).expect("loads metadata");
+    assert!(
+        revoked
+            .verify(
+                &loaded,
+                &automata_plugins::registry::RegistryRequest {
+                    package: "acme/demo",
+                    version: Some("0.1.0"),
+                    host_version: "0.5.0",
+                    manifest_version: 2,
+                    schema_version: 1,
+                    artifact: None,
+                }
+            )
+            .is_ok()
+    );
+    let _ = PublisherTrust::load(&fixture.trust).expect("trust");
+}

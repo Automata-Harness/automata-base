@@ -101,6 +101,9 @@ pub struct RegistryVersion {
     pub digest: String,
     /// Hex Ed25519 signature by the publisher over the canonical payload.
     pub signature: String,
+    /// Optional local artifact locator relative to the registry index.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub artifact: Option<String>,
     /// Manifest schema version for this artifact.
     pub manifest_version: u32,
     /// Plugin/UI schema version this artifact targets.
@@ -302,6 +305,14 @@ impl RegistryIndex {
                         package.name, version.version
                     )));
                 }
+                if let Some(artifact) = &version.artifact
+                    && (artifact.trim().is_empty() || artifact.chars().any(char::is_control))
+                {
+                    return Err(PluginError::Registry(format!(
+                        "{}@{}: artifact locator is empty or contains a control character",
+                        package.name, version.version
+                    )));
+                }
                 if !is_hex_len(&version.signature, SIGNATURE_BYTES) {
                     return Err(PluginError::Registry(format!(
                         "{}@{}: signature must be 128 hex characters",
@@ -381,6 +392,7 @@ pub fn version_signing_payload(
         "compatibility": package.compatibility,
         "version": version.version,
         "digest": version.digest,
+        "artifact": version.artifact,
         "manifest_version": version.manifest_version,
         "schema_version": version.schema_version,
     });
