@@ -89,3 +89,9 @@ T-08 adds cross-Chat-Session read-only visibility, workspace scope, observer
 notification registration and secret redaction at the tool boundary, journal,
 snapshot, error and artifact layers; see the umbrella security review at
 \`docs/security/terminal-acl.md\`.
+
+T-09 persists the terminal registry/transcripts/subscriptions/notifications in
+`state_dir/terminal-registry.json`, marks live terminals interrupted on reload,
+adds registry deltas, compaction-window snapshots and exactly-once pending
+notification delivery; see `docs/terminal-snapshots.md` and
+`docs/golden/terminal-snapshots/`.

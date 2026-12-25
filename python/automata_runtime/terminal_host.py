@@ -70,6 +70,8 @@ if TYPE_CHECKING:
 TERMINAL_SCHEMA = "automata.terminal.v1"
 RUN_SCHEMA = "automata.terminal-run.v1"
 SNAPSHOT_SCHEMA = "automata.terminal-snapshot.v1"
+STORE_SCHEMA = "automata.terminal-registry-store.v1"
+DEFAULT_SNAPSHOT_CHARS = 8000
 ID_PATTERN = re.compile(r"^[a-z][a-z0-9_-]{0,31}$")
 MAIN_ID = "main"
 DEFAULT_MAX_TERMINALS = 16
@@ -138,6 +140,19 @@ def _clip(text: str, limit: int) -> tuple[str, bool]:
     return text[:limit], True
 
 
+def _as_int(value: object, default: int = 0) -> int:
+    if isinstance(value, bool):
+        return default
+    if isinstance(value, int):
+        return value
+    if isinstance(value, str):
+        try:
+            return int(value)
+        except ValueError:
+            return default
+    return default
+
+
 def _valid_chat_id(chat_session_id: str) -> bool:
     return (
         isinstance(chat_session_id, str)
@@ -198,6 +213,7 @@ class TerminalSession:
     run_thread_id: int | None = None
     program_process: subprocess.Popen[bytes] | None = None
     program_result: dict[str, object] | None = None
+    interrupt_reason: str = ""
 
     def summary(self, caller_chat_session_id: str) -> dict[str, object]:
         """Return the closed terminal summary projection for one caller."""
@@ -223,6 +239,13 @@ class _ChatState:
     chat_session_id: str
     terminals: dict[str, TerminalSession] = field(default_factory=dict)
     tombstones: dict[str, Tombstone] = field(default_factory=dict)
+    limits: dict[str, int] = field(
+        default_factory=lambda: {
+            "max_terminals": DEFAULT_MAX_TERMINALS,
+            "max_purpose_chars": MAX_PURPOSE_CHARS,
+        }
+    )
+    policy_profile: str = "terminal-default"
 
 
 @dataclass(slots=True)
@@ -394,6 +417,7 @@ class TerminalHost:
         authorize: Callable[[str, str], None] | None = None,
         secrets: Iterable[str] = (),
         workspaces: dict[str, str | Path] | None = None,
+        clock: Callable[[], int] | None = None,
     ) -> None:
         """Create a host for one workspace and optional state/session dirs."""
         self.workspace_root = Path(workspace_root).resolve()
@@ -405,6 +429,7 @@ class TerminalHost:
             Path(bundled_tools).resolve() if bundled_tools is not None else None
         )
         self.authorize = authorize
+        self._clock = clock or _now_ms
         self.redactor = Redactor(secrets)
         self._workspaces: dict[str, Path] = {
             chat: Path(root).resolve() for chat, root in (workspaces or {}).items()
@@ -427,9 +452,307 @@ class TerminalHost:
         self._batch_locks: dict[str, threading.RLock] = {}
         self._notification_recipients: list[tuple[str, dict[str, object]]] = []
         self._notification_seq = 0
+        self._deltas: dict[str, list[dict[str, object]]] = {}
+        self._compacting: dict[str, bool] = {}
+        self._state_file = (
+            self.state_dir / "terminal-registry.json"
+            if self.state_dir is not None
+            else None
+        )
+        self._artifacts_dir = (
+            self.state_dir / "artifacts" if self.state_dir is not None else None
+        )
+        self._loading = True
         self._lock = threading.RLock()
         self._condition = threading.Condition(self._lock)
         self.fs = WorkspaceFs(self.workspace_root, authorize=authorize)
+        self._load_state()
+        self._loading = False
+
+    # ----------------------------------------------------------- persistence
+
+    def _session_to_dict(self, session: TerminalSession) -> dict[str, object]:
+        return {
+            "id": session.id,
+            "chat_session_id": session.chat_session_id,
+            "kind": session.kind,
+            "purpose": session.purpose,
+            "created_at_ms": session.created_at_ms,
+            "state": session.state,
+            "cursor": session.cursor,
+            "unread": session.unread,
+            "program": session.program,
+            "runs": copy.deepcopy(session.runs),
+            "events": copy.deepcopy(session.events),
+            "event_seq": session.event_seq,
+            "run_seq": session.run_seq,
+            "program_result": copy.deepcopy(session.program_result),
+            "interrupt_reason": session.interrupt_reason,
+        }
+
+    def _session_from_dict(
+        self, chat_session_id: str, data: dict[str, object]
+    ) -> TerminalSession:
+        raw_id = str(data.get("id", ""))
+        state = str(data.get("state", "idle"))
+        events = data.get("events", [])
+        runs = data.get("runs", [])
+        program = data.get("program")
+        program_result = data.get("program_result")
+        session = TerminalSession(
+            id=raw_id,
+            chat_session_id=chat_session_id,
+            kind=str(data.get("kind", "python")),
+            purpose=str(data.get("purpose", "")),
+            created_at_ms=_as_int(data.get("created_at_ms")),
+            namespace=fresh_terminal_globals(),
+            state=state,
+            cursor=str(data.get("cursor", "c0")),
+            unread=_as_int(data.get("unread")),
+            program=cast("dict[str, object] | None", program),
+            runs=cast(
+                "list[dict[str, object]]", runs if isinstance(runs, list) else []
+            ),
+            events=cast(
+                "list[dict[str, object]]", events if isinstance(events, list) else []
+            ),
+            event_seq=_as_int(data.get("event_seq")),
+            run_seq=_as_int(data.get("run_seq")),
+            program_result=cast("dict[str, object] | None", program_result),
+            interrupt_reason=str(data.get("interrupt_reason", "")),
+        )
+        if state != "interrupted":
+            session.state = "interrupted"
+            session.interrupt_reason = "daemon_restart"
+            session.active_run_id = None
+            session.cancel_requested = False
+            self._append_event(
+                session,
+                "terminal_state",
+                None,
+                payload_extra={
+                    "state": "interrupted",
+                    "reason": "daemon_restart",
+                },
+            )
+            session.unread += 1
+        elif session.interrupt_reason == "":
+            session.interrupt_reason = "daemon_restart"
+        return session
+
+    def _load_state(self) -> None:
+        if self._state_file is None or not self._state_file.is_file():
+            return
+        try:
+            data = json.loads(self._state_file.read_text(encoding="utf-8"))
+        except (OSError, json.JSONDecodeError) as error:
+            raise AutomataToolError(
+                "terminal.unavailable",
+                f"cannot load terminal registry: {error}",
+            ) from error
+        if not isinstance(data, dict) or data.get("schema") != STORE_SCHEMA:
+            raise AutomataToolError(
+                "terminal.unavailable",
+                "terminal registry has an unsupported schema",
+            )
+        self._journal_seq = _as_int(data.get("journal_seq"))
+        self._notification_seq = _as_int(data.get("notification_seq"))
+        journal = data.get("journal", [])
+        if isinstance(journal, list):
+            self._journal = [
+                JournalRecord(
+                    seq=_as_int(item.get("seq"), index + 1),
+                    ts_ms=_as_int(item.get("ts_ms")),
+                    chat_session_id=str(item.get("chat_session_id", "")),
+                    terminal_id=str(item.get("terminal_id", "")),
+                    canonical=str(item.get("canonical", "")),
+                    outcome=str(item.get("outcome", "")),
+                    origin=str(item.get("origin", "automata")),
+                    detail=str(item.get("detail", "")),
+                    arguments=str(item.get("arguments", "")),
+                    redacted=bool(item.get("redacted", False)),
+                )
+                for index, item in enumerate(journal)
+                if isinstance(item, dict)
+            ]
+        chats = data.get("chats", {})
+        if isinstance(chats, dict):
+            for chat_id, raw_chat in chats.items():
+                if not isinstance(raw_chat, dict):
+                    continue
+                chat = _ChatState(str(chat_id))
+                raw_limits = raw_chat.get("limits")
+                if isinstance(raw_limits, dict):
+                    chat.limits = {
+                        "max_terminals": _as_int(
+                            raw_limits.get("max_terminals"),
+                            DEFAULT_MAX_TERMINALS,
+                        ),
+                        "max_purpose_chars": _as_int(
+                            raw_limits.get("max_purpose_chars"),
+                            MAX_PURPOSE_CHARS,
+                        ),
+                    }
+                chat.policy_profile = str(
+                    raw_chat.get("policy_profile", "terminal-default")
+                )
+                raw_terminals = raw_chat.get("terminals", {})
+                if isinstance(raw_terminals, dict):
+                    for raw_terminal in raw_terminals.values():
+                        if isinstance(raw_terminal, dict):
+                            session = self._session_from_dict(
+                                str(chat_id), raw_terminal
+                            )
+                            chat.terminals[session.id] = session
+                raw_tombstones = raw_chat.get("tombstones", {})
+                if isinstance(raw_tombstones, dict):
+                    for raw_tombstone in raw_tombstones.values():
+                        if not isinstance(raw_tombstone, dict):
+                            continue
+                        tombstone = Tombstone(
+                            id=str(raw_tombstone.get("id", "")),
+                            chat_session_id=str(
+                                raw_tombstone.get("chat_session_id", chat_id)
+                            ),
+                            kind=str(raw_tombstone.get("kind", "python")),
+                            reason=str(raw_tombstone.get("reason", "")),
+                            terminated_at_ms=_as_int(
+                                raw_tombstone.get("terminated_at_ms")
+                            ),
+                            transcript_ref=str(raw_tombstone.get("transcript_ref", "")),
+                        )
+                        chat.tombstones[tombstone.id] = tombstone
+                self._chats[str(chat_id)] = chat
+        transcripts = data.get("transcripts", {})
+        if isinstance(transcripts, dict):
+            self._transcripts = {
+                str(key): cast("list[dict[str, object]]", value)
+                for key, value in transcripts.items()
+                if isinstance(value, list)
+            }
+        subscriptions = data.get("subscriptions", [])
+        if isinstance(subscriptions, list):
+            self._subscriptions = [
+                cast("dict[str, object]", item)
+                for item in subscriptions
+                if isinstance(item, dict)
+            ]
+        recipients = data.get("notification_recipients", [])
+        if isinstance(recipients, list):
+            self._notification_recipients = [
+                (
+                    str(item.get("target", "")),
+                    cast("dict[str, object]", item.get("event", {})),
+                )
+                for item in recipients
+                if isinstance(item, dict)
+            ]
+        deltas = data.get("deltas", {})
+        if isinstance(deltas, dict):
+            self._deltas = {
+                str(key): cast("list[dict[str, object]]", value)
+                for key, value in deltas.items()
+                if isinstance(value, list)
+            }
+        compacting = data.get("compacting", {})
+        if isinstance(compacting, dict):
+            self._compacting = {
+                str(key): bool(value) for key, value in compacting.items()
+            }
+        self._loading = False
+        self._persist()
+
+    def _persist(self) -> None:
+        if self._state_file is None or self.state_dir is None or self._loading:
+            return
+        with self._lock:
+            state: dict[str, object] = {
+                "schema": STORE_SCHEMA,
+                "journal_seq": self._journal_seq,
+                "notification_seq": self._notification_seq,
+                "journal": [
+                    {
+                        "seq": record.seq,
+                        "ts_ms": record.ts_ms,
+                        "chat_session_id": record.chat_session_id,
+                        "terminal_id": record.terminal_id,
+                        "canonical": record.canonical,
+                        "outcome": record.outcome,
+                        "origin": record.origin,
+                        "detail": record.detail,
+                        "arguments": record.arguments,
+                        "redacted": record.redacted,
+                    }
+                    for record in self._journal
+                ],
+                "chats": {
+                    chat_id: {
+                        "limits": chat.limits,
+                        "policy_profile": chat.policy_profile,
+                        "terminals": {
+                            terminal_id: self._session_to_dict(session)
+                            for terminal_id, session in sorted(chat.terminals.items())
+                        },
+                        "tombstones": {
+                            tombstone_id: {
+                                "id": tombstone.id,
+                                "chat_session_id": tombstone.chat_session_id,
+                                "kind": tombstone.kind,
+                                "reason": tombstone.reason,
+                                "terminated_at_ms": tombstone.terminated_at_ms,
+                                "transcript_ref": tombstone.transcript_ref,
+                            }
+                            for tombstone_id, tombstone in sorted(
+                                chat.tombstones.items()
+                            )
+                        },
+                    }
+                    for chat_id, chat in sorted(self._chats.items())
+                },
+                "transcripts": self._transcripts,
+                "subscriptions": self._subscriptions,
+                "notification_recipients": [
+                    {"target": target, "event": event}
+                    for target, event in self._notification_recipients
+                ],
+                "deltas": self._deltas,
+                "compacting": self._compacting,
+            }
+            redacted_state = self.redactor.redact(state).value
+            payload = json.dumps(redacted_state, sort_keys=True, separators=(",", ":"))
+            self.state_dir.mkdir(mode=0o700, parents=True, exist_ok=True)
+            with contextlib.suppress(OSError):
+                self.state_dir.chmod(0o700)
+            temporary = self._state_file.with_name(self._state_file.name + ".tmp")
+            temporary.write_text(payload, encoding="utf-8")
+            with contextlib.suppress(OSError):
+                temporary.chmod(0o600)
+            temporary.replace(self._state_file)
+            with contextlib.suppress(OSError):
+                self._state_file.chmod(0o600)
+            if self._artifacts_dir is not None and self._artifacts:
+                self._artifacts_dir.mkdir(mode=0o700, parents=True, exist_ok=True)
+                for digest, data in self._artifacts.items():
+                    path = self._artifacts_dir / digest
+                    if not path.exists():
+                        path.write_bytes(data)
+                        with contextlib.suppress(OSError):
+                            path.chmod(0o600)
+
+    def close(self) -> None:
+        """Stop live program process groups and close package workers."""
+        with self._lock:
+            for chat in self._chats.values():
+                for session in chat.terminals.values():
+                    if session.kind == "program":
+                        self._kill_program_process(session)
+            packages = self._packages or {}
+            for package in packages.values():
+                for tool in package.tools.values():
+                    worker = getattr(tool, "_worker", None)
+                    if worker is not None:
+                        with contextlib.suppress(Exception):
+                            worker._close()  # noqa: SLF001
 
     # ------------------------------------------------------------ lifecycle
 
@@ -441,7 +764,7 @@ class TerminalHost:
             )
         chat = self._chats.get(chat_session_id)
         if chat is None:
-            now = _now_ms()
+            now = self._clock()
             main = TerminalSession(
                 id=MAIN_ID,
                 chat_session_id=chat_session_id,
@@ -452,6 +775,7 @@ class TerminalHost:
             )
             chat = _ChatState(chat_session_id, {MAIN_ID: main})
             self._chats[chat_session_id] = chat
+            self._persist()
         return chat
 
     def _packages_or_load(self) -> dict[str, _PackageRuntime]:
@@ -542,6 +866,71 @@ class TerminalHost:
 
     # ------------------------------------------------------------- journal
 
+    def _record_delta(
+        self, chat_session_id: str, kind: str, terminal: dict[str, object]
+    ) -> None:
+        deltas = self._deltas.setdefault(chat_session_id, [])
+        delta: dict[str, object] = {
+            "schema": "automata.terminal-delta.v1",
+            "seq": len(deltas) + 1,
+            "ts_ms": self._clock(),
+            "chat_session_id": chat_session_id,
+            "kind": kind,
+            "terminal": copy.deepcopy(terminal),
+        }
+        deltas.append(cast("dict[str, object]", self.redactor.redact(delta).value))
+
+    def pending_deltas(
+        self, chat_session_id: str, *, consume: bool = False
+    ) -> list[dict[str, object]]:
+        """Return queued terminal registry deltas for one Chat Session."""
+        with self._lock:
+            deltas = copy.deepcopy(self._deltas.get(chat_session_id, []))
+            if consume and chat_session_id in self._deltas:
+                self._deltas[chat_session_id] = []
+                self._persist()
+        return deltas
+
+    def begin_compaction(self, chat_session_id: str) -> dict[str, object]:
+        """Mark a forced context compaction window and return its snapshot."""
+        with self._lock:
+            self._ensure_chat(chat_session_id)
+            self._compacting[chat_session_id] = True
+            self._persist()
+            return self.snapshot(
+                chat_session_id,
+                chat_session_id,
+                generated_from="compaction",
+            )
+
+    def end_compaction(self, chat_session_id: str) -> None:
+        """Close a context compaction window; queued notifications remain."""
+        with self._lock:
+            self._compacting[chat_session_id] = False
+            self._persist()
+
+    def is_compacting(self, chat_session_id: str) -> bool:
+        """Return whether a forced compaction window is active."""
+        with self._lock:
+            return bool(self._compacting.get(chat_session_id, False))
+
+    def deliver_notifications(self, caller_chat: str) -> list[dict[str, object]]:
+        """Deliver and remove pending notifications exactly once for a caller."""
+        with self._lock:
+            delivered = [
+                copy.deepcopy(event)
+                for target, event in self._notification_recipients
+                if target == caller_chat
+            ]
+            if delivered:
+                self._notification_recipients = [
+                    (target, event)
+                    for target, event in self._notification_recipients
+                    if target != caller_chat
+                ]
+                self._persist()
+            return delivered
+
     def _journal_log(
         self,
         caller_chat: str,
@@ -561,7 +950,7 @@ class TerminalHost:
             self._journal.append(
                 JournalRecord(
                     seq=self._journal_seq,
-                    ts_ms=_now_ms(),
+                    ts_ms=self._clock(),
                     chat_session_id=caller_chat,
                     terminal_id=caller_terminal,
                     canonical=canonical,
@@ -572,6 +961,7 @@ class TerminalHost:
                     redacted=redacted or detail_changed or args_changed,
                 )
             )
+        self._persist()
 
     @property
     def journal(self) -> list[JournalRecord]:
@@ -848,6 +1238,12 @@ class TerminalHost:
         """Return one daemon-side full-output artifact by digest."""
         with self._lock:
             data = self._artifacts.get(sha256)
+        if data is None and self._artifacts_dir is not None:
+            path = self._artifacts_dir / sha256
+            if path.is_file():
+                data = path.read_bytes()
+                with self._lock:
+                    self._artifacts[sha256] = data
         if data is None:
             raise AutomataToolError(
                 "terminal.not_found", f"no output artifact {sha256!r}"
@@ -1058,7 +1454,7 @@ class TerminalHost:
             {
                 "schema": "automata.terminal-event.v1",
                 "seq": session.event_seq,
-                "ts_ms": _now_ms(),
+                "ts_ms": self._clock(),
                 "chat_session_id": session.chat_session_id,
                 "terminal_id": session.id,
                 "run_id": run_id,
@@ -1185,21 +1581,25 @@ class TerminalHost:
                 "terminal.invalid_argument", "kind must be 'python' or 'program'"
             )
         purpose = self._purpose(arguments["purpose"])
-        if len(chat.terminals) >= DEFAULT_MAX_TERMINALS:
+        max_terminals = chat.limits.get("max_terminals", DEFAULT_MAX_TERMINALS)
+        if len(chat.terminals) >= max_terminals:
             raise AutomataToolError(
                 "terminal.limit_reached",
-                f"live terminal limit {DEFAULT_MAX_TERMINALS} reached",
+                f"live terminal limit {max_terminals} reached",
             )
         session = TerminalSession(
             id=terminal_id,
             chat_session_id=caller_chat,
             kind=str(kind),
             purpose=purpose,
-            created_at_ms=_now_ms(),
+            created_at_ms=self._clock(),
             namespace=fresh_terminal_globals(),
         )
         chat.terminals[terminal_id] = session
-        return session.summary(caller_chat)
+        summary = session.summary(caller_chat)
+        self._record_delta(caller_chat, "created", summary)
+        self._persist()
+        return summary
 
     def _terminal_run(  # noqa: PLR0915
         self, caller_chat: str, arguments: dict[str, object]
@@ -1243,7 +1643,7 @@ class TerminalHost:
             self._transition(session, "running")
             session.run_seq += 1
             run_id = f"{session.id}-run_{session.run_seq}"
-            started_ms = _now_ms()
+            started_ms = self._clock()
             session.active_run_id = run_id
             session.cancel_requested = False
             session.run_thread_id = threading.get_ident()
@@ -1325,7 +1725,7 @@ class TerminalHost:
                 run_id,
                 run_state,
                 started_ms,
-                _now_ms(),
+                self._clock(),
                 stdout_text,
                 run_last_expression,
                 exception_text or None,
@@ -1336,11 +1736,17 @@ class TerminalHost:
             )
             session.runs.append(run)
             self._publish_notifications(session, run_id, run_state)
+            self._record_delta(
+                session.chat_session_id,
+                "state",
+                session.summary(session.chat_session_id),
+            )
             if terminated_during_run:
                 assert tombstone is not None  # noqa: S101
                 self._transcripts[tombstone.transcript_ref] = copy.deepcopy(
                     session.events
                 )
+            self._persist()
             self._condition.notify_all()
             return run
 
@@ -1480,7 +1886,10 @@ class TerminalHost:
             caller_chat, arguments["id"], owner_only=True
         )
         session.purpose = self._purpose(arguments["purpose"])
-        return session.summary(caller_chat)
+        summary = session.summary(caller_chat)
+        self._record_delta(caller_chat, "updated", summary)
+        self._persist()
+        return summary
 
     def _terminal_interrupt(
         self, caller_chat: str, arguments: dict[str, object]
@@ -1515,7 +1924,7 @@ class TerminalHost:
         ref = self._check_text(
             arguments["transcript_ref"], "transcript_ref", MAX_TRANSCRIPT_REF_CHARS
         )
-        now = _now_ms()
+        now = self._clock()
         if session.state == "running":
             session.cancel_requested = True
             if session.kind == "program":
@@ -1541,6 +1950,8 @@ class TerminalHost:
             "transcript_ref": ref,
         }
         self._publish_notifications(session, None, "terminated")
+        self._record_delta(session.chat_session_id, "terminated", summary)
+        self._persist()
         self._condition.notify_all()
         return summary
 
@@ -1562,6 +1973,7 @@ class TerminalHost:
             "active": True,
         }
         self._subscriptions.append(subscription)
+        self._persist()
         return subscription
 
     def _kill_program_process(self, session: TerminalSession) -> None:
@@ -1631,7 +2043,7 @@ class TerminalHost:
             self._transition(session, "running")
             session.run_seq += 1
             run_id = f"{session.id}-program-{session.run_seq}"
-            started_ms = _now_ms()
+            started_ms = self._clock()
             session.active_run_id = run_id
             session.cancel_requested = False
             session.run_thread_id = threading.get_ident()
@@ -1641,9 +2053,15 @@ class TerminalHost:
             ]
             session.program = {
                 "argv": redacted_argv,
-                "cgroup": f"pgroup:{process.pid}",
+                "cgroup": f"pgroup:{session.chat_session_id}:{session.id}",
             }
             self._append_event(session, "run_started", run_id)
+            self._record_delta(
+                session.chat_session_id,
+                "state",
+                session.summary(session.chat_session_id),
+            )
+            self._persist()
         try:
             stdout_bytes, stderr_bytes = process.communicate(input=stdin_bytes)
         except BaseException as error:  # reported as unavailable
@@ -1659,7 +2077,7 @@ class TerminalHost:
                 "terminal.unavailable",
                 f"program communication failed: {type(error).__name__}: {error}",
             ) from error
-        ended_ms = _now_ms()
+        ended_ms = self._clock()
         raw_stdout = stdout_bytes.decode("utf-8", errors="replace")
         raw_stderr = stderr_bytes.decode("utf-8", errors="replace")
         full_stdout, stdout_redacted = self.redactor.redact_text(raw_stdout)
@@ -1733,10 +2151,16 @@ class TerminalHost:
             }
             session.program_result = result
             self._publish_notifications(session, run_id, run_state)
+            self._record_delta(
+                session.chat_session_id,
+                "state",
+                session.summary(session.chat_session_id),
+            )
             if tombstone is not None:
                 self._transcripts[tombstone.transcript_ref] = copy.deepcopy(
                     session.events
                 )
+            self._persist()
             self._condition.notify_all()
             return result
 
@@ -1752,17 +2176,24 @@ class TerminalHost:
                         session.cancel_requested = True
                         self._kill_program_process(session)
                     self._transition(session, "interrupted")
+                    session.interrupt_reason = "daemon_restart"
                     session.active_run_id = None
                     session.run_thread_id = None
                     self._append_event(
                         session,
                         "terminal_state",
                         None,
-                        payload_extra={"state": "interrupted"},
+                        payload_extra={
+                            "state": "interrupted",
+                            "reason": "daemon_restart",
+                        },
                     )
                     session.unread += 1
                     self._publish_notifications(session, None, "interrupted")
-                    summaries.append(session.summary(session.chat_session_id))
+                    summary = session.summary(session.chat_session_id)
+                    self._record_delta(session.chat_session_id, "state", summary)
+                    summaries.append(summary)
+            self._persist()
             self._condition.notify_all()
         return summaries
 
@@ -1794,14 +2225,121 @@ class TerminalHost:
         with self._lock:
             return handler(caller_chat, arguments)
 
+    @staticmethod
+    def _snapshot_json(snapshot: dict[str, object]) -> str:
+        return json.dumps(snapshot, sort_keys=True, separators=(",", ":"))
+
+    def _bounded_snapshot(
+        self,
+        target_chat: str,
+        caller_chat: str,
+        chat: _ChatState,
+        *,
+        generated_from: str,
+        max_chars: int,
+    ) -> dict[str, object]:
+        terminals = [
+            chat.terminals[terminal_id].summary(caller_chat)
+            for terminal_id in sorted(chat.terminals)
+        ]
+        tombstones = [
+            {
+                "id": tombstone.id,
+                "chat_session_id": tombstone.chat_session_id,
+                "kind": tombstone.kind,
+                "reason": tombstone.reason,
+                "terminated_at_ms": tombstone.terminated_at_ms,
+                "transcript_ref": tombstone.transcript_ref,
+            }
+            for _id, tombstone in sorted(chat.tombstones.items())
+        ]
+        subscriptions = [
+            {
+                "id": _as_int(subscription.get("id")),
+                "terminal_id": str(subscription.get("terminal_id", "")),
+                "caller_chat_session_id": str(
+                    subscription.get("caller_chat_session_id", "")
+                ),
+                "cursor": str(subscription.get("cursor", "c0")),
+                "read_only": bool(subscription.get("read_only", False)),
+                "active": bool(subscription.get("active", True)),
+            }
+            for subscription in self._subscriptions
+            if subscription.get("owner_chat_session_id") == target_chat
+            and subscription.get("caller_chat_session_id") == caller_chat
+        ]
+        subscriptions.sort(key=lambda item: item["id"])
+        pending_notifications = [
+            copy.deepcopy(event)
+            for target, event in self._notification_recipients
+            if target == caller_chat and event.get("chat_session_id") == target_chat
+        ]
+        budget: dict[str, object] = {
+            "max_chars": max_chars,
+            "used_chars": 0,
+            "truncated": False,
+        }
+        snapshot: dict[str, object] = {
+            "schema": SNAPSHOT_SCHEMA,
+            "chat_session_id": target_chat,
+            "caller_chat_session_id": caller_chat,
+            "generated_at_ms": self._clock(),
+            "read_only": caller_chat != target_chat,
+            "generated_from": generated_from,
+            "sequence": self._journal_seq,
+            "compacting": bool(self._compacting.get(target_chat, False)),
+            "terminals": terminals,
+            "tombstones": tombstones,
+            "subscriptions": subscriptions,
+            "pending_notifications": pending_notifications,
+            "budget": budget,
+        }
+        truncated = False
+
+        def trim_once() -> bool:
+            nonlocal truncated
+            for key in (
+                "pending_notifications",
+                "subscriptions",
+                "tombstones",
+                "terminals",
+            ):
+                items = snapshot[key]
+                if isinstance(items, list) and items:
+                    items.pop()
+                    truncated = True
+                    budget["truncated"] = True
+                    return True
+            return False
+
+        while True:
+            size = len(self._snapshot_json(snapshot))
+            if size > max_chars:
+                if not trim_once():
+                    break
+                continue
+            if budget["used_chars"] == size:
+                break
+            budget["used_chars"] = size
+        return cast("dict[str, object]", self.redactor.redact(snapshot).value)
+
     def snapshot(
         self,
         caller_chat: str,
         chat_session_id: str | None = None,
         *,
         generated_from: str = "registry",
+        max_chars: int = DEFAULT_SNAPSHOT_CHARS,
     ) -> dict[str, object]:
         """Return a generated terminal snapshot for one chat and caller."""
+        if (
+            isinstance(max_chars, bool)
+            or not isinstance(max_chars, int)
+            or max_chars < 256
+        ):
+            raise AutomataToolError(
+                "terminal.invalid_argument", "max_chars must be an integer >= 256"
+            )
         with self._lock:
             target_chat = chat_session_id or caller_chat
             if self._workspace_for(caller_chat) != self._workspace_for(target_chat):
@@ -1810,21 +2348,13 @@ class TerminalHost:
                     f"chat {target_chat!r} is outside caller workspace scope",
                 )
             chat = self._ensure_chat(target_chat)
-            read_only = caller_chat != target_chat
-            terminals = [
-                chat.terminals[terminal_id].summary(caller_chat)
-                for terminal_id in sorted(chat.terminals)
-            ]
-            snapshot: dict[str, object] = {
-                "schema": SNAPSHOT_SCHEMA,
-                "chat_session_id": target_chat,
-                "caller_chat_session_id": caller_chat,
-                "generated_at_ms": _now_ms(),
-                "read_only": read_only,
-                "generated_from": generated_from,
-                "terminals": terminals,
-            }
-            return cast("dict[str, object]", self.redactor.redact(snapshot).value)
+            return self._bounded_snapshot(
+                target_chat,
+                caller_chat,
+                chat,
+                generated_from=generated_from,
+                max_chars=max_chars,
+            )
 
     def transcript(self, transcript_ref: str) -> list[dict[str, object]]:
         """Return the archived transcript for one termination reference."""
@@ -1857,7 +2387,7 @@ class TerminalHost:
             notification: dict[str, object] = {
                 "schema": "automata.terminal-event.v1",
                 "seq": self._notification_seq,
-                "ts_ms": _now_ms(),
+                "ts_ms": self._clock(),
                 "chat_session_id": owner,
                 "terminal_id": session.id,
                 "run_id": run_id,
