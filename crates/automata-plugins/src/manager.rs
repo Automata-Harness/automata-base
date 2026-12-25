@@ -17,6 +17,7 @@ use std::sync::atomic::{AtomicU64, Ordering};
 
 use serde::{Deserialize, Serialize};
 
+use crate::automation::current_unix_ms;
 use crate::registry::{
     RegistryIndex, RegistryPackage, RegistryRequest, RegistryVerifier, RegistryVersion,
 };
@@ -26,6 +27,28 @@ static TEMP_COUNTER: AtomicU64 = AtomicU64::new(0);
 
 /// State schema identifier.
 pub const REGISTRY_STATE_SCHEMA: &str = "automata.registry-state.v1";
+/// Maximum retained registry lifecycle audit entries.
+pub const REGISTRY_AUDIT_LIMIT: usize = 256;
+
+/// One install/consent lifecycle audit record.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct RegistryAuditEntry {
+    /// Mutation time in Unix milliseconds.
+    pub at_ms: u64,
+    /// Action name: install, update, disable, enable or rollback.
+    pub action: String,
+    /// Registry package name.
+    pub package: String,
+    /// Previous version, when applicable.
+    pub from_version: Option<String>,
+    /// Resulting version, when applicable.
+    pub to_version: Option<String>,
+    /// Verified signed digest, when applicable.
+    pub digest: Option<String>,
+    /// Declared capabilities accepted by the operator action.
+    pub capabilities: Vec<String>,
+}
 
 /// Persisted manager state for one workspace.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -36,6 +59,9 @@ pub struct RegistryState {
     /// Installed packages keyed by registry package name.
     #[serde(default)]
     pub packages: BTreeMap<String, InstalledPackage>,
+    /// Bounded lifecycle audit history (install/consent and state changes).
+    #[serde(default)]
+    pub audit: Vec<RegistryAuditEntry>,
 }
 
 impl Default for RegistryState {
@@ -43,8 +69,49 @@ impl Default for RegistryState {
         Self {
             schema: REGISTRY_STATE_SCHEMA.to_owned(),
             packages: BTreeMap::new(),
+            audit: Vec::new(),
         }
     }
+}
+
+#[allow(clippy::too_many_arguments)]
+fn record_audit(
+    state: &mut RegistryState,
+    action: &str,
+    package: &str,
+    from_version: Option<&str>,
+    to_version: Option<&str>,
+    digest: Option<&str>,
+    capabilities: &[String],
+) {
+    state.audit.push(RegistryAuditEntry {
+        at_ms: current_unix_ms(),
+        action: action.to_owned(),
+        package: package.to_owned(),
+        from_version: from_version.map(str::to_owned),
+        to_version: to_version.map(str::to_owned),
+        digest: digest.map(str::to_owned),
+        capabilities: capabilities.to_vec(),
+    });
+    if state.audit.len() > REGISTRY_AUDIT_LIMIT {
+        let excess = state.audit.len() - REGISTRY_AUDIT_LIMIT;
+        state.audit.drain(0..excess);
+    }
+}
+
+fn ensure_manifest_available(
+    state: &RegistryState,
+    package: &str,
+    manifest_name: &str,
+) -> Result<(), PluginError> {
+    if let Some((other, _)) = state.packages.iter().find(|(name, installed)| {
+        name.as_str() != package && installed.manifest_name == manifest_name
+    }) {
+        return Err(PluginError::Registry(format!(
+            "package {package} manifest {manifest_name:?} conflicts with installed package {other}"
+        )));
+    }
+    Ok(())
 }
 
 /// One installed package version and its rollback history.
@@ -429,6 +496,7 @@ impl RegistryManager {
             )));
         }
         let resolved = self.resolve_artifact(package, options)?;
+        ensure_manifest_available(&state, package, &resolved.manifest.name)?;
         let cache_dir = ensure_cache(
             &self.root,
             &resolved.artifact_dir,
@@ -447,6 +515,15 @@ impl RegistryManager {
                 disabled: false,
                 history: Vec::new(),
             },
+        );
+        record_audit(
+            &mut state,
+            "install",
+            package,
+            None,
+            Some(&resolved.version.version),
+            Some(&resolved.digest),
+            &resolved.capabilities,
         );
         if let Err(error) = write_state(&self.root, &state) {
             restore_backup(&self.root, &resolved.manifest.name, backup.as_deref());
@@ -484,6 +561,7 @@ impl RegistryManager {
                 PluginError::Registry(format!("package {package} is not installed"))
             })?;
         let resolved = self.resolve_artifact(package, options)?;
+        ensure_manifest_available(&state, package, &resolved.manifest.name)?;
         let old_version = parse_semver(&current.version)?;
         let new_version = parse_semver(&resolved.version.version)?;
         if new_version <= old_version {
@@ -518,6 +596,15 @@ impl RegistryManager {
                 disabled: false,
                 history,
             },
+        );
+        record_audit(
+            &mut state,
+            "update",
+            package,
+            Some(&current.version),
+            Some(&resolved.version.version),
+            Some(&resolved.digest),
+            &resolved.capabilities,
         );
         if let Err(error) = write_state(&self.root, &state) {
             restore_backup(&self.root, &resolved.manifest.name, backup.as_deref());
@@ -574,6 +661,15 @@ impl RegistryManager {
         if let Some(entry) = state.packages.get_mut(package) {
             entry.disabled = true;
         }
+        record_audit(
+            &mut state,
+            "disable",
+            package,
+            Some(&current.version),
+            None,
+            Some(&current.digest),
+            &current.capabilities,
+        );
         if let Err(error) = write_state(&self.root, &state) {
             if moved {
                 let _ = fs::rename(&trash, &target);
@@ -623,6 +719,15 @@ impl RegistryManager {
         if let Some(entry) = state.packages.get_mut(package) {
             entry.disabled = false;
         }
+        record_audit(
+            &mut state,
+            "enable",
+            package,
+            None,
+            Some(&current.version),
+            Some(&current.digest),
+            &current.capabilities,
+        );
         if let Err(error) = write_state(&self.root, &state) {
             restore_backup(&self.root, &current.manifest_name, backup.as_deref());
             return Err(error);
@@ -700,6 +805,15 @@ impl RegistryManager {
                 disabled: false,
                 history,
             },
+        );
+        record_audit(
+            &mut state,
+            "rollback",
+            package,
+            Some(&current.version),
+            Some(&resolved.version.version),
+            Some(&resolved.digest),
+            &resolved.capabilities,
         );
         if let Err(error) = write_state(&self.root, &state) {
             restore_backup(&self.root, &resolved.manifest.name, backup.as_deref());
@@ -835,6 +949,13 @@ fn validate_installable(
     if !safe_manifest_name(&manifest.name) {
         return Err(PluginError::Registry(format!(
             "manifest plugin name {:?} is not a safe directory name",
+            manifest.name
+        )));
+    }
+    let slug = package.name.rsplit_once('/').map_or("", |(_, slug)| slug);
+    if manifest.name != slug {
+        return Err(PluginError::Registry(format!(
+            "manifest plugin name {:?} does not match package namespace slug {slug:?}",
             manifest.name
         )));
     }

@@ -155,16 +155,42 @@ fn is_hex_len(text: &str, bytes: usize) -> bool {
     text.len() == bytes * 2 && text.bytes().all(|byte| byte.is_ascii_hexdigit())
 }
 
+fn safe_namespace_segment(segment: &str) -> bool {
+    !segment.is_empty()
+        && segment.len() <= 64
+        && !segment.starts_with('.')
+        && segment.bytes().all(|byte| {
+            byte.is_ascii_lowercase()
+                || byte.is_ascii_digit()
+                || byte == b'-'
+                || byte == b'_'
+                || byte == b'.'
+        })
+}
+
 fn validate_metadata(package: &RegistryPackage) -> Result<(), PluginError> {
-    if package.name.trim().is_empty() || package.name.chars().any(char::is_control) {
-        return Err(PluginError::Registry(
-            "package name is empty or has a control character".to_owned(),
-        ));
-    }
-    if package.publisher.trim().is_empty() || package.publisher.chars().any(char::is_control) {
+    if !safe_namespace_segment(&package.publisher) {
         return Err(PluginError::Registry(format!(
-            "{}: publisher is empty or has a control character",
+            "{}: publisher {:?} must be a lowercase namespace segment",
+            package.name, package.publisher
+        )));
+    }
+    let mut segments = package.name.split('/');
+    let namespace = segments.next().unwrap_or_default();
+    let slug = segments.next().unwrap_or_default();
+    if segments.next().is_some()
+        || !safe_namespace_segment(namespace)
+        || !safe_namespace_segment(slug)
+    {
+        return Err(PluginError::Registry(format!(
+            "{}: package name must be a publisher/slug namespace with safe lowercase segments",
             package.name
+        )));
+    }
+    if namespace != package.publisher {
+        return Err(PluginError::Registry(format!(
+            "{}: package namespace {namespace:?} is not owned by publisher {:?}",
+            package.name, package.publisher
         )));
     }
     if package.docs.trim().is_empty() {

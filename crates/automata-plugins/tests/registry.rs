@@ -203,9 +203,16 @@ fn tampered_metadata_digest_capability_and_signature_are_refused() {
     assert!(matches!(error, PluginError::Signature(_)), "{error:?}");
 
     let mut publisher = original.clone();
+    publisher.packages[0].name = "unknown/demo".to_owned();
     publisher.packages[0].publisher = "unknown".to_owned();
     let error = verifier
-        .verify(&publisher, &request(Some("0.2.0"), None))
+        .verify(
+            &publisher,
+            &RegistryRequest {
+                package: "unknown/demo",
+                ..request(Some("0.2.0"), None)
+            },
+        )
         .expect_err("unknown publisher refused");
     assert!(matches!(error, PluginError::Signature(_)), "{error:?}");
 
@@ -351,4 +358,29 @@ fn incompatible_host_manifest_schema_and_malformed_index_are_refused() {
     let mut short_signature = original;
     short_signature.packages[0].versions[0].signature = "00".to_owned();
     assert!(short_signature.validate().is_err());
+}
+
+#[test]
+fn namespaced_package_identity_prevents_squatting_and_unsafe_names() {
+    let fixture = fixture();
+    let (package, _artifacts) = build_package(&fixture.pair);
+    for name in [
+        "demo",
+        "other/demo",
+        "acme/demo/extra",
+        "acme/../demo",
+        "acme/Demo",
+        "acme/",
+        "/demo",
+    ] {
+        let mut candidate = package.clone();
+        candidate.name = name.to_owned();
+        assert!(
+            index(candidate).validate().is_err(),
+            "unsafe package name accepted: {name}"
+        );
+    }
+    let mut publisher = package;
+    publisher.publisher = "other".to_owned();
+    assert!(index(publisher).validate().is_err());
 }

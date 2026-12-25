@@ -474,3 +474,165 @@ fn preview_requires_verifiable_artifact_and_path_traversal_is_refused() {
     );
     let _ = PublisherTrust::load(&fixture.trust).expect("trust");
 }
+
+#[test]
+fn offline_missing_index_fails_without_mutation_and_cache_enable_works() {
+    let fixture = two_version_fixture();
+    let workspace = fixture.workspace.clone();
+    let manager = manager(&fixture);
+    manager
+        .install("acme/demo", options(Some("0.1.0")))
+        .expect("install");
+    let state = manager.state().expect("state");
+    assert_eq!(state.audit.len(), 1);
+    assert_eq!(state.audit[0].action, "install");
+    assert_eq!(state.audit[0].package, "acme/demo");
+    assert_eq!(
+        state.audit[0].capabilities,
+        vec![String::from("tool:register")]
+    );
+
+    fs::remove_file(&fixture.index).expect("remove index");
+    let unavailable = manager
+        .update("acme/demo", options(Some("0.2.0")))
+        .expect_err("missing index refused");
+    assert!(
+        matches!(unavailable, PluginError::Registry(_)),
+        "{unavailable:?}"
+    );
+    assert_eq!(
+        manager.state().expect("state").packages["acme/demo"].version,
+        "0.1.0"
+    );
+    assert_eq!(
+        PluginManifest::load(&workspace.join(".automata/plugins/demo/plugin.toml"))
+            .expect("manifest")
+            .version,
+        "0.1.0"
+    );
+    let preview = manager
+        .preview("acme/demo", options(None))
+        .expect_err("missing index preview refused");
+    assert!(matches!(preview, PluginError::Registry(_)), "{preview:?}");
+
+    manager.disable("acme/demo").expect("disable");
+    manager
+        .enable("acme/demo")
+        .expect("enable from verified cache offline");
+    assert!(
+        workspace
+            .join(".automata/plugins/demo/plugin.toml")
+            .is_file()
+    );
+    let state = manager.state().expect("state");
+    assert_eq!(
+        state
+            .audit
+            .iter()
+            .map(|entry| entry.action.as_str())
+            .collect::<Vec<_>>(),
+        vec!["install", "disable", "enable"]
+    );
+    assert_eq!(
+        state.audit.last().expect("last").to_version.as_deref(),
+        Some("0.1.0")
+    );
+}
+
+#[test]
+fn manifest_name_mismatch_and_cross_namespace_collision_are_refused() {
+    let fixture = fixture();
+    let package = package_with_caps(&["tool:register"]);
+    let bad_dir = write_artifact(
+        fixture.temp.path(),
+        "artifacts/bad-0.1.0",
+        "other",
+        "0.1.0",
+        &["tool:register"],
+    );
+    let mut bad = package.clone();
+    bad.versions.push(signed_version(
+        &bad,
+        &fixture.pair,
+        "0.1.0",
+        "artifacts/bad-0.1.0",
+        &bad_dir,
+    ));
+    write_index(&fixture, bad);
+    let preview_manager = manager(&fixture);
+    let mismatch = preview_manager
+        .preview("acme/demo", options(None))
+        .expect_err("manifest mismatch refused");
+    assert!(matches!(mismatch, PluginError::Registry(_)), "{mismatch:?}");
+
+    let dir_a = write_artifact(
+        fixture.temp.path(),
+        "artifacts/demo-a-0.1.0",
+        "demo",
+        "0.1.0",
+        &["tool:register"],
+    );
+    let dir_b = write_artifact(
+        fixture.temp.path(),
+        "artifacts/demo-b-0.1.0",
+        "demo",
+        "0.1.0",
+        &["tool:register"],
+    );
+    let mut first = package;
+    first.versions.push(signed_version(
+        &first,
+        &fixture.pair,
+        "0.1.0",
+        "artifacts/demo-a-0.1.0",
+        &dir_a,
+    ));
+    let mut second = package_with_caps(&["tool:register"]);
+    // Same manifest slug under a different publisher exercises collision
+    // refusal while keeping package/manifest slug validation satisfied.
+    second.name = "acme2/demo".to_owned();
+    second.publisher = "acme2".to_owned();
+    second.versions.push(signed_version(
+        &second,
+        &fixture.pair,
+        "0.1.0",
+        "artifacts/demo-b-0.1.0",
+        &dir_b,
+    ));
+    let index = RegistryIndex {
+        schema: REGISTRY_SCHEMA.to_owned(),
+        packages: vec![first, second],
+        revoked: RegistryRevocations::default(),
+    };
+    fs::write(
+        &fixture.index,
+        serde_json::to_string_pretty(&index).expect("json"),
+    )
+    .expect("index");
+    let trust = format!(
+        "{}\nacme2 = \"{}\"\n",
+        fs::read_to_string(&fixture.trust).expect("trust"),
+        hex_encode(fixture.pair.public_key().as_ref())
+    );
+    fs::write(&fixture.trust, trust).expect("trust");
+    let collision_manager = manager(&fixture);
+    collision_manager
+        .install("acme/demo", options(Some("0.1.0")))
+        .expect("first package");
+    let conflict = collision_manager
+        .install("acme2/demo", options(Some("0.1.0")))
+        .expect_err("manifest collision refused");
+    assert!(
+        conflict
+            .to_string()
+            .contains("conflicts with installed package"),
+        "{conflict:?}"
+    );
+    let state = collision_manager.state().expect("state");
+    assert_eq!(state.packages.len(), 1);
+    assert!(!state.packages.contains_key("acme2/demo"));
+    let manifest =
+        PluginManifest::load(&fixture.workspace.join(".automata/plugins/demo/plugin.toml"))
+            .expect("first manifest preserved");
+    assert_eq!(manifest.name, "demo");
+}
