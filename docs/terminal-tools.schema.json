@@ -6,6 +6,12 @@
       "description": "Create a sibling terminal.",
       "name": "terminal_create",
       "parameters": {
+        "environment": {
+          "annotation": "str | dict[str, object] | None",
+          "default": null,
+          "description": "Named classic environment profile or typed profile parameters.",
+          "required": false
+        },
         "id": {
           "annotation": "str",
           "description": "Terminal slug.",
@@ -45,6 +51,12 @@
           "annotation": "dict[str, str] | None",
           "default": null,
           "description": "Allowlisted environment overrides.",
+          "required": false
+        },
+        "environment": {
+          "annotation": "str | dict[str, object] | None",
+          "default": null,
+          "description": "Named classic environment profile for this program run.",
           "required": false
         },
         "id": {
