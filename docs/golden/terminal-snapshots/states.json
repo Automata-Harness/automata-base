@@ -2,7 +2,7 @@
   "budget": {
     "max_chars": 8000,
     "truncated": false,
-    "used_chars": 1787
+    "used_chars": 1882
   },
   "caller_chat_session_id": "chat",
   "chat_session_id": "chat",
@@ -20,6 +20,7 @@
       "chat_session_id": "chat",
       "created_at_ms": 1024,
       "cursor": "c0",
+      "environment": null,
       "id": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
       "kind": "python",
       "owner_chat_session_id": "chat",
@@ -35,6 +36,7 @@
       "chat_session_id": "chat",
       "created_at_ms": 1002,
       "cursor": "c0",
+      "environment": null,
       "id": "main",
       "kind": "python",
       "owner_chat_session_id": "chat",
@@ -50,6 +52,7 @@
       "chat_session_id": "chat",
       "created_at_ms": 1003,
       "cursor": "c0:2",
+      "environment": null,
       "id": "prog",
       "kind": "program",
       "owner_chat_session_id": "chat",
@@ -59,7 +62,8 @@
           "-c",
           "print('ok')"
         ],
-        "cgroup": "pgroup:chat:prog"
+        "cgroup": "pgroup:chat:prog",
+        "environment": null
       },
       "purpose": "program",
       "read_only": false,
@@ -72,6 +76,7 @@
       "chat_session_id": "chat",
       "created_at_ms": 1028,
       "cursor": "c0:1",
+      "environment": null,
       "id": "running",
       "kind": "python",
       "owner_chat_session_id": "chat",

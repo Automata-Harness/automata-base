@@ -23,6 +23,7 @@ from typing import Any, cast
 from automata_runtime.automata_api import AutomataToolError
 from automata_runtime.automata_api_spec import MODULES, TOOLS_BY_CANONICAL
 from automata_runtime.journal import canonical_json, validate_journal_records
+from automata_runtime.repl_tools_generation import stage_snapshot
 from automata_runtime.terminal_host import TerminalHost
 
 SCHEMA = "automata.terminal-stress.v1"
@@ -819,6 +820,7 @@ class ReloadController:
                 host._packages_by_root.get(str(host.workspace_root.resolve()))
                 or host._packages
             )
+            old_snapshot = host._repl_tools_snapshot
             old_descriptors = copy.deepcopy(host._package_descriptors)
             old_generation = host._generation
             old_policy = copy.deepcopy(self.policy)
@@ -834,10 +836,21 @@ class ReloadController:
                     temporary.write_text(text, encoding="utf-8")
                     temporary.replace(path)
                 if stage.package_descriptors is not None and stage.packages is not None:
+                    new_snapshot = stage_snapshot(
+                        copy.deepcopy(stage.package_descriptors),
+                        workspace_root=host.workspace_root,
+                        session_dir=host.session_dir,
+                        generation=old_snapshot.generation + 1,
+                        previous=old_snapshot,
+                        strict=False,
+                        trusted=host._repl_tools_trusted,
+                    )
+                    self._close_packages(stage.packages)
                     host._package_descriptors = copy.deepcopy(stage.package_descriptors)
-                    host._packages = stage.packages
+                    host._repl_tools_snapshot = new_snapshot
+                    host._packages = new_snapshot.packages
                     host._packages_by_root = {
-                        str(host.workspace_root.resolve()): stage.packages
+                        str(host.workspace_root.resolve()): new_snapshot.packages
                     }
                     host._package_generation_cache = None
                     host._generation = host._compute_generation()
@@ -862,6 +875,7 @@ class ReloadController:
                 }
             except Exception:
                 host._package_descriptors = old_descriptors
+                host._repl_tools_snapshot = old_snapshot
                 if old_packages is not None:
                     host._packages = old_packages
                     host._packages_by_root = {

@@ -1837,9 +1837,8 @@ class TerminalHost:
                 {
                     "namespace": namespace,
                     "tools": sorted(names),
-                    "content_hash": snapshot.content_hashes.get(
-                        namespace,
-                        self._package_content_hash(package.get("directory")),
+                    "content_hash": self._package_content_hash(
+                        package.get("directory")
                     ),
                 }
             )
@@ -1910,16 +1909,6 @@ class TerminalHost:
         )
         snapshot = self._current_repl_tools()
         plugin_hash = sha256_json(self._package_generation_payload())
-        tool_hash = sha256_json(
-            {
-                "tools": sorted(TOOLS_BY_CANONICAL),
-                "repl_tools": {
-                    "generation": snapshot.generation,
-                    "id": snapshot.id,
-                    "hash": snapshot.hash,
-                },
-            }
-        )
         env_snapshot = getattr(self, "_environment_snapshot", None)
         if env_snapshot is not None and env_snapshot.profiles:
             env_hash = sha256_json(
@@ -1938,7 +1927,7 @@ class TerminalHost:
             "config": {"id": f"config-{config_hash[:12]}", "hash": config_hash},
             "provider": {"id": f"provider-{provider_hash[:12]}", "hash": provider_hash},
             "plugin": {"id": f"plugin-{plugin_hash[:12]}", "hash": plugin_hash},
-            "tool": {"id": f"tool-{tool_hash[:12]}", "hash": tool_hash},
+            "tool": {"id": snapshot.id, "hash": snapshot.hash},
             "environment": {"id": f"environment-{env_hash[:12]}", "hash": env_hash},
         }
 

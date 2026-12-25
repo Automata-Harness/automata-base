@@ -2,7 +2,7 @@
   "budget": {
     "max_chars": 8000,
     "truncated": false,
-    "used_chars": 608
+    "used_chars": 627
   },
   "caller_chat_session_id": "chat",
   "chat_session_id": "chat",
@@ -20,6 +20,7 @@
       "chat_session_id": "chat",
       "created_at_ms": 1001,
       "cursor": "c0",
+      "environment": null,
       "id": "main",
       "kind": "python",
       "owner_chat_session_id": "chat",

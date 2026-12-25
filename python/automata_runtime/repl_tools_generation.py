@@ -22,7 +22,7 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import TYPE_CHECKING
 
-from automata_runtime.automata_api_spec import ParameterSpec, ToolSpec
+from automata_runtime.automata_api_spec import UNSET, ParameterSpec, ToolSpec
 from automata_runtime.repl_tools import (
     ToolFunction,
     _load_function,
@@ -323,16 +323,26 @@ def _spec_parameters(signature: inspect.Signature) -> tuple[ParameterSpec, ...]:
                 )
             )
         else:
+            default = UNSET if type(parameter.default) is object else parameter.default
             parameters.append(
                 ParameterSpec(
                     parameter.name,
                     annotation,
-                    parameter.default,
+                    default,
                     "",
                     keyword_only=keyword_only,
                 )
             )
     return tuple(parameters)
+
+
+def _stable_signature(signature: inspect.Signature) -> str:
+    """Render a signature without address-bearing sentinel defaults."""
+    rendered = str(signature)
+    for parameter in signature.parameters.values():
+        if type(parameter.default) is object:
+            rendered = rendered.replace(repr(parameter.default), "...")
+    return rendered
 
 
 def _fresh_import(package_dir: Path, module_name: str, attribute: str) -> object:
@@ -577,7 +587,7 @@ def stage_snapshot(
                     name=str(name),
                     description=description,
                     spec=spec,
-                    signature=str(signature),
+                    signature=_stable_signature(signature),
                     module=str(module),
                     attribute=str(attribute),
                     content_hash=content_hash_value,
