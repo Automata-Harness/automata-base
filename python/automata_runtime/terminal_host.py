@@ -16,7 +16,6 @@ import ast
 import contextlib
 import copy
 import hashlib
-import io
 import json
 import os
 import re
@@ -46,6 +45,7 @@ from automata_runtime.program_policy import (
     ProgramPolicyError,
     validate_program_request,
 )
+from automata_runtime.redaction import Redactor
 from automata_runtime.repl_tools import (
     ReplToolError,
     ToolFunction,
@@ -65,7 +65,7 @@ from automata_runtime.terminal_state import (
 
 if TYPE_CHECKING:
     import types
-    from collections.abc import Callable
+    from collections.abc import Callable, Iterable
 
 TERMINAL_SCHEMA = "automata.terminal.v1"
 RUN_SCHEMA = "automata.terminal-run.v1"
@@ -91,6 +91,41 @@ class _RunCancelledError(Exception):
 
 class _RunTimedOutError(Exception):
     """Internal signal that a running cell reached its timeout."""
+
+
+class _EventStream:
+    """Text stream that updates the running event with redacted output."""
+
+    def __init__(
+        self,
+        host: TerminalHost,
+        session: TerminalSession,
+        event: dict[str, object],
+    ) -> None:
+        self._host = host
+        self._session = session
+        self._event = event
+        self._parts: list[str] = []
+
+    def write(self, text: str) -> int:
+        if not text:
+            return 0
+        self._parts.append(text)
+        raw = "".join(self._parts)
+        redacted, changed = self._host.redactor.redact_text(raw)
+        with self._host._lock:  # noqa: SLF001
+            payload = self._event.get("payload")
+            if isinstance(payload, dict):
+                payload["text"] = redacted
+                if changed:
+                    payload["redacted"] = True
+        return len(text)
+
+    def flush(self) -> None:
+        return None
+
+    def getvalue(self) -> str:
+        return "".join(self._parts)
 
 
 def _now_ms() -> int:
@@ -124,6 +159,8 @@ class JournalRecord:
     outcome: str
     origin: str = "automata"
     detail: str = ""
+    arguments: str = ""
+    redacted: bool = False
 
 
 @dataclass(slots=True)
@@ -355,6 +392,8 @@ class TerminalHost:
         bundled_tools: str | Path | None = None,
         packages: list[dict[str, object]] | str | None = None,
         authorize: Callable[[str, str], None] | None = None,
+        secrets: Iterable[str] = (),
+        workspaces: dict[str, str | Path] | None = None,
     ) -> None:
         """Create a host for one workspace and optional state/session dirs."""
         self.workspace_root = Path(workspace_root).resolve()
@@ -366,6 +405,10 @@ class TerminalHost:
             Path(bundled_tools).resolve() if bundled_tools is not None else None
         )
         self.authorize = authorize
+        self.redactor = Redactor(secrets)
+        self._workspaces: dict[str, Path] = {
+            chat: Path(root).resolve() for chat, root in (workspaces or {}).items()
+        }
         if isinstance(packages, str):
             parsed = json.loads(packages)
             self._package_descriptors = [
@@ -382,6 +425,8 @@ class TerminalHost:
         self._artifacts: dict[str, bytes] = {}
         self._idempotency: dict[tuple[str, str], tuple[bool, object]] = {}
         self._batch_locks: dict[str, threading.RLock] = {}
+        self._notification_recipients: list[tuple[str, dict[str, object]]] = []
+        self._notification_seq = 0
         self._lock = threading.RLock()
         self._condition = threading.Condition(self._lock)
         self.fs = WorkspaceFs(self.workspace_root, authorize=authorize)
@@ -505,7 +550,12 @@ class TerminalHost:
         outcome: str,
         origin: str,
         detail: str = "",
+        arguments: str = "",
+        *,
+        redacted: bool = False,
     ) -> None:
+        redacted_detail, detail_changed = self.redactor.redact_text(detail)
+        redacted_args, args_changed = self.redactor.redact_text(arguments)
         with self._lock:
             self._journal_seq += 1
             self._journal.append(
@@ -517,7 +567,9 @@ class TerminalHost:
                     canonical=canonical,
                     outcome=outcome,
                     origin=origin,
-                    detail=detail,
+                    detail=redacted_detail,
+                    arguments=redacted_args,
+                    redacted=redacted or detail_changed or args_changed,
                 )
             )
 
@@ -539,6 +591,12 @@ class TerminalHost:
     ) -> object:
         """Validate and run one canonical tool, journaling every outcome."""
         spec = TOOLS_BY_CANONICAL.get(method)
+        raw_arguments = dict(arguments or {})
+        redacted_args_result = self.redactor.redact(raw_arguments)
+        arguments_redacted = redacted_args_result.redacted
+        redacted_arguments = self.redactor.redact_json(redacted_args_result.value)[
+            :1024
+        ]
         if spec is None:
             self._journal_log(
                 caller_chat_session_id,
@@ -547,13 +605,14 @@ class TerminalHost:
                 "refused",
                 origin,
                 "tool.unknown",
+                redacted_arguments,
+                redacted=arguments_redacted,
             )
             raise AutomataToolError(
                 "tool.unknown",
                 f"unknown automata tool {method!r}",
                 catalog=tuple(TOOLS_BY_CANONICAL),
             )
-        raw_arguments = dict(arguments or {})
         try:
             bound = _bind_arguments(spec, raw_arguments)
             if spec.module == "terminal":
@@ -580,31 +639,50 @@ class TerminalHost:
                 }
                 else "error"
             )
+            redacted_message, changed = self.redactor.redact_text(error.message)
             self._journal_log(
                 caller_chat_session_id,
                 caller_terminal_id,
                 method,
                 outcome,
                 origin,
-                f"{error.code}: {error.message}",
+                f"{error.code}: {redacted_message}",
+                redacted_arguments,
+                redacted=arguments_redacted or changed,
             )
+            if changed:
+                raise AutomataToolError(
+                    error.code, redacted_message, catalog=error.catalog
+                ) from error
             raise
         except BaseException as error:
+            redacted_error, changed = self.redactor.redact_text(
+                f"{type(error).__name__}: {error}"
+            )
             self._journal_log(
                 caller_chat_session_id,
                 caller_terminal_id,
                 method,
                 "error",
                 origin,
-                f"{type(error).__name__}: {error}",
+                redacted_error,
+                redacted_arguments,
+                redacted=arguments_redacted or changed,
             )
-            raise AutomataToolError(
-                "tool.failed", f"{method} failed: {type(error).__name__}: {error}"
-            ) from error
+            message = f"{method} failed: {redacted_error}"
+            raise AutomataToolError("tool.failed", message) from error
+        redacted_result = self.redactor.redact(result).value
         self._journal_log(
-            caller_chat_session_id, caller_terminal_id, method, "ok", origin
+            caller_chat_session_id,
+            caller_terminal_id,
+            method,
+            "ok",
+            origin,
+            "",
+            redacted_arguments,
+            redacted=arguments_redacted,
         )
-        return result
+        return redacted_result
 
     def call_json_tool(
         self,
@@ -845,6 +923,9 @@ class TerminalHost:
                 f"{id_value} was terminated: {tombstone.reason}",
             )
 
+    def _workspace_for(self, chat_session_id: str) -> Path:
+        return self._workspaces.get(chat_session_id, self.workspace_root)
+
     def _lookup(
         self,
         caller_chat: str,
@@ -857,19 +938,23 @@ class TerminalHost:
         own = self._ensure_chat(caller_chat)
         if chat_session_id is not None:
             target = self._ensure_chat(chat_session_id)
+            if self._workspace_for(caller_chat) != self._workspace_for(chat_session_id):
+                raise AutomataToolError(
+                    "permission.denied",
+                    f"terminal {terminal_id!r} is outside caller workspace scope",
+                )
+            if owner_only and caller_chat != chat_session_id:
+                raise AutomataToolError(
+                    "permission.denied",
+                    f"caller {caller_chat} cannot mutate owner {chat_session_id}",
+                )
             self._check_tombstone(target, terminal_id)
             session = target.terminals.get(terminal_id)
             if session is None:
                 raise AutomataToolError(
                     "terminal.not_found", f"no terminal {terminal_id!r} in chat"
                 )
-            read_only = caller_chat != chat_session_id
-            if owner_only and read_only:
-                raise AutomataToolError(
-                    "terminal.read_only",
-                    f"caller {caller_chat} cannot mutate owner {chat_session_id}",
-                )
-            return session, target, read_only
+            return session, target, caller_chat != chat_session_id
         self._check_tombstone(own, terminal_id)
         session = own.terminals.get(terminal_id)
         if session is not None:
@@ -877,16 +962,32 @@ class TerminalHost:
         for other_id, other in self._chats.items():
             if other_id == caller_chat:
                 continue
-            if terminal_id in other.tombstones and owner_only:
+            tombstone = other.tombstones.get(terminal_id)
+            if tombstone is not None:
+                if self._workspace_for(caller_chat) != self._workspace_for(other_id):
+                    raise AutomataToolError(
+                        "permission.denied",
+                        f"terminal {terminal_id!r} is outside caller workspace scope",
+                    )
+                if owner_only:
+                    raise AutomataToolError(
+                        "permission.denied",
+                        f"caller {caller_chat} cannot mutate owner {other_id}",
+                    )
                 raise AutomataToolError(
                     "terminal.terminated",
-                    f"{terminal_id} was terminated: {other.tombstones[terminal_id].reason}",
+                    f"{terminal_id} was terminated: {tombstone.reason}",
                 )
             found = other.terminals.get(terminal_id)
             if found is not None:
+                if self._workspace_for(caller_chat) != self._workspace_for(other_id):
+                    raise AutomataToolError(
+                        "permission.denied",
+                        f"terminal {terminal_id!r} is outside caller workspace scope",
+                    )
                 if owner_only:
                     raise AutomataToolError(
-                        "terminal.read_only",
+                        "permission.denied",
                         f"caller {caller_chat} cannot mutate owner {other_id}",
                     )
                 return found, other, True
@@ -899,14 +1000,15 @@ class TerminalHost:
             raise AutomataToolError(
                 "terminal.invalid_argument", "purpose must be a string"
             )
-        if len(value) > MAX_PURPOSE_CHARS or any(
-            ord(ch) < 32 or ord(ch) == 127 for ch in value
+        redacted, _changed = self.redactor.redact_text(value)
+        if len(redacted) > MAX_PURPOSE_CHARS or any(
+            ord(ch) < 32 or ord(ch) == 127 for ch in redacted
         ):
             raise AutomataToolError(
                 "terminal.invalid_argument",
                 f"purpose must be <= {MAX_PURPOSE_CHARS} single-line characters",
             )
-        return value
+        return redacted
 
     def _check_text(self, value: object, label: str, limit: int) -> str:
         if not isinstance(value, str) or not value.strip():
@@ -979,14 +1081,14 @@ class TerminalHost:
         session: TerminalSession,
         tree: ast.Module,
         deadline: float | None,
+        event: dict[str, object],
     ) -> tuple[str, str | None, str | None, bool, bool]:
         context = AutomataContext(
             chat_session_id=session.chat_session_id,
             terminal_id=session.id,
             transport=self._transport_for(session.chat_session_id, session.id),
         )
-        stdout = io.StringIO()
-        stderr = io.StringIO()
+        stream = _EventStream(self, session, event)
         value: object = None
         exception: str | None = None
         timed_out = False
@@ -1006,8 +1108,8 @@ class TerminalHost:
         try:
             with (
                 bind_context(context),
-                contextlib.redirect_stdout(stdout),
-                contextlib.redirect_stderr(stderr),
+                contextlib.redirect_stdout(stream),
+                contextlib.redirect_stderr(stream),
             ):
                 try:
                     if body and isinstance(body[-1], ast.Expr):
@@ -1031,7 +1133,7 @@ class TerminalHost:
                     exception = f"{type(error).__name__}: {error}"
         finally:
             sys.settrace(previous_trace)
-        output = stdout.getvalue() + stderr.getvalue()
+        output = stream.getvalue()
         last = None if exception is not None or timed_out or cancelled else repr(value)
         return output, last, exception, timed_out, cancelled
 
@@ -1146,14 +1248,15 @@ class TerminalHost:
             session.cancel_requested = False
             session.run_thread_id = threading.get_ident()
             self._append_event(session, "run_started", run_id)
+            run_event = session.events[-1]
             deadline = time.monotonic() + timeout_ms / 1000.0
         (
-            full_stdout,
-            last_expression,
-            exception,
+            raw_stdout,
+            raw_last_expression,
+            raw_exception,
             timed_out,
             cancelled,
-        ) = self._execute_python(session, tree, deadline)
+        ) = self._execute_python(session, tree, deadline, run_event)
         with self._lock:
             chat = self._chats.get(session.chat_session_id)
             tombstone = chat.tombstones.get(session.id) if chat else None
@@ -1163,17 +1266,24 @@ class TerminalHost:
             elif timed_out or cancelled:
                 run_state = run_transition("running", "cancelled")
                 self._transition(session, "idle")
-            elif exception is not None:
+            elif raw_exception is not None:
                 run_state = run_transition("running", "error")
                 self._transition(session, "idle")
             else:
                 run_state = run_transition("running", "ok")
                 self._transition(session, "idle")
-            stdout_text, truncated_out = _clip(full_stdout, MAX_STDOUT_CHARS)
-            last_expression, truncated_last = _clip(
-                last_expression or "", MAX_LAST_EXPR_CHARS
+            full_stdout, stdout_redacted = self.redactor.redact_text(raw_stdout)
+            redacted_last, last_redacted = self.redactor.redact_text(
+                raw_last_expression or ""
             )
-            exception_text, truncated_exc = _clip(exception or "", MAX_EXCEPTION_CHARS)
+            redacted_exception, exception_redacted = self.redactor.redact_text(
+                raw_exception or ""
+            )
+            stdout_text, truncated_out = _clip(full_stdout, MAX_STDOUT_CHARS)
+            last_expression, truncated_last = _clip(redacted_last, MAX_LAST_EXPR_CHARS)
+            exception_text, truncated_exc = _clip(
+                redacted_exception, MAX_EXCEPTION_CHARS
+            )
             truncated = truncated_out or truncated_last or truncated_exc
             artifacts: list[dict[str, object]] = []
             if truncated_out:
@@ -1190,20 +1300,23 @@ class TerminalHost:
             session.active_run_id = None
             session.run_thread_id = None
             session.unread += 1
-            output_event = stdout_text + (
-                exception_text if exception is not None else ""
-            )
+            payload = run_event.get("payload")
+            if isinstance(payload, dict):
+                payload["text"] = full_stdout
+                if stdout_redacted:
+                    payload["redacted"] = True
             self._append_event(
                 session,
                 "run_finished",
                 run_id,
-                text=output_event,
+                text=redacted_exception,
                 payload_extra={
                     "run_state": run_state,
                     "timed_out": timed_out,
+                    "redacted": stdout_redacted or exception_redacted or last_redacted,
                 },
             )
-            if exception is not None or timed_out or cancelled:
+            if raw_exception is not None or timed_out or cancelled:
                 run_last_expression: str | None = None
             else:
                 run_last_expression = last_expression or "None"
@@ -1222,6 +1335,7 @@ class TerminalHost:
                 ["timeout"] if timed_out else [],
             )
             session.runs.append(run)
+            self._publish_notifications(session, run_id, run_state)
             if terminated_during_run:
                 assert tombstone is not None  # noqa: S101
                 self._transcripts[tombstone.transcript_ref] = copy.deepcopy(
@@ -1349,8 +1463,11 @@ class TerminalHost:
         self, caller_chat: str, _arguments: dict[str, object]
     ) -> list[dict[str, object]]:
         self._ensure_chat(caller_chat)
+        caller_workspace = self._workspace_for(caller_chat)
         rows: list[dict[str, object]] = []
         for chat_id in sorted(self._chats):
+            if self._workspace_for(chat_id) != caller_workspace:
+                continue
             chat = self._chats[chat_id]
             for terminal_id in sorted(chat.terminals):
                 rows.append(chat.terminals[terminal_id].summary(caller_chat))
@@ -1423,21 +1540,25 @@ class TerminalHost:
             "terminated_at_ms": now,
             "transcript_ref": ref,
         }
+        self._publish_notifications(session, None, "terminated")
         self._condition.notify_all()
         return summary
 
     def _terminal_notify(
         self, caller_chat: str, arguments: dict[str, object]
     ) -> dict[str, object]:
-        session, _chat, _read_only = self._lookup(
-            caller_chat, arguments["id"], owner_only=True
+        session, _chat, read_only = self._lookup(
+            caller_chat, arguments["id"], owner_only=False
         )
         self._cursor_index(arguments["cursor"])
-        subscription = {
+        subscription: dict[str, object] = {
             "id": len(self._subscriptions) + 1,
             "terminal_id": session.id,
-            "chat_session_id": caller_chat,
+            "owner_chat_session_id": session.chat_session_id,
+            "caller_chat_session_id": caller_chat,
+            "chat_session_id": session.chat_session_id,
             "cursor": session.cursor,
+            "read_only": read_only,
             "active": True,
         }
         self._subscriptions.append(subscription)
@@ -1515,8 +1636,11 @@ class TerminalHost:
             session.cancel_requested = False
             session.run_thread_id = threading.get_ident()
             session.program_process = process
+            redacted_argv = [
+                self.redactor.redact_text(item)[0] for item in request.requested_argv
+            ]
             session.program = {
-                "argv": list(request.requested_argv),
+                "argv": redacted_argv,
                 "cgroup": f"pgroup:{process.pid}",
             }
             self._append_event(session, "run_started", run_id)
@@ -1536,8 +1660,10 @@ class TerminalHost:
                 f"program communication failed: {type(error).__name__}: {error}",
             ) from error
         ended_ms = _now_ms()
-        full_stdout = stdout_bytes.decode("utf-8", errors="replace")
-        full_stderr = stderr_bytes.decode("utf-8", errors="replace")
+        raw_stdout = stdout_bytes.decode("utf-8", errors="replace")
+        raw_stderr = stderr_bytes.decode("utf-8", errors="replace")
+        full_stdout, stdout_redacted = self.redactor.redact_text(raw_stdout)
+        full_stderr, stderr_redacted = self.redactor.redact_text(raw_stderr)
         stdout_text, truncated_out = _clip(full_stdout, MAX_STDOUT_CHARS)
         stderr_text, truncated_err = _clip(full_stderr, MAX_STDOUT_CHARS)
         truncated = truncated_out or truncated_err
@@ -1563,8 +1689,8 @@ class TerminalHost:
                 )
             artifacts: list[dict[str, object]] = []
             for name, data in (
-                (f"{run_id}-stdout.txt", stdout_bytes),
-                (f"{run_id}-stderr.txt", stderr_bytes),
+                (f"{run_id}-stdout.txt", full_stdout.encode("utf-8")),
+                (f"{run_id}-stderr.txt", full_stderr.encode("utf-8")),
             ):
                 if not data:
                     continue
@@ -1584,13 +1710,14 @@ class TerminalHost:
                     "run_state": run_state,
                     "exit_status": process.returncode,
                     "duration_ms": duration_ms,
+                    "redacted": stdout_redacted or stderr_redacted,
                 },
             )
             result: dict[str, object] = {
                 "schema": "automata.program-terminal-result.v1",
                 "id": session.id,
                 "terminal_id": session.id,
-                "argv": list(request.requested_argv),
+                "argv": redacted_argv,
                 "cwd": request.cwd_relative,
                 "exit_status": process.returncode,
                 "stdout_text": stdout_text,
@@ -1605,6 +1732,7 @@ class TerminalHost:
                 "timed_out": False,
             }
             session.program_result = result
+            self._publish_notifications(session, run_id, run_state)
             if tombstone is not None:
                 self._transcripts[tombstone.transcript_ref] = copy.deepcopy(
                     session.events
@@ -1633,6 +1761,7 @@ class TerminalHost:
                         payload_extra={"state": "interrupted"},
                     )
                     session.unread += 1
+                    self._publish_notifications(session, None, "interrupted")
                     summaries.append(session.summary(session.chat_session_id))
             self._condition.notify_all()
         return summaries
@@ -1675,13 +1804,18 @@ class TerminalHost:
         """Return a generated terminal snapshot for one chat and caller."""
         with self._lock:
             target_chat = chat_session_id or caller_chat
+            if self._workspace_for(caller_chat) != self._workspace_for(target_chat):
+                raise AutomataToolError(
+                    "permission.denied",
+                    f"chat {target_chat!r} is outside caller workspace scope",
+                )
             chat = self._ensure_chat(target_chat)
             read_only = caller_chat != target_chat
             terminals = [
                 chat.terminals[terminal_id].summary(caller_chat)
                 for terminal_id in sorted(chat.terminals)
             ]
-            return {
+            snapshot: dict[str, object] = {
                 "schema": SNAPSHOT_SCHEMA,
                 "chat_session_id": target_chat,
                 "caller_chat_session_id": caller_chat,
@@ -1690,6 +1824,7 @@ class TerminalHost:
                 "generated_from": generated_from,
                 "terminals": terminals,
             }
+            return cast("dict[str, object]", self.redactor.redact(snapshot).value)
 
     def transcript(self, transcript_ref: str) -> list[dict[str, object]]:
         """Return the archived transcript for one termination reference."""
@@ -1700,6 +1835,50 @@ class TerminalHost:
                 "terminal.not_found", f"no archived transcript {transcript_ref!r}"
             )
         return copy.deepcopy(events)
+
+    def _publish_notifications(
+        self, session: TerminalSession, run_id: str | None, state: str
+    ) -> None:
+        """Queue read-only-safe notifications for active subscriptions."""
+        owner = session.chat_session_id
+        owner_workspace = self._workspace_for(owner)
+        for subscription in self._subscriptions:
+            if not subscription.get("active"):
+                continue
+            if (
+                subscription.get("owner_chat_session_id") != owner
+                or subscription.get("terminal_id") != session.id
+            ):
+                continue
+            caller = str(subscription.get("caller_chat_session_id", ""))
+            if self._workspace_for(caller) != owner_workspace:
+                continue
+            self._notification_seq += 1
+            notification: dict[str, object] = {
+                "schema": "automata.terminal-event.v1",
+                "seq": self._notification_seq,
+                "ts_ms": _now_ms(),
+                "chat_session_id": owner,
+                "terminal_id": session.id,
+                "run_id": run_id,
+                "kind": "notification",
+                "cursor": session.cursor,
+                "read_only": bool(subscription.get("read_only", False)),
+                "payload": {"state": state, "cursor": session.cursor},
+            }
+            redacted = cast(
+                "dict[str, object]", self.redactor.redact(notification).value
+            )
+            self._notification_recipients.append((caller, redacted))
+
+    def notifications_for(self, caller_chat: str) -> list[dict[str, object]]:
+        """Return queued notifications visible to one caller."""
+        with self._lock:
+            return [
+                copy.deepcopy(item)
+                for target, item in self._notification_recipients
+                if target == caller_chat
+            ]
 
     def json_tool_schemas(self) -> list[dict[str, object]]:
         """Return the JSON/MCP terminal tool schema snapshot."""

@@ -1,0 +1,104 @@
+# SPDX-License-Identifier: MIT OR Apache-2.0
+"""Secret redaction for terminal tool outputs, journal, snapshots and errors.
+
+Known token shapes are redacted by pattern; configured provider/credential
+values are redacted by exact match. Redaction runs before storage and before
+digesting persistable payloads, so a secret cannot leak through an artifact,
+transcript event, snapshot, journal detail or error message.
+"""
+
+from __future__ import annotations
+
+import json
+import re
+from dataclasses import dataclass
+from typing import TYPE_CHECKING
+
+REDACTED = "[REDACTED]"
+MIN_SECRET_CHARS = 4
+
+if TYPE_CHECKING:
+    from collections.abc import Iterable
+_PATTERNS: tuple[re.Pattern[str], ...] = (
+    re.compile(r"sk-[A-Za-z0-9_-]{8,}"),
+    re.compile(r"ghp_[A-Za-z0-9]{20,}"),
+    re.compile(r"github_pat_[A-Za-z0-9_]{20,}"),
+    re.compile(r"atm_[A-Za-z0-9_-]{8,}"),
+    re.compile(r"pair_[A-Za-z0-9_-]{8,}"),
+    re.compile(r"(?i)Bearer\s+[A-Za-z0-9._~+/=-]{8,}"),
+)
+
+
+@dataclass(frozen=True, slots=True)
+class RedactionResult:
+    """One redaction pass with whether anything changed."""
+
+    value: object
+    redacted: bool
+
+
+class Redactor:
+    """Redact configured secrets and known token shapes."""
+
+    def __init__(self, secrets: Iterable[str] = ()) -> None:
+        """Build a redactor with optional configured secret values."""
+        self._secrets: list[str] = []
+        for secret in secrets:
+            self.add_secret(secret)
+
+    def add_secret(self, value: str) -> None:
+        """Add one exact secret value, ignoring empty or trivial strings."""
+        if len(value) >= MIN_SECRET_CHARS and value not in self._secrets:
+            self._secrets.append(value)
+            self._secrets.sort(key=len, reverse=True)
+
+    def redact_text(self, text: str) -> tuple[str, bool]:
+        """Redact one string and report whether a replacement happened."""
+        changed = False
+        result = text
+        for secret in self._secrets:
+            if secret in result:
+                result = result.replace(secret, REDACTED)
+                changed = True
+        for pattern in _PATTERNS:
+            replaced, count = pattern.subn(REDACTED, result)
+            if count:
+                result = replaced
+                changed = True
+        return result, changed
+
+    def redact(self, value: object) -> RedactionResult:
+        """Redact strings recursively through lists, tuples and dict values."""
+        if isinstance(value, str):
+            redacted, changed = self.redact_text(value)
+            return RedactionResult(value=redacted, redacted=changed)
+        if isinstance(value, list):
+            changed = False
+            items: list[object] = []
+            for item in value:
+                result = self.redact(item)
+                changed = changed or result.redacted
+                items.append(result.value)
+            return RedactionResult(items, changed)
+        if isinstance(value, tuple):
+            changed = False
+            tuple_items: list[object] = []
+            for item in value:
+                result = self.redact(item)
+                changed = changed or result.redacted
+                tuple_items.append(result.value)
+            return RedactionResult(tuple(tuple_items), changed)
+        if isinstance(value, dict):
+            changed = False
+            mapping: dict[str, object] = {}
+            for key, item in value.items():
+                result = self.redact(item)
+                changed = changed or result.redacted
+                mapping[str(key)] = result.value
+            return RedactionResult(value=mapping, redacted=changed)
+        return RedactionResult(value=value, redacted=False)
+
+    def redact_json(self, value: object) -> str:
+        """Render a JSON string with redacted string values."""
+        result = self.redact(value)
+        return json.dumps(result.value, sort_keys=True, separators=(",", ":"))

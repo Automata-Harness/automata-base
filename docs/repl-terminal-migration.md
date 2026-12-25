@@ -84,3 +84,8 @@ optional initial stdin, shell/symlink/applet/shebang refusal and process-group
 cleanup. Security review notes are in `docs/security/program-terminal.md` in
 the umbrella docs tree; the policy is in
 `python/automata_runtime/program_policy.py`.
+
+T-08 adds cross-Chat-Session read-only visibility, workspace scope, observer
+notification registration and secret redaction at the tool boundary, journal,
+snapshot, error and artifact layers; see the umbrella security review at
+\`docs/security/terminal-acl.md\`.
