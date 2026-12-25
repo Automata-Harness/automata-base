@@ -10,9 +10,12 @@ use std::collections::{BTreeMap, VecDeque};
 use std::fs;
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicBool, AtomicU64, AtomicUsize, Ordering};
-use std::sync::{Arc, Mutex};
+use std::sync::{Arc, Condvar, Mutex, TryLockError};
 use std::thread::{self, JoinHandle};
-use std::time::Instant;
+use std::time::{Duration, Instant};
+
+use nix::sys::signal::{Signal, kill};
+use nix::unistd::Pid;
 
 use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
@@ -200,6 +203,54 @@ pub struct SurfacePlugin {
     pub keybindings: Vec<PluginKeybinding>,
 }
 
+/// One staged plugin reload failure.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct PluginReloadFailure {
+    /// Plugin name.
+    pub plugin: String,
+    /// Generation attempted.
+    pub generation: u64,
+    /// Failure cause.
+    pub cause: String,
+    /// Whether the previous plugin entry stayed callable.
+    pub kept_old: bool,
+}
+
+/// Outcome of one staged plugin reload pass.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct PluginReloadReport {
+    /// Generation number applied to staged plugins.
+    pub generation: u64,
+    /// Plugins that staged, health-checked and swapped.
+    pub reloaded: Vec<String>,
+    /// Plugins whose inputs matched the running instance.
+    pub unchanged: Vec<String>,
+    /// Staged plugin failures, with old entries kept when available.
+    pub failed: Vec<PluginReloadFailure>,
+    /// Plugins skipped by the crash-loop backoff window.
+    pub skipped_backoff: Vec<String>,
+}
+
+/// Drain outcome for one retired plugin process.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct PluginDrainRecord {
+    /// Plugin name.
+    pub plugin: String,
+    /// Generation that retired the process.
+    pub generation: u64,
+    /// graceful or forced.
+    pub outcome: String,
+    /// Time from retirement until drain finished, in milliseconds.
+    pub duration_ms: u64,
+}
+
+#[derive(Debug, Clone)]
+struct BackoffEntry {
+    key: String,
+    failures: u32,
+    until: Instant,
+}
+
 struct PluginEntry {
     name: String,
     manifest: PluginManifest,
@@ -228,12 +279,16 @@ struct PluginEntry {
     isolation: String,
     isolation_warning: Option<String>,
     resource_limits: bool,
+    generation: u64,
+    input_key: String,
+    pid: u32,
 }
 
 impl PluginEntry {
     fn projection(&self) -> Value {
         json!({
             "name": self.name,
+            "generation": self.generation,
             "status": self.status.as_str(),
             "restarts": self.restarts,
             "rpc_calls": self.rpc_calls,
@@ -292,6 +347,11 @@ pub struct PluginRuntime {
     interceptor_stats: intercept::InterceptorStats,
     managed: Mutex<Option<automata_config::EffectiveManaged>>,
     layers: automata_config::Layers,
+    generation: AtomicU64,
+    reload_lock: Mutex<()>,
+    reload_backoff: Mutex<BTreeMap<String, BackoffEntry>>,
+    drains: Arc<Mutex<Vec<PluginDrainRecord>>>,
+    pending_drains: Arc<(Mutex<usize>, Condvar)>,
 }
 
 impl std::fmt::Debug for PluginRuntime {
@@ -359,6 +419,11 @@ impl PluginRuntime {
             interceptor_stats: intercept::InterceptorStats::default(),
             managed: Mutex::new(None),
             layers,
+            generation: AtomicU64::new(0),
+            reload_lock: Mutex::new(()),
+            reload_backoff: Mutex::new(BTreeMap::new()),
+            drains: Arc::new(Mutex::new(Vec::new())),
+            pending_drains: Arc::new((Mutex::new(0), Condvar::new())),
         };
         runtime.reload();
         runtime
@@ -380,6 +445,39 @@ impl PluginRuntime {
     #[must_use]
     pub fn revision(&self) -> u64 {
         self.revision.load(Ordering::Relaxed)
+    }
+
+    /// Last applied plugin generation.
+    #[must_use]
+    pub fn generation(&self) -> u64 {
+        self.generation.load(Ordering::SeqCst)
+    }
+
+    /// Completed drain records for retired plugin processes.
+    #[must_use]
+    pub fn drain_records(&self) -> Vec<PluginDrainRecord> {
+        lock(&self.drains).clone()
+    }
+
+    /// Wait until every retired plugin process has drained, bounded by timeout.
+    #[must_use]
+    pub fn wait_for_drains(&self, timeout: Duration) -> bool {
+        let (count, condvar) = &*self.pending_drains;
+        let deadline = Instant::now() + timeout;
+        let mut pending = lock(count);
+        loop {
+            if *pending == 0 {
+                return true;
+            }
+            let now = Instant::now();
+            if now >= deadline {
+                return false;
+            }
+            let (next, _) = condvar
+                .wait_timeout(pending, deadline.saturating_duration_since(now))
+                .unwrap_or_else(std::sync::PoisonError::into_inner);
+            pending = next;
+        }
     }
 
     /// Runtime call/restart metrics snapshot.
@@ -404,6 +502,7 @@ impl PluginRuntime {
         let audit = records.into_iter().rev().take(16).collect::<Vec<_>>();
         let value = json!({
             "revision": revision,
+            "generation": self.generation(),
             "metrics": self.counters.snapshot(),
             "plugins": plugins,
             "audit": audit,
@@ -565,13 +664,34 @@ impl PluginRuntime {
 
     /// Reload discovery from disk, preserving last-good contributions for
     /// plugins that fail to load or restart.
+    pub fn reload(&self) {
+        let generation = self.generation().saturating_add(1);
+        let _ = self.reload_staged(generation, Duration::from_millis(250));
+    }
+
+    /// Stage changed plugins, health-check them, swap atomically, and drain
+    /// retired processes after the grace window.
+    ///
+    /// Unchanged plugins keep their running process. A failed stage keeps the
+    /// previous entry callable and records a typed failure. Repeated failures
+    /// for the same input key back off instead of restarting in a storm.
     #[expect(
         clippy::too_many_lines,
-        reason = "plugin discovery, trust checks, build resolution and last-good preservation stay in one atomic reload pass"
+        reason = "plugin discovery, trust checks, build resolution, staged health checks, drain and last-good preservation stay in one atomic reload pass"
     )]
-    pub fn reload(&self) {
+    pub fn reload_staged(&self, generation: u64, grace: Duration) -> PluginReloadReport {
+        let _reload_guard = lock(&self.reload_lock);
+        self.generation.store(generation, Ordering::SeqCst);
         let mut old = std::mem::take(&mut *lock(&self.entries));
         let mut next = BTreeMap::new();
+        let mut report = PluginReloadReport {
+            generation,
+            reloaded: Vec::new(),
+            unchanged: Vec::new(),
+            failed: Vec::new(),
+            skipped_backoff: Vec::new(),
+        };
+        let mut to_drain: Vec<(String, Arc<Mutex<PluginHost>>, u32)> = Vec::new();
         let config = RuntimeConfig::discover(&self.workspace, &self.layers);
         (*lock(&self.managed)).clone_from(&config.managed);
         let cache = PluginBuildCache::new(config.cache_root);
@@ -620,6 +740,7 @@ impl PluginRuntime {
                 let manifest = match PluginManifest::load_source(&manifest_path) {
                     Ok(manifest) => manifest,
                     Err(error) => {
+                        let kept = old.contains_key(directory_name.as_ref());
                         record_failure(
                             &mut next,
                             &mut old,
@@ -628,6 +749,12 @@ impl PluginRuntime {
                             Vec::new(),
                             &error,
                         );
+                        report.failed.push(PluginReloadFailure {
+                            plugin: directory_name.to_string(),
+                            generation,
+                            cause: error.to_string(),
+                            kept_old: kept,
+                        });
                         continue;
                     }
                 };
@@ -640,13 +767,21 @@ impl PluginRuntime {
                     .as_ref()
                     .is_some_and(|managed| !managed.allows_plugin(&name))
                 {
-                    old.remove(&name);
+                    if let Some(previous) = old.remove(&name)
+                        && let Some(host) = previous.host
+                    {
+                        to_drain.push((name.clone(), host, previous.pid));
+                    }
                     continue;
                 }
                 if let Some(over) = config.overrides.get(&name)
                     && !over.enabled
                 {
-                    old.remove(&name);
+                    if let Some(previous) = old.remove(&name)
+                        && let Some(host) = previous.host
+                    {
+                        to_drain.push((name.clone(), host, previous.pid));
+                    }
                     continue;
                 }
                 let ui_targets = config
@@ -678,6 +813,7 @@ impl PluginRuntime {
                 let outcome = match build_source_plugin(&directory, &cache, policy) {
                     Ok(outcome) => outcome,
                     Err(error) => {
+                        let kept = old.contains_key(&name);
                         record_failure(
                             &mut next,
                             &mut old,
@@ -686,6 +822,13 @@ impl PluginRuntime {
                             ui_targets,
                             &error,
                         );
+                        report.failed.push(PluginReloadFailure {
+                            plugin: name.clone(),
+                            generation,
+                            cause: error.to_string(),
+                            kept_old: kept,
+                        });
+                        self.record_backoff(&name, &format!("build:{error}"));
                         continue;
                     }
                 };
@@ -697,6 +840,7 @@ impl PluginRuntime {
                     }) {
                     Ok(assessment) => assessment,
                     Err(error) => {
+                        let kept = old.contains_key(&name);
                         record_failure(
                             &mut next,
                             &mut old,
@@ -705,6 +849,13 @@ impl PluginRuntime {
                             ui_targets,
                             &error,
                         );
+                        report.failed.push(PluginReloadFailure {
+                            plugin: name.clone(),
+                            generation,
+                            cause: error.to_string(),
+                            kept_old: kept,
+                        });
+                        self.record_backoff(&name, &format!("trust:{error}"));
                         continue;
                     }
                 };
@@ -736,22 +887,57 @@ impl PluginRuntime {
                             })
                     });
                     if !accepted {
+                        let error = PluginError::CapabilityDenied(String::from(
+                            "plugin source requires an accepted trust pin",
+                        ));
+                        let kept = old.contains_key(&name);
                         record_failure(
                             &mut next,
                             &mut old,
                             &name,
                             Some(manifest),
                             ui_targets,
-                            &PluginError::CapabilityDenied(String::from(
-                                "plugin source requires an accepted trust pin",
-                            )),
+                            &error,
                         );
+                        report.failed.push(PluginReloadFailure {
+                            plugin: name.clone(),
+                            generation,
+                            cause: error.to_string(),
+                            kept_old: kept,
+                        });
+                        self.record_backoff(&name, &format!("trust-pin:{manifest_digest}"));
                         continue;
                     }
                     String::from("trusted_pin")
                 } else {
                     scope.label().to_owned()
                 };
+                let input_key = format!(
+                    "{manifest_digest}:{}:{:?}:{consent}:{:?}",
+                    outcome.report().digest,
+                    ui_targets,
+                    scope
+                );
+                let unchanged = old.get(&name).is_some_and(|previous| {
+                    previous.status == PluginStatus::Running && previous.input_key == input_key
+                });
+                if unchanged && let Some(mut kept) = old.remove(&name) {
+                    kept.generation = generation;
+                    kept.restarts = 0;
+                    kept.rpc_calls = 0;
+                    kept.failures = 0;
+                    kept.last_error = None;
+                    next.insert(name.clone(), kept);
+                    report.unchanged.push(name);
+                    continue;
+                }
+                if self.backoff_active(&name, &input_key) && old.contains_key(&name) {
+                    if let Some(previous) = old.remove(&name) {
+                        next.insert(name.clone(), previous);
+                    }
+                    report.skipped_backoff.push(name);
+                    continue;
+                }
                 let runtime_dir = self
                     .state_root
                     .join("plugins")
@@ -766,6 +952,7 @@ impl PluginRuntime {
                 ) {
                     Ok(host) => host,
                     Err(error) => {
+                        let kept = old.contains_key(&name);
                         record_failure(
                             &mut next,
                             &mut old,
@@ -774,6 +961,13 @@ impl PluginRuntime {
                             ui_targets,
                             &error,
                         );
+                        report.failed.push(PluginReloadFailure {
+                            plugin: name.clone(),
+                            generation,
+                            cause: error.to_string(),
+                            kept_old: kept,
+                        });
+                        self.record_backoff(&name, &input_key);
                         continue;
                     }
                 };
@@ -789,11 +983,16 @@ impl PluginRuntime {
                 let commands = registration.commands.clone();
                 let event_subscriptions = registration.event_subscriptions.clone();
                 let interceptors = registration.interceptors.clone();
-                old.remove(&name);
+                let pid = host.pid();
+                if let Some(previous) = old.remove(&name)
+                    && let Some(old_host) = previous.host
+                {
+                    to_drain.push((name.clone(), old_host, previous.pid));
+                }
                 next.insert(
                     name.clone(),
                     PluginEntry {
-                        name,
+                        name: name.clone(),
                         manifest,
                         ui_targets,
                         host: Some(Arc::new(Mutex::new(host))),
@@ -820,8 +1019,13 @@ impl PluginRuntime {
                         failures: 0,
                         last_error: None,
                         control_revision: u64::from(control.is_some()),
+                        generation,
+                        input_key,
+                        pid,
                     },
                 );
+                self.clear_backoff(&name);
+                report.reloaded.push(name);
             }
         }
         for (name, mut previous) in old {
@@ -831,6 +1035,116 @@ impl PluginRuntime {
         }
         *lock(&self.entries) = next;
         self.bump_revision();
+        for (name, host, pid) in to_drain {
+            self.spawn_drain(name, host, pid, generation, grace);
+        }
+        self.push_audit(
+            "reload",
+            None,
+            &format!("generation={generation}"),
+            if report.failed.is_empty() {
+                "ok"
+            } else {
+                "failed"
+            },
+        );
+        report
+    }
+
+    #[expect(
+        clippy::significant_drop_tightening,
+        reason = "the map guard owns the entry borrowed while updating backoff state"
+    )]
+    fn record_backoff(&self, plugin: &str, key: &str) {
+        let mut backoff = lock(&self.reload_backoff);
+        let entry = backoff
+            .entry(plugin.to_owned())
+            .or_insert_with(|| BackoffEntry {
+                key: key.to_owned(),
+                failures: 0,
+                until: Instant::now(),
+            });
+        if entry.key == key {
+            entry.failures = entry.failures.saturating_add(1);
+        } else {
+            key.clone_into(&mut entry.key);
+            entry.failures = 1;
+        }
+        let shift = entry.failures.saturating_sub(1).min(6);
+        let delay_ms = 1_000_u64.saturating_mul(1_u64 << shift).min(5_000);
+        entry.until = Instant::now() + Duration::from_millis(delay_ms);
+    }
+
+    fn backoff_active(&self, plugin: &str, key: &str) -> bool {
+        lock(&self.reload_backoff)
+            .get(plugin)
+            .is_some_and(|entry| entry.key == key && Instant::now() < entry.until)
+    }
+
+    fn clear_backoff(&self, plugin: &str) {
+        lock(&self.reload_backoff).remove(plugin);
+    }
+
+    fn spawn_drain(
+        &self,
+        plugin: String,
+        host: Arc<Mutex<PluginHost>>,
+        pid: u32,
+        generation: u64,
+        grace: Duration,
+    ) {
+        {
+            let (count, _) = &*self.pending_drains;
+            let mut pending = lock(count);
+            *pending = pending.saturating_add(1);
+        }
+        let drains = Arc::clone(&self.drains);
+        let pending = Arc::clone(&self.pending_drains);
+        thread::spawn(move || {
+            let started = Instant::now();
+            if !grace.is_zero() {
+                thread::sleep(grace);
+            }
+            let mut outcome = String::from("graceful");
+            match host.try_lock() {
+                Ok(mut guard) => guard.shutdown_in_place(),
+                Err(TryLockError::Poisoned(poisoned)) => poisoned.into_inner().shutdown_in_place(),
+                Err(TryLockError::WouldBlock) => {
+                    outcome = String::from("forced");
+                    let _ = kill(Pid::from_raw(pid.cast_signed()), Signal::SIGKILL);
+                    let deadline = Instant::now() + Duration::from_secs(2);
+                    loop {
+                        match host.try_lock() {
+                            Ok(mut guard) => {
+                                guard.shutdown_in_place();
+                                break;
+                            }
+                            Err(TryLockError::Poisoned(poisoned)) => {
+                                poisoned.into_inner().shutdown_in_place();
+                                break;
+                            }
+                            Err(TryLockError::WouldBlock) if Instant::now() < deadline => {
+                                thread::sleep(Duration::from_millis(10));
+                            }
+                            Err(TryLockError::WouldBlock) => break,
+                        }
+                    }
+                }
+            }
+            lock(&drains).push(PluginDrainRecord {
+                plugin,
+                generation,
+                outcome,
+                duration_ms: u64::try_from(started.elapsed().as_millis()).unwrap_or(u64::MAX),
+            });
+            let (count, condvar) = &*pending;
+            {
+                let mut pending = lock(count);
+                *pending = pending.saturating_sub(1);
+                drop(pending);
+                condvar.notify_all();
+            }
+        });
     }
 
     /// Call one runtime tool through the plugin host with failure recovery.
@@ -1713,7 +2027,7 @@ impl PluginRuntime {
         };
         match restart {
             Ok(()) => {
-                let (control, pane, registration) = {
+                let (control, pane, registration, pid) = {
                     let mut guard = lock(host);
                     let control = guard.ui_control(json!({"type": "describe"})).ok();
                     let pane = if guard.manifest().name == "ui-panels" {
@@ -1722,13 +2036,15 @@ impl PluginRuntime {
                         None
                     };
                     let registration = guard.registration().clone();
+                    let pid = guard.pid();
                     drop(guard);
-                    (control, pane, registration)
+                    (control, pane, registration, pid)
                 };
                 let mut entries = lock(&self.entries);
                 if let Some(entry) = entries.get_mut(plugin) {
                     entry.status = PluginStatus::Running;
                     entry.restarts = entry.restarts.saturating_add(1);
+                    entry.pid = pid;
                     entry.last_error = None;
                     if let Some(control) = control {
                         entry.control = Some(control);
@@ -1857,6 +2173,9 @@ fn record_failure(
                 failures: 0,
                 last_error: Some(error.to_string()),
                 control_revision: 0,
+                generation: 0,
+                input_key: String::new(),
+                pid: 0,
             },
         );
     }

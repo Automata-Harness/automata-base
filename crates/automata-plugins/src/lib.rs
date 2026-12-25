@@ -2137,11 +2137,16 @@ impl PluginHost {
         }
     }
 
-    /// Ask the plugin to exit and reap it.
-    pub fn shutdown(mut self) {
+    /// Ask the plugin to exit and reap it in place.
+    pub fn shutdown_in_place(&mut self) {
         let _ = self.call("plugin.shutdown", json!({}));
         let _ = self.child.kill();
         let _ = self.child.wait();
+    }
+
+    /// Ask the plugin to exit and reap it.
+    pub fn shutdown(mut self) {
+        self.shutdown_in_place();
     }
 }
 

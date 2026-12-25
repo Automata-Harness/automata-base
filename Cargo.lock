@@ -543,6 +543,7 @@ dependencies = [
  "automata-sandbox",
  "automata-testkit",
  "blake3",
+ "nix",
  "ring",
  "serde",
  "serde_json",
