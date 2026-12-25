@@ -224,6 +224,42 @@ pub struct ArchiveSignature {
     pub signature: String,
 }
 
+/// One exported memory entry scoped to the archived workspace/session.
+///
+/// Global-scope entries are intentionally excluded by archive export; import
+/// re-binds workspace/session entries to the target workspace and refuses
+/// cross-workspace escalation.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct ArchiveMemoryEntry {
+    /// Stable memory entry id.
+    pub id: String,
+    /// Memory scope: session, workspace or global (global export is excluded).
+    pub scope: String,
+    /// Originating workspace label.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub workspace: Option<String>,
+    /// Originating session id for session scope.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub session_id: Option<String>,
+    /// Memory text, redacted before sealing.
+    pub text: String,
+    /// Optional tags.
+    #[serde(default)]
+    pub tags: Vec<String>,
+    /// Provenance session id.
+    pub provenance_session: String,
+    /// Provenance event sequence.
+    pub provenance_seq: u64,
+    /// Creation timestamp in milliseconds.
+    pub created_at_ms: u64,
+    /// Confidence 0..=100.
+    pub confidence: u8,
+    /// Whether the entry text was redacted.
+    #[serde(default)]
+    pub redacted: bool,
+}
+
 /// Plaintext session archive.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -242,6 +278,9 @@ pub struct SessionArchive {
     pub events: Vec<ArchiveEvent>,
     /// Attachment metadata and optional bytes.
     pub attachments: Vec<ArchiveAttachment>,
+    /// Scoped memory entries exported from the source workspace/session.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub memory: Vec<ArchiveMemoryEntry>,
     /// Integrity digest, present once sealed.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub integrity: Option<ArchiveIntegrity>,
@@ -431,9 +470,17 @@ impl SessionArchive {
             redaction,
             events,
             attachments,
+            memory: Vec::new(),
             integrity: None,
             signature: None,
         }
+    }
+
+    /// Attach scoped memory entries before sealing the archive.
+    #[must_use]
+    pub fn with_memory(mut self, memory: Vec<ArchiveMemoryEntry>) -> Self {
+        self.memory = memory;
+        self
     }
 
     /// Check that this archive names the schema version this build understands.
@@ -450,6 +497,24 @@ impl SessionArchive {
             return Err(ArchiveError::Invalid(String::from(
                 "session event_count does not match archive events",
             )));
+        }
+        for entry in &self.memory {
+            if entry.id.trim().is_empty() || entry.text.trim().is_empty() {
+                return Err(ArchiveError::Invalid(String::from(
+                    "archive memory entry id and text are required",
+                )));
+            }
+            if !matches!(entry.scope.as_str(), "session" | "workspace") {
+                return Err(ArchiveError::Invalid(format!(
+                    "archive memory scope {:?} is not exportable",
+                    entry.scope
+                )));
+            }
+            if entry.confidence > 100 {
+                return Err(ArchiveError::Invalid(String::from(
+                    "archive memory confidence must be 0..=100",
+                )));
+            }
         }
         Ok(())
     }
