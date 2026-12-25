@@ -528,7 +528,7 @@ impl ThemeCatalog {
                 "ayu-light",
                 "Ayu Light",
                 "Warm daylight working notebook",
-                true,
+                false,
                 [
                     "#f7f5f0", "#ffffff", "#1f2328", "#57606a", "#8c959f", "#1f6feb", "#1a7f37",
                     "#9a6700", "#cf222e", "#d0d7de", "#1a7f37", "#cf222e", "#b6d4fe", "#ffffff",
@@ -888,29 +888,7 @@ fn styled_theme(
 }
 
 fn validate_contrast(theme: &Theme) -> Result<(), ThemeError> {
-    for (foreground, background, minimum) in [
-        ("text", "bg", 4.5),
-        ("text", "surface", 4.5),
-        ("muted", "bg", 3.0),
-        ("faint", "bg", 2.0),
-        ("accent", "bg", 3.0),
-        ("success", "bg", 3.0),
-        ("warning", "bg", 3.0),
-        ("danger", "bg", 3.0),
-        ("link", "bg", 3.0),
-        ("text", "surface-raised", 4.5),
-        ("selection", "bg", 1.0),
-    ] {
-        let ratio = theme.tokens.contrast(foreground, background)?;
-        if ratio < minimum {
-            return Err(ThemeError::LowContrast {
-                role: format!("{foreground}/{background}"),
-                ratio,
-                minimum,
-            });
-        }
-    }
-    Ok(())
+    crate::tokens::validate_theme(theme)
 }
 
 #[cfg(test)]

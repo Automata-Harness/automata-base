@@ -1423,27 +1423,15 @@ fn validate_raw_hints(value: &Value, path: &str) -> Result<(), DocumentError> {
         });
     }
     for (key, value) in hints {
-        validate_hint_key(key, path)?;
         let Some(text) = value.as_str() else {
+            validate_hint_key(key, path)?;
             return Err(DocumentError::InvalidField {
                 path: path.to_owned(),
                 field: format!("hints.{key}"),
                 reason: String::from("hint value must be a string"),
             });
         };
-        if text.len() > 256
-            || text.contains('\0')
-            || contains_format_abuse(text)
-            || contains_protected_label(text)
-        {
-            return Err(DocumentError::InvalidField {
-                path: path.to_owned(),
-                field: format!("hints.{key}"),
-                reason: String::from(
-                    "hint value must be at most 256 safe bytes without authority spoofing",
-                ),
-            });
-        }
+        validate_hint_entry(key, text, path)?;
     }
     Ok(())
 }
@@ -1457,20 +1445,60 @@ fn validate_typed_hints(hints: &BTreeMap<String, String>, path: &str) -> Result<
         });
     }
     for (key, value) in hints {
-        validate_hint_key(key, path)?;
-        if value.len() > 256
-            || value.contains('\0')
-            || contains_format_abuse(value)
-            || contains_protected_label(value)
-        {
+        validate_hint_entry(key, value, path)?;
+    }
+    Ok(())
+}
+
+fn validate_hint_entry(key: &str, value: &str, path: &str) -> Result<(), DocumentError> {
+    validate_hint_key(key, path)?;
+    if value.len() > 256
+        || value.contains('\0')
+        || contains_format_abuse(value)
+        || contains_protected_label(value)
+    {
+        return Err(DocumentError::InvalidField {
+            path: path.to_owned(),
+            field: format!("hints.{key}"),
+            reason: String::from(
+                "hint value must be at most 256 safe bytes without authority spoofing",
+            ),
+        });
+    }
+    validate_theme_hint(key, value, path)
+}
+
+fn validate_theme_hint(key: &str, value: &str, path: &str) -> Result<(), DocumentError> {
+    if let Some(index) = key.find(".token") {
+        let suffix = &key[index + ".token".len()..];
+        let role = suffix.strip_prefix('.').unwrap_or("");
+        if role.is_empty() || !crate::tokens::TOKEN_ROLE_NAMES.contains(&role) {
             return Err(DocumentError::InvalidField {
                 path: path.to_owned(),
                 field: format!("hints.{key}"),
-                reason: String::from(
-                    "hint value must be at most 256 safe bytes without authority spoofing",
+                reason: format!("token override '{key}' must name a known semantic role"),
+            });
+        }
+        if !crate::tokens::TOKEN_ROLE_NAMES.contains(&value) {
+            return Err(DocumentError::InvalidField {
+                path: path.to_owned(),
+                field: format!("hints.{key}"),
+                reason: format!(
+                    "token override '{key}' must map to a semantic role, not raw colour '{value}'"
                 ),
             });
         }
+    }
+    if key
+        .rsplit_once('.')
+        .is_some_and(|(_, suffix)| suffix == "theme")
+        && crate::theme::ThemeCatalog::bundled().get(value).is_err()
+    {
+        return Err(DocumentError::InvalidField {
+            path: path.to_owned(),
+            field: format!("hints.{key}"),
+            reason: format!("theme override '{value}' is not a bundled theme"),
+        });
     }
     Ok(())
 }
