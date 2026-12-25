@@ -16,6 +16,7 @@ import importlib
 import inspect
 import json
 import os
+import shutil
 import sys
 import tomllib
 from dataclasses import dataclass, field
@@ -350,6 +351,11 @@ def _fresh_import(package_dir: Path, module_name: str, attribute: str) -> object
     for name in list(sys.modules):
         if name == top or name.startswith(top + "."):
             del sys.modules[name]
+    # A same-second rewrite with unchanged byte size would otherwise satisfy
+    # Python's pyc freshness check and serve the previous generation.
+    for cache in package_dir.rglob("__pycache__"):
+        if cache.is_dir():
+            shutil.rmtree(cache, ignore_errors=True)
     importlib.invalidate_caches()
     return _load_function(package_dir, module_name, attribute)
 

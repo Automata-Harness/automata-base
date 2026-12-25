@@ -5124,6 +5124,8 @@ class TerminalHost:
                 raise AutomataToolError(
                     "terminal.busy", f"{session.id} already has an active run"
                 )
+            if session.state == "interrupted":
+                self._transition(session, "idle")
             if session.state != "idle":
                 raise AutomataToolError(
                     "terminal.invalid_state",

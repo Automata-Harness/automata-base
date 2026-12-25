@@ -5,6 +5,7 @@ from __future__ import annotations
 
 import json
 import pathlib
+import shutil
 import sys
 import threading
 import time
@@ -532,3 +533,61 @@ def test_golden_snapshots_zero_one_many_states_and_compact_budget(  # noqa: PLR0
     thread.join(timeout=2.0)
     assert not thread.is_alive()
     states.close()
+
+
+def test_restart_interrupted_python_terminal_resumes_on_next_run(
+    tmp_path: pathlib.Path,
+) -> None:
+    ws = tmp_path / "ws"
+    ws.mkdir()
+    state = tmp_path / "state"
+    host = TerminalHost(ws, state_dir=state, yield_ms=20)
+    result: dict[str, object] = {}
+
+    def run_loop() -> None:
+        result.update(
+            as_dict(
+                host.call_json_tool(
+                    "chat",
+                    "main",
+                    "terminal_run",
+                    {"id": "main", "code": "while True:\n    pass", "timeout_ms": 5000},
+                )
+            )
+        )
+
+    thread = threading.Thread(target=run_loop)
+    thread.start()
+    wait_for_state(host, "chat", "main", "running")
+    crash_state = tmp_path / "crash-state"
+    shutil.copytree(state, crash_state)
+    host.call_json_tool("chat", "main", "terminal_interrupt", {"id": "main"})
+    thread.join(timeout=2.0)
+    assert not thread.is_alive()
+    host.close()
+
+    resumed = TerminalHost(ws, state_dir=crash_state, yield_ms=0)
+    try:
+        before = as_dict(resumed.snapshot("chat", max_chars=65536))
+        row = {
+            str(as_dict(item)["id"]): as_dict(item)
+            for item in as_list(before["terminals"])
+        }["main"]
+        assert row["state"] == "interrupted"
+        assert int(str(row["unread"])) >= 1
+        run = as_dict(
+            resumed.call_json_tool(
+                "chat",
+                "main",
+                "terminal_run",
+                {"id": "main", "code": "print('resumed')"},
+            )
+        )
+        assert run["state"] == "ok", run
+        assert "resumed" in str(run["stdout_text"])
+        session = resumed._chats["chat"].terminals["main"]
+        seqs = [event.get("seq") for event in session.events]
+        assert seqs == list(range(1, len(seqs) + 1))
+        assert session.cursor == f"c0:{session.event_seq}"
+    finally:
+        resumed.close()

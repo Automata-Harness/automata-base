@@ -4,6 +4,7 @@
 
 from __future__ import annotations
 
+import os
 import pathlib
 import threading
 import time
@@ -503,5 +504,26 @@ def test_current_generation_permission_acl_and_replay_generation(
         with pytest.raises(AutomataToolError) as missing:
             host.review_replay("chat")
         assert missing.value.code == "journal.missing_generation"
+    finally:
+        host.close()
+
+
+def test_reload_ignores_same_second_same_size_bytecode_cache(
+    tmp_path: pathlib.Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    host, workspace = make_host(tmp_path, monkeypatch)
+    try:
+        module = workspace / ".automata" / "tools" / "demo" / "demo.py"
+        stat = module.stat()
+        first = host.dispatch("chat", "main", "automata.demo.version", {})
+        assert first == "v1"
+        source = module.read_text(encoding="utf-8")
+        assert '"v1"' in source
+        module.write_text(source.replace('"v1"', '"v2"'), encoding="utf-8")
+        os.utime(module, ns=(stat.st_atime_ns, stat.st_mtime_ns))
+        assert module.stat().st_size == stat.st_size
+        reloaded = host.reload_repl_tools()
+        assert reloaded["generation"] == 2
+        assert host.dispatch("chat", "main", "automata.demo.version", {}) == "v2"
     finally:
         host.close()
