@@ -23,9 +23,11 @@ with atomic replace. The store contains:
 On reload after daemon restart, every previously live terminal is marked
 `interrupted` with reason `daemon_restart`, a `terminal_state` event is
 appended, active processes are cleared, and transcripts, tombstones,
-subscriptions, pending notifications and journal entries are preserved. A live
-program process group is killed by `TerminalHost.close()`; reload never reports
-a live terminal as `idle`.
+subscriptions, pending notifications and journal entries are preserved. Active
+subscriptions for newly interrupted terminals receive an `interrupted`
+notification after reload (T-15), and interrupted events remain exactly-once.
+A live program process group is killed by `TerminalHost.close()`; reload never
+reports a live terminal as `idle`.
 
 ## Snapshots, deltas and compaction
 
@@ -42,9 +44,14 @@ deterministically ordered and trimmed until the compact JSON fits
 
 `pending_deltas(chat_session_id, consume=False)` returns registry deltas
 (`automata.terminal-delta.v1`, kinds `created`, `updated`, `terminated`,
-`state`) recorded when terminals are created/terminated/updated, including
-terminals created from inside Python via `automata.terminal.create`; no
-`terminal_list` call is required.
+`state`) recorded when terminals are created/updated/terminated and when a
+run starts/completes, including terminals created from inside Python via
+`automata.terminal.create`; no `terminal_list` call is required. Delta
+`seq` is a durable per-chat monotonic counter persisted in `delta_seq`;
+consuming a batch clears the pending list without reusing sequence numbers
+(T-15). Concurrent Python terminal runs isolate stdout/stderr per terminal
+through a thread-routed stream proxy and restore process stdout/stderr after
+all runs drain.
 
 `begin_compaction` / `end_compaction` mark a forced context-compaction window.
 Notifications queued during the window remain durable; `deliver_notifications`
@@ -58,3 +65,16 @@ zero non-main terminals, one helper terminal, many terminals under a 1200-char
 budget, and mixed idle/running/exited/terminated/long-id states. The golden
 files are generated with a fixed millisecond clock and compared byte-for-byte
 by `python/tests/test_terminal_durability.py`.
+
+## Stress and reload verification (T-15)
+
+`python/automata_runtime/terminal_stress.py` is the seeded randomized stress
+harness and CLI (`python -m automata_runtime.terminal_stress --schedules 1000
+--reload-schedules 100`). It records trace events by operation sequence,
+terminal event sequence, cursor and notification event id; checks contiguous
+terminal events/cursors, exactly-once notifications, monotonic durable deltas,
+snapshot consistency, journal schema/generations and compaction restore; and
+runs reload-under-load stages for config/provider swaps, failed plugin stages,
+successful plugin swaps, permission tightening, old-call drain, compaction and
+restart. See umbrella `docs/security/terminal-stress.md` for the debug report
+and evidence.

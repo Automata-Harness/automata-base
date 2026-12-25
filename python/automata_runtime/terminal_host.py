@@ -32,7 +32,7 @@ import time
 import tomllib
 from dataclasses import dataclass, field
 from pathlib import Path
-from typing import TYPE_CHECKING, cast
+from typing import TYPE_CHECKING, Any, cast
 
 from automata_runtime.automata_api import (
     AutomataContext,
@@ -110,6 +110,68 @@ class _RunCancelledError(Exception):
 
 class _RunTimedOutError(Exception):
     """Internal signal that a running cell reached its timeout."""
+
+
+_ROUTED_STDIO_LOCK = threading.Lock()
+_ROUTED_STREAMS: dict[int, _EventStream] = {}
+_ROUTED_STDIO: dict[str, object] = {
+    "count": 0,
+    "stdout": None,
+    "stderr": None,
+}
+
+
+class _ThreadRoutedStream:
+    """Route writes from terminal worker threads to their own event stream."""
+
+    def __init__(self, fallback: object) -> None:
+        self._fallback = fallback
+
+    def write(self, text: str) -> int:
+        stream = _ROUTED_STREAMS.get(threading.get_ident())
+        if stream is not None:
+            return stream.write(text)
+        return cast("int", cast("Any", self._fallback).write(text))
+
+    def flush(self) -> None:
+        stream = _ROUTED_STREAMS.get(threading.get_ident())
+        if stream is not None:
+            stream.flush()
+            return
+        flush = getattr(self._fallback, "flush", None)
+        if callable(flush):
+            flush()
+
+    def __getattr__(self, name: str) -> object:
+        return getattr(self._fallback, name)
+
+
+@contextlib.contextmanager
+def _route_stdio(stream: _EventStream) -> Generator[None]:
+    """Install a thread-routed stdout/stderr proxy for concurrent runs."""
+    thread_id = threading.get_ident()
+    with _ROUTED_STDIO_LOCK:
+        _ROUTED_STREAMS[thread_id] = stream
+        if _ROUTED_STDIO["count"] == 0:
+            _ROUTED_STDIO["stdout"] = sys.stdout
+            _ROUTED_STDIO["stderr"] = sys.stderr
+            sys.stdout = cast("object", _ThreadRoutedStream(sys.stdout))  # type: ignore[assignment]
+            sys.stderr = cast("object", _ThreadRoutedStream(sys.stderr))  # type: ignore[assignment]
+        _ROUTED_STDIO["count"] = cast("int", _ROUTED_STDIO["count"]) + 1
+    try:
+        yield
+    finally:
+        with _ROUTED_STDIO_LOCK:
+            _ROUTED_STREAMS.pop(thread_id, None)
+            count = _ROUTED_STDIO["count"] - 1
+            _ROUTED_STDIO["count"] = count
+            if count == 0:
+                if isinstance(sys.stdout, _ThreadRoutedStream):
+                    sys.stdout = _ROUTED_STDIO["stdout"]
+                if isinstance(sys.stderr, _ThreadRoutedStream):
+                    sys.stderr = _ROUTED_STDIO["stderr"]
+                _ROUTED_STDIO["stdout"] = None
+                _ROUTED_STDIO["stderr"] = None
 
 
 class _EventStream:
@@ -587,6 +649,7 @@ class TerminalHost:
         self._turn_cancelled: dict[str, bool] = {}
         self._notification_seq = 0
         self._deltas: dict[str, list[dict[str, object]]] = {}
+        self._delta_seq: dict[str, int] = {}
         self._compacting: dict[str, bool] = {}
         self._state_file = (
             self.state_dir / "terminal-registry.json"
@@ -721,6 +784,7 @@ class TerminalHost:
                         record.workspace_snapshot
                     )
         chats = data.get("chats", {})
+        restart_interrupted: list[TerminalSession] = []
         if isinstance(chats, dict):
             for chat_id, raw_chat in chats.items():
                 if not isinstance(raw_chat, dict):
@@ -745,10 +809,13 @@ class TerminalHost:
                 if isinstance(raw_terminals, dict):
                     for raw_terminal in raw_terminals.values():
                         if isinstance(raw_terminal, dict):
+                            raw_state = str(raw_terminal.get("state", "idle"))
                             session = self._session_from_dict(
                                 str(chat_id), raw_terminal
                             )
                             chat.terminals[session.id] = session
+                            if raw_state != "interrupted":
+                                restart_interrupted.append(session)
                 raw_tombstones = raw_chat.get("tombstones", {})
                 if isinstance(raw_tombstones, dict):
                     for raw_tombstone in raw_tombstones.values():
@@ -804,11 +871,24 @@ class TerminalHost:
                 for key, value in deltas.items()
                 if isinstance(value, list)
             }
+        delta_seq = data.get("delta_seq", {})
+        if isinstance(delta_seq, dict):
+            self._delta_seq = {
+                str(key): _as_int(value) for key, value in delta_seq.items()
+            }
+        for chat_id, chat_deltas in self._deltas.items():
+            max_seq = max(
+                (_as_int(item.get("seq")) for item in chat_deltas),
+                default=0,
+            )
+            self._delta_seq[chat_id] = max(self._delta_seq.get(chat_id, 0), max_seq)
         compacting = data.get("compacting", {})
         if isinstance(compacting, dict):
             self._compacting = {
                 str(key): bool(value) for key, value in compacting.items()
             }
+        for session in restart_interrupted:
+            self._publish_notifications(session, None, "interrupted")
         self._recover_pending_journal()
         self._loading = False
         self._persist()
@@ -854,6 +934,7 @@ class TerminalHost:
                 ],
                 "notification_coalesced": self._notification_coalesced,
                 "deltas": self._deltas,
+                "delta_seq": self._delta_seq,
                 "compacting": self._compacting,
             }
             redacted_state = self.redactor.redact(state).value
@@ -929,20 +1010,9 @@ class TerminalHost:
             self._persist()
         return chat
 
-    def _packages_or_load(  # noqa: PLR0915
-        self, workspace_root: Path | None = None
+    def _build_packages(
+        self, descriptors: list[dict[str, object]], root: Path
     ) -> dict[str, _PackageRuntime]:
-        root = (workspace_root or self.workspace_root).resolve()
-        cache_key = str(root)
-        cached = self._packages_by_root.get(cache_key)
-        if cached is not None:
-            return cached
-        if workspace_root is None and self._packages is not None:
-            self._packages_by_root[cache_key] = self._packages
-            return self._packages
-        descriptors = self._package_descriptors
-        if descriptors is None:
-            descriptors = _discover_packages(root, self.bundled_tools)
         packages: dict[str, _PackageRuntime] = {}
         for package in descriptors:
             namespace = package.get("namespace")
@@ -1018,6 +1088,23 @@ class TerminalHost:
                 tools=bound,
                 prompt=str(package.get("prompt", "")),
             )
+        return packages
+
+    def _packages_or_load(
+        self, workspace_root: Path | None = None
+    ) -> dict[str, _PackageRuntime]:
+        root = (workspace_root or self.workspace_root).resolve()
+        cache_key = str(root)
+        cached = self._packages_by_root.get(cache_key)
+        if cached is not None:
+            return cached
+        if workspace_root is None and self._packages is not None:
+            self._packages_by_root[cache_key] = self._packages
+            return self._packages
+        descriptors = self._package_descriptors
+        if descriptors is None:
+            descriptors = _discover_packages(root, self.bundled_tools)
+        packages = self._build_packages(descriptors, root)
         self._packages_by_root[cache_key] = packages
         if root == self.workspace_root:
             self._packages = packages
@@ -1029,9 +1116,11 @@ class TerminalHost:
         self, chat_session_id: str, kind: str, terminal: dict[str, object]
     ) -> None:
         deltas = self._deltas.setdefault(chat_session_id, [])
+        next_seq = self._delta_seq.get(chat_session_id, 0) + 1
+        self._delta_seq[chat_session_id] = next_seq
         delta: dict[str, object] = {
             "schema": "automata.terminal-delta.v1",
-            "seq": len(deltas) + 1,
+            "seq": next_seq,
             "ts_ms": self._clock(),
             "chat_session_id": chat_session_id,
             "kind": kind,
@@ -1090,6 +1179,34 @@ class TerminalHost:
                 self._persist()
             return delivered
 
+    @staticmethod
+    def _package_content_hash(directory: object) -> str:
+        if not isinstance(directory, str) or not directory:
+            return sha256_json({"missing": directory})
+        root = Path(directory)
+        if not root.is_dir():
+            return sha256_json({"missing": directory})
+        digest = hashlib.sha256()
+        try:
+            paths = sorted(root.rglob("*"))
+        except OSError:
+            return sha256_json({"unreadable": directory})
+        for path in paths:
+            if not path.is_file():
+                continue
+            relative = path.relative_to(root).as_posix()
+            if relative.startswith("__pycache__/") or relative.endswith(".pyc"):
+                continue
+            try:
+                data = path.read_bytes()
+            except OSError:
+                continue
+            digest.update(relative.encode("utf-8"))
+            digest.update(b"\0")
+            digest.update(data)
+            digest.update(b"\0")
+        return digest.hexdigest()
+
     def _package_generation_payload(self) -> list[dict[str, object]]:
         if self._package_generation_cache is not None:
             return copy.deepcopy(self._package_generation_cache)
@@ -1110,6 +1227,9 @@ class TerminalHost:
                 {
                     "namespace": str(package.get("namespace", "")),
                     "tools": sorted(names),
+                    "content_hash": self._package_content_hash(
+                        package.get("directory")
+                    ),
                 }
             )
         entries.sort(key=lambda item: (str(item["namespace"]), str(item["tools"])))
@@ -3926,8 +4046,7 @@ class TerminalHost:
             with (
                 self._deterministic_context(),
                 bind_context(context),
-                contextlib.redirect_stdout(stream),
-                contextlib.redirect_stderr(stream),
+                _route_stdio(stream),
             ):
                 try:
                     if body and isinstance(body[-1], ast.Expr):
@@ -4032,6 +4151,16 @@ class TerminalHost:
         read_only: bool,
         kind: str,
     ) -> dict[str, object]:
+        for existing in self._subscriptions:
+            if (
+                existing.get("active")
+                and existing.get("terminal_id") == session.id
+                and existing.get("owner_chat_session_id") == session.chat_session_id
+                and existing.get("caller_chat_session_id") == caller_chat
+                and existing.get("run_id") == run_id
+                and bool(existing.get("read_only", False)) == read_only
+            ):
+                return existing
         subscription: dict[str, object] = {
             "id": len(self._subscriptions) + 1,
             "terminal_id": session.id,
@@ -4246,6 +4375,11 @@ class TerminalHost:
             session.run_thread_id = None
             self._append_event(session, "run_started", run_id)
             run_event = session.events[-1]
+            self._record_delta(
+                session.chat_session_id,
+                "state",
+                session.summary(caller_chat),
+            )
             deadline = _REAL_MONOTONIC() + timeout_ms / 1000.0
         completion = threading.Event()
         outcome: dict[str, object] = {}
