@@ -38,3 +38,23 @@ non-admins and root-owned in the production location; malformed or tampered
 policy fails resolution closed. Lower layers cannot write the `[managed]` table
 and cannot widen a managed permission deny. See
 `docs/runbooks/managed-enterprise-policy.md`.
+
+## Terminal security model
+
+Terminal security is layered and fail-closed: runtime image and seccomp deny
+process creation, shell executables, external network and workspace mounts;
+Landlock/cgroup and a private scratch directory confine resources; AST/audit checks
+give typed refusals; unregistered RPC methods and cross-chat mutations are refused.
+Program terminals use direct argv only under group supervision with no interactive
+stdin. The daemon owns registry, append-only journal and replay authority: intent
+before execution and outcome after, crash recovery marks in-flight actions
+interrupted/unknown without auto-running, exact review never executes tools,
+fork replay uses new ids and fixed responses, and live re-execution reports
+divergence rather than claiming bit-exact heap replay. Secrets are redacted
+throughout; notifications are bounded one-shot/coalesced safe-boundary events with
+status/cursor only; observer projections are read-only. UI rendering strips ANSI/
+control text, HTML/scripts, images and hostile links and caps payloads; rendered
+terminal/UI events never enter model context. Hot reload stages/validates
+generations before atomic commit, keeps last-known-good diagnostics, drains old
+transports/plugin calls, re-evaluates permissions/trust/sandbox against the current
+generation and never stores credentials in events or journals.

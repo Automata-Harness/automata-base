@@ -1951,3 +1951,25 @@ loop as a return line, never as a footnote. `run` is absent when the daemon has
 no trace: the graph is then the layer's document with every node `pending`, and
 no step or retry is invented.
 
+## Python terminal protocol projection
+
+The terminal-first clients consume daemon-owned versioned records: `automata.terminal.v1`
+summaries, `automata.terminal-run.v1` runs, `automata.terminal-snapshot.v1`
+envelopes, `automata.terminal-delta.v1` events and `automata.terminal-event.v1`
+run/notification/semantic records. Snapshots carry chat/caller scope, ordered
+terminals with state/cursor/unread/purpose/owner read-only projection, tombstones,
+subscriptions, pending notifications and a bounded budget; deltas carry monotonic
+sequence, terminal id, cursor and event. Reconnect rebuilds the identical
+transcript from snapshot plus deltas strictly after the cursor.
+
+JSON terminal tools (`terminal_create`, `terminal_run`, `terminal_read`,
+`terminal_wait`, `terminal_notify`, `terminal_status`, `terminal_list`,
+`terminal_interrupt`, `terminal_terminate`, `terminal_update`, `terminal_start`) and
+Python `automata.terminal.<method>` calls share identity, ordering, journal spans
+and authorization; host tool call ids are the idempotency key. Observer snapshots
+are read-only and observer mutations return typed `terminal.read_only` or
+`permission.denied` journaled refusals. Notifications carry status/cursor only;
+Web deep links use `/?session=<chat_session_id>`. UI rendering sanitizes ANSI/HTML/
+links/images and bounds transcript/replay output; rendered UI events never enter
+model context. Replay modes are exact recorded review, recorded fork replay and
+live re-execution with divergence reports; original journals are immutable.

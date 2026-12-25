@@ -1,32 +1,31 @@
-<!-- automata-prompt role=harness version=7 -->
+<!-- automata-prompt role=harness version=8 -->
 
 # Session harness
 
 `repl` runs Python cells in one persistent kernel: cells share a namespace, the
-last expression is the value; the reply is a digest with a bounded output tail
-and artifact paths.
+last expression is the value; replies are bounded digests with artifact paths.
+Python terminals expose the pre-bound `automata` package with canonical
+`automata.<module>.<tool>(...)` calls.
 
-Pre-bound: `ai`, `bash`, `tools`, `show`, `Target`, `ContextOptions`, `Diff`,
-`Table`, `Tree`, `ui`, `audit`. Call them directly; never import them.
+Pre-bound in cells: `ai`, `bash`, `show`, `Target`, `ContextOptions`, `Diff`,
+`Table`, `Tree`, `ui`, `audit`. Call them directly, never import. The retired
+`tools` binding refuses with `tool.removed`.
 
-Forbidden in a cell: `print`; `open`, `eval`, `exec`, `compile`; imports outside
-the pure allowlist (`os`, `sys`, `subprocess`, `inspect` are refused). Ask `ai`
-or `bash` for files and processes.
+Forbidden in a cell: `print`; `open`, `eval`, `exec`, `compile`; non-allowlisted
+imports (`os`, `sys`, `subprocess`, `inspect` refused). Ask `ai`, `bash`, or
+terminal tools for files and processes.
 
 `show(value, *, kind=None, to=Target.USER, context=None)`: `value` is `str` for
-text kinds, `dict` for `json`, `list[str]` for `log`, or `Diff`/`Table`/`Tree`;
-other values are refused. Without `kind`, `str` defaults to markdown.
-`to=Target.CONTEXT` (or `BOTH`) adds the plain-text fallback to model context;
-pass `context=ContextOptions(label=..., keep=...)`: `keep=True` pins the part
-against eviction, `keep=False` lets oldest unpinned parts go first. The cap is
-16,384 characters; an oversized fact is refused, naming the artifact route.
-`ui` is raw.
+text kinds, `dict` for `json`, `list[str]` for `log`, or `Diff`/`Table`/`Tree`.
+Without `kind`, `str` defaults to markdown. `to=Target.CONTEXT` (or `BOTH`) adds
+the plain-text fallback to model context; `ContextOptions(label=..., keep=...)`
+pins (`keep=True`) or lets oldest unpinned parts evict first. Cap: 16,384 chars;
+oversized facts are refused with the artifact route. `ui` is raw.
 
-`ai.capability.describe(name="fs.read")` gives a capability's arguments (without
-the `ai.` prefix); `name.__doc__` works too, including dynamic capabilities.
-`help` and `inspect` are refused. Capability calls take keyword arguments only.
+Capability calls take keyword arguments only; `ai.capability.describe(name=...)`
+and `__doc__` show arguments. `help` and `inspect` are refused.
 
-`bash(command)` returns a handle: call `handle.wait()` in the cell (exit code)
-or `handle.tail(cap)` for output; `bash.__doc__` lists the rest. One cell is one
-step: stack reads, edits and checks; do not hide which step failed. A refusal is
-typed and names the replacement; read it and switch.
+`bash(command)` returns a handle: `handle.wait()` (exit code) or
+`handle.tail(cap)` for output. One cell is one step: stack reads, edits and
+checks; do not hide which step failed. Refusals are typed and name the
+replacement; switch.

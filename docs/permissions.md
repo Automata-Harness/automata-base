@@ -117,3 +117,24 @@ audited as `permission.asked` / `permission.answered` (daemon also emits
 `spend.checked`) with only action, resource, decision and code; prompts and
 credentials never appear. The scripted mock provider is not live and bypasses
 the spend gate.
+
+## Terminal permissions, observer access and redaction
+
+Chat Session is the security principal: owner identity is derived from the
+authenticated caller. Same-workspace other Chat Sessions are read-only observers;
+cross-workspace callers are refused. Observers may read/wait/list/status and receive
+redacted read-only snapshots/events; mutations return typed `terminal.read_only` or
+`permission.denied` outcomes in the journal.
+
+Python terminals cannot create processes, see shell binaries, mount the workspace
+or open external network routes; seccomp is authoritative with AST/audit checks
+giving actionable `automata.policy.shell_forbidden` errors. Program terminals use
+explicit direct argv only, refuse shell interpreters/scripts, have no interactive
+stdin and run in their own cgroup; child tools may internally use a shell but the
+harness never constructs one. Capability calls use the pre-bound `automata`
+package and canonical `automata.<module>.<tool>(...)`; `tools.*` is retired and returns
+`tool.removed`. Permissions, trust checks and sandbox policy are evaluated
+against the current generation even inside an older run, so tightening applies to
+the next call immediately. Secrets and token-shaped values are redacted in output,
+arguments, env, errors, snapshots, journal, notifications and artifacts; live
+replay never resolves secret values implicitly.
