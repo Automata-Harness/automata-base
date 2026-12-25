@@ -59,6 +59,7 @@ def test_terminal_and_run_transition_tables_match_t01_contract() -> None:
         ("running", "exited"),
         ("running", "interrupted"),
         ("running", "terminated"),
+        ("exited", "running"),
         ("exited", "terminated"),
         ("exited", "interrupted"),
         ("interrupted", "idle"),

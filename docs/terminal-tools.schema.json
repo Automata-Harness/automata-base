@@ -35,10 +35,28 @@
           "description": "Direct argv without a shell.",
           "required": true
         },
+        "cwd": {
+          "annotation": "str",
+          "default": ".",
+          "description": "Workspace-relative virtual cwd.",
+          "required": false
+        },
+        "env": {
+          "annotation": "dict[str, str] | None",
+          "default": null,
+          "description": "Allowlisted environment overrides.",
+          "required": false
+        },
         "id": {
           "annotation": "str",
           "description": "Terminal slug.",
           "required": true
+        },
+        "stdin": {
+          "annotation": "str | None",
+          "default": null,
+          "description": "Optional initial stdin text.",
+          "required": false
         }
       }
     },

@@ -77,3 +77,10 @@ T-06 extends the host with the closed terminal/run state machine, ordered
 batches, host-call idempotency, timeout handling, cursor paging and output
 artifacts; see `docs/terminal-state-machine.md` and
 `docs/terminal-tools.schema.json`.
+
+T-07 implements the program terminal kind (`automata.terminal.start` / JSON
+`terminal_start`) with direct argv, workspace-relative cwd, allowlisted env,
+optional initial stdin, shell/symlink/applet/shebang refusal and process-group
+cleanup. Security review notes are in `docs/security/program-terminal.md` in
+the umbrella docs tree; the policy is in
+`python/automata_runtime/program_policy.py`.

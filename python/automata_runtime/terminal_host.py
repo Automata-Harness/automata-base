@@ -20,6 +20,8 @@ import io
 import json
 import os
 import re
+import signal
+import subprocess
 import sys
 import threading
 import time
@@ -40,6 +42,10 @@ from automata_runtime.automata_api_spec import (
     ToolSpec,
 )
 from automata_runtime.fs_host import WorkspaceFs
+from automata_runtime.program_policy import (
+    ProgramPolicyError,
+    validate_program_request,
+)
 from automata_runtime.repl_tools import (
     ReplToolError,
     ToolFunction,
@@ -153,6 +159,8 @@ class TerminalSession:
     run_seq: int = 0
     cancel_requested: bool = False
     run_thread_id: int | None = None
+    program_process: subprocess.Popen[bytes] | None = None
+    program_result: dict[str, object] | None = None
 
     def summary(self, caller_chat_session_id: str) -> dict[str, object]:
         """Return the closed terminal summary projection for one caller."""
@@ -1150,7 +1158,7 @@ class TerminalHost:
             chat = self._chats.get(session.chat_session_id)
             tombstone = chat.tombstones.get(session.id) if chat else None
             terminated_during_run = tombstone is not None
-            if terminated_during_run:
+            if terminated_during_run or self._is_interrupted(session):
                 run_state = run_transition("running", "killed")
             elif timed_out or cancelled:
                 run_state = run_transition("running", "cancelled")
@@ -1326,6 +1334,7 @@ class TerminalHost:
             "timed_out": timed_out,
             "read_only": read_only,
             "run": session.runs[-1] if session.runs else None,
+            "program_result": session.program_result,
         }
 
     def _terminal_status(
@@ -1367,6 +1376,8 @@ class TerminalHost:
                 "terminal.invalid_state", f"{session.id} has no active run"
             )
         session.cancel_requested = True
+        if session.kind == "program":
+            self._kill_program_process(session)
         if session.run_thread_id != threading.get_ident():
             deadline = time.monotonic() + 2.0
             while session.active_run_id is not None:
@@ -1390,6 +1401,8 @@ class TerminalHost:
         now = _now_ms()
         if session.state == "running":
             session.cancel_requested = True
+            if session.kind == "program":
+                self._kill_program_process(session)
         self._transition(session, "terminated")
         del chat.terminals[session.id]
         tombstone = Tombstone(
@@ -1430,14 +1443,199 @@ class TerminalHost:
         self._subscriptions.append(subscription)
         return subscription
 
-    def _terminal_start(
+    def _kill_program_process(self, session: TerminalSession) -> None:
+        process = session.program_process
+        if process is None or process.poll() is not None:
+            return
+        try:
+            os.killpg(os.getpgid(process.pid), signal.SIGKILL)
+        except ProcessLookupError, PermissionError, OSError:
+            with contextlib.suppress(OSError):
+                process.kill()
+
+    def _terminal_start(  # noqa: PLR0915
         self, caller_chat: str, arguments: dict[str, object]
     ) -> dict[str, object]:
-        self._lookup(caller_chat, arguments["id"], owner_only=True)
-        raise AutomataToolError(
-            "terminal.unavailable",
-            "program terminal direct-argv runner is implemented by T-07",
-        )
+        with self._lock:
+            session, _chat, _read_only = self._lookup(
+                caller_chat, arguments["id"], owner_only=True
+            )
+            if session.kind != "program":
+                raise AutomataToolError(
+                    "terminal.invalid_state",
+                    f"{session.id} is not a program terminal",
+                )
+            if session.state == "running":
+                raise AutomataToolError(
+                    "terminal.busy", f"{session.id} already has an active run"
+                )
+            if session.state not in {"idle", "exited"}:
+                raise AutomataToolError(
+                    "terminal.invalid_state",
+                    f"{session.id} is {session.state}, not idle or exited",
+                )
+            try:
+                request = validate_program_request(
+                    arguments["argv"],
+                    workspace_root=self.workspace_root,
+                    cwd=arguments["cwd"],
+                    env=arguments["env"],
+                    stdin=arguments["stdin"],
+                )
+            except ProgramPolicyError as error:
+                hint = f"; {error.hint}" if error.hint else ""
+                raise AutomataToolError(error.code, f"{error.message}{hint}") from error
+            stdin_bytes = (
+                request.stdin.encode("utf-8") if request.stdin is not None else None
+            )
+            try:
+                process = subprocess.Popen(  # noqa: S603
+                    list(request.argv),
+                    cwd=str(request.cwd),
+                    env=request.env,
+                    stdin=(
+                        subprocess.PIPE
+                        if request.stdin is not None
+                        else subprocess.DEVNULL
+                    ),
+                    stdout=subprocess.PIPE,
+                    stderr=subprocess.PIPE,
+                    start_new_session=True,
+                )
+            except OSError as error:
+                raise AutomataToolError(
+                    "terminal.unavailable",
+                    f"cannot start {request.argv[0]!r}: {error}",
+                ) from error
+            self._transition(session, "running")
+            session.run_seq += 1
+            run_id = f"{session.id}-program-{session.run_seq}"
+            started_ms = _now_ms()
+            session.active_run_id = run_id
+            session.cancel_requested = False
+            session.run_thread_id = threading.get_ident()
+            session.program_process = process
+            session.program = {
+                "argv": list(request.requested_argv),
+                "cgroup": f"pgroup:{process.pid}",
+            }
+            self._append_event(session, "run_started", run_id)
+        try:
+            stdout_bytes, stderr_bytes = process.communicate(input=stdin_bytes)
+        except BaseException as error:  # reported as unavailable
+            self._kill_program_process(session)
+            with self._lock:
+                session.active_run_id = None
+                session.run_thread_id = None
+                session.program_process = None
+                if session.state == "running":
+                    self._transition(session, "idle")
+                self._condition.notify_all()
+            raise AutomataToolError(
+                "terminal.unavailable",
+                f"program communication failed: {type(error).__name__}: {error}",
+            ) from error
+        ended_ms = _now_ms()
+        full_stdout = stdout_bytes.decode("utf-8", errors="replace")
+        full_stderr = stderr_bytes.decode("utf-8", errors="replace")
+        stdout_text, truncated_out = _clip(full_stdout, MAX_STDOUT_CHARS)
+        stderr_text, truncated_err = _clip(full_stderr, MAX_STDOUT_CHARS)
+        truncated = truncated_out or truncated_err
+        duration_ms = max(0, ended_ms - started_ms)
+        with self._lock:
+            chat = self._chats.get(session.chat_session_id)
+            tombstone = chat.tombstones.get(session.id) if chat else None
+            if tombstone is not None:
+                terminal_state = "terminated"
+                run_state = run_transition("running", "killed")
+            elif self._is_interrupted(session):
+                terminal_state = "interrupted"
+                run_state = run_transition("running", "killed")
+            elif self._was_cancelled(session):
+                self._transition(session, "exited")
+                terminal_state = "exited"
+                run_state = run_transition("running", "cancelled")
+            else:
+                self._transition(session, "exited")
+                terminal_state = "exited"
+                run_state = run_transition(
+                    "running", "ok" if process.returncode == 0 else "error"
+                )
+            artifacts: list[dict[str, object]] = []
+            for name, data in (
+                (f"{run_id}-stdout.txt", stdout_bytes),
+                (f"{run_id}-stderr.txt", stderr_bytes),
+            ):
+                if not data:
+                    continue
+                digest = hashlib.sha256(data).hexdigest()
+                self._artifacts[digest] = data
+                artifacts.append({"sha256": digest, "bytes": len(data), "name": name})
+            session.active_run_id = None
+            session.run_thread_id = None
+            session.program_process = None
+            session.unread += 1
+            cursor = self._append_event(
+                session,
+                "run_finished",
+                run_id,
+                text=stdout_text + stderr_text,
+                payload_extra={
+                    "run_state": run_state,
+                    "exit_status": process.returncode,
+                    "duration_ms": duration_ms,
+                },
+            )
+            result: dict[str, object] = {
+                "schema": "automata.program-terminal-result.v1",
+                "id": session.id,
+                "terminal_id": session.id,
+                "argv": list(request.requested_argv),
+                "cwd": request.cwd_relative,
+                "exit_status": process.returncode,
+                "stdout_text": stdout_text,
+                "stderr_text": stderr_text,
+                "duration_ms": duration_ms,
+                "cursor": cursor,
+                "truncated": truncated,
+                "artifacts": artifacts,
+                "interrupted": session.cancel_requested,
+                "state": terminal_state,
+                "run_state": run_state,
+                "timed_out": False,
+            }
+            session.program_result = result
+            if tombstone is not None:
+                self._transcripts[tombstone.transcript_ref] = copy.deepcopy(
+                    session.events
+                )
+            self._condition.notify_all()
+            return result
+
+    def restart_cleanup(self) -> list[dict[str, object]]:
+        """Mark every live terminal interrupted after a daemon restart."""
+        summaries: list[dict[str, object]] = []
+        with self._lock:
+            for chat in self._chats.values():
+                for session in chat.terminals.values():
+                    if session.state in {"terminated", "interrupted"}:
+                        continue
+                    if session.state == "running":
+                        session.cancel_requested = True
+                        self._kill_program_process(session)
+                    self._transition(session, "interrupted")
+                    session.active_run_id = None
+                    session.run_thread_id = None
+                    self._append_event(
+                        session,
+                        "terminal_state",
+                        None,
+                        payload_extra={"state": "interrupted"},
+                    )
+                    session.unread += 1
+                    summaries.append(session.summary(session.chat_session_id))
+            self._condition.notify_all()
+        return summaries
 
     def _call_terminal(
         self,
@@ -1462,7 +1660,7 @@ class TerminalHost:
         handler = handlers.get(name)
         if handler is None:
             raise AutomataToolError("tool.unknown", f"unknown automata.terminal.{name}")
-        if name == "run":
+        if name in {"run", "start"}:
             return handler(caller_chat, arguments)
         with self._lock:
             return handler(caller_chat, arguments)
@@ -1533,6 +1731,9 @@ class TerminalHost:
 
     def _is_running(self, session: TerminalSession) -> bool:
         return session.state == "running"
+
+    def _is_interrupted(self, session: TerminalSession) -> bool:
+        return session.state == "interrupted"
 
     def _transport_for(
         self, caller_chat: str, caller_terminal: str

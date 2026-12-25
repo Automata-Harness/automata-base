@@ -12,7 +12,7 @@ state pair by `python/tests/test_terminal_state_machine.py`.
 | --- | --- |
 | `idle` | `running`, `terminated`, `interrupted` |
 | `running` | `idle`, `exited`, `interrupted`, `terminated` |
-| `exited` | `terminated`, `interrupted` |
+| `exited` | `running` (program restart), `terminated`, `interrupted` |
 | `interrupted` | `idle`, `terminated` |
 | `terminated` | none |
 

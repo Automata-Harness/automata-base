@@ -522,6 +522,14 @@ MODULES: dict[str, tuple[ToolSpec, ...]] = {
             DICT,
             _p("id", "str", description="Terminal slug."),
             _p("argv", "Sequence[str]", description="Direct argv without a shell."),
+            _p("cwd", "str", ".", "Workspace-relative virtual cwd."),
+            _p(
+                "env",
+                "dict[str, str] | None",
+                None,
+                "Allowlisted environment overrides.",
+            ),
+            _p("stdin", "str | None", None, "Optional initial stdin text."),
         ),
         _t(
             "terminal",

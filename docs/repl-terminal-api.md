@@ -78,7 +78,7 @@ Generated from automata_runtime/automata_api_spec.py by
 | Canonical tool | Signature | Summary |
 | --- | --- | --- |
 | `automata.terminal.create` | `automata.terminal.create(id: str, kind: str = "python", purpose: str = "") -> dict[str, object]` | Create a sibling terminal. |
-| `automata.terminal.start` | `automata.terminal.start(id: str, argv: Sequence[str]) -> dict[str, object]` | Start a direct-argv program terminal. |
+| `automata.terminal.start` | `automata.terminal.start(id: str, argv: Sequence[str], cwd: str = ".", env: dict[str, str] | None = None, stdin: str | None = None) -> dict[str, object]` | Start a direct-argv program terminal. |
 | `automata.terminal.run` | `automata.terminal.run(code: str, id: str = "main", timeout_ms: int = 30000) -> dict[str, object]` | Run Python code in a terminal. |
 | `automata.terminal.read` | `automata.terminal.read(id: str = "main", cursor: str | None = None, limit: int = 16384) -> dict[str, object]` | Read bounded terminal output from a cursor. |
 | `automata.terminal.wait` | `automata.terminal.wait(id: str = "main", cursor: str | None = None, timeout_ms: int = 30000) -> dict[str, object]` | Wait for terminal state or output at a cursor. |

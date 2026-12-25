@@ -56,15 +56,24 @@ def create(id: str, kind: str = "python", purpose: str = "") -> dict[str, object
     )
 
 
-def start(id: str, argv: Sequence[str]) -> dict[str, object]:  # noqa: A002
+def start(
+    id: str,  # noqa: A002
+    argv: Sequence[str],
+    cwd: str = ".",
+    env: dict[str, str] | None = None,
+    stdin: str | None = None,
+) -> dict[str, object]:
     """Start a direct-argv program terminal.
 
     Signature:
-        automata.terminal.start(id: str, argv: Sequence[str]) -> dict[str, object]
+        automata.terminal.start(id: str, argv: Sequence[str], cwd: str = ".", env: dict[str, str] | None = None, stdin: str | None = None) -> dict[str, object]
 
     Args:
         id: Terminal slug.
         argv: Direct argv without a shell.
+        cwd: Workspace-relative virtual cwd.
+        env: Allowlisted environment overrides.
+        stdin: Optional initial stdin text.
 
     """
     return cast(
@@ -74,6 +83,9 @@ def start(id: str, argv: Sequence[str]) -> dict[str, object]:  # noqa: A002
             {
                 "id": id,
                 "argv": argv,
+                "cwd": cwd,
+                "env": env,
+                "stdin": stdin,
             },
         ),
     )

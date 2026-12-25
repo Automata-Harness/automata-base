@@ -18,7 +18,7 @@ RUN_STATES: Final = ("running", "ok", "error", "cancelled", "killed")
 TERMINAL_TRANSITIONS: Final[dict[str, frozenset[str]]] = {
     "idle": frozenset({"running", "terminated", "interrupted"}),
     "running": frozenset({"idle", "exited", "interrupted", "terminated"}),
-    "exited": frozenset({"terminated", "interrupted"}),
+    "exited": frozenset({"running", "terminated", "interrupted"}),
     "interrupted": frozenset({"idle", "terminated"}),
     "terminated": frozenset(),
 }
