@@ -79,6 +79,7 @@ pub mod namespace;
 pub mod notice;
 pub mod search;
 pub mod session;
+pub mod terminal;
 pub mod transcript;
 
 pub use error::ResumeError;
@@ -91,4 +92,9 @@ pub use search::{
     SearchDocument, SearchError, SearchFilter, SearchHit, SessionSearchIndex, document_from_event,
 };
 pub use session::{LOG_FILE, Session};
+pub use terminal::{
+    DEFAULT_MAX_PURPOSE_CHARS, DEFAULT_MAX_TERMINALS, MAIN_TERMINAL_ID, MAX_TERMINAL_ID_BYTES,
+    TERMINAL_REGISTRY_SCHEMA, TerminalCreate, TerminalError, TerminalKind, TerminalLimits,
+    TerminalRecord, TerminalRegistry, TerminalState, TerminalStatus, TerminalTombstone,
+};
 pub use transcript::Entry;
