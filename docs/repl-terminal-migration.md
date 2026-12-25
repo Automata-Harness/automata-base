@@ -101,3 +101,11 @@ one-shot run/terminal notify subscriptions, auto-subscribe on yielding runs,
 durable safe-boundary notification delivery with bounded coalescing and
 untrusted observer payloads; see the umbrella security review at
 `docs/security/terminal-notifications.md`.
+
+T-11 adds the closed append-only journal schema with intent/outcome pairs,
+layered causal spans, artifact hashes, secret references, crash recovery of
+pending intents, exact recorded review, fixed-response forked replay and
+snapshot-based live re-execution with divergence reports; see the umbrella
+security review at docs/security/journal-replay.md. The golden terminal
+snapshots were intentionally regenerated because sequence now counts the
+append-only journal records (intent + outcome + artifact).

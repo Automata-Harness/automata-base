@@ -43,6 +43,7 @@ class Redactor:
     def __init__(self, secrets: Iterable[str] = ()) -> None:
         """Build a redactor with optional configured secret values."""
         self._secrets: list[str] = []
+        self._secret_refs: dict[str, str] = {}
         for secret in secrets:
             self.add_secret(secret)
 
@@ -51,6 +52,8 @@ class Redactor:
         if len(value) >= MIN_SECRET_CHARS and value not in self._secrets:
             self._secrets.append(value)
             self._secrets.sort(key=len, reverse=True)
+            if value not in self._secret_refs:
+                self._secret_refs[value] = f"secret-{len(self._secret_refs) + 1}"
 
     def redact_text(self, text: str) -> tuple[str, bool]:
         """Redact one string and report whether a replacement happened."""
@@ -102,3 +105,33 @@ class Redactor:
         """Render a JSON string with redacted string values."""
         result = self.redact(value)
         return json.dumps(result.value, sort_keys=True, separators=(",", ":"))
+
+    def secret_refs_in(self, value: object) -> list[str]:
+        """Return opaque references for secrets and token shapes in one value."""
+        refs: set[str] = set()
+        text = value if isinstance(value, str) else json.dumps(value, default=str)
+        for secret in self._secrets:
+            if secret in text:
+                refs.add(self._secret_refs.get(secret, "secret-configured"))
+        for index, pattern in enumerate(_PATTERNS):
+            if pattern.search(text) is not None:
+                refs.add(f"pattern-{index + 1}")
+        return sorted(refs)
+
+    def redact_bytes(self, data: bytes) -> tuple[bytes, bool]:
+        """Redact configured secret bytes and known token shapes in bytes."""
+        changed = False
+        result = data
+        for secret in self._secrets:
+            raw = secret.encode("utf-8")
+            if raw in result:
+                result = result.replace(raw, REDACTED.encode("utf-8"))
+                changed = True
+        try:
+            text = result.decode("utf-8")
+        except UnicodeDecodeError:
+            return result, changed
+        redacted, text_changed = self.redact_text(text)
+        if text_changed:
+            return redacted.encode("utf-8"), True
+        return result, changed

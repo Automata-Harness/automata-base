@@ -12,13 +12,13 @@
   "pending_notifications": [],
   "read_only": false,
   "schema": "automata.terminal-snapshot.v1",
-  "sequence": 1,
+  "sequence": 2,
   "subscriptions": [],
   "terminals": [
     {
       "active_run_id": null,
       "chat_session_id": "chat",
-      "created_at_ms": 1002,
+      "created_at_ms": 1003,
       "cursor": "c0",
       "id": "helper",
       "kind": "python",
@@ -33,7 +33,7 @@
     {
       "active_run_id": null,
       "chat_session_id": "chat",
-      "created_at_ms": 1001,
+      "created_at_ms": 1002,
       "cursor": "c0",
       "id": "main",
       "kind": "python",

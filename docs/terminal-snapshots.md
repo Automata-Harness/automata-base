@@ -34,8 +34,11 @@ max_chars=8000)` generates a compact snapshot directly from the daemon
 registry (never a conversation summary). It carries the T-01 snapshot fields
 plus optional `sequence`, `compacting`, `tombstones`, `subscriptions`,
 `pending_notifications` and `budget` (`max_chars`, `used_chars`,
-`truncated`). Lists are deterministically ordered and trimmed until the
-compact JSON fits `max_chars`.
+`truncated`). `sequence` is the append-only journal sequence, so T-11 intent
+and outcome records advance it by two per action; the golden snapshots were
+intentionally regenerated for that schema-semantic change. Lists are
+deterministically ordered and trimmed until the compact JSON fits
+`max_chars`.
 
 `pending_deltas(chat_session_id, consume=False)` returns registry deltas
 (`automata.terminal-delta.v1`, kinds `created`, `updated`, `terminated`,

@@ -2,23 +2,23 @@
   "budget": {
     "max_chars": 8000,
     "truncated": false,
-    "used_chars": 1786
+    "used_chars": 1787
   },
   "caller_chat_session_id": "chat",
   "chat_session_id": "chat",
   "compacting": false,
-  "generated_at_ms": 1026,
+  "generated_at_ms": 1027,
   "generated_from": "registry",
   "pending_notifications": [],
   "read_only": false,
   "schema": "automata.terminal-snapshot.v1",
-  "sequence": 6,
+  "sequence": 14,
   "subscriptions": [],
   "terminals": [
     {
       "active_run_id": null,
       "chat_session_id": "chat",
-      "created_at_ms": 1018,
+      "created_at_ms": 1019,
       "cursor": "c0",
       "id": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
       "kind": "python",
@@ -33,7 +33,7 @@
     {
       "active_run_id": null,
       "chat_session_id": "chat",
-      "created_at_ms": 1001,
+      "created_at_ms": 1002,
       "cursor": "c0",
       "id": "main",
       "kind": "python",
@@ -48,7 +48,7 @@
     {
       "active_run_id": null,
       "chat_session_id": "chat",
-      "created_at_ms": 1002,
+      "created_at_ms": 1003,
       "cursor": "c0:2",
       "id": "prog",
       "kind": "program",
@@ -70,7 +70,7 @@
     {
       "active_run_id": "running-run_1",
       "chat_session_id": "chat",
-      "created_at_ms": 1021,
+      "created_at_ms": 1022,
       "cursor": "c0:1",
       "id": "running",
       "kind": "python",
@@ -89,7 +89,7 @@
       "id": "dead",
       "kind": "python",
       "reason": "done",
-      "terminated_at_ms": 1015,
+      "terminated_at_ms": 1016,
       "transcript_ref": "t-dead"
     }
   ]

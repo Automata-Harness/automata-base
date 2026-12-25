@@ -14,14 +14,18 @@ from __future__ import annotations
 
 import ast
 import contextlib
+import contextvars
 import copy
 import hashlib
 import json
 import os
+import platform
 import re
+import shutil
 import signal
 import subprocess
 import sys
+import tempfile
 import threading
 import time
 import tomllib
@@ -41,6 +45,14 @@ from automata_runtime.automata_api_spec import (
     ToolSpec,
 )
 from automata_runtime.fs_host import WorkspaceFs
+from automata_runtime.journal import (
+    JournalRecord,
+    JournalSchemaError,
+    canonical_json,
+    sha256_json,
+    sha256_text,
+    validate_journal_records,
+)
 from automata_runtime.program_policy import (
     ProgramPolicyError,
     validate_program_request,
@@ -72,7 +84,7 @@ RUN_SCHEMA = "automata.terminal-run.v1"
 SNAPSHOT_SCHEMA = "automata.terminal-snapshot.v1"
 STORE_SCHEMA = "automata.terminal-registry-store.v1"
 DEFAULT_SNAPSHOT_CHARS = 8000
-DEFAULT_YIELD_MS = 500
+DEFAULT_YIELD_MS = 1000
 DEFAULT_PENDING_NOTIFICATIONS = 32
 ID_PATTERN = re.compile(r"^[a-z][a-z0-9_-]{0,31}$")
 MAIN_ID = "main"
@@ -164,20 +176,50 @@ def _valid_chat_id(chat_session_id: str) -> bool:
     )
 
 
-@dataclass(frozen=True, slots=True)
-class JournalRecord:
-    """One canonical action-journal entry owned by the host."""
+@dataclass(slots=True)
+class JournalSpan:
+    """In-flight journal span for one dispatched action."""
 
     seq: int
-    ts_ms: int
+    span_id: str
     chat_session_id: str
+    actor_chat_session_id: str
     terminal_id: str
     canonical: str
-    outcome: str
-    origin: str = "automata"
-    detail: str = ""
-    arguments: str = ""
-    redacted: bool = False
+    layer: int
+    origin: str
+    args_redacted: dict[str, object]
+    args_digest: str
+    redacted: bool
+    policy_decision: str
+    generation: str
+    replay_mode: str
+    fork_of_chat_session_id: str | None
+    json_tool: str | None
+    host_call_id: str | None
+    request_id: str
+    terminal_digest: str
+    env_digest: str
+    image_digest: str
+    package_digest: str
+    workspace_snapshot: str
+    secret_refs: tuple[str, ...] = ()
+    run_id: str | None = None
+    finished: bool = False
+
+
+_CURRENT_SPAN: contextvars.ContextVar[JournalSpan | None] = contextvars.ContextVar(
+    "automata_journal_span", default=None
+)
+
+
+@dataclass(frozen=True, slots=True)
+class WorkspaceSnapshot:
+    """One stored workspace snapshot reference and manifest."""
+
+    id: str
+    digest: str
+    files: tuple[dict[str, object], ...]
 
 
 @dataclass(slots=True)
@@ -461,6 +503,11 @@ class TerminalHost:
         self._chats: dict[str, _ChatState] = {}
         self._journal: list[JournalRecord] = []
         self._journal_seq = 0
+        self._package_generation_cache: list[dict[str, object]] | None = None
+        self._generation = self._compute_generation()
+        self._workspace_snapshots: dict[str, dict[str, bytes]] = {}
+        self._chat_initial_snapshots: dict[str, str] = {}
+        self._replay_reports: dict[str, dict[str, object]] = {}
         self._subscriptions: list[dict[str, object]] = []
         self._transcripts: dict[str, list[dict[str, object]]] = {}
         self._artifacts: dict[str, bytes] = {}
@@ -479,6 +526,9 @@ class TerminalHost:
         )
         self._artifacts_dir = (
             self.state_dir / "artifacts" if self.state_dir is not None else None
+        )
+        self._snapshots_dir = (
+            self.state_dir / "snapshots" if self.state_dir is not None else None
         )
         self._loading = True
         self._lock = threading.RLock()
@@ -577,22 +627,29 @@ class TerminalHost:
         self._notification_seq = _as_int(data.get("notification_seq"))
         journal = data.get("journal", [])
         if isinstance(journal, list):
-            self._journal = [
-                JournalRecord(
-                    seq=_as_int(item.get("seq"), index + 1),
-                    ts_ms=_as_int(item.get("ts_ms")),
-                    chat_session_id=str(item.get("chat_session_id", "")),
-                    terminal_id=str(item.get("terminal_id", "")),
-                    canonical=str(item.get("canonical", "")),
-                    outcome=str(item.get("outcome", "")),
-                    origin=str(item.get("origin", "automata")),
-                    detail=str(item.get("detail", "")),
-                    arguments=str(item.get("arguments", "")),
-                    redacted=bool(item.get("redacted", False)),
-                )
-                for index, item in enumerate(journal)
+            raw_records = [
+                cast("dict[str, object]", item)
+                for item in journal
                 if isinstance(item, dict)
             ]
+            try:
+                validate_journal_records(raw_records)
+                self._journal = [JournalRecord.from_dict(item) for item in raw_records]
+            except JournalSchemaError as error:
+                raise AutomataToolError(
+                    "journal.invalid_schema",
+                    f"terminal journal failed validation: {error}",
+                ) from error
+            if self._journal:
+                self._journal_seq = max(self._journal_seq, self._journal[-1].seq)
+            for record in self._journal:
+                if (
+                    record.workspace_snapshot
+                    and record.chat_session_id not in self._chat_initial_snapshots
+                ):
+                    self._chat_initial_snapshots[record.chat_session_id] = (
+                        record.workspace_snapshot
+                    )
         chats = data.get("chats", {})
         if isinstance(chats, dict):
             for chat_id, raw_chat in chats.items():
@@ -682,6 +739,7 @@ class TerminalHost:
             self._compacting = {
                 str(key): bool(value) for key, value in compacting.items()
             }
+        self._recover_pending_journal()
         self._loading = False
         self._persist()
 
@@ -693,21 +751,7 @@ class TerminalHost:
                 "schema": STORE_SCHEMA,
                 "journal_seq": self._journal_seq,
                 "notification_seq": self._notification_seq,
-                "journal": [
-                    {
-                        "seq": record.seq,
-                        "ts_ms": record.ts_ms,
-                        "chat_session_id": record.chat_session_id,
-                        "terminal_id": record.terminal_id,
-                        "canonical": record.canonical,
-                        "outcome": record.outcome,
-                        "origin": record.origin,
-                        "detail": record.detail,
-                        "arguments": record.arguments,
-                        "redacted": record.redacted,
-                    }
-                    for record in self._journal
-                ],
+                "journal": [record.to_dict() for record in self._journal],
                 "chats": {
                     chat_id: {
                         "limits": chat.limits,
@@ -955,46 +999,1748 @@ class TerminalHost:
                 self._persist()
             return delivered
 
-    def _journal_log(
+    def _package_generation_payload(self) -> list[dict[str, object]]:
+        if self._package_generation_cache is not None:
+            return copy.deepcopy(self._package_generation_cache)
+        descriptors = self._package_descriptors
+        if descriptors is None:
+            descriptors = _discover_packages(self.workspace_root, self.bundled_tools)
+        entries: list[dict[str, object]] = []
+        for package in descriptors:
+            if not isinstance(package, dict):
+                continue
+            raw_tools = package.get("tools", [])
+            names: list[str] = []
+            if isinstance(raw_tools, list):
+                for item in raw_tools:
+                    if isinstance(item, dict) and isinstance(item.get("name"), str):
+                        names.append(str(item["name"]))
+            entries.append(
+                {
+                    "namespace": str(package.get("namespace", "")),
+                    "tools": sorted(names),
+                }
+            )
+        entries.sort(key=lambda item: (str(item["namespace"]), str(item["tools"])))
+        self._package_generation_cache = entries
+        return copy.deepcopy(entries)
+
+    def _compute_generation(self) -> str:
+        payload = {
+            "tools": sorted(TOOLS_BY_CANONICAL),
+            "packages": self._package_generation_payload(),
+            "python": sys.version.split()[0],
+        }
+        return "gen-" + sha256_json(payload)[:16]
+
+    def _env_digest(self) -> str:
+        env = sorted(f"{key}={value}" for key, value in os.environ.items())
+        return sha256_json({"env": env})
+
+    def _image_digest(self) -> str:
+        return sha256_json(
+            {
+                "implementation": platform.python_implementation(),
+                "version": platform.python_version(),
+                "platform": sys.platform,
+            }
+        )
+
+    def _terminal_digest(self, terminal_id: str, kind: str = "python") -> str:
+        return sha256_json({"id": terminal_id, "kind": kind})
+
+    def _workspace_snapshot_id_for(self, manifest: dict[str, object]) -> str:
+        digest = sha256_json(manifest)
+        return f"ws-{digest[:16]}"
+
+    def _snapshot_workspace(self) -> str:  # noqa: PLR0915
+        """Store a redacted workspace snapshot and return its reference id."""
+        root = self.workspace_root
+        files: list[dict[str, object]] = []
+        contents: dict[str, bytes] = {}
+        skip_roots: list[Path] = []
+        if self.state_dir is not None:
+            with contextlib.suppress(OSError):
+                skip_roots.append(self.state_dir.resolve())
+        max_files = 10_000
+        max_bytes = 64 * 1024 * 1024
+        total = 0
+        for path in sorted(root.rglob("*")):
+            if len(files) >= max_files:
+                break
+            try:
+                resolved = path.resolve()
+            except OSError:
+                continue
+            if any(resolved == skip or skip in resolved.parents for skip in skip_roots):
+                continue
+            if path.is_symlink() or not path.is_file():
+                continue
+            relative = path.relative_to(root).as_posix()
+            if relative.startswith(".git/") or relative == ".git":
+                continue
+            try:
+                raw = path.read_bytes()
+            except OSError:
+                continue
+            if total + len(raw) > max_bytes:
+                continue
+            total += len(raw)
+            redacted, changed = self.redactor.redact_bytes(raw)
+            digest = hashlib.sha256(redacted).hexdigest()
+            files.append(
+                {
+                    "path": relative,
+                    "sha256": digest,
+                    "bytes": len(redacted),
+                    "redacted": changed,
+                }
+            )
+            contents[relative] = redacted
+        manifest: dict[str, object] = {
+            "schema": "automata.workspace-snapshot.v1",
+            "files": files,
+        }
+        snapshot_id = self._workspace_snapshot_id_for(manifest)
+        with self._lock:
+            self._workspace_snapshots[snapshot_id] = contents
+        if self._snapshots_dir is not None:
+            directory = self._snapshots_dir / snapshot_id
+            directory.mkdir(mode=0o700, parents=True, exist_ok=True)
+            with contextlib.suppress(OSError):
+                directory.chmod(0o700)
+            manifest_path = directory / "manifest.json"
+            if not manifest_path.exists():
+                manifest_path.write_text(
+                    json.dumps(manifest, sort_keys=True, separators=(",", ":")),
+                    encoding="utf-8",
+                )
+                with contextlib.suppress(OSError):
+                    manifest_path.chmod(0o600)
+            files_dir = directory / "files"
+            for relative, data in contents.items():
+                target = files_dir / relative
+                target.parent.mkdir(mode=0o700, parents=True, exist_ok=True)
+                if not target.exists():
+                    target.write_bytes(data)
+                    with contextlib.suppress(OSError):
+                        target.chmod(0o600)
+        return snapshot_id
+
+    def _workspace_snapshot_for_chat(self, chat_session_id: str) -> str:
+        with self._lock:
+            existing = self._chat_initial_snapshots.get(chat_session_id)
+        if existing is not None:
+            return existing
+        snapshot_id = self._snapshot_workspace()
+        with self._lock:
+            self._chat_initial_snapshots.setdefault(chat_session_id, snapshot_id)
+            return self._chat_initial_snapshots[chat_session_id]
+
+    def _snapshot_contents(self, snapshot_id: str) -> dict[str, bytes] | None:
+        with self._lock:
+            cached = self._workspace_snapshots.get(snapshot_id)
+        if cached is not None:
+            return dict(cached)
+        if self._snapshots_dir is None:
+            return None
+        directory = self._snapshots_dir / snapshot_id
+        manifest_path = directory / "manifest.json"
+        if not manifest_path.is_file():
+            return None
+        try:
+            manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
+        except OSError, json.JSONDecodeError:
+            return None
+        if not isinstance(manifest, dict):
+            return None
+        files = manifest.get("files")
+        if not isinstance(files, list):
+            return None
+        contents: dict[str, bytes] = {}
+        for item in files:
+            if not isinstance(item, dict):
+                continue
+            relative = item.get("path")
+            if not isinstance(relative, str) or not relative:
+                continue
+            path = directory / "files" / relative
+            try:
+                contents[relative] = path.read_bytes()
+            except OSError:
+                return None
+        with self._lock:
+            self._workspace_snapshots[snapshot_id] = contents
+        return dict(contents)
+
+    def _restore_workspace_snapshot(self, snapshot_id: str, target: Path) -> bool:
+        contents = self._snapshot_contents(snapshot_id)
+        if contents is None:
+            return False
+        target.mkdir(mode=0o700, parents=True, exist_ok=True)
+        for relative, data in sorted(contents.items()):
+            path = target / relative
+            path.parent.mkdir(mode=0o700, parents=True, exist_ok=True)
+            path.write_bytes(data)
+        return True
+
+    def _journal_append_record(self, record: JournalRecord) -> JournalRecord:
+        with self._lock:
+            self._journal.append(record)
+        self._persist()
+        return record
+
+    def _extract_artifacts(
+        self, canonical: str, result: object
+    ) -> list[dict[str, object]]:
+        artifacts: list[dict[str, object]] = []
+        if not isinstance(result, dict):
+            return artifacts
+        result_dict = cast("dict[str, object]", result)
+        raw = result_dict.get("artifacts")
+        if isinstance(raw, list):
+            for item in raw:
+                if not isinstance(item, dict):
+                    continue
+                entry = cast("dict[str, object]", item)
+                digest = entry.get("sha256")
+                size = entry.get("bytes")
+                name = entry.get("name")
+                if (
+                    isinstance(digest, str)
+                    and re.fullmatch(r"[0-9a-f]{64}", digest)
+                    and isinstance(size, int)
+                    and not isinstance(size, bool)
+                    and size >= 0
+                    and isinstance(name, str)
+                    and name
+                ):
+                    artifacts.append({"sha256": digest, "bytes": size, "name": name})
+        if canonical in {"automata.fs.write", "automata.fs.edit"}:
+            digest = result_dict.get("hash")
+            size = result_dict.get("bytes")
+            path = result_dict.get("path")
+            if (
+                isinstance(digest, str)
+                and re.fullmatch(r"[0-9a-f]{64}", digest)
+                and isinstance(size, int)
+                and not isinstance(size, bool)
+                and size >= 0
+                and isinstance(path, str)
+                and path
+            ):
+                artifacts.append({"sha256": digest, "bytes": size, "name": path})
+        deduped: dict[tuple[str, str], dict[str, object]] = {}
+        for item in artifacts:
+            deduped[(str(item["sha256"]), str(item["name"]))] = item
+        return [deduped[key] for key in sorted(deduped)]
+
+    def _output_digest_for(self, canonical: str, result: object) -> str | None:
+        if canonical not in {
+            "automata.terminal.run",
+            "automata.terminal.start",
+        } or not isinstance(result, dict):
+            return None
+        data = cast("dict[str, object]", result)
+        keys = (
+            "stdout_text",
+            "stderr_text",
+            "last_expression",
+            "exception",
+            "state",
+            "run_state",
+            "exit_status",
+        )
+        selected = {key: data[key] for key in keys if key in data}
+        return sha256_json(selected)
+
+    def _journal_begin(
         self,
         caller_chat: str,
         caller_terminal: str,
         canonical: str,
-        outcome: str,
-        origin: str,
-        detail: str = "",
-        arguments: str = "",
+        args_redacted: dict[str, object],
         *,
-        redacted: bool = False,
-    ) -> None:
-        redacted_detail, detail_changed = self.redactor.redact_text(detail)
-        redacted_args, args_changed = self.redactor.redact_text(arguments)
+        origin: str,
+        json_tool: str | None = None,
+        host_call_id: str | None = None,
+        replay_mode: str = "none",
+        fork_of_chat_session_id: str | None = None,
+        layer: int | None = None,
+        extra: dict[str, object] | None = None,
+    ) -> JournalSpan:
+        parent = _CURRENT_SPAN.get()
+        if layer is None:
+            if parent is not None:
+                layer = 3
+            elif canonical in {"automata.terminal.run", "automata.terminal.start"}:
+                layer = 2
+            else:
+                layer = 1
+        terminal_id = (
+            caller_terminal if ID_PATTERN.fullmatch(caller_terminal) else "main"
+        )
+        args_digest = sha256_json(args_redacted)
+        raw_secret_refs: tuple[str, ...] = ()
+        if extra is not None:
+            extra_refs = extra.get("secret_refs")
+            if isinstance(extra_refs, list):
+                raw_secret_refs = tuple(
+                    str(item) for item in cast("list[object]", extra_refs)
+                )
+        redacted = bool(raw_secret_refs) or bool(
+            self.redactor.secret_refs_in(args_redacted)
+        )
+        if extra is not None:
+            redacted = redacted or bool(extra.get("redacted", False))
+        policy_decision = "redact" if redacted else "allow"
         with self._lock:
             self._journal_seq += 1
-            self._journal.append(
-                JournalRecord(
-                    seq=self._journal_seq,
-                    ts_ms=self._clock(),
-                    chat_session_id=caller_chat,
-                    terminal_id=caller_terminal,
-                    canonical=canonical,
-                    outcome=outcome,
-                    origin=origin,
-                    detail=redacted_detail,
-                    arguments=redacted_args,
-                    redacted=redacted or detail_changed or args_changed,
-                )
+            seq = self._journal_seq
+            span_id = f"a{seq}"
+            terminal_digest = str(
+                (extra or {}).get("terminal_digest")
+                or self._terminal_digest(terminal_id)
             )
+            env_digest = str((extra or {}).get("env_digest") or self._env_digest())
+            image_digest = str(
+                (extra or {}).get("image_digest") or self._image_digest()
+            )
+            package_digest = str(
+                (extra or {}).get("package_digest")
+                or sha256_json(self._package_generation_payload())
+            )
+            workspace_snapshot = str(
+                (extra or {}).get("workspace_snapshot")
+                or (parent.workspace_snapshot if parent is not None else "")
+            )
+            request_id = host_call_id or f"req-{caller_chat}-{seq}"
+            record = JournalRecord(
+                seq=seq,
+                ts_ms=self._clock(),
+                chat_session_id=caller_chat,
+                terminal_id=terminal_id,
+                canonical=canonical,
+                outcome="pending",
+                origin=origin,
+                kind="intent",
+                layer=layer,
+                span_id=span_id,
+                parent_seq=parent.seq if parent is not None else None,
+                status="pending",
+                args_redacted=args_redacted,
+                args_digest=args_digest,
+                result_digest=sha256_json(None),
+                output_digest=None,
+                generation=self._generation,
+                replay_mode=replay_mode,
+                fork_of_chat_session_id=fork_of_chat_session_id,
+                diverged=False,
+                json_tool=json_tool,
+                host_call_id=host_call_id,
+                request_id=request_id,
+                policy_decision=policy_decision,
+                result_redacted=None,
+                error_redacted=None,
+                detail="",
+                redacted=redacted,
+                terminal_digest=terminal_digest,
+                env_digest=env_digest,
+                image_digest=image_digest,
+                package_digest=package_digest,
+                workspace_snapshot=workspace_snapshot,
+                secret_refs=raw_secret_refs,
+                actor_chat_session_id=caller_chat,
+            )
+            self._journal.append(record)
         self._persist()
+        return JournalSpan(
+            seq=seq,
+            span_id=span_id,
+            chat_session_id=caller_chat,
+            actor_chat_session_id=caller_chat,
+            terminal_id=terminal_id,
+            canonical=canonical,
+            layer=layer,
+            origin=origin,
+            args_redacted=args_redacted,
+            args_digest=args_digest,
+            redacted=redacted,
+            policy_decision=policy_decision,
+            generation=self._generation,
+            replay_mode=replay_mode,
+            fork_of_chat_session_id=fork_of_chat_session_id,
+            json_tool=json_tool,
+            host_call_id=host_call_id,
+            request_id=request_id,
+            terminal_digest=terminal_digest,
+            env_digest=env_digest,
+            image_digest=image_digest,
+            package_digest=package_digest,
+            workspace_snapshot=workspace_snapshot,
+            secret_refs=raw_secret_refs,
+        )
+
+    def _journal_finish(
+        self,
+        span: JournalSpan,
+        status: str,
+        result: object,
+        *,
+        detail: str = "",
+        error: dict[str, object] | None = None,
+        output_digest: str | None = None,
+        extra: dict[str, object] | None = None,
+    ) -> JournalRecord | None:
+        with self._lock:
+            if span.finished:
+                return None
+            span.finished = True
+            raw_result_refs = self.redactor.secret_refs_in(result)
+            result_redacted = self.redactor.redact(result).value
+            result_digest = sha256_json(result_redacted)
+            final_output = output_digest
+            if final_output is None:
+                final_output = self._output_digest_for(span.canonical, result_redacted)
+            artifacts = self._extract_artifacts(span.canonical, result_redacted)
+            refs = sorted(
+                set(raw_result_refs)
+                | set(self.redactor.secret_refs_in(result_redacted))
+                | set(span.secret_refs)
+                | set(self.redactor.secret_refs_in(span.args_redacted))
+            )
+            redacted_detail, detail_changed = self.redactor.redact_text(detail)
+            policy = span.policy_decision
+            if refs or self.redactor.redact(result_redacted).redacted:
+                policy = "redact"
+            if error is not None:
+                code = str(error.get("code", ""))
+                if code in {
+                    "permission.denied",
+                    "terminal.read_only",
+                    "terminal.forbidden",
+                    "automata.policy.shell_forbidden",
+                }:
+                    policy = "deny"
+            run_id = span.run_id
+            transcript: list[dict[str, object]] = []
+            if isinstance(result_redacted, dict):
+                raw_run_id = cast("dict[str, object]", result_redacted).get("run_id")
+                if isinstance(raw_run_id, str):
+                    run_id = raw_run_id
+            if extra is not None:
+                if isinstance(extra.get("run_id"), str):
+                    run_id = str(extra["run_id"])
+                raw_transcript = extra.get("transcript")
+                if isinstance(raw_transcript, list):
+                    transcript = [
+                        copy.deepcopy(cast("dict[str, object]", item))
+                        for item in raw_transcript
+                        if isinstance(item, dict)
+                    ]
+            self._journal_seq += 1
+            seq = self._journal_seq
+            outcome_record = JournalRecord(
+                seq=seq,
+                ts_ms=_now_ms(),
+                chat_session_id=span.chat_session_id,
+                terminal_id=span.terminal_id,
+                canonical=span.canonical,
+                outcome=status,
+                origin=span.origin,
+                detail=redacted_detail,
+                arguments=canonical_json(span.args_redacted)[:1024],
+                redacted=span.redacted or detail_changed or bool(refs),
+                kind="outcome",
+                layer=span.layer,
+                span_id=span.span_id,
+                parent_seq=span.seq,
+                status=status,
+                run_id=run_id,
+                args_redacted=span.args_redacted,
+                args_digest=span.args_digest,
+                result_digest=result_digest,
+                output_digest=final_output,
+                generation=span.generation,
+                replay_mode=span.replay_mode,
+                fork_of_chat_session_id=span.fork_of_chat_session_id,
+                diverged=False,
+                json_tool=span.json_tool,
+                host_call_id=span.host_call_id,
+                request_id=span.request_id,
+                policy_decision=policy,
+                result_redacted=result_redacted,
+                error_redacted=error,
+                artifacts=tuple(artifacts),
+                secret_refs=tuple(refs),
+                terminal_digest=span.terminal_digest,
+                env_digest=span.env_digest,
+                image_digest=span.image_digest,
+                package_digest=span.package_digest,
+                workspace_snapshot=span.workspace_snapshot,
+                recovered=False,
+                transcript=tuple(transcript),
+                actor_chat_session_id=span.actor_chat_session_id,
+            )
+            self._journal.append(outcome_record)
+            for artifact in artifacts:
+                self._journal_seq += 1
+                artifact_seq = self._journal_seq
+                artifact_record = JournalRecord(
+                    seq=artifact_seq,
+                    ts_ms=_now_ms(),
+                    chat_session_id=span.chat_session_id,
+                    terminal_id=span.terminal_id,
+                    canonical=span.canonical,
+                    outcome="ok",
+                    origin=span.origin,
+                    detail=f"artifact {artifact['name']}",
+                    arguments=canonical_json(artifact)[:1024],
+                    redacted=span.redacted or bool(refs),
+                    kind="artifact",
+                    layer=4,
+                    span_id=span.span_id,
+                    parent_seq=seq,
+                    status="ok",
+                    run_id=run_id,
+                    args_redacted={},
+                    args_digest=sha256_json({}),
+                    result_digest=sha256_json(artifact),
+                    output_digest=str(artifact["sha256"]),
+                    generation=span.generation,
+                    replay_mode=span.replay_mode,
+                    fork_of_chat_session_id=span.fork_of_chat_session_id,
+                    diverged=False,
+                    json_tool=span.json_tool,
+                    host_call_id=span.host_call_id,
+                    request_id=span.request_id,
+                    policy_decision=policy,
+                    result_redacted=artifact,
+                    error_redacted=None,
+                    artifacts=(artifact,),
+                    secret_refs=tuple(refs),
+                    terminal_digest=span.terminal_digest,
+                    env_digest=span.env_digest,
+                    image_digest=span.image_digest,
+                    package_digest=span.package_digest,
+                    workspace_snapshot=span.workspace_snapshot,
+                    recovered=False,
+                    transcript=(),
+                    actor_chat_session_id=span.actor_chat_session_id,
+                )
+                self._journal.append(artifact_record)
+        self._persist()
+        return outcome_record
+
+    def _recover_pending_journal(self) -> None:
+        """Mark intents without outcomes as interrupted after a crash reload."""
+        with self._lock:
+            intents: dict[str, JournalRecord] = {}
+            final_outcomes: set[str] = set()
+            for record in self._journal:
+                if record.kind == "intent":
+                    intents[record.span_id] = record
+                elif record.kind == "outcome" and record.status != "pending":
+                    final_outcomes.add(record.span_id)
+            for span_id, intent in sorted(intents.items()):
+                if span_id in final_outcomes:
+                    continue
+                status = (
+                    "interrupted"
+                    if intent.canonical.startswith("automata.terminal.")
+                    else "unknown"
+                )
+                recovered_result: dict[str, object] = {
+                    "recovered": True,
+                    "status": status,
+                    "tool": intent.canonical,
+                    "action_id": intent.action_id,
+                }
+                self._journal_seq += 1
+                self._journal.append(
+                    JournalRecord(
+                        seq=self._journal_seq,
+                        ts_ms=_now_ms(),
+                        chat_session_id=intent.chat_session_id,
+                        terminal_id=intent.terminal_id,
+                        canonical=intent.canonical,
+                        outcome=status,
+                        origin=intent.origin,
+                        detail="recovered in-flight intent after daemon restart; not re-executed",
+                        arguments=canonical_json(intent.args_redacted)[:1024],
+                        redacted=intent.redacted,
+                        kind="outcome",
+                        layer=intent.layer,
+                        span_id=intent.span_id,
+                        parent_seq=intent.seq,
+                        status=status,
+                        run_id=intent.run_id,
+                        args_redacted=intent.args_redacted,
+                        args_digest=intent.args_digest,
+                        result_digest=sha256_json(recovered_result),
+                        output_digest=None,
+                        generation=intent.generation,
+                        replay_mode=intent.replay_mode,
+                        fork_of_chat_session_id=intent.fork_of_chat_session_id,
+                        diverged=False,
+                        json_tool=intent.json_tool,
+                        host_call_id=intent.host_call_id,
+                        request_id=intent.request_id,
+                        policy_decision=intent.policy_decision,
+                        result_redacted=recovered_result,
+                        error_redacted={
+                            "code": "journal.interrupted",
+                            "message": "in-flight action interrupted by daemon restart; not re-executed",
+                        },
+                        artifacts=(),
+                        secret_refs=intent.secret_refs,
+                        terminal_digest=intent.terminal_digest,
+                        env_digest=intent.env_digest,
+                        image_digest=intent.image_digest,
+                        package_digest=intent.package_digest,
+                        workspace_snapshot=intent.workspace_snapshot,
+                        recovered=True,
+                        transcript=(),
+                        actor_chat_session_id=intent.actor_chat_session_id,
+                    )
+                )
 
     @property
     def journal(self) -> list[JournalRecord]:
-        """Return the in-memory action journal in append order."""
-        return list(self._journal)
+        """Return the immutable action journal in append order."""
+        with self._lock:
+            return list(self._journal)
+
+    def journal_records(
+        self, chat_session_id: str | None = None
+    ) -> list[dict[str, object]]:
+        """Return schema-valid journal records, optionally for one chat."""
+        with self._lock:
+            records = [
+                record
+                for record in self._journal
+                if chat_session_id is None or record.chat_session_id == chat_session_id
+            ]
+        return [record.to_dict() for record in records]
+
+    def _journal_outcomes_for(
+        self, chat_session_id: str, *, replay_mode: str | None = "none"
+    ) -> list[JournalRecord]:
+        with self._lock:
+            records = [
+                record
+                for record in self._journal
+                if record.chat_session_id == chat_session_id
+                and record.kind == "outcome"
+                and record.status != "pending"
+                and (replay_mode is None or record.replay_mode == replay_mode)
+            ]
+        latest: dict[str, JournalRecord] = {}
+        for record in records:
+            latest[record.span_id] = record
+        return sorted(latest.values(), key=lambda record: record.seq)
+
+    def _fork_terminal_id(self, source_id: str, used: set[str]) -> str:
+        candidate = f"f_{source_id}"
+        if len(candidate) > 32:
+            digest = sha256_text(source_id)[:10]
+            candidate = f"f_{source_id[:14]}_{digest}"
+        if candidate in used or not ID_PATTERN.fullmatch(candidate):
+            digest = sha256_text(source_id + "|" + str(len(used)))[:12]
+            candidate = f"f_{digest}"
+        used.add(candidate)
+        return candidate
+
+    @staticmethod
+    def _map_run_id(run_id: str | None, terminal_map: dict[str, str]) -> str | None:
+        if run_id is None:
+            return None
+        for old in sorted(terminal_map, key=len, reverse=True):
+            new = terminal_map[old]
+            if run_id == old or run_id.startswith(old + "-"):
+                return new + run_id[len(old) :]
+        return run_id
+
+    def _map_transcript_event(
+        self,
+        event: dict[str, object],
+        *,
+        fork_chat: str,
+        terminal_id: str,
+        run_id: str | None,
+    ) -> dict[str, object]:
+        mapped = copy.deepcopy(event)
+        mapped["chat_session_id"] = fork_chat
+        mapped["terminal_id"] = terminal_id
+        if run_id is not None:
+            mapped["run_id"] = run_id
+        return mapped
+
+    @staticmethod
+    def _strip_timing(value: object) -> object:
+        timing = {
+            "created_at_ms",
+            "started_at_ms",
+            "ended_at_ms",
+            "terminated_at_ms",
+            "generated_at_ms",
+            "ts_ms",
+        }
+        if isinstance(value, dict):
+            return {
+                key: TerminalHost._strip_timing(item)
+                for key, item in cast("dict[str, object]", value).items()
+                if key not in timing
+            }
+        if isinstance(value, list):
+            return [
+                TerminalHost._strip_timing(item) for item in cast("list[object]", value)
+            ]
+        return value
+
+    def _normalized_result_digest(self, value: object) -> str:
+        return sha256_json(self._strip_timing(value))
+
+    def _check_replay_generation(
+        self, records: list[JournalRecord], *, require_match: bool = False
+    ) -> None:
+        for record in records:
+            if not record.generation:
+                raise AutomataToolError(
+                    "journal.missing_generation",
+                    f"action {record.action_id} has no recorded generation",
+                )
+            if require_match and record.generation != self._generation:
+                raise AutomataToolError(
+                    "journal.generation_mismatch",
+                    f"action {record.action_id} generation {record.generation!r} "
+                    f"does not match current {self._generation!r}",
+                )
+
+    def review_replay(
+        self, caller_chat: str, chat_session_id: str | None = None
+    ) -> dict[str, object]:
+        """Reconstruct exact model-visible results from the journal only."""
+        if not _valid_chat_id(caller_chat):
+            raise AutomataToolError(
+                "terminal.invalid_argument", "caller_chat must be a valid chat id"
+            )
+        target = chat_session_id or caller_chat
+        if not _valid_chat_id(target):
+            raise AutomataToolError(
+                "terminal.invalid_argument", "chat_session_id must be valid"
+            )
+        if self._workspace_for(caller_chat) != self._workspace_for(target):
+            raise AutomataToolError(
+                "permission.denied",
+                f"chat {target!r} is outside caller workspace scope",
+            )
+        with self._lock:
+            exists = target in self._chats or any(
+                record.chat_session_id == target for record in self._journal
+            )
+        if not exists:
+            raise AutomataToolError(
+                "terminal.not_found", f"unknown chat session {target!r}"
+            )
+        outcomes = self._journal_outcomes_for(target, replay_mode=None)
+        self._check_replay_generation(outcomes)
+        actions: list[dict[str, object]] = []
+        results: list[dict[str, object]] = []
+        errors: list[dict[str, object]] = []
+        diffs: list[dict[str, object]] = []
+        artifacts: list[dict[str, object]] = []
+        transcript: list[dict[str, object]] = []
+        transcripts: dict[str, list[dict[str, object]]] = {}
+        for record in outcomes:
+            result = copy.deepcopy(record.result_redacted)
+            artifact_list = [dict(item) for item in record.artifacts]
+            entry: dict[str, object] = {
+                "action_id": record.action_id,
+                "seq": record.seq,
+                "intent_seq": record.parent_seq,
+                "tool": record.canonical,
+                "terminal_id": record.terminal_id,
+                "run_id": record.run_id,
+                "layer": record.layer,
+                "status": record.status,
+                "args_redacted": copy.deepcopy(record.args_redacted),
+                "result": result,
+                "result_digest": record.result_digest,
+                "output_digest": record.output_digest,
+                "artifacts": artifact_list,
+                "secret_refs": list(record.secret_refs),
+                "policy_decision": record.policy_decision,
+                "replay_mode": "exact_recorded",
+                "fork_of_chat_session_id": None,
+                "diverged": False,
+            }
+            actions.append(entry)
+            if record.status == "ok":
+                results.append(
+                    {
+                        "action_id": record.action_id,
+                        "tool": record.canonical,
+                        "result": result,
+                    }
+                )
+            else:
+                errors.append(
+                    {
+                        "action_id": record.action_id,
+                        "tool": record.canonical,
+                        "status": record.status,
+                        "error": copy.deepcopy(record.error_redacted),
+                        "detail": record.detail,
+                        "result": result,
+                    }
+                )
+            for artifact in artifact_list:
+                artifacts.append(
+                    {
+                        "action_id": record.action_id,
+                        "sha256": artifact.get("sha256"),
+                        "bytes": artifact.get("bytes"),
+                        "name": artifact.get("name"),
+                    }
+                )
+            for event in record.transcript:
+                copied = copy.deepcopy(event)
+                transcript.append(copied)
+                terminal_id = str(copied.get("terminal_id", record.terminal_id))
+                transcripts.setdefault(terminal_id, []).append(copied)
+            if isinstance(result, dict):
+                result_dict = cast("dict[str, object]", result)
+                if "diff" in result_dict:
+                    diffs.append(
+                        {
+                            "action_id": record.action_id,
+                            "tool": record.canonical,
+                            "path": result_dict.get("path"),
+                            "diff": copy.deepcopy(result_dict.get("diff")),
+                        }
+                    )
+                elif record.canonical in {
+                    "automata.fs.write",
+                    "automata.fs.edit",
+                }:
+                    diffs.append(
+                        {
+                            "action_id": record.action_id,
+                            "tool": record.canonical,
+                            "path": result_dict.get("path"),
+                            "sha256": result_dict.get("hash"),
+                            "bytes": result_dict.get("bytes"),
+                        }
+                    )
+        return {
+            "schema": "automata.terminal-replay.v1",
+            "mode": "exact_recorded",
+            "replay_mode": "exact_recorded",
+            "chat_session_id": target,
+            "caller_chat_session_id": caller_chat,
+            "read_only": caller_chat != target,
+            "generation": self._generation,
+            "recorded_generations": sorted({record.generation for record in outcomes}),
+            "action_count": len(actions),
+            "actions": actions,
+            "results": results,
+            "errors": errors,
+            "diffs": diffs,
+            "artifacts": artifacts,
+            "transcript": transcript,
+            "transcripts": transcripts,
+            "model_visible_results": results,
+            "diverged": False,
+        }
+
+    def fork_recorded_replay(  # noqa: PLR0915
+        self,
+        source_chat: str,
+        fork_chat: str,
+        *,
+        caller_chat: str | None = None,
+        terminal_map: dict[str, str] | None = None,
+    ) -> dict[str, object]:
+        """Replay a chat into a new fork using fixed recorded tool responses."""
+        caller = caller_chat or source_chat
+        if caller != source_chat:
+            raise AutomataToolError(
+                "permission.denied", "journal fork requires the owning chat"
+            )
+        if not _valid_chat_id(source_chat) or not _valid_chat_id(fork_chat):
+            raise AutomataToolError(
+                "journal.invalid_argument", "source and fork chat ids must be valid"
+            )
+        if fork_chat == source_chat:
+            raise AutomataToolError(
+                "journal.replay_conflict", "fork chat id must differ from source"
+            )
+        with self._lock:
+            source_exists = source_chat in self._chats or any(
+                record.chat_session_id == source_chat for record in self._journal
+            )
+            if not source_exists:
+                raise AutomataToolError(
+                    "terminal.not_found", f"unknown chat session {source_chat!r}"
+                )
+            if fork_chat in self._chats or any(
+                record.chat_session_id == fork_chat for record in self._journal
+            ):
+                raise AutomataToolError(
+                    "journal.replay_conflict",
+                    f"fork chat {fork_chat!r} already exists",
+                )
+            source_records = [
+                record
+                for record in self._journal
+                if record.chat_session_id == source_chat
+                and record.kind in {"intent", "outcome"}
+                and record.replay_mode == "none"
+            ]
+            source_state = self._chats.get(source_chat)
+        if not source_records:
+            raise AutomataToolError(
+                "journal.not_found",
+                f"chat {source_chat!r} has no journal actions to fork",
+            )
+        original_digest = canonical_json(
+            [record.to_dict() for record in source_records]
+        )
+        source_outcomes = self._journal_outcomes_for(source_chat, replay_mode="none")
+        self._check_replay_generation(source_outcomes)
+        terminal_ids: set[str] = set()
+        if source_state is not None:
+            terminal_ids.update(source_state.terminals)
+            terminal_ids.update(source_state.tombstones)
+        for record in source_records:
+            terminal_ids.add(record.terminal_id)
+        terminal_ids = {
+            terminal_id
+            for terminal_id in terminal_ids
+            if ID_PATTERN.fullmatch(terminal_id)
+        }
+        used: set[str] = set()
+        mapping: dict[str, str] = {}
+        for source_id in sorted(terminal_ids):
+            mapping[source_id] = self._fork_terminal_id(source_id, used)
+        if terminal_map is not None:
+            for source_id, new_id in terminal_map.items():
+                if not ID_PATTERN.fullmatch(new_id):
+                    raise AutomataToolError(
+                        "journal.invalid_argument",
+                        f"invalid fork terminal id {new_id!r}",
+                    )
+                if new_id in mapping.values() and mapping.get(source_id) != new_id:
+                    raise AutomataToolError(
+                        "journal.invalid_argument",
+                        f"duplicate fork terminal id {new_id!r}",
+                    )
+                if new_id == source_id:
+                    raise AutomataToolError(
+                        "journal.invalid_argument",
+                        "fork terminal ids must be new ids",
+                    )
+                mapping[source_id] = new_id
+        if len(set(mapping.values())) != len(mapping):
+            raise AutomataToolError(
+                "journal.invalid_argument", "fork terminal ids must be unique"
+            )
+        fork_state = _ChatState(fork_chat)
+        if source_state is not None:
+            fork_state.limits = dict(source_state.limits)
+            fork_state.policy_profile = source_state.policy_profile
+        for source_id, new_id in sorted(mapping.items()):
+            source_session = (
+                source_state.terminals.get(source_id)
+                if source_state is not None
+                else None
+            )
+            state = "idle"
+            if source_session is not None and source_session.state in {
+                "idle",
+                "exited",
+                "interrupted",
+            }:
+                state = source_session.state
+            fork_session = TerminalSession(
+                id=new_id,
+                chat_session_id=fork_chat,
+                kind=source_session.kind if source_session is not None else "python",
+                purpose=source_session.purpose if source_session is not None else "",
+                created_at_ms=(
+                    source_session.created_at_ms
+                    if source_session is not None
+                    else _now_ms()
+                ),
+                namespace=fresh_terminal_globals(),
+                state=state,
+            )
+            fork_state.terminals[new_id] = fork_session
+        if source_state is not None:
+            for old_id, tombstone in source_state.tombstones.items():
+                new_id = mapping.get(old_id)
+                if new_id is None:
+                    continue
+                new_ref = f"{fork_chat}-{tombstone.transcript_ref}"
+                fork_state.tombstones[new_id] = Tombstone(
+                    id=new_id,
+                    chat_session_id=fork_chat,
+                    kind=tombstone.kind,
+                    reason=tombstone.reason,
+                    terminated_at_ms=tombstone.terminated_at_ms,
+                    transcript_ref=new_ref,
+                )
+                old_transcript = self._transcripts.get(tombstone.transcript_ref)
+                if old_transcript is not None:
+                    self._transcripts[new_ref] = [
+                        self._map_transcript_event(
+                            event,
+                            fork_chat=fork_chat,
+                            terminal_id=new_id,
+                            run_id=self._map_run_id(
+                                cast("str | None", event.get("run_id")), mapping
+                            ),
+                        )
+                        for event in old_transcript
+                    ]
+        intent_map: dict[str, tuple[int, str]] = {}
+        source_seq_to_span: dict[int, tuple[int, str]] = {}
+        action_entries: list[dict[str, object]] = []
+        action_map: dict[str, str] = {}
+        with self._lock:
+            for source_record in source_records:
+                if source_record.kind == "intent":
+                    self._journal_seq += 1
+                    new_seq = self._journal_seq
+                    new_span = f"a{new_seq}"
+                    intent_map[source_record.span_id] = (new_seq, new_span)
+                    source_seq_to_span[source_record.seq] = (new_seq, new_span)
+                    mapped_terminal = mapping.get(
+                        source_record.terminal_id, source_record.terminal_id
+                    )
+                    parent_new: int | None = None
+                    if source_record.parent_seq is not None:
+                        parent_new = source_seq_to_span.get(
+                            source_record.parent_seq, (None, "")
+                        )[0]
+                    mapped_run = self._map_run_id(source_record.run_id, mapping)
+                    self._journal.append(
+                        JournalRecord(
+                            seq=new_seq,
+                            ts_ms=_now_ms(),
+                            chat_session_id=fork_chat,
+                            terminal_id=mapped_terminal,
+                            canonical=source_record.canonical,
+                            outcome="pending",
+                            origin=source_record.origin,
+                            detail="",
+                            arguments=canonical_json(source_record.args_redacted)[
+                                :1024
+                            ],
+                            redacted=source_record.redacted,
+                            kind="intent",
+                            layer=source_record.layer,
+                            span_id=new_span,
+                            parent_seq=parent_new,
+                            status="pending",
+                            run_id=mapped_run,
+                            args_redacted=copy.deepcopy(source_record.args_redacted),
+                            args_digest=source_record.args_digest,
+                            result_digest=sha256_json(None),
+                            output_digest=None,
+                            generation=source_record.generation,
+                            replay_mode="fork_replay",
+                            fork_of_chat_session_id=source_chat,
+                            diverged=False,
+                            json_tool=source_record.json_tool,
+                            host_call_id=source_record.host_call_id,
+                            request_id=source_record.request_id,
+                            policy_decision=source_record.policy_decision,
+                            result_redacted=None,
+                            error_redacted=None,
+                            artifacts=(),
+                            secret_refs=source_record.secret_refs,
+                            terminal_digest=source_record.terminal_digest,
+                            env_digest=source_record.env_digest,
+                            image_digest=source_record.image_digest,
+                            package_digest=source_record.package_digest,
+                            workspace_snapshot=source_record.workspace_snapshot,
+                            recovered=False,
+                            transcript=(),
+                            actor_chat_session_id=fork_chat,
+                        )
+                    )
+                    continue
+                mapped_span = intent_map.get(source_record.span_id)
+                if mapped_span is None:
+                    self._journal_seq += 1
+                    new_intent_seq = self._journal_seq
+                    mapped_span = (new_intent_seq, f"a{new_intent_seq}")
+                    intent_map[source_record.span_id] = mapped_span
+                new_intent_seq, new_span = mapped_span
+                self._journal_seq += 1
+                new_seq = self._journal_seq
+                mapped_terminal = mapping.get(
+                    source_record.terminal_id, source_record.terminal_id
+                )
+                mapped_run = self._map_run_id(source_record.run_id, mapping)
+                mapped_transcript = [
+                    self._map_transcript_event(
+                        event,
+                        fork_chat=fork_chat,
+                        terminal_id=mapped_terminal,
+                        run_id=mapped_run,
+                    )
+                    for event in source_record.transcript
+                ]
+                self._journal.append(
+                    JournalRecord(
+                        seq=new_seq,
+                        ts_ms=_now_ms(),
+                        chat_session_id=fork_chat,
+                        terminal_id=mapped_terminal,
+                        canonical=source_record.canonical,
+                        outcome=source_record.outcome,
+                        origin=source_record.origin,
+                        detail=source_record.detail,
+                        arguments=canonical_json(source_record.args_redacted)[:1024],
+                        redacted=source_record.redacted,
+                        kind="outcome",
+                        layer=source_record.layer,
+                        span_id=new_span,
+                        parent_seq=new_intent_seq,
+                        status=source_record.status,
+                        run_id=mapped_run,
+                        args_redacted=copy.deepcopy(source_record.args_redacted),
+                        args_digest=source_record.args_digest,
+                        result_digest=source_record.result_digest,
+                        output_digest=source_record.output_digest,
+                        generation=source_record.generation,
+                        replay_mode="fork_replay",
+                        fork_of_chat_session_id=source_chat,
+                        diverged=False,
+                        json_tool=source_record.json_tool,
+                        host_call_id=source_record.host_call_id,
+                        request_id=source_record.request_id,
+                        policy_decision=source_record.policy_decision,
+                        result_redacted=copy.deepcopy(source_record.result_redacted),
+                        error_redacted=copy.deepcopy(source_record.error_redacted),
+                        artifacts=source_record.artifacts,
+                        secret_refs=source_record.secret_refs,
+                        terminal_digest=source_record.terminal_digest,
+                        env_digest=source_record.env_digest,
+                        image_digest=source_record.image_digest,
+                        package_digest=source_record.package_digest,
+                        workspace_snapshot=source_record.workspace_snapshot,
+                        recovered=source_record.recovered,
+                        transcript=tuple(mapped_transcript),
+                        actor_chat_session_id=fork_chat,
+                    )
+                )
+                for artifact in source_record.artifacts:
+                    self._journal_seq += 1
+                    artifact_seq = self._journal_seq
+                    self._journal.append(
+                        JournalRecord(
+                            seq=artifact_seq,
+                            ts_ms=_now_ms(),
+                            chat_session_id=fork_chat,
+                            terminal_id=mapped_terminal,
+                            canonical=source_record.canonical,
+                            outcome="ok",
+                            origin=source_record.origin,
+                            detail=f"artifact {artifact['name']}",
+                            arguments=canonical_json(artifact)[:1024],
+                            redacted=source_record.redacted,
+                            kind="artifact",
+                            layer=4,
+                            span_id=new_span,
+                            parent_seq=new_seq,
+                            status="ok",
+                            run_id=mapped_run,
+                            args_redacted={},
+                            args_digest=sha256_json({}),
+                            result_digest=sha256_json(artifact),
+                            output_digest=str(artifact["sha256"]),
+                            generation=source_record.generation,
+                            replay_mode="fork_replay",
+                            fork_of_chat_session_id=source_chat,
+                            diverged=False,
+                            json_tool=source_record.json_tool,
+                            host_call_id=source_record.host_call_id,
+                            request_id=source_record.request_id,
+                            policy_decision=source_record.policy_decision,
+                            result_redacted=copy.deepcopy(artifact),
+                            error_redacted=None,
+                            artifacts=(dict(artifact),),
+                            secret_refs=source_record.secret_refs,
+                            terminal_digest=source_record.terminal_digest,
+                            env_digest=source_record.env_digest,
+                            image_digest=source_record.image_digest,
+                            package_digest=source_record.package_digest,
+                            workspace_snapshot=source_record.workspace_snapshot,
+                            recovered=False,
+                            transcript=(),
+                            actor_chat_session_id=fork_chat,
+                        )
+                    )
+                action_map[source_record.action_id] = new_span
+                fork_session = fork_state.terminals.get(mapped_terminal)
+                result = source_record.result_redacted
+                if fork_session is not None and isinstance(result, dict):
+                    result_dict = cast("dict[str, object]", result)
+                    if source_record.canonical == "automata.terminal.run":
+                        run_copy = copy.deepcopy(result_dict)
+                        run_copy["terminal_id"] = mapped_terminal
+                        if mapped_run is not None:
+                            run_copy["run_id"] = mapped_run
+                        fork_session.runs.append(run_copy)
+                        for event in mapped_transcript:
+                            fork_session.event_seq += 1
+                            event_copy = copy.deepcopy(event)
+                            event_copy["seq"] = fork_session.event_seq
+                            event_copy["cursor"] = f"c0:{fork_session.event_seq}"
+                            fork_session.events.append(event_copy)
+                        if fork_session.event_seq:
+                            fork_session.cursor = f"c0:{fork_session.event_seq}"
+                        fork_session.unread += 1
+                    elif source_record.canonical == "automata.terminal.start":
+                        run_copy = copy.deepcopy(result_dict)
+                        run_copy["id"] = mapped_terminal
+                        run_copy["terminal_id"] = mapped_terminal
+                        fork_session.program_result = run_copy
+                        for event in mapped_transcript:
+                            fork_session.event_seq += 1
+                            event_copy = copy.deepcopy(event)
+                            event_copy["seq"] = fork_session.event_seq
+                            event_copy["cursor"] = f"c0:{fork_session.event_seq}"
+                            fork_session.events.append(event_copy)
+                        if fork_session.event_seq:
+                            fork_session.cursor = f"c0:{fork_session.event_seq}"
+                    elif source_record.canonical == "automata.terminal.update":
+                        purpose = result_dict.get("purpose")
+                        if isinstance(purpose, str):
+                            fork_session.purpose = purpose
+                action_entries.append(
+                    {
+                        "source_action_id": source_record.action_id,
+                        "replay_action_id": new_span,
+                        "source_seq": source_record.seq,
+                        "replay_seq": new_seq,
+                        "tool": source_record.canonical,
+                        "status": source_record.status,
+                        "terminal_id": mapped_terminal,
+                        "run_id": mapped_run,
+                        "arguments": copy.deepcopy(source_record.args_redacted),
+                        "response": copy.deepcopy(source_record.result_redacted),
+                        "result_digest": source_record.result_digest,
+                        "output_digest": source_record.output_digest,
+                        "fixed": True,
+                    }
+                )
+            self._chats[fork_chat] = fork_state
+        self._persist()
+        with self._lock:
+            after_digest = canonical_json(
+                [
+                    record.to_dict()
+                    for record in self._journal
+                    if record.chat_session_id == source_chat
+                    and record.kind in {"intent", "outcome"}
+                    and record.replay_mode == "none"
+                ]
+            )
+        report: dict[str, object] = {
+            "schema": "automata.terminal-fork-replay.v1",
+            "mode": "fork_replay",
+            "replay_mode": "fork_replay",
+            "source_chat_session_id": source_chat,
+            "fork_chat_session_id": fork_chat,
+            "terminal_map": mapping,
+            "action_map": action_map,
+            "actions": action_entries,
+            "original_journal_unchanged": original_digest == after_digest,
+            "original_journal_digest": after_digest,
+            "diverged": False,
+        }
+        with self._lock:
+            self._replay_reports[fork_chat] = report
+        return copy.deepcopy(report)
+
+    def replay_recorded_tool(
+        self,
+        caller_chat: str,
+        fork_chat: str,
+        action_id: str,
+        arguments: dict[str, object] | None = None,
+    ) -> dict[str, object]:
+        """Return one fixed recorded response from a fork without executing tools."""
+        if caller_chat != fork_chat:
+            raise AutomataToolError(
+                "permission.denied", "recorded replay responses require the fork chat"
+            )
+        with self._lock:
+            fork_exists = fork_chat in self._chats
+            if not fork_exists:
+                raise AutomataToolError(
+                    "terminal.not_found", f"unknown fork chat {fork_chat!r}"
+                )
+            report = self._replay_reports.get(fork_chat)
+            resolved_id = action_id
+            if isinstance(report, dict):
+                action_map = report.get("action_map")
+                if isinstance(action_map, dict):
+                    mapped = action_map.get(action_id)
+                    if isinstance(mapped, str):
+                        resolved_id = mapped
+            record = next(
+                (
+                    item
+                    for item in reversed(self._journal)
+                    if item.chat_session_id == fork_chat
+                    and item.kind == "outcome"
+                    and item.span_id == resolved_id
+                ),
+                None,
+            )
+        if record is None:
+            raise AutomataToolError(
+                "journal.not_found", f"no recorded action {action_id!r} in fork"
+            )
+        if arguments is not None:
+            redacted_args = cast(
+                "dict[str, object]", self.redactor.redact(arguments).value
+            )
+            if sha256_json(redacted_args) != record.args_digest:
+                raise AutomataToolError(
+                    "journal.replay_mismatch",
+                    "arguments do not match the recorded action",
+                )
+        return {
+            "schema": "automata.terminal-recorded-response.v1",
+            "action_id": record.action_id,
+            "source_action_id": action_id if resolved_id != action_id else None,
+            "tool": record.canonical,
+            "status": record.status,
+            "response": copy.deepcopy(record.result_redacted),
+            "result_digest": record.result_digest,
+            "output_digest": record.output_digest,
+            "fixed": True,
+        }
+
+    def _live_audit_records(
+        self,
+        source_record: JournalRecord,
+        fork_chat: str,
+        snapshot_id: str,
+        replay_result: object,
+        replayed_output: str | None,
+        diverged: bool,
+    ) -> str:
+        replay_redacted = self.redactor.redact(replay_result).value
+        refs = sorted(
+            set(self.redactor.secret_refs_in(replay_redacted))
+            | set(source_record.secret_refs)
+        )
+        artifacts = self._extract_artifacts(source_record.canonical, replay_redacted)
+        with self._lock:
+            self._journal_seq += 1
+            intent_seq = self._journal_seq
+            span_id = f"a{intent_seq}"
+            self._journal.append(
+                JournalRecord(
+                    seq=intent_seq,
+                    ts_ms=_now_ms(),
+                    chat_session_id=fork_chat,
+                    terminal_id=source_record.terminal_id,
+                    canonical=source_record.canonical,
+                    outcome="pending",
+                    origin=source_record.origin,
+                    detail="",
+                    arguments=canonical_json(source_record.args_redacted)[:1024],
+                    redacted=source_record.redacted,
+                    kind="intent",
+                    layer=source_record.layer,
+                    span_id=span_id,
+                    parent_seq=None,
+                    status="pending",
+                    run_id=source_record.run_id,
+                    args_redacted=copy.deepcopy(source_record.args_redacted),
+                    args_digest=source_record.args_digest,
+                    result_digest=sha256_json(None),
+                    output_digest=None,
+                    generation=self._generation,
+                    replay_mode="live_reexecution",
+                    fork_of_chat_session_id=source_record.chat_session_id,
+                    diverged=False,
+                    json_tool=source_record.json_tool,
+                    host_call_id=source_record.host_call_id,
+                    request_id=source_record.request_id,
+                    policy_decision=source_record.policy_decision,
+                    result_redacted=None,
+                    error_redacted=None,
+                    artifacts=(),
+                    secret_refs=tuple(refs),
+                    terminal_digest=source_record.terminal_digest,
+                    env_digest=self._env_digest(),
+                    image_digest=self._image_digest(),
+                    package_digest=sha256_json(self._package_generation_payload()),
+                    workspace_snapshot=snapshot_id,
+                    recovered=False,
+                    transcript=(),
+                    actor_chat_session_id=fork_chat,
+                )
+            )
+            self._journal_seq += 1
+            outcome_seq = self._journal_seq
+            run_id = source_record.run_id
+            if isinstance(replay_redacted, dict):
+                raw_run_id = cast("dict[str, object]", replay_redacted).get("run_id")
+                if isinstance(raw_run_id, str):
+                    run_id = raw_run_id
+            self._journal.append(
+                JournalRecord(
+                    seq=outcome_seq,
+                    ts_ms=_now_ms(),
+                    chat_session_id=fork_chat,
+                    terminal_id=source_record.terminal_id,
+                    canonical=source_record.canonical,
+                    outcome="error" if diverged else "ok",
+                    origin=source_record.origin,
+                    detail="diverged during live re-execution" if diverged else "",
+                    arguments=canonical_json(source_record.args_redacted)[:1024],
+                    redacted=source_record.redacted or bool(refs),
+                    kind="outcome",
+                    layer=source_record.layer,
+                    span_id=span_id,
+                    parent_seq=intent_seq,
+                    status="error" if diverged else "ok",
+                    run_id=run_id,
+                    args_redacted=copy.deepcopy(source_record.args_redacted),
+                    args_digest=source_record.args_digest,
+                    result_digest=sha256_json(replay_redacted),
+                    output_digest=replayed_output,
+                    generation=self._generation,
+                    replay_mode="live_reexecution",
+                    fork_of_chat_session_id=source_record.chat_session_id,
+                    diverged=diverged,
+                    json_tool=source_record.json_tool,
+                    host_call_id=source_record.host_call_id,
+                    request_id=source_record.request_id,
+                    policy_decision=source_record.policy_decision,
+                    result_redacted=replay_redacted,
+                    error_redacted=None,
+                    artifacts=tuple(artifacts),
+                    secret_refs=tuple(refs),
+                    terminal_digest=source_record.terminal_digest,
+                    env_digest=self._env_digest(),
+                    image_digest=self._image_digest(),
+                    package_digest=sha256_json(self._package_generation_payload()),
+                    workspace_snapshot=snapshot_id,
+                    recovered=False,
+                    transcript=(),
+                    actor_chat_session_id=fork_chat,
+                )
+            )
+        self._persist()
+        return span_id
+
+    def live_reexecution(  # noqa: PLR0915
+        self,
+        source_chat: str,
+        fork_chat: str,
+        *,
+        caller_chat: str | None = None,
+    ) -> dict[str, object]:
+        """Re-execute recorded actions in fresh terminals from a snapshot."""
+        caller = caller_chat or source_chat
+        if caller != source_chat:
+            raise AutomataToolError(
+                "permission.denied", "live re-execution requires the owning chat"
+            )
+        if not _valid_chat_id(source_chat) or not _valid_chat_id(fork_chat):
+            raise AutomataToolError(
+                "journal.invalid_argument", "source and fork chat ids must be valid"
+            )
+        if fork_chat == source_chat:
+            raise AutomataToolError(
+                "journal.replay_conflict", "fork chat id must differ from source"
+            )
+        with self._lock:
+            source_exists = source_chat in self._chats or any(
+                record.chat_session_id == source_chat for record in self._journal
+            )
+            if not source_exists:
+                raise AutomataToolError(
+                    "terminal.not_found", f"unknown chat session {source_chat!r}"
+                )
+            if fork_chat in self._chats or any(
+                record.chat_session_id == fork_chat for record in self._journal
+            ):
+                raise AutomataToolError(
+                    "journal.replay_conflict",
+                    f"fork chat {fork_chat!r} already exists",
+                )
+            source_records = [
+                record
+                for record in self._journal
+                if record.chat_session_id == source_chat
+                and record.kind in {"intent", "outcome"}
+                and record.replay_mode == "none"
+            ]
+        original_digest = canonical_json(
+            [record.to_dict() for record in source_records]
+        )
+        outcomes = self._journal_outcomes_for(source_chat, replay_mode="none")
+        self._check_replay_generation(outcomes)
+        top_level = [record for record in outcomes if record.layer != 3]
+        if not top_level:
+            raise AutomataToolError(
+                "journal.not_found",
+                f"chat {source_chat!r} has no top-level actions to re-execute",
+            )
+        generation_mismatch = [
+            record for record in top_level if record.generation != self._generation
+        ]
+        if generation_mismatch:
+            divergences = [
+                {
+                    "action_id": record.action_id,
+                    "source_seq": record.seq,
+                    "tool": record.canonical,
+                    "reason": "generation_mismatch",
+                    "recorded_generation": record.generation,
+                    "current_generation": self._generation,
+                    "recorded_output_digest": record.output_digest,
+                    "replayed_output_digest": None,
+                    "recorded_result_digest": record.result_digest,
+                    "replayed_result_digest": None,
+                }
+                for record in generation_mismatch
+            ]
+            report: dict[str, object] = {
+                "schema": "automata.terminal-live-reexecution.v1",
+                "mode": "live_reexecution",
+                "replay_mode": "live_reexecution",
+                "source_chat_session_id": source_chat,
+                "fork_chat_session_id": fork_chat,
+                "workspace_snapshot": "",
+                "recorded_generation": sorted(
+                    {record.generation for record in top_level}
+                ),
+                "current_generation": self._generation,
+                "diverged": True,
+                "action_ids": [record.action_id for record in top_level],
+                "actions": [],
+                "divergences": divergences,
+                "matched_count": 0,
+                "diverged_count": len(divergences),
+                "skipped_count": 0,
+                "original_journal_unchanged": True,
+            }
+            with self._lock:
+                self._replay_reports[fork_chat] = report
+            return copy.deepcopy(report)
+        snapshot_id = ""
+        for record in sorted(
+            top_level,
+            key=lambda item: (0 if item.layer == 2 else 1, item.seq),
+        ):
+            if record.workspace_snapshot:
+                snapshot_id = record.workspace_snapshot
+                break
+        if not snapshot_id:
+            raise AutomataToolError(
+                "journal.missing_snapshot",
+                f"chat {source_chat!r} has no workspace snapshot reference",
+            )
+        temp_root = tempfile.mkdtemp(prefix="automata-live-")
+        fresh_ws = Path(temp_root) / "workspace"
+        fresh_state = Path(temp_root) / "state"
+        report_actions: list[dict[str, object]] = []
+        divergences: list[dict[str, object]] = []
+        matched_count = 0
+        skipped_count = 0
+        skip_tools = {
+            "automata.terminal.read",
+            "automata.terminal.wait",
+            "automata.terminal.notify",
+            "automata.terminal.status",
+            "automata.terminal.list",
+            "automata.terminal.interrupt",
+        }
+        try:
+            if not self._restore_workspace_snapshot(snapshot_id, fresh_ws):
+                raise AutomataToolError(
+                    "journal.missing_snapshot",
+                    f"workspace snapshot {snapshot_id!r} is unavailable",
+                )
+            fresh = TerminalHost(
+                fresh_ws,
+                state_dir=fresh_state,
+                yield_ms=0,
+                packages=self._package_descriptors,
+                bundled_tools=self.bundled_tools,
+            )
+        except BaseException:
+            shutil.rmtree(temp_root, ignore_errors=True)
+            raise
+        try:
+            if fresh._generation != self._generation:
+                divergences = [
+                    {
+                        "action_id": record.action_id,
+                        "source_seq": record.seq,
+                        "tool": record.canonical,
+                        "reason": "generation_mismatch",
+                        "recorded_generation": record.generation,
+                        "current_generation": fresh._generation,
+                        "recorded_output_digest": record.output_digest,
+                        "replayed_output_digest": None,
+                        "recorded_result_digest": record.result_digest,
+                        "replayed_result_digest": None,
+                    }
+                    for record in top_level
+                ]
+            else:
+                for record in top_level:
+                    action_entry: dict[str, object] = {
+                        "action_id": record.action_id,
+                        "source_seq": record.seq,
+                        "tool": record.canonical,
+                        "layer": record.layer,
+                        "terminal_id": record.terminal_id,
+                        "run_id": record.run_id,
+                        "recorded_output_digest": record.output_digest,
+                        "recorded_result_digest": record.result_digest,
+                        "replayed_output_digest": None,
+                        "replayed_result_digest": None,
+                        "executed": False,
+                        "match": None,
+                        "diverged": False,
+                    }
+                    if record.canonical in skip_tools:
+                        action_entry["status"] = "skipped"
+                        action_entry["match"] = True
+                        skipped_count += 1
+                        report_actions.append(action_entry)
+                        continue
+                    if record.secret_refs:
+                        reason = "secret_ref_unresolved"
+                        action_entry["status"] = "diverged"
+                        action_entry["diverged"] = True
+                        divergence: dict[str, object] = {
+                            **action_entry,
+                            "reason": reason,
+                            "recorded_result": copy.deepcopy(record.result_redacted),
+                            "replayed_result": None,
+                        }
+                        divergences.append(divergence)
+                        report_actions.append(action_entry)
+                        continue
+                    try:
+                        replay_result = fresh.dispatch(
+                            source_chat,
+                            "main",
+                            record.canonical,
+                            copy.deepcopy(record.args_redacted),
+                            origin="live_replay",
+                        )
+                        replay_redacted = fresh.redactor.redact(replay_result).value
+                    except AutomataToolError as error:
+                        replay_redacted = {
+                            "error": {
+                                "code": error.code,
+                                "message": error.message,
+                            }
+                        }
+                    replayed_output = fresh._output_digest_for(
+                        record.canonical, replay_redacted
+                    )
+                    replayed_result_digest = sha256_json(replay_redacted)
+                    replayed_norm = self._normalized_result_digest(replay_redacted)
+                    recorded_norm = self._normalized_result_digest(
+                        record.result_redacted
+                    )
+                    if (
+                        record.canonical
+                        in {"automata.terminal.run", "automata.terminal.start"}
+                        and record.output_digest is not None
+                    ):
+                        matched = replayed_output == record.output_digest
+                        reason = "output_hash_mismatch"
+                    else:
+                        matched = replayed_norm == recorded_norm
+                        reason = "result_hash_mismatch"
+                    action_entry["executed"] = True
+                    action_entry["replayed_output_digest"] = replayed_output
+                    action_entry["replayed_result_digest"] = replayed_result_digest
+                    action_entry["match"] = matched
+                    action_entry["status"] = "matched" if matched else "diverged"
+                    action_entry["diverged"] = not matched
+                    audit_action_id = self._live_audit_records(
+                        record,
+                        fork_chat,
+                        snapshot_id,
+                        replay_redacted,
+                        replayed_output,
+                        not matched,
+                    )
+                    action_entry["replay_action_id"] = audit_action_id
+                    if matched:
+                        matched_count += 1
+                    else:
+                        action_entry["reason"] = reason
+                        divergences.append(
+                            {
+                                **action_entry,
+                                "reason": reason,
+                                "recorded_result": copy.deepcopy(
+                                    record.result_redacted
+                                ),
+                                "replayed_result": copy.deepcopy(replay_redacted),
+                            }
+                        )
+                    report_actions.append(action_entry)
+        finally:
+            fresh.close()
+            shutil.rmtree(temp_root, ignore_errors=True)
+        with self._lock:
+            after_digest = canonical_json(
+                [
+                    record.to_dict()
+                    for record in self._journal
+                    if record.chat_session_id == source_chat
+                    and record.kind in {"intent", "outcome"}
+                    and record.replay_mode == "none"
+                ]
+            )
+        report = {
+            "schema": "automata.terminal-live-reexecution.v1",
+            "mode": "live_reexecution",
+            "replay_mode": "live_reexecution",
+            "source_chat_session_id": source_chat,
+            "fork_chat_session_id": fork_chat,
+            "workspace_snapshot": snapshot_id,
+            "recorded_generation": sorted({record.generation for record in top_level}),
+            "current_generation": self._generation,
+            "diverged": bool(divergences),
+            "action_ids": [record.action_id for record in top_level],
+            "actions": report_actions,
+            "divergences": divergences,
+            "matched_count": matched_count,
+            "diverged_count": len(divergences),
+            "skipped_count": skipped_count,
+            "original_journal_unchanged": original_digest == after_digest,
+        }
+        with self._lock:
+            self._replay_reports[fork_chat] = report
+        return copy.deepcopy(report)
 
     # ------------------------------------------------------------ dispatch
 
-    def dispatch(
+    def dispatch(  # noqa: PLR0915
         self,
         caller_chat_session_id: str,
         caller_terminal_id: str,
@@ -1002,31 +2748,93 @@ class TerminalHost:
         arguments: dict[str, object] | None = None,
         *,
         origin: str = "automata",
+        json_tool: str | None = None,
+        host_call_id: str | None = None,
+        replay_mode: str = "none",
+        fork_of_chat_session_id: str | None = None,
+        layer: int | None = None,
     ) -> object:
-        """Validate and run one canonical tool, journaling every outcome."""
+        """Validate and run one canonical tool, journaling intent and outcome."""
         spec = TOOLS_BY_CANONICAL.get(method)
         raw_arguments = dict(arguments or {})
         redacted_args_result = self.redactor.redact(raw_arguments)
+        args_value = redacted_args_result.value
+        args_redacted = (
+            cast("dict[str, object]", args_value)
+            if isinstance(args_value, dict)
+            else {}
+        )
         arguments_redacted = redacted_args_result.redacted
-        redacted_arguments = self.redactor.redact_json(redacted_args_result.value)[
-            :1024
-        ]
+        raw_args_refs = self.redactor.secret_refs_in(raw_arguments)
+        extra: dict[str, object] | None = None
+        parent_span = _CURRENT_SPAN.get()
+        if spec is not None:
+            if method in {
+                "automata.terminal.run",
+                "automata.terminal.start",
+            }:
+                self._ensure_chat(caller_chat_session_id)
+                raw_id = args_redacted.get("id", "main")
+                terminal_id = raw_id if isinstance(raw_id, str) else "main"
+                raw_kind = args_redacted.get("kind", "python")
+                kind = raw_kind if isinstance(raw_kind, str) else "python"
+                snapshot_id = (
+                    parent_span.workspace_snapshot
+                    if parent_span is not None and parent_span.workspace_snapshot
+                    else self._workspace_snapshot_for_chat(caller_chat_session_id)
+                )
+                extra = {
+                    "terminal_digest": self._terminal_digest(terminal_id, kind),
+                    "env_digest": self._env_digest(),
+                    "image_digest": self._image_digest(),
+                    "package_digest": sha256_json(self._package_generation_payload()),
+                    "workspace_snapshot": snapshot_id,
+                    "redacted": arguments_redacted,
+                    "secret_refs": raw_args_refs,
+                }
+            else:
+                snapshot_id = (
+                    parent_span.workspace_snapshot
+                    if parent_span is not None and parent_span.workspace_snapshot
+                    else self._workspace_snapshot_for_chat(caller_chat_session_id)
+                )
+                extra = {
+                    "workspace_snapshot": snapshot_id,
+                    "redacted": arguments_redacted,
+                    "secret_refs": raw_args_refs,
+                }
+        span = self._journal_begin(
+            caller_chat_session_id,
+            caller_terminal_id,
+            method,
+            args_redacted,
+            origin=origin,
+            json_tool=json_tool,
+            host_call_id=host_call_id,
+            replay_mode=replay_mode,
+            fork_of_chat_session_id=fork_of_chat_session_id,
+            layer=layer,
+            extra=extra,
+        )
         if spec is None:
-            self._journal_log(
-                caller_chat_session_id,
-                caller_terminal_id,
-                method,
+            detail = "tool.unknown"
+            error: dict[str, object] = {
+                "code": "tool.unknown",
+                "message": f"unknown automata tool {method!r}",
+            }
+            self._journal_finish(
+                span,
                 "refused",
-                origin,
-                "tool.unknown",
-                redacted_arguments,
-                redacted=arguments_redacted,
+                {"error": error},
+                detail=detail,
+                error=error,
             )
             raise AutomataToolError(
                 "tool.unknown",
                 f"unknown automata tool {method!r}",
                 catalog=tuple(TOOLS_BY_CANONICAL),
             )
+        token = _CURRENT_SPAN.set(span)
         try:
             bound = _bind_arguments(spec, raw_arguments)
             if spec.module == "terminal":
@@ -1054,15 +2862,16 @@ class TerminalHost:
                 else "error"
             )
             redacted_message, changed = self.redactor.redact_text(error.message)
-            self._journal_log(
-                caller_chat_session_id,
-                caller_terminal_id,
-                method,
+            error_payload: dict[str, object] = {
+                "code": error.code,
+                "message": redacted_message,
+            }
+            self._journal_finish(
+                span,
                 outcome,
-                origin,
-                f"{error.code}: {redacted_message}",
-                redacted_arguments,
-                redacted=arguments_redacted or changed,
+                {"error": error_payload},
+                detail=f"{error.code}: {redacted_message}",
+                error=error_payload,
             )
             if changed:
                 raise AutomataToolError(
@@ -1070,32 +2879,41 @@ class TerminalHost:
                 ) from error
             raise
         except BaseException as error:
-            redacted_error, changed = self.redactor.redact_text(
+            redacted_error, _changed = self.redactor.redact_text(
                 f"{type(error).__name__}: {error}"
             )
-            self._journal_log(
-                caller_chat_session_id,
-                caller_terminal_id,
-                method,
+            error_payload: dict[str, object] = {
+                "code": "tool.failed",
+                "message": redacted_error,
+            }
+            self._journal_finish(
+                span,
                 "error",
-                origin,
-                redacted_error,
-                redacted_arguments,
-                redacted=arguments_redacted or changed,
+                {"error": error_payload},
+                detail=redacted_error,
+                error=error_payload,
             )
             message = f"{method} failed: {redacted_error}"
             raise AutomataToolError("tool.failed", message) from error
+        finally:
+            _CURRENT_SPAN.reset(token)
         redacted_result = self.redactor.redact(result).value
-        self._journal_log(
-            caller_chat_session_id,
-            caller_terminal_id,
-            method,
-            "ok",
-            origin,
-            "",
-            redacted_arguments,
-            redacted=arguments_redacted,
-        )
+        if (
+            method == "automata.terminal.run"
+            and isinstance(redacted_result, dict)
+            and cast("dict[str, object]", redacted_result).get("state") == "running"
+            and not span.finished
+        ):
+            return redacted_result
+        status = "ok"
+        if isinstance(redacted_result, dict):
+            result_dict = cast("dict[str, object]", redacted_result)
+            if result_dict.get("state") == "error":
+                status = "error"
+            elif result_dict.get("run_state") in {"cancelled", "killed"}:
+                status = "interrupted"
+        if not span.finished:
+            self._journal_finish(span, status, redacted_result)
         return redacted_result
 
     def call_json_tool(
@@ -1115,13 +2933,25 @@ class TerminalHost:
         """
         canonical = JSON_TERMINAL_TOOLS.get(json_tool)
         if canonical is None:
-            self._journal_log(
+            span = self._journal_begin(
                 caller_chat_session_id,
                 caller_terminal_id,
                 json_tool,
+                {},
+                origin="json",
+                json_tool=json_tool,
+                host_call_id=host_call_id,
+            )
+            error: dict[str, object] = {
+                "code": "tool.unknown",
+                "message": f"unknown terminal JSON tool {json_tool!r}",
+            }
+            self._journal_finish(
+                span,
                 "refused",
-                "json",
-                "tool.unknown",
+                {"error": error},
+                detail="tool.unknown",
+                error=error,
             )
             raise AutomataToolError(
                 "tool.unknown",
@@ -1149,6 +2979,8 @@ class TerminalHost:
                 canonical,
                 arguments,
                 origin="json",
+                json_tool=json_tool,
+                host_call_id=host_call_id,
             )
         except AutomataToolError as error:
             if key is not None:
@@ -1754,6 +3586,25 @@ class TerminalHost:
                 ["timeout"] if timed_out else [],
             )
             session.runs.append(run)
+            transcript = [
+                copy.deepcopy(event)
+                for event in session.events
+                if event.get("run_id") == run_id
+            ]
+            journal_span = cast("JournalSpan | None", outcome.get("journal_span"))
+            if journal_span is not None:
+                journal_status = {
+                    "ok": "ok",
+                    "error": "error",
+                    "cancelled": "interrupted",
+                    "killed": "interrupted",
+                }.get(run_state, "ok")
+                self._journal_finish(
+                    journal_span,
+                    journal_status,
+                    run,
+                    extra={"run_id": run_id, "transcript": transcript},
+                )
             self._publish_notifications(session, run_id, run_state, exit_code)
             self._record_delta(
                 session.chat_session_id,
@@ -1821,14 +3672,19 @@ class TerminalHost:
             deadline = time.monotonic() + timeout_ms / 1000.0
         completion = threading.Event()
         outcome: dict[str, object] = {}
+        journal_span = _CURRENT_SPAN.get()
+        outcome["journal_span"] = journal_span
 
         def worker() -> None:
             with self._lock:
                 session.run_thread_id = threading.get_ident()
+            token = _CURRENT_SPAN.set(journal_span)
             try:
                 raw = self._execute_python(session, tree, deadline, run_event)
             except BaseException as error:  # noqa: BLE001 - finalize as error
                 raw = ("", None, f"{type(error).__name__}: {error}", False, False)
+            finally:
+                _CURRENT_SPAN.reset(token)
             try:
                 self._finalize_python_run(session, run_id, started_ms, raw, outcome)
             finally:
