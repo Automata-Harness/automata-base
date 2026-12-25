@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: MIT OR Apache-2.0
+# ruff: noqa: C901, EM101, EM102, PLR0912, TRY003
 """Pre-bound `automata` root package runtime: registry, binding, journal and RPC gate.
 
 The terminal bootstrap binds `automata` into fresh terminal globals before user
@@ -18,7 +19,7 @@ from collections.abc import Callable, Generator, Mapping
 from contextlib import contextmanager
 from contextvars import ContextVar
 from dataclasses import dataclass, field
-from typing import override
+from typing import cast, override
 
 from automata_runtime.automata_api_spec import (
     ALL_TOOLS,
@@ -59,16 +60,37 @@ class AutomataContext:
     module_filter: frozenset[str] | None = None
     tool_filter: frozenset[str] | None = None
     journal: list[ActionRecord] = field(default_factory=list)
+    repl_tools_provider: (
+        Callable[[], tuple[Mapping[str, ToolSpec], Mapping[str, str]]] | None
+    ) = None
+
+    def dynamic_catalog(
+        self,
+    ) -> tuple[Mapping[str, ToolSpec], Mapping[str, str]]:
+        """Return the current generation's dynamic specs and removed hints."""
+        provider = self.repl_tools_provider
+        if provider is None:
+            return cast("tuple[Mapping[str, ToolSpec], Mapping[str, str]]", ({}, {}))
+        try:
+            specs, removed = provider()
+        except Exception:  # noqa: BLE001 - a stale provider cannot break static tools
+            return cast("tuple[Mapping[str, ToolSpec], Mapping[str, str]]", ({}, {}))
+        return specs, removed
 
     def module_allowed(self, module: str) -> bool:
         """Return whether the caller may see/load one registered module."""
         if module not in MODULES:
-            return False
+            specs, _removed = self.dynamic_catalog()
+            if not any(spec.module == module for spec in specs.values()):
+                return False
         return self.module_filter is None or module in self.module_filter
 
     def tool_allowed(self, canonical: str) -> bool:
         """Return whether the caller may call one canonical registered tool."""
         spec = TOOLS_BY_CANONICAL.get(canonical)
+        if spec is None:
+            specs, _removed = self.dynamic_catalog()
+            spec = specs.get(canonical)
         if spec is None:
             return False
         if not self.module_allowed(spec.module):
@@ -77,15 +99,23 @@ class AutomataContext:
 
     def allowed_modules(self) -> tuple[str, ...]:
         """Return the caller-visible module names in deterministic order."""
-        return tuple(name for name in MODULE_NAMES if self.module_allowed(name))
+        specs, _removed = self.dynamic_catalog()
+        dynamic = {spec.module for spec in specs.values()}
+        names = list(MODULE_NAMES)
+        names.extend(sorted(dynamic - set(names)))
+        return tuple(name for name in names if self.module_allowed(name))
 
     def allowed_tool_names(self, module: str | None = None) -> tuple[str, ...]:
         """Return allowed canonical tool names, optionally for one module."""
+        specs, _removed = self.dynamic_catalog()
+        merged: dict[str, ToolSpec] = {spec.canonical: spec for spec in ALL_TOOLS}
+        for canonical, spec in specs.items():
+            merged.setdefault(canonical, spec)
         return tuple(
-            spec.canonical
-            for spec in ALL_TOOLS
-            if (module is None or spec.module == module)
-            and self.tool_allowed(spec.canonical)
+            canonical
+            for canonical in sorted(merged)
+            if (module is None or merged[canonical].module == module)
+            and self.tool_allowed(canonical)
         )
 
     def log(
@@ -163,6 +193,18 @@ def invoke(
         raise AutomataToolError(code, message, catalog=tuple(TOOLS_BY_CANONICAL))
     args = dict(arguments or {})
     spec: ToolSpec | None = TOOLS_BY_CANONICAL.get(canonical)
+    if spec is None:
+        specs, removed = context.dynamic_catalog()
+        spec = specs.get(canonical)
+        if spec is None and canonical in removed:
+            allowed = context.allowed_tool_names()
+            raise _refuse(
+                context,
+                "tool.removed",
+                str(removed[canonical]),
+                canonical,
+                catalog=allowed,
+            )
     if spec is None:
         allowed = context.allowed_tool_names()
         raise _refuse(
@@ -242,6 +284,21 @@ class AutomataRoot:
         context = current_context()
         allowed = context.allowed_modules() if context else MODULE_NAMES
         if name not in MODULES:
+            specs, removed = context.dynamic_catalog() if context else ({}, {})
+            dynamic_modules = {spec.module for spec in specs.values()}
+            removed_modules = {
+                canonical.split(".")[1]
+                for canonical in removed
+                if canonical.startswith("automata.")
+            }
+            if name in dynamic_modules or name in removed_modules:
+                if context is not None and not context.module_allowed(name):
+                    catalog = ", ".join(allowed) if allowed else "none"
+                    raise AttributeError(
+                        f"permission.denied: automata module {name!r} is not permitted; "
+                        f"available modules: {catalog}"
+                    )
+                return _DynamicModule(name)
             catalog = ", ".join(allowed) if allowed else "none"
             if context is not None:
                 context.log(
@@ -270,6 +327,168 @@ class AutomataRoot:
             )
             raise AttributeError(message)
         return importlib.import_module(f"automata.{name}")
+
+
+class _DynamicTool:
+    """Callable proxy for one dynamic REPL-Tool resolved per call."""
+
+    __slots__ = ("_canonical",)
+
+    def __init__(self, canonical: str) -> None:
+        self._canonical = canonical
+
+    @property
+    def __name__(self) -> str:
+        return self._canonical.rsplit(".", 1)[-1]
+
+    @property
+    @override
+    def __doc__(self) -> str:
+        context = current_context()
+        specs: Mapping[str, ToolSpec] = (
+            context.dynamic_catalog()[0]
+            if context
+            else cast("Mapping[str, ToolSpec]", {})
+        )
+        spec = specs.get(self._canonical)
+        return spec.summary if spec is not None else ""
+
+    def __call__(self, *args: object, **kwargs: object) -> object:
+        context = current_context()
+        if context is None:
+            raise AutomataToolError(
+                "tool.unavailable",
+                "automata tool bridge is not bound to a terminal context",
+            )
+        specs, removed = context.dynamic_catalog()
+        if self._canonical in removed and self._canonical not in specs:
+            raise AutomataToolError(
+                "tool.removed",
+                str(removed[self._canonical]),
+                catalog=context.allowed_tool_names(),
+            )
+        spec = specs.get(self._canonical)
+        if spec is None:
+            raise AutomataToolError(
+                "tool.unknown",
+                f"unknown automata tool {self._canonical!r}",
+                catalog=context.allowed_tool_names(),
+            )
+        if len(args) > len(spec.parameters):
+            raise AutomataToolError(
+                "tool.invalid_argument",
+                f"{self._canonical} takes at most {len(spec.parameters)} positional arguments",
+            )
+        arguments: dict[str, object] = {}
+        for index, value in enumerate(args):
+            parameter = spec.parameters[index]
+            if parameter.keyword_only:
+                raise AutomataToolError(
+                    "tool.invalid_argument",
+                    f"{self._canonical} parameter {parameter.name!r} is keyword-only",
+                )
+            arguments[parameter.name] = value
+        names = {parameter.name for parameter in spec.parameters}
+        for key, value in kwargs.items():
+            if key not in names:
+                raise AutomataToolError(
+                    "tool.invalid_argument",
+                    f"{self._canonical} does not take {key!r}",
+                )
+            if key in arguments:
+                raise AutomataToolError(
+                    "tool.invalid_argument",
+                    f"{self._canonical} got multiple values for {key!r}",
+                )
+            arguments[key] = value
+        for parameter in spec.parameters:
+            if parameter.name not in arguments:
+                if parameter.required:
+                    raise AutomataToolError(
+                        "tool.invalid_argument",
+                        f"{self._canonical} requires {parameter.name!r}",
+                    )
+                if parameter.unset:
+                    continue
+                arguments[parameter.name] = parameter.default
+        return invoke(self._canonical, arguments)
+
+    @override
+    def __repr__(self) -> str:
+        return f"<automata tool {self._canonical}>"
+
+
+class _RemovedTool:
+    """Proxy for a removed tool that raises the typed tool.removed refusal."""
+
+    __slots__ = ("_canonical", "_hint")
+
+    def __init__(self, canonical: str, hint: str) -> None:
+        self._canonical = canonical
+        self._hint = hint
+
+    def __call__(self, *args: object, **kwargs: object) -> object:  # noqa: ARG002
+        context = current_context()
+        if context is not None:
+            context.log(
+                self._canonical,
+                "refused",
+                "automata",
+                f"tool.removed: {self._hint}",
+            )
+        catalog = context.allowed_tool_names() if context else ()
+        raise AutomataToolError("tool.removed", self._hint, catalog=catalog)
+
+    @override
+    def __repr__(self) -> str:
+        return f"<removed automata tool {self._canonical}>"
+
+
+class _DynamicModule:
+    """Lazy module proxy resolving dynamic tools against the current generation."""
+
+    __slots__ = ("_module",)
+
+    def __init__(self, module: str) -> None:
+        self._module = module
+
+    @override
+    def __dir__(self) -> list[str]:
+        context = current_context()
+        specs, _removed = context.dynamic_catalog() if context else ({}, {})
+        prefix = f"automata.{self._module}."
+        names = [
+            canonical.rsplit(".", 1)[-1]
+            for canonical in specs
+            if canonical.startswith(prefix)
+        ]
+        return sorted(set(names))
+
+    def __getattr__(self, name: str) -> object:
+        canonical = f"automata.{self._module}.{name}"
+        context = current_context()
+        specs, removed = context.dynamic_catalog() if context else ({}, {})
+        if canonical in specs:
+            return _DynamicTool(canonical)
+        if canonical in removed:
+            return _RemovedTool(canonical, str(removed[canonical]))
+        if context is not None:
+            context.log(
+                canonical,
+                "refused",
+                "automata",
+                "tool.unknown: unknown module attribute",
+            )
+            catalog = context.allowed_tool_names(self._module)
+            raise AttributeError(
+                f"tool.unknown: unknown automata tool {canonical!r}; "
+                f"available tools: {', '.join(catalog) if catalog else 'none'}"
+            )
+        raise AttributeError(canonical)
+
+    @override
+    def __repr__(self) -> str:
+        return f"<automata dynamic module {self._module}>"
 
 
 _ROOT = AutomataRoot()

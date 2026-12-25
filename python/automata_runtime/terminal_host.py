@@ -67,6 +67,15 @@ from automata_runtime.repl_tools import (
     _load_function,
     _PackageWorker,
 )
+from automata_runtime.repl_tools_generation import (
+    PackageRuntime as _PackageRuntime,
+)
+from automata_runtime.repl_tools_generation import (
+    ReplToolsSnapshot,
+    ReplToolsStageError,
+    discover_packages_strict,
+    stage_snapshot,
+)
 from automata_runtime.replay_diagnostics import diagnose_action
 from automata_runtime.terminal_sandbox import (
     TerminalSandboxError,
@@ -402,14 +411,6 @@ class _ChatState:
     policy_profile: str = "terminal-default"
 
 
-@dataclass(slots=True)
-class _PackageRuntime:
-    namespace: str
-    directory: Path
-    tools: dict[str, ToolFunction]
-    prompt: str = ""
-
-
 def _parse_package(directory: Path) -> dict[str, object] | None:
     """Read one bundled REPL-Tool manifest into the host descriptor shape."""
     manifest = directory / "tool.toml"
@@ -667,6 +668,16 @@ class TerminalHost:
         self._journal: list[JournalRecord] = []
         self._journal_seq = 0
         self._package_generation_cache: list[dict[str, object]] | None = None
+        self._repl_tools_trusted: set[str] | None = None
+        self._repl_tools_allowed: set[str] | None = None
+        self._read_only_chats: set[str] = set()
+        self._repl_tools_history: dict[str, ReplToolsSnapshot] = {}
+        self._repl_tools_events: list[dict[str, object]] = []
+        self._repl_tools_snapshot = self._stage_initial_repl_tools()
+        self._packages = self._repl_tools_snapshot.packages
+        self._packages_by_root = {
+            str(self.workspace_root.resolve()): self._repl_tools_snapshot.packages
+        }
         self._generation = self._compute_generation()
         self._workspace_snapshots: dict[str, dict[str, bytes]] = {}
         self._chat_initial_snapshots: dict[str, str] = {}
@@ -1027,6 +1038,16 @@ class TerminalHost:
                         if worker is not None:
                             with contextlib.suppress(Exception):
                                 worker._close()  # noqa: SLF001
+            for snapshot in [
+                self._repl_tools_snapshot,
+                *self._repl_tools_history.values(),
+            ]:
+                for package in snapshot.packages.values():
+                    for tool in package.tools.values():
+                        worker = getattr(tool, "_worker", None)
+                        if worker is not None:
+                            with contextlib.suppress(Exception):
+                                worker._close()  # noqa: SLF001
 
     # ------------------------------------------------------------ lifecycle
 
@@ -1138,12 +1159,229 @@ class TerminalHost:
             )
         return packages
 
+    def _stage_initial_repl_tools(self) -> ReplToolsSnapshot:
+        if self._package_descriptors is not None:
+            descriptors = self._package_descriptors
+            diagnostics: list[dict[str, object]] = []
+        else:
+            descriptors, diagnostics = discover_packages_strict(
+                self.workspace_root, self.bundled_tools
+            )
+        return stage_snapshot(
+            descriptors,
+            workspace_root=self.workspace_root,
+            session_dir=self.session_dir,
+            generation=1,
+            previous=None,
+            strict=False,
+            trusted=None,
+            discovery_diagnostics=diagnostics,
+        )
+
+    def _current_repl_tools(self) -> ReplToolsSnapshot:
+        return self._repl_tools_snapshot
+
+    def _repl_tools_provider(
+        self,
+    ) -> tuple[dict[str, ToolSpec], dict[str, str]]:
+        snapshot = self._current_repl_tools()
+        return (
+            {canonical: meta.spec for canonical, meta in snapshot.tools.items()},
+            dict(snapshot.removed),
+        )
+
+    def repl_tools_generation(self) -> int:
+        """Return the active REPL-Tools generation number."""
+        return self._current_repl_tools().generation
+
+    def repl_tools_info(self) -> dict[str, object]:
+        """Return the current generation's catalog, prompt, stubs and diagnostics."""
+        snapshot = self._current_repl_tools()
+        return {
+            "generation": snapshot.generation,
+            "id": snapshot.id,
+            "hash": snapshot.hash,
+            "tools": {
+                canonical: {
+                    "namespace": meta.namespace,
+                    "name": meta.name,
+                    "description": meta.description,
+                    "signature": meta.signature,
+                    "content_hash": meta.content_hash,
+                    "generation": meta.generation,
+                }
+                for canonical, meta in sorted(snapshot.tools.items())
+            },
+            "removed": dict(snapshot.removed),
+            "diagnostics": copy.deepcopy(snapshot.diagnostics),
+            "prompt": snapshot.prompt,
+            "stubs": copy.deepcopy(snapshot.stubs),
+        }
+
+    def repl_tools_prompt(self) -> str:
+        """Return the active generation's prompt text."""
+        return self._current_repl_tools().prompt
+
+    def repl_tools_stubs(self) -> dict[str, str]:
+        """Return generated stub text per active module."""
+        return copy.deepcopy(self._current_repl_tools().stubs)
+
+    def repl_tools_diagnostics(self) -> list[dict[str, object]]:
+        """Return diagnostics from the active generation."""
+        return copy.deepcopy(self._current_repl_tools().diagnostics)
+
+    def repl_tools_events(self) -> list[dict[str, object]]:
+        """Return reload/rejection events in order."""
+        return copy.deepcopy(self._repl_tools_events)
+
+    def set_repl_tools_trusted(self, names: Iterable[str] | None) -> None:
+        """Set the trusted package namespaces checked on the next reload."""
+        self._repl_tools_trusted = None if names is None else set(names)
+
+    def set_repl_tools_allowed(self, canonicals: Iterable[str] | None) -> None:
+        """Set the allowed canonical tool set checked on the next call."""
+        self._repl_tools_allowed = None if canonicals is None else set(canonicals)
+
+    def set_read_only_chat(
+        self, chat_session_id: str, *, read_only: bool = True
+    ) -> None:
+        """Mark one chat as observer/read-only for current-generation ACL checks."""
+        if read_only:
+            self._read_only_chats.add(chat_session_id)
+        else:
+            self._read_only_chats.discard(chat_session_id)
+
+    def reload_repl_tools(self, generation: int | None = None) -> dict[str, object]:
+        """Stage and atomically commit a new REPL-Tools generation.
+
+        Any manifest, syntax, import, contract or trust failure rejects the
+        whole stage and keeps the previous snapshot callable.
+        """
+        with self._lock:
+            previous = self._current_repl_tools()
+            next_generation = (
+                generation if generation is not None else previous.generation + 1
+            )
+            if self._package_descriptors is not None:
+                descriptors = self._package_descriptors
+                discovery: list[dict[str, object]] = []
+            else:
+                descriptors, discovery = discover_packages_strict(
+                    self.workspace_root, self.bundled_tools
+                )
+            try:
+                snapshot = stage_snapshot(
+                    descriptors,
+                    workspace_root=self.workspace_root,
+                    session_dir=self.session_dir,
+                    generation=next_generation,
+                    previous=previous,
+                    strict=True,
+                    trusted=self._repl_tools_trusted,
+                    discovery_diagnostics=discovery,
+                )
+            except ReplToolsStageError as error:
+                diagnostics = copy.deepcopy(error.diagnostics)
+                event: dict[str, object] = {
+                    "event": "repl_tools.reloaded",
+                    "generation": next_generation,
+                    "kept_generation": previous.generation,
+                    "id": previous.id,
+                    "hash": previous.hash,
+                    "reloaded": [],
+                    "removed": [],
+                    "diagnostics": diagnostics,
+                    "rejected": True,
+                    "component": "repl_tools",
+                    "file": diagnostics[0].get("file", "") if diagnostics else "",
+                    "tool": diagnostics[0].get("tool", "") if diagnostics else "",
+                    "message": diagnostics[0].get("message", "") if diagnostics else "",
+                }
+                self._repl_tools_events.append(event)
+                return {
+                    "generation": previous.generation,
+                    "attempted_generation": next_generation,
+                    "id": previous.id,
+                    "hash": previous.hash,
+                    "reloaded": [],
+                    "removed": [],
+                    "diagnostics": diagnostics,
+                    "rejected": True,
+                }
+            if snapshot.hash == previous.hash:
+                return {
+                    "generation": previous.generation,
+                    "id": previous.id,
+                    "hash": previous.hash,
+                    "reloaded": [],
+                    "removed": [],
+                    "diagnostics": copy.deepcopy(snapshot.diagnostics),
+                    "rejected": False,
+                    "unchanged": True,
+                    "prompt": previous.prompt,
+                    "stubs": copy.deepcopy(previous.stubs),
+                }
+            self._repl_tools_history[previous.id] = previous
+            self._repl_tools_snapshot = snapshot
+            self._packages = snapshot.packages
+            self._packages_by_root[str(self.workspace_root.resolve())] = (
+                snapshot.packages
+            )
+            self._package_generation_cache = None
+            self._generation = self._compute_generation()
+            if len(self._repl_tools_history) > 8:
+                oldest_id = next(iter(self._repl_tools_history))
+                if oldest_id != snapshot.id:
+                    self._repl_tools_history.pop(oldest_id, None)
+            reloaded = sorted(
+                set(snapshot.tools) - set(previous.tools)
+                | {
+                    canonical
+                    for canonical, meta in snapshot.tools.items()
+                    if canonical in previous.tools
+                    and previous.tools[canonical].content_hash != meta.content_hash
+                }
+            )
+            removed = sorted(snapshot.removed)
+            event: dict[str, object] = {
+                "event": "repl_tools.reloaded",
+                "generation": snapshot.generation,
+                "kept_generation": snapshot.generation,
+                "id": snapshot.id,
+                "hash": snapshot.hash,
+                "reloaded": reloaded,
+                "removed": removed,
+                "diagnostics": copy.deepcopy(snapshot.diagnostics),
+                "rejected": False,
+            }
+            self._repl_tools_events.append(event)
+            return {
+                "generation": snapshot.generation,
+                "id": snapshot.id,
+                "hash": snapshot.hash,
+                "reloaded": reloaded,
+                "removed": removed,
+                "diagnostics": copy.deepcopy(snapshot.diagnostics),
+                "rejected": False,
+                "prompt": snapshot.prompt,
+                "stubs": copy.deepcopy(snapshot.stubs),
+            }
+
     def _packages_or_load(
         self,
         workspace_root: Path | None = None,
         namespace: str | None = None,
     ) -> dict[str, _PackageRuntime]:
         root = (workspace_root or self.workspace_root).resolve()
+        if root == self.workspace_root.resolve():
+            snapshot = self._current_repl_tools()
+            if namespace is None:
+                return snapshot.packages
+            return (
+                {namespace: snapshot.packages[namespace]}
+                if namespace in snapshot.packages
+                else {}
+            )
         cache_key = str(root)
         cached = self._packages_by_root.get(cache_key)
         if cached is not None and namespace is not None and namespace in cached:
@@ -1273,13 +1511,10 @@ class TerminalHost:
     def _package_generation_payload(self) -> list[dict[str, object]]:
         if self._package_generation_cache is not None:
             return copy.deepcopy(self._package_generation_cache)
-        descriptors = self._package_descriptors
-        if descriptors is None:
-            descriptors = _discover_packages(self.workspace_root, self.bundled_tools)
+        snapshot = self._repl_tools_snapshot
         entries: list[dict[str, object]] = []
-        for package in descriptors:
-            if not isinstance(package, dict):
-                continue
+        for package in snapshot.descriptors:
+            namespace = str(package.get("namespace", ""))
             raw_tools = package.get("tools", [])
             names: list[str] = []
             if isinstance(raw_tools, list):
@@ -1288,10 +1523,11 @@ class TerminalHost:
                         names.append(str(item["name"]))
             entries.append(
                 {
-                    "namespace": str(package.get("namespace", "")),
+                    "namespace": namespace,
                     "tools": sorted(names),
-                    "content_hash": self._package_content_hash(
-                        package.get("directory")
+                    "content_hash": snapshot.content_hashes.get(
+                        namespace,
+                        self._package_content_hash(package.get("directory")),
                     ),
                 }
             )
@@ -1300,9 +1536,19 @@ class TerminalHost:
         return copy.deepcopy(entries)
 
     def _compute_generation(self) -> str:
+        snapshot = getattr(self, "_repl_tools_snapshot", None)
         payload = {
             "tools": sorted(TOOLS_BY_CANONICAL),
             "packages": self._package_generation_payload(),
+            "repl_tools": (
+                {
+                    "generation": snapshot.generation,
+                    "id": snapshot.id,
+                    "hash": snapshot.hash,
+                }
+                if snapshot is not None
+                else {}
+            ),
             "python": sys.version.split()[0],
         }
         return "gen-" + sha256_json(payload)[:16]
@@ -1341,8 +1587,18 @@ class TerminalHost:
                 ),
             }
         )
+        snapshot = self._current_repl_tools()
         plugin_hash = sha256_json(self._package_generation_payload())
-        tool_hash = sha256_json({"tools": sorted(TOOLS_BY_CANONICAL)})
+        tool_hash = sha256_json(
+            {
+                "tools": sorted(TOOLS_BY_CANONICAL),
+                "repl_tools": {
+                    "generation": snapshot.generation,
+                    "id": snapshot.id,
+                    "hash": snapshot.hash,
+                },
+            }
+        )
         env_hash = self._env_digest()
         return {
             "config": {"id": f"config-{config_hash[:12]}", "hash": config_hash},
@@ -1640,6 +1896,13 @@ class TerminalHost:
                 or (parent.workspace_snapshot if parent is not None else "")
             )
             generations = self._generation_components()
+            if extra is not None and isinstance(extra.get("tool_generation"), int):
+                generations["tool"] = {
+                    "id": str(
+                        extra.get("tool_id") or f"tool-{extra['tool_generation']}"
+                    ),
+                    "hash": str(extra.get("tool_hash") or ""),
+                }
             runtime_controls = self._runtime_controls()
             request_id = host_call_id or f"req-{caller_chat}-{seq}"
             record = JournalRecord(
@@ -3363,7 +3626,11 @@ class TerminalHost:
         layer: int | None = None,
     ) -> object:
         """Validate and run one canonical tool, journaling intent and outcome."""
+        snapshot = self._current_repl_tools()
         spec = TOOLS_BY_CANONICAL.get(method)
+        if spec is None:
+            meta = snapshot.tools.get(method)
+            spec = meta.spec if meta is not None else None
         raw_arguments = dict(arguments or {})
         redacted_args_result = self.redactor.redact(raw_arguments)
         args_value = redacted_args_result.value
@@ -3374,9 +3641,15 @@ class TerminalHost:
         )
         arguments_redacted = redacted_args_result.redacted
         raw_args_refs = self.redactor.secret_refs_in(raw_arguments)
-        extra: dict[str, object] | None = None
+        extra: dict[str, object] | None = {
+            "tool_generation": snapshot.generation,
+            "tool_hash": snapshot.hash,
+            "tool_id": snapshot.id,
+            "package_digest": snapshot.hash,
+        }
         parent_span = _CURRENT_SPAN.get()
         if spec is not None:
+            assert extra is not None  # noqa: S101
             if method in {
                 "automata.terminal.run",
                 "automata.terminal.start",
@@ -3391,26 +3664,30 @@ class TerminalHost:
                     if parent_span is not None and parent_span.workspace_snapshot
                     else self._workspace_snapshot_for_chat(caller_chat_session_id)
                 )
-                extra = {
-                    "terminal_digest": self._terminal_digest(terminal_id, kind),
-                    "env_digest": self._env_digest(),
-                    "image_digest": self._image_digest(),
-                    "package_digest": sha256_json(self._package_generation_payload()),
-                    "workspace_snapshot": snapshot_id,
-                    "redacted": arguments_redacted,
-                    "secret_refs": raw_args_refs,
-                }
+                extra.update(
+                    {
+                        "terminal_digest": self._terminal_digest(terminal_id, kind),
+                        "env_digest": self._env_digest(),
+                        "image_digest": self._image_digest(),
+                        "package_digest": snapshot.hash,
+                        "workspace_snapshot": snapshot_id,
+                        "redacted": arguments_redacted,
+                        "secret_refs": raw_args_refs,
+                    }
+                )
             else:
                 snapshot_id = (
                     parent_span.workspace_snapshot
                     if parent_span is not None and parent_span.workspace_snapshot
                     else self._workspace_snapshot_for_chat(caller_chat_session_id)
                 )
-                extra = {
-                    "workspace_snapshot": snapshot_id,
-                    "redacted": arguments_redacted,
-                    "secret_refs": raw_args_refs,
-                }
+                extra.update(
+                    {
+                        "workspace_snapshot": snapshot_id,
+                        "redacted": arguments_redacted,
+                        "secret_refs": raw_args_refs,
+                    }
+                )
         span = self._journal_begin(
             caller_chat_session_id,
             caller_terminal_id,
@@ -3425,11 +3702,14 @@ class TerminalHost:
             extra=extra,
         )
         if spec is None:
-            detail = "tool.unknown"
-            error: dict[str, object] = {
-                "code": "tool.unknown",
-                "message": f"unknown automata tool {method!r}",
-            }
+            if method in snapshot.removed:
+                code = "tool.removed"
+                message = snapshot.removed[method]
+            else:
+                code = "tool.unknown"
+                message = f"unknown automata tool {method!r}"
+            detail = code
+            error: dict[str, object] = {"code": code, "message": message}
             self._journal_finish(
                 span,
                 "refused",
@@ -3437,13 +3717,52 @@ class TerminalHost:
                 detail=detail,
                 error=error,
             )
-            raise AutomataToolError(
-                "tool.unknown",
-                f"unknown automata tool {method!r}",
-                catalog=tuple(TOOLS_BY_CANONICAL),
-            )
+            catalog = tuple(sorted(set(TOOLS_BY_CANONICAL) | set(snapshot.tools)))
+            raise AutomataToolError(code, message, catalog=catalog)
         token = _CURRENT_SPAN.set(span)
         try:
+            if (
+                self._repl_tools_allowed is not None
+                and method in snapshot.tools
+                and method not in self._repl_tools_allowed
+            ):
+                raise AutomataToolError(
+                    "permission.denied",
+                    f"{method} is not permitted in the current REPL-Tools generation",
+                    catalog=tuple(sorted(self._repl_tools_allowed)),
+                )
+            if (
+                caller_chat_session_id in self._read_only_chats
+                and spec.module != "terminal"
+                and spec.name
+                not in {
+                    "read",
+                    "list",
+                    "stat",
+                    "status",
+                    "repo_info",
+                    "log",
+                    "diff",
+                    "show",
+                    "branch_list",
+                    "worktree_list",
+                    "search",
+                    "resolve_many",
+                    "node",
+                    "outline",
+                    "info",
+                    "validate",
+                    "list_projects",
+                    "show_project",
+                    "resolve_path",
+                    "list_items",
+                    "show_item",
+                }
+            ):
+                raise AutomataToolError(
+                    "terminal.read_only",
+                    f"{method} is not allowed for a read-only observer",
+                )
             bound = _bind_arguments(spec, raw_arguments)
             if spec.module == "terminal":
                 result = self._call_terminal(
@@ -3459,6 +3778,7 @@ class TerminalHost:
                     spec,
                     bound,
                     self._workspace_for(caller_chat_session_id),
+                    snapshot=snapshot,
                 )
         except AutomataToolError as error:
             outcome = (
@@ -3466,6 +3786,7 @@ class TerminalHost:
                 if error.code
                 in {
                     "tool.unknown",
+                    "tool.removed",
                     "permission.denied",
                     "terminal.read_only",
                     "terminal.forbidden",
@@ -3870,17 +4191,39 @@ class TerminalHost:
         spec: ToolSpec,
         arguments: dict[str, object],
         workspace_root: Path | None = None,
+        *,
+        snapshot: ReplToolsSnapshot | None = None,
     ) -> object:
-        packages = self._packages_or_load(workspace_root, spec.module)
+        active = snapshot or self._current_repl_tools()
+        if (
+            workspace_root is None
+            or workspace_root.resolve() == self.workspace_root.resolve()
+        ):
+            packages = active.packages
+        else:
+            packages = self._packages_or_load(workspace_root, spec.module)
         package = packages.get(spec.module)
         if package is None:
             raise AutomataToolError(
                 "tool.unavailable",
                 f"no REPL-Tool package is installed for automata.{spec.module}",
-                catalog=tuple(TOOLS_BY_CANONICAL),
+                catalog=tuple(sorted(set(TOOLS_BY_CANONICAL) | set(active.tools))),
             )
         function = package.tools.get(spec.name)
         if function is None:
+            canonical = f"automata.{spec.module}.{spec.name}"
+            if canonical in active.removed:
+                raise AutomataToolError(
+                    "tool.removed",
+                    active.removed[canonical],
+                    catalog=tuple(
+                        sorted(
+                            item
+                            for item in active.tools
+                            if item.startswith(f"automata.{spec.module}.")
+                        )
+                    ),
+                )
             raise AutomataToolError(
                 "tool.unknown",
                 f"automata.{spec.module}.{spec.name} is not declared by the package",
@@ -4087,6 +4430,7 @@ class TerminalHost:
             chat_session_id=session.chat_session_id,
             terminal_id=session.id,
             transport=self._transport_for(session.chat_session_id, session.id),
+            repl_tools_provider=self._repl_tools_provider,
         )
         stream = _EventStream(self, session, event)
         value: object = None
@@ -5111,7 +5455,9 @@ class TerminalHost:
             "budget": budget,
         }
         if generated_from == "compaction":
-            snapshot["tool_catalog"] = sorted(TOOLS_BY_CANONICAL)
+            snapshot["tool_catalog"] = sorted(
+                set(TOOLS_BY_CANONICAL) | set(self._current_repl_tools().tools)
+            )
         truncated = False
 
         def trim_once() -> bool:
@@ -5186,8 +5532,10 @@ class TerminalHost:
         return {
             "schema": "automata.terminal-compaction-restore.v1",
             "snapshot": snapshot,
-            "tool_catalog": sorted(TOOLS_BY_CANONICAL),
-            "prompt": prompt_text(),
+            "tool_catalog": sorted(
+                set(TOOLS_BY_CANONICAL) | set(self._current_repl_tools().tools)
+            ),
+            "prompt": prompt_text() + "\n\n" + self._current_repl_tools().prompt,
         }
 
     def derived_state(self, caller_chat: str) -> dict[str, object]:

@@ -63,11 +63,11 @@ def test_fresh_terminal_binds_automata_without_import_and_hides_tools() -> None:
     source = """
 result = automata.fs.list(".")
 print("listing", result)
-assert "tools" not in globals()
 import automata as imported
 assert imported.fs is not None
 """
     namespace = run_terminal_source(source, ctx)
+    assert "tools" not in namespace
     assert namespace["result"] == ["README.md", "src"]
     assert host.calls == [("automata.fs.list", {"path": "."})]
     assert [record.canonical for record in ctx.journal] == ["automata.fs.list"]
