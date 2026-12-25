@@ -441,3 +441,97 @@ fn memory_eval_shows_recall_improvement_and_disable_clear_no_leak() {
     assert_eq!(store.retrieve(query, &policy, "ws", "s", 10_000).len(), 0);
     assert!(!store.delete("release"));
 }
+
+#[test]
+fn search_index_backfills_from_real_event_log() {
+    use automata_core::{RunId, SessionId};
+    use automata_events::{Actor, EventDraft, Payload, Timestamp};
+    use automata_store::Store;
+
+    let session = SessionId::parse("sess_0000000000000000000000000d").expect("session id");
+    let run = RunId::generate();
+    let mut store = Store::open_in_memory().expect("store");
+    let created = EventDraft::new(
+        Timestamp::from_millis(1_000),
+        Actor::User,
+        Payload::SessionCreated {
+            session,
+            title: String::from("Parser investigation"),
+        },
+    );
+    let created_receipt = store.append(&created).expect("create");
+    let prompt = EventDraft::new(
+        Timestamp::from_millis(2_000),
+        Actor::User,
+        Payload::PromptSubmitted {
+            session,
+            run,
+            text: String::from("fix parser streaming bug"),
+        },
+    )
+    .caused_by(created_receipt.seq);
+    let prompt_receipt = store.append(&prompt).expect("prompt");
+    let tool = EventDraft::new(
+        Timestamp::from_millis(3_000),
+        Actor::Tool {
+            tool: String::from("cargo"),
+        },
+        Payload::ToolCallFinished {
+            run,
+            tool: String::from("cargo"),
+            ok: true,
+            summary: String::from("cargo test parser passed"),
+        },
+    )
+    .caused_by(prompt_receipt.seq);
+    let tool_receipt = store.append(&tool).expect("tool");
+    let secret = EventDraft::new(
+        Timestamp::from_millis(4_000),
+        Actor::User,
+        Payload::PromptSubmitted {
+            session,
+            run,
+            text: String::from("parser token sk-backfill-secret"),
+        },
+    )
+    .caused_by(tool_receipt.seq);
+    store.append(&secret).expect("secret prompt");
+    let mut index = SessionSearchIndex::new();
+    let count = index
+        .backfill_store("ws_log", &session.to_string(), &store, Some("complete"))
+        .expect("backfill");
+    assert_eq!(count, 4);
+    let mut filter = SearchFilter::for_workspace("ws_log");
+    filter.session_id = Some(session.to_string());
+    let hits = index.search("parser", &filter);
+    assert_eq!(hits.len(), 3);
+    assert!(hits.iter().any(|hit| hit.kind == "session"));
+    assert!(hits.iter().any(|hit| hit.kind == "prompt"));
+    assert!(
+        hits.iter()
+            .any(|hit| hit.kind == "tool_call" && hit.tool.as_deref() == Some("cargo"))
+    );
+    assert!(hits[0].timestamp_ms >= 2_000);
+    let json = index.to_json().expect("index json");
+    assert!(!json.contains("sk-backfill-secret"));
+    assert_eq!(
+        index
+            .search(
+                "backfill",
+                &SearchFilter {
+                    include_redacted: true,
+                    ..filter.clone()
+                }
+            )
+            .len(),
+        0
+    );
+    let hits_meta = index.search(
+        "prompt",
+        &SearchFilter {
+            include_redacted: true,
+            ..filter
+        },
+    );
+    assert_eq!(hits_meta.len(), 1);
+}

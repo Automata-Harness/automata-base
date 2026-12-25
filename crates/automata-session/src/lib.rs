@@ -87,6 +87,8 @@ pub use memory::{
 };
 pub use namespace::{Lost, Namespace, SNAPSHOT_FILE};
 pub use notice::Notice;
-pub use search::{SearchDocument, SearchError, SearchFilter, SearchHit, SessionSearchIndex};
+pub use search::{
+    SearchDocument, SearchError, SearchFilter, SearchHit, SessionSearchIndex, document_from_event,
+};
 pub use session::{LOG_FILE, Session};
 pub use transcript::Entry;

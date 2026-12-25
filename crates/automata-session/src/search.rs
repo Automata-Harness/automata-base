@@ -10,6 +10,8 @@
 use std::collections::BTreeMap;
 use std::fmt;
 
+use automata_events::{Event, Payload};
+use automata_store::Store;
 use serde::{Deserialize, Serialize};
 
 /// Search index schema identifier.
@@ -22,6 +24,8 @@ pub enum SearchError {
     Schema(String),
     /// JSON parse/serialize failure.
     Json(String),
+    /// Session store read failure during backfill.
+    Store(String),
 }
 
 impl fmt::Display for SearchError {
@@ -29,6 +33,7 @@ impl fmt::Display for SearchError {
         match self {
             Self::Schema(detail) => write!(formatter, "search index schema error: {detail}"),
             Self::Json(detail) => write!(formatter, "search index JSON error: {detail}"),
+            Self::Store(detail) => write!(formatter, "session store error: {detail}"),
         }
     }
 }
@@ -263,6 +268,115 @@ fn matches_filter(document: &SearchDocument, filter: &SearchFilter) -> bool {
         return false;
     }
     true
+}
+
+/// Build one searchable document from a session event.
+///
+/// Only facts with searchable text or metadata are indexed; other events are
+/// skipped. Secrets in the resulting text are redacted by upsert.
+#[must_use]
+pub fn document_from_event(
+    workspace: &str,
+    session_id: &str,
+    event: &Event,
+    session_status: Option<&str>,
+) -> Option<SearchDocument> {
+    let (kind, text, tool, status) = match &event.payload {
+        Payload::SessionCreated { title, .. } => (
+            "session",
+            title.clone(),
+            None,
+            session_status.map(str::to_owned),
+        ),
+        Payload::PromptSubmitted { text, .. } => (
+            "prompt",
+            text.clone(),
+            None,
+            session_status.map(str::to_owned),
+        ),
+        Payload::ToolCallFinished {
+            tool, ok, summary, ..
+        } => (
+            "tool_call",
+            summary.clone(),
+            Some(tool.clone()),
+            Some(if *ok { "ok" } else { "failed" }.to_owned()),
+        ),
+        Payload::PermissionAsked { tool, reason, .. } => (
+            "permission",
+            reason.clone(),
+            Some(tool.clone()),
+            Some(String::from("asked")),
+        ),
+        Payload::PermissionAnswered { tool, allowed, .. } => (
+            "permission",
+            format!("{} {}", if *allowed { "allowed" } else { "denied" }, tool),
+            Some(tool.clone()),
+            Some(if *allowed { "allowed" } else { "denied" }.to_owned()),
+        ),
+        Payload::ErrorRecorded { code, message, .. } => (
+            "failure",
+            format!("{code}: {message}"),
+            None,
+            Some(String::from("error")),
+        ),
+        Payload::ContextCompacted { dropped, .. } => (
+            "compaction",
+            format!("context compacted; dropped {dropped} messages"),
+            None,
+            session_status.map(str::to_owned),
+        ),
+        Payload::ModelCallFinished {
+            provider,
+            model,
+            stop_reason,
+            ..
+        } => (
+            "model_call",
+            format!("{provider} {model} {stop_reason}"),
+            None,
+            session_status.map(str::to_owned),
+        ),
+        _ => return None,
+    };
+    Some(SearchDocument {
+        workspace: workspace.to_owned(),
+        session_id: session_id.to_owned(),
+        seq: event.seq.get(),
+        timestamp_ms: u64::try_from(event.ts.millis().max(0)).unwrap_or(0),
+        kind: kind.to_owned(),
+        text,
+        tool,
+        status,
+        archived: false,
+        deleted: false,
+        redacted: false,
+    })
+}
+
+impl SessionSearchIndex {
+    /// Rebuild one session's documents from its event log store.
+    ///
+    /// # Errors
+    ///
+    /// Returns a store error when reading the log fails or a schema error from
+    /// invalid indexed documents.
+    pub fn backfill_store(
+        &mut self,
+        workspace: &str,
+        session_id: &str,
+        store: &Store,
+        session_status: Option<&str>,
+    ) -> Result<usize, SearchError> {
+        let events = store
+            .read_all()
+            .map_err(|error| SearchError::Store(error.to_string()))?;
+        let documents: Vec<SearchDocument> = events
+            .iter()
+            .filter_map(|event| document_from_event(workspace, session_id, event, session_status))
+            .collect();
+        self.upsert_session(workspace, session_id, documents)
+    }
 }
 
 impl SessionSearchIndex {
