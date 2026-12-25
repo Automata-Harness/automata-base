@@ -25,6 +25,7 @@ pub mod build_cache;
 pub mod intercept;
 pub mod kv;
 pub mod launch;
+pub mod registry;
 pub mod runtime;
 pub mod schema;
 pub mod security;
@@ -68,6 +69,8 @@ pub enum PluginError {
     Revoked(String),
     #[error("plugin launch refused: {0}")]
     Launch(String),
+    #[error("plugin registry refused: {0}")]
+    Registry(String),
 }
 
 /// The closed set of UI surfaces a Go plugin may target.

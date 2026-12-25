@@ -194,6 +194,53 @@ impl PublisherTrust {
         self.keys.keys().map(String::as_str).collect()
     }
 
+    /// Hex public key for a trusted publisher, when configured.
+    #[must_use]
+    pub fn publisher_key_hex(&self, publisher: &str) -> Option<String> {
+        self.keys.get(publisher).map(|key| encode_hex(key))
+    }
+
+    /// Verify a detached Ed25519 signature from a trusted publisher.
+    ///
+    /// # Errors
+    ///
+    /// Refuses an unknown publisher, a revoked publisher/key, a malformed
+    /// signature, or a signature that does not match the payload.
+    pub fn verify_detached(
+        &self,
+        publisher: &str,
+        payload: &[u8],
+        signature_hex: &str,
+    ) -> Result<String, PluginError> {
+        let Some(key_bytes) = self.keys.get(publisher) else {
+            return Err(PluginError::Signature(format!(
+                "unknown publisher {publisher}"
+            )));
+        };
+        let key_hex = encode_hex(key_bytes);
+        if let Some(reason) = self.revoked_reason(publisher, &key_hex) {
+            return Err(PluginError::Revoked(format!(
+                "publisher {publisher} is revoked: {reason}"
+            )));
+        }
+        let Some(signature) = decode_hex(signature_hex).filter(|sig| sig.len() == SIGNATURE_BYTES)
+        else {
+            return Err(PluginError::Signature(format!(
+                "signature is not {SIGNATURE_BYTES}-byte hex Ed25519"
+            )));
+        };
+        let valid = UnparsedPublicKey::new(&ED25519, key_bytes)
+            .verify(payload, &signature)
+            .is_ok();
+        if !valid {
+            return Err(PluginError::Signature(format!(
+                "signature from publisher {publisher} does not match payload"
+            )));
+        }
+        let digest = blake3::hash(key_bytes).to_hex().to_string();
+        Ok(digest.chars().take(16).collect())
+    }
+
     /// Revocation reason for a publisher or key hex, when revoked.
     #[must_use]
     pub fn revoked_reason(&self, publisher: &str, key_hex: &str) -> Option<&str> {

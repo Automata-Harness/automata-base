@@ -19,6 +19,8 @@ pub fn plugin_schema_json() -> Result<String, serde_json::Error> {
         "automation": 1,
         "plugin_protocol": "jsonrpc-lines-v1",
         "signature_protocol": crate::security::SIGNATURE_PROTOCOL,
+        "registry_schema": crate::registry::REGISTRY_SCHEMA,
+        "registry_signature_protocol": crate::registry::REGISTRY_SIGNATURE_PROTOCOL,
         "targets": crate::all_targets().iter().map(|target| target.as_str()).collect::<Vec<_>>(),
         "runtime_capabilities": crate::RUNTIME_CAPABILITIES,
         "ui_capabilities": crate::UI_CAPABILITIES,
@@ -56,6 +58,11 @@ mod tests {
         assert_eq!(
             schema["signature_protocol"],
             crate::security::SIGNATURE_PROTOCOL
+        );
+        assert_eq!(schema["registry_schema"], "automata.registry.v1");
+        assert_eq!(
+            schema["registry_signature_protocol"],
+            "automata-registry-signature-v1"
         );
         assert_eq!(
             schema["runtime_capabilities"],

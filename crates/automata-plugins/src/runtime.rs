@@ -1876,6 +1876,7 @@ fn error_label(error: &PluginError) -> &'static str {
         PluginError::Signature(_) => "signature",
         PluginError::Revoked(_) => "revoked",
         PluginError::Launch(_) => "launch",
+        PluginError::Registry(_) => "registry",
     }
 }
 
