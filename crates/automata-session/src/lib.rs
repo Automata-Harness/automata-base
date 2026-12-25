@@ -74,13 +74,19 @@
 pub mod error;
 #[cfg(test)]
 mod fixture;
+pub mod memory;
 pub mod namespace;
 pub mod notice;
+pub mod search;
 pub mod session;
 pub mod transcript;
 
 pub use error::ResumeError;
+pub use memory::{
+    MemoryEntry, MemoryError, MemoryMatch, MemoryPolicy, MemoryProvenance, MemoryScope, MemoryStore,
+};
 pub use namespace::{Lost, Namespace, SNAPSHOT_FILE};
 pub use notice::Notice;
+pub use search::{SearchDocument, SearchError, SearchFilter, SearchHit, SessionSearchIndex};
 pub use session::{LOG_FILE, Session};
 pub use transcript::Entry;

@@ -1,0 +1,443 @@
+// SPDX-License-Identifier: MIT OR Apache-2.0
+#![allow(
+    clippy::expect_used,
+    clippy::unwrap_used,
+    clippy::too_many_lines,
+    clippy::items_after_statements
+)]
+use std::collections::BTreeSet;
+use std::time::{Duration, Instant};
+
+use automata_session::memory::{
+    MemoryEntry, MemoryError, MemoryPolicy, MemoryProvenance, MemoryScope, MemoryStore,
+};
+use automata_session::search::{
+    SEARCH_INDEX_SCHEMA, SearchDocument, SearchFilter, SessionSearchIndex,
+};
+
+fn doc(
+    workspace: &str,
+    session: &str,
+    seq: u64,
+    timestamp_ms: u64,
+    kind: &str,
+    text: &str,
+) -> SearchDocument {
+    SearchDocument {
+        workspace: workspace.to_owned(),
+        session_id: session.to_owned(),
+        seq,
+        timestamp_ms,
+        kind: kind.to_owned(),
+        text: text.to_owned(),
+        tool: None,
+        status: None,
+        archived: false,
+        deleted: false,
+        redacted: false,
+    }
+}
+
+#[test]
+fn search_index_filters_ranks_snippets_and_updates_incrementally() {
+    let mut index = SessionSearchIndex::new();
+    let mut first = doc("ws_a", "s1", 1, 100, "prompt", "Fix parser streaming bug");
+    first.status = Some(String::from("complete"));
+    let mut tool = doc(
+        "ws_a",
+        "s1",
+        2,
+        200,
+        "tool_call",
+        "cargo test parser passes",
+    );
+    tool.tool = Some(String::from("cargo"));
+    tool.status = Some(String::from("ok"));
+    let mut other = doc("ws_a", "s2", 1, 300, "prompt", "parser docs for workspace");
+    other.status = Some(String::from("complete"));
+    index
+        .upsert_session("ws_a", "s1", [first, tool])
+        .expect("upsert s1");
+    index
+        .upsert_session("ws_a", "s2", [other])
+        .expect("upsert s2");
+    index
+        .upsert(doc(
+            "ws_b",
+            "s1",
+            1,
+            400,
+            "prompt",
+            "parser belongs elsewhere",
+        ))
+        .expect("upsert ws_b");
+    assert_eq!(index.len(), 4);
+    assert_eq!(
+        index.search("", &SearchFilter::for_workspace("ws_a")).len(),
+        0
+    );
+
+    let hits = index.search("parser", &SearchFilter::for_workspace("ws_a"));
+    assert_eq!(hits.len(), 3);
+    assert!(hits.iter().all(|hit| hit.workspace == "ws_a"));
+    assert_eq!(hits[0].session_id, "s2");
+    assert!(hits[0].snippet.contains("parser"));
+    assert_eq!(hits[0].source_link, "session://ws_a/s2/prompt#1");
+    assert!(hits.iter().all(|hit| hit.score >= 10));
+
+    let mut session = SearchFilter::for_workspace("ws_a");
+    session.session_id = Some(String::from("s1"));
+    let s1_hits = index.search("parser", &session);
+    assert_eq!(s1_hits.len(), 2);
+    assert!(s1_hits.iter().all(|hit| hit.session_id == "s1"));
+
+    let mut tool_filter = SearchFilter::for_workspace("ws_a");
+    tool_filter.tool = Some(String::from("cargo"));
+    tool_filter.status = Some(String::from("ok"));
+    let tool_hits = index.search("parser", &tool_filter);
+    assert_eq!(tool_hits.len(), 1);
+    assert_eq!(tool_hits[0].kind, "tool_call");
+
+    let mut date_filter = SearchFilter::for_workspace("ws_a");
+    date_filter.date_from_ms = Some(250);
+    let date_hits = index.search("parser", &date_filter);
+    assert_eq!(date_hits.len(), 1);
+    assert_eq!(date_hits[0].session_id, "s2");
+
+    let ws_b = index.search("parser", &SearchFilter::for_workspace("ws_b"));
+    assert_eq!(ws_b.len(), 1);
+    assert_eq!(ws_b[0].workspace, "ws_b");
+
+    let replacement = vec![doc("ws_a", "s1", 1, 500, "prompt", "retry policy updated")];
+    index
+        .upsert_session("ws_a", "s1", replacement)
+        .expect("replace s1");
+    assert_eq!(index.len(), 3);
+    assert_eq!(index.search("parser", &session).len(), 0);
+    assert_eq!(
+        index
+            .search("retry", &SearchFilter::for_workspace("ws_a"))
+            .len(),
+        1
+    );
+}
+
+#[test]
+fn search_index_redacts_secrets_and_respects_archive_delete_redact() {
+    let mut index = SessionSearchIndex::new();
+    index
+        .upsert(doc(
+            "ws_a",
+            "secret_session",
+            1,
+            100,
+            "prompt",
+            "token sk-canary-12345678 should never persist",
+        ))
+        .expect("secret doc");
+    let json = index.to_json().expect("json");
+    assert!(!json.contains("sk-canary"));
+    assert!(json.contains("[REDACTED]"));
+    let filter = SearchFilter::for_workspace("ws_a");
+    assert_eq!(index.search("canary", &filter).len(), 0);
+    assert_eq!(index.search("token", &filter).len(), 0);
+    let mut include_redacted = filter.clone();
+    include_redacted.include_redacted = true;
+    let redacted_hits = index.search("secret_session", &include_redacted);
+    assert_eq!(redacted_hits.len(), 1);
+    assert_eq!(redacted_hits[0].snippet, "[REDACTED]");
+
+    let mut normal = SearchDocument::new_for_test("ws_a", "visible", 1, 200, "parser");
+    normal.redacted = false;
+    index
+        .upsert_session("ws_a", "visible", [normal])
+        .expect("visible");
+    index.archive_session("ws_a", "visible");
+    assert_eq!(index.search("parser", &filter).len(), 0);
+    let mut archived_filter = filter.clone();
+    archived_filter.include_archived = true;
+    assert_eq!(index.search("parser", &archived_filter).len(), 1);
+    index.delete_session("ws_a", "visible");
+    assert_eq!(index.search("parser", &archived_filter).len(), 0);
+    let mut deleted_filter = archived_filter;
+    deleted_filter.include_deleted = true;
+    assert_eq!(index.search("parser", &deleted_filter).len(), 1);
+    index.redact_session("ws_a", "visible");
+    assert_eq!(index.search("parser", &deleted_filter).len(), 0);
+    let mut all = deleted_filter;
+    all.include_redacted = true;
+    all.session_id = Some(String::from("visible"));
+    let hits = index.search("prompt", &all);
+    assert_eq!(hits.len(), 1);
+    assert_eq!(hits[0].snippet, "[REDACTED]");
+    assert_eq!(index.remove_session("ws_a", "visible"), 1);
+    assert_eq!(index.search("parser", &filter).len(), 0);
+    let parsed = SessionSearchIndex::from_json(&json).expect("round trip");
+    assert_eq!(parsed.schema, SEARCH_INDEX_SCHEMA);
+}
+
+trait DocTestExt {
+    fn new_for_test(workspace: &str, session: &str, seq: u64, ts: u64, text: &str) -> Self;
+}
+
+impl DocTestExt for SearchDocument {
+    fn new_for_test(workspace: &str, session: &str, seq: u64, ts: u64, text: &str) -> Self {
+        doc(workspace, session, seq, ts, "prompt", text)
+    }
+}
+
+#[test]
+fn search_index_large_fixture_meets_latency_budget_and_round_trips_json() {
+    let mut index = SessionSearchIndex::new();
+    for number in 0..2_000_u64 {
+        let session = format!("s{}", number % 100);
+        let kind = if number % 3 == 0 {
+            "tool_call"
+        } else {
+            "prompt"
+        };
+        let text = if number % 500 == 0 {
+            format!("needle parser optimization number {number}")
+        } else {
+            format!("routine session text number {number}")
+        };
+        let mut item = doc("ws_large", &session, number, number * 10, kind, &text);
+        item.tool = (kind == "tool_call").then(|| String::from("cargo"));
+        index.upsert(item).expect("bulk upsert");
+    }
+    assert_eq!(index.len(), 2_000);
+    let started = Instant::now();
+    let mut filter = SearchFilter::for_workspace("ws_large");
+    filter.limit = 10;
+    let hits = index.search("needle parser", &filter);
+    let elapsed = started.elapsed();
+    assert_eq!(hits.len(), 4);
+    assert!(hits.iter().all(|hit| hit.workspace == "ws_large"));
+    assert!(elapsed < Duration::from_secs(2), "search took {elapsed:?}");
+    let mut filter = SearchFilter::for_workspace("ws_large");
+    filter.tool = Some(String::from("cargo"));
+    assert_eq!(index.search("needle", &filter).len(), 2);
+    let serialized = index.to_json().expect("serialize large index");
+    let restored = SessionSearchIndex::from_json(&serialized).expect("restore large index");
+    assert_eq!(restored.len(), 2_000);
+    assert_eq!(
+        restored
+            .search("needle parser", &SearchFilter::for_workspace("ws_large"))
+            .len(),
+        4
+    );
+}
+
+fn memory_entry(
+    id: &str,
+    scope: MemoryScope,
+    workspace: Option<&str>,
+    session: Option<&str>,
+    text: &str,
+) -> MemoryEntry {
+    MemoryEntry {
+        id: id.to_owned(),
+        scope,
+        workspace: workspace.map(str::to_owned),
+        session_id: session.map(str::to_owned),
+        text: text.to_owned(),
+        tags: vec![String::from("deploy")],
+        provenance: MemoryProvenance {
+            session_id: session.unwrap_or("seed").to_owned(),
+            seq: 7,
+            created_at_ms: 1_000,
+            confidence: 85,
+        },
+        redacted: false,
+    }
+}
+
+#[test]
+fn memory_is_opt_in_provenanced_redacted_and_scope_isolated() {
+    let mut store = MemoryStore::new();
+    let entry = memory_entry(
+        "m1",
+        MemoryScope::Session,
+        Some("ws_a"),
+        Some("s1"),
+        "deploy retry policy is exponential",
+    );
+    let default_policy = MemoryPolicy::default();
+    assert!(matches!(
+        store.remember(entry.clone(), &default_policy, 1_000),
+        Err(MemoryError::Disabled)
+    ));
+
+    let mut policy = MemoryPolicy {
+        enabled: true,
+        allowed_scopes: BTreeSet::from([MemoryScope::Session, MemoryScope::Workspace]),
+        ..MemoryPolicy::default()
+    };
+    assert!(
+        store
+            .remember(entry, &policy, 1_000)
+            .expect("remember session")
+    );
+    let workspace_entry = memory_entry(
+        "m2",
+        MemoryScope::Workspace,
+        Some("ws_a"),
+        None,
+        "deploy pipeline uses blue green release",
+    );
+    store
+        .remember(workspace_entry, &policy, 1_000)
+        .expect("remember workspace");
+    let global_entry = memory_entry("m3", MemoryScope::Global, None, None, "global deploy note");
+    assert!(matches!(
+        store.remember(global_entry.clone(), &policy, 1_000),
+        Err(MemoryError::ScopeDisabled)
+    ));
+    policy.allowed_scopes.insert(MemoryScope::Global);
+    store
+        .remember(global_entry, &policy, 1_000)
+        .expect("remember global");
+    let secret = memory_entry(
+        "secret",
+        MemoryScope::Workspace,
+        Some("ws_a"),
+        None,
+        "deploy token ghp_secret1234567890 must not persist",
+    );
+    store
+        .remember(secret, &policy, 1_000)
+        .expect("redacted remember");
+    let json = store.to_json().expect("memory json");
+    assert!(!json.contains("ghp_secret"));
+    assert!(json.contains("[REDACTED]"));
+
+    let hits = store.retrieve("deploy", &policy, "ws_a", "s1", 2_000);
+    assert_ne!(hits.len(), 0);
+    assert!(hits.iter().any(|hit| hit.entry.id == "m1"));
+    assert!(hits.iter().any(|hit| hit.entry.id == "m2"));
+    let ws_b_hits = store.retrieve("deploy retry", &policy, "ws_b", "s9", 2_000);
+    assert!(
+        ws_b_hits
+            .iter()
+            .all(|hit| hit.entry.scope == MemoryScope::Global)
+    );
+    let mut no_global = policy.clone();
+    no_global.allowed_scopes.remove(&MemoryScope::Global);
+    assert_eq!(
+        store
+            .retrieve("deploy", &no_global, "ws_b", "s9", 2_000)
+            .len(),
+        0
+    );
+    let session_only_other = store.retrieve("deploy retry", &policy, "ws_a", "s2", 2_000);
+    assert!(session_only_other.iter().all(|hit| hit.entry.id != "m1"));
+
+    let mut disabled = policy.clone();
+    disabled.enabled = false;
+    assert_eq!(
+        store
+            .retrieve("deploy", &disabled, "ws_a", "s1", 2_000)
+            .len(),
+        0
+    );
+    let mut provenance_bad = memory_entry(
+        "bad",
+        MemoryScope::Workspace,
+        Some("ws_a"),
+        None,
+        "bad confidence",
+    );
+    provenance_bad.provenance.confidence = 101;
+    assert!(matches!(
+        store.remember(provenance_bad, &policy, 1_000),
+        Err(MemoryError::InvalidEntry(_))
+    ));
+    let cleared = store.clear(MemoryScope::Workspace, Some("ws_a"), None);
+    assert!(cleared >= 2);
+    assert!(
+        store
+            .retrieve("deploy", &policy, "ws_a", "s1", 2_000)
+            .iter()
+            .all(|hit| hit.entry.scope != MemoryScope::Workspace)
+    );
+}
+
+#[test]
+fn memory_eval_shows_recall_improvement_and_disable_clear_no_leak() {
+    let mut store = MemoryStore::new();
+    let mut policy = MemoryPolicy {
+        enabled: false,
+        allowed_scopes: BTreeSet::from([MemoryScope::Workspace]),
+        max_entries: 2,
+        retention_days: Some(30),
+        ..MemoryPolicy::default()
+    };
+    let query = "release rollback checklist";
+    let baseline = store.retrieve(query, &policy, "ws", "s", 10_000);
+    assert_eq!(baseline.len(), 0);
+    policy.enabled = true;
+    let mut entry = memory_entry(
+        "release",
+        MemoryScope::Workspace,
+        Some("ws"),
+        None,
+        "release rollback checklist verified",
+    );
+    entry.provenance.created_at_ms = 5_000;
+    store
+        .remember(entry, &policy, 10_000)
+        .expect("release memory");
+    let with_memory = store.retrieve(query, &policy, "ws", "s", 10_000);
+    assert_eq!(with_memory.len(), 1);
+    assert_eq!(with_memory[0].entry.provenance.confidence, 85);
+    assert_eq!(with_memory[0].entry.provenance.seq, 7);
+
+    let too_old = memory_entry(
+        "old",
+        MemoryScope::Workspace,
+        Some("ws"),
+        None,
+        "old memory",
+    );
+    let mut old_entry = too_old;
+    old_entry.provenance.created_at_ms = 0;
+    let old = MemoryError::InvalidEntry(String::from("entry is older than retention policy"));
+    assert_eq!(
+        store
+            .remember(old_entry, &policy, 10_000_000_000)
+            .unwrap_err(),
+        old
+    );
+
+    let second = memory_entry(
+        "second",
+        MemoryScope::Workspace,
+        Some("ws"),
+        None,
+        "second memory",
+    );
+    store
+        .remember(second.clone(), &policy, 10_000)
+        .expect("second");
+    let third = memory_entry(
+        "third",
+        MemoryScope::Workspace,
+        Some("ws"),
+        None,
+        "third memory",
+    );
+    assert_eq!(
+        store.remember(third, &policy, 10_000).unwrap_err(),
+        MemoryError::Capacity
+    );
+    assert!(store.remember(second, &policy, 10_000).is_ok());
+
+    policy.enabled = false;
+    assert_eq!(store.retrieve(query, &policy, "ws", "s", 10_000).len(), 0);
+    policy.enabled = true;
+    assert_eq!(store.retrieve(query, &policy, "ws", "s", 10_000).len(), 1);
+    assert!(store.delete("second"));
+    assert_eq!(store.clear(MemoryScope::Workspace, Some("ws"), None), 1);
+    assert_eq!(store.retrieve(query, &policy, "ws", "s", 10_000).len(), 0);
+    assert!(!store.delete("release"));
+}

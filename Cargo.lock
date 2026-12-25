@@ -732,6 +732,8 @@ dependencies = [
  "automata-core",
  "automata-events",
  "automata-store",
+ "serde",
+ "serde_json",
 ]
 
 [[package]]
