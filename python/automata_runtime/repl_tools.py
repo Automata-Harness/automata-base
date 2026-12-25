@@ -85,10 +85,26 @@ class _PackageWorker:
     cost from every call.
     """
 
-    __slots__ = ("_cwd", "_directory", "_env", "_proc", "_raw_env")
+    __slots__ = (
+        "_cwd",
+        "_cwd_override",
+        "_directory",
+        "_env",
+        "_env_override",
+        "_proc",
+        "_raw_env",
+    )
 
-    def __init__(self, directory: str) -> None:
+    def __init__(
+        self,
+        directory: str,
+        *,
+        cwd: str | None = None,
+        env: dict[str, str] | None = None,
+    ) -> None:
         self._directory = directory
+        self._cwd_override = cwd
+        self._env_override = env
         self._env: dict[str, str] | None = None
         self._raw_env: dict[str, str] | None = None
         self._cwd: str | None = None
@@ -165,7 +181,9 @@ class _PackageWorker:
     def call(self, request: dict[str, object]) -> dict[str, object]:
         payload = (json.dumps(request) + "\n").encode("utf-8")
         raw_env = os.environ.copy()
-        cwd = str(Path.cwd())
+        if self._env_override is not None:
+            raw_env.update(self._env_override)
+        cwd = self._cwd_override or str(Path.cwd())
         proc = self._proc
         if (
             proc is None

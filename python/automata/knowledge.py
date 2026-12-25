@@ -14,7 +14,6 @@ from automata_runtime.automata_api import (
 
 if TYPE_CHECKING:
     import builtins
-    from collections.abc import Sequence
 
 __all__ = [
     "node",
@@ -26,25 +25,52 @@ __all__ = [
 ]
 
 
-def status() -> dict[str, object]:
-    """Report knowledge index status.
+def status(scope: object | None = None) -> dict[str, object]:
+    """Report index coverage, freshness, target kinds, graph edge counts and revision.
 
     Signature:
-        automata.knowledge.status() -> dict[str, object]
-
-    """
-    return cast("dict[str, object]", _invoke("automata.knowledge.status", {}))
-
-
-def search(query: str, budget_tokens: int = 1600) -> dict[str, object]:
-    """Search indexed workspace knowledge.
-
-    Signature:
-        automata.knowledge.search(query: str, budget_tokens: int = 1600) -> dict[str, object]
+        automata.knowledge.status(scope: object | None = None) -> dict[str, object]
 
     Args:
-        query: Search query.
+        scope: Optional scope selector.
+
+    """
+    return cast(
+        "dict[str, object]",
+        _invoke(
+            "automata.knowledge.status",
+            {
+                "scope": scope,
+            },
+        ),
+    )
+
+
+def search(  # noqa: PLR0913, PLR0917
+    aspects: object | None = None,
+    scope: object | None = None,
+    kinds: list[str] | None = None,
+    labels: list[str] | None = None,
+    limit: int = 5,
+    budget_tokens: int | None = None,
+    *,
+    detail: bool = False,
+    report: str | None = None,
+) -> dict[str, object]:
+    """Find pointer targets for query aspects or a bug/crash report.
+
+    Signature:
+        automata.knowledge.search(aspects: object | None = None, scope: object | None = None, kinds: list[str] | None = None, labels: list[str] | None = None, limit: int = 5, budget_tokens: int | None = None, *, detail: bool = False, report: str | None = None) -> dict[str, object]
+
+    Args:
+        aspects: Query aspects or identifier.
+        scope: Optional scope selector.
+        kinds: Optional target kinds.
+        labels: Optional required labels.
+        limit: Maximum results.
         budget_tokens: Answer token budget.
+        detail: Return full metadata.
+        report: Optional bug/crash report text.
 
     """
     return cast(
@@ -52,21 +78,31 @@ def search(query: str, budget_tokens: int = 1600) -> dict[str, object]:
         _invoke(
             "automata.knowledge.search",
             {
-                "query": query,
+                "aspects": aspects,
+                "scope": scope,
+                "kinds": kinds,
+                "labels": labels,
+                "limit": limit,
                 "budget_tokens": budget_tokens,
+                "detail": detail,
+                "report": report,
             },
         ),
     )
 
 
-def resolve_many(keys: Sequence[str]) -> dict[str, object]:
-    """Resolve knowledge identities.
+def resolve_many(
+    symbols: object | None = None,
+    limit_per: int = 1,
+) -> dict[str, object]:
+    """Resolve exact symbol names to compact pointer targets in one call.
 
     Signature:
-        automata.knowledge.resolve_many(keys: Sequence[str]) -> dict[str, object]
+        automata.knowledge.resolve_many(symbols: object | None = None, limit_per: int = 1) -> dict[str, object]
 
     Args:
-        keys: Keys to resolve.
+        symbols: Symbol names to resolve.
+        limit_per: Maximum matches per symbol.
 
     """
     return cast(
@@ -74,33 +110,60 @@ def resolve_many(keys: Sequence[str]) -> dict[str, object]:
         _invoke(
             "automata.knowledge.resolve_many",
             {
-                "keys": keys,
+                "symbols": symbols,
+                "limit_per": limit_per,
             },
         ),
     )
 
 
-def node(key: str) -> dict[str, object]:
-    """Read one knowledge node.
+def node(
+    target_id: str,
+    depth: int = 0,
+    budget_tokens: int = 600,
+    *,
+    detail: bool = False,
+) -> dict[str, object]:
+    """Read one target's compact one-hop graph links and metadata.
 
     Signature:
-        automata.knowledge.node(key: str) -> dict[str, object]
+        automata.knowledge.node(target_id: str, depth: int = 0, budget_tokens: int = 600, *, detail: bool = False) -> dict[str, object]
 
     Args:
-        key: Knowledge node key.
+        target_id: Knowledge target id.
+        depth: Child depth.
+        budget_tokens: Answer token budget.
+        detail: Return full metadata.
 
     """
-    return cast("dict[str, object]", _invoke("automata.knowledge.node", {"key": key}))
+    return cast(
+        "dict[str, object]",
+        _invoke(
+            "automata.knowledge.node",
+            {
+                "target_id": target_id,
+                "depth": depth,
+                "budget_tokens": budget_tokens,
+                "detail": detail,
+            },
+        ),
+    )
 
 
-def outline(path: str) -> dict[str, object]:
-    """Read one file outline.
+def outline(
+    target: str | None = None,
+    depth: int = 2,
+    budget_tokens: int = 1200,
+) -> dict[str, object]:
+    """List bounded INDEX/directory/file child pointers for orientation.
 
     Signature:
-        automata.knowledge.outline(path: str) -> dict[str, object]
+        automata.knowledge.outline(target: str | None = None, depth: int = 2, budget_tokens: int = 1200) -> dict[str, object]
 
     Args:
-        path: Workspace-relative file path.
+        target: Optional target selector.
+        depth: Child depth.
+        budget_tokens: Answer token budget.
 
     """
     return cast(
@@ -108,20 +171,38 @@ def outline(path: str) -> dict[str, object]:
         _invoke(
             "automata.knowledge.outline",
             {
-                "path": path,
+                "target": target,
+                "depth": depth,
+                "budget_tokens": budget_tokens,
             },
         ),
     )
 
 
-def refresh() -> dict[str, object]:
-    """Refresh derived knowledge data.
+def refresh(
+    scope: object | None = None,
+    paths: list[str] | None = None,
+) -> dict[str, object]:
+    """Incrementally refresh the workspace knowledge index and graph edges.
 
     Signature:
-        automata.knowledge.refresh() -> dict[str, object]
+        automata.knowledge.refresh(scope: object | None = None, paths: list[str] | None = None) -> dict[str, object]
+
+    Args:
+        scope: Optional scope selector.
+        paths: Optional paths to refresh.
 
     """
-    return cast("dict[str, object]", _invoke("automata.knowledge.refresh", {}))
+    return cast(
+        "dict[str, object]",
+        _invoke(
+            "automata.knowledge.refresh",
+            {
+                "scope": scope,
+                "paths": paths,
+            },
+        ),
+    )
 
 
 def __getattr__(name: str) -> object:

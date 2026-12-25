@@ -172,7 +172,7 @@ def test_generated_stubs_expose_signatures_defaults_docstrings_and_match_spec() 
             signature = inspect.signature(function)
             expected: list[str] = []
             for param in tool.parameters:
-                if param.annotation == "bool":
+                if param.annotation == "bool" or param.keyword_only:
                     break
                 expected.append(param.name)
             actual = [

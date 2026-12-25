@@ -14,7 +14,6 @@ from automata_runtime.automata_api import (
 
 if TYPE_CHECKING:
     import builtins
-    from collections.abc import Sequence
 
 __all__ = [
     "branch_create",
@@ -35,7 +34,7 @@ __all__ = [
 
 
 def repo_info(path: str = ".") -> dict[str, object]:
-    """Report repository root, branch, head and state.
+    """Report repository top level, branch, HEAD, upstream and in-progress operation.
 
     Signature:
         automata.git.repo_info(path: str = ".") -> dict[str, object]
@@ -48,7 +47,7 @@ def repo_info(path: str = ".") -> dict[str, object]:
 
 
 def status(path: str = ".", limit: int = 200) -> dict[str, object]:
-    """Report staged, unstaged, untracked and conflicted paths.
+    """Report structured staged, unstaged, untracked and conflicted paths.
 
     Signature:
         automata.git.status(path: str = ".", limit: int = 200) -> dict[str, object]
@@ -70,16 +69,22 @@ def status(path: str = ".", limit: int = 200) -> dict[str, object]:
     )
 
 
-def log(path: str = ".", rev: str = "HEAD", limit: int = 20) -> dict[str, object]:
-    """List commits newest first.
+def log(
+    path: str = ".",
+    rev: str = "HEAD",
+    limit: int = 20,
+    paths: list[str] | None = None,
+) -> dict[str, object]:
+    """List commits newest first with author, time and parents.
 
     Signature:
-        automata.git.log(path: str = ".", rev: str = "HEAD", limit: int = 20) -> dict[str, object]
+        automata.git.log(path: str = ".", rev: str = "HEAD", limit: int = 20, paths: list[str] | None = None) -> dict[str, object]
 
     Args:
         path: Repository path.
         rev: Revision to walk.
         limit: Maximum commits.
+        paths: Optional path filters.
 
     """
     return cast(
@@ -90,29 +95,34 @@ def log(path: str = ".", rev: str = "HEAD", limit: int = 20) -> dict[str, object
                 "path": path,
                 "rev": rev,
                 "limit": limit,
+                "paths": paths,
             },
         ),
     )
 
 
-def diff(
+def diff(  # noqa: PLR0913
     path: str = ".",
     from_rev: str | None = None,
     to_rev: str | None = None,
     *,
     staged: bool = False,
+    paths: list[str] | None = None,
+    context: int = 3,
     max_chars: int = 12000,
 ) -> dict[str, object]:
     """Show a bounded patch for commits or the worktree.
 
     Signature:
-        automata.git.diff(path: str = ".", from_rev: str | None = None, to_rev: str | None = None, *, staged: bool = False, max_chars: int = 12000) -> dict[str, object]
+        automata.git.diff(path: str = ".", from_rev: str | None = None, to_rev: str | None = None, *, staged: bool = False, paths: list[str] | None = None, context: int = 3, max_chars: int = 12000) -> dict[str, object]
 
     Args:
         path: Repository path.
         from_rev: Base revision.
         to_rev: Target revision.
         staged: Diff the index.
+        paths: Optional path filters.
+        context: Patch context lines.
         max_chars: Patch bound.
 
     """
@@ -125,6 +135,8 @@ def diff(
                 "from_rev": from_rev,
                 "to_rev": to_rev,
                 "staged": staged,
+                "paths": paths,
+                "context": context,
                 "max_chars": max_chars,
             },
         ),
@@ -161,7 +173,7 @@ def show(
 
 
 def branch_list(path: str = ".") -> dict[str, object]:
-    """List local branches and worktrees.
+    """List local branches with head, upstream and checked-out worktree.
 
     Signature:
         automata.git.branch_list(path: str = ".") -> dict[str, object]
@@ -182,7 +194,7 @@ def branch_list(path: str = ".") -> dict[str, object]:
 
 
 def worktree_list(path: str = ".") -> dict[str, object]:
-    """List registered worktrees.
+    """List registered worktrees with branch, detach, lock and managed flags.
 
     Signature:
         automata.git.worktree_list(path: str = ".") -> dict[str, object]
@@ -202,15 +214,15 @@ def worktree_list(path: str = ".") -> dict[str, object]:
     )
 
 
-def stage(paths: Sequence[str], path: str = ".") -> dict[str, object]:
-    """Stage explicit workspace-relative paths.
+def stage(path: str = ".", paths: list[str] | None = None) -> dict[str, object]:
+    """Stage explicit workspace-relative paths with literal pathspecs.
 
     Signature:
-        automata.git.stage(paths: Sequence[str], path: str = ".") -> dict[str, object]
+        automata.git.stage(path: str = ".", paths: list[str] | None = None) -> dict[str, object]
 
     Args:
-        paths: Paths to stage.
         path: Repository path.
+        paths: Paths to stage.
 
     """
     return cast(
@@ -218,22 +230,22 @@ def stage(paths: Sequence[str], path: str = ".") -> dict[str, object]:
         _invoke(
             "automata.git.stage",
             {
-                "paths": paths,
                 "path": path,
+                "paths": paths,
             },
         ),
     )
 
 
-def commit(message: str, path: str = ".") -> dict[str, object]:
-    """Create a normal commit with hooks and signing.
+def commit(path: str = ".", message: str = "") -> dict[str, object]:
+    """Create a normal commit so project hooks and signing apply.
 
     Signature:
-        automata.git.commit(message: str, path: str = ".") -> dict[str, object]
+        automata.git.commit(path: str = ".", message: str = "") -> dict[str, object]
 
     Args:
-        message: Commit message.
         path: Repository path.
+        message: Commit message.
 
     """
     return cast(
@@ -241,22 +253,26 @@ def commit(message: str, path: str = ".") -> dict[str, object]:
         _invoke(
             "automata.git.commit",
             {
-                "message": message,
                 "path": path,
+                "message": message,
             },
         ),
     )
 
 
-def branch_create(name: str, path: str = ".", start: str = "HEAD") -> dict[str, object]:
-    """Create a branch without switching.
+def branch_create(
+    path: str = ".",
+    name: str = "",
+    start: str = "HEAD",
+) -> dict[str, object]:
+    """Create a local branch from a validated commit without switching.
 
     Signature:
-        automata.git.branch_create(name: str, path: str = ".", start: str = "HEAD") -> dict[str, object]
+        automata.git.branch_create(path: str = ".", name: str = "", start: str = "HEAD") -> dict[str, object]
 
     Args:
-        name: New branch name.
         path: Repository path.
+        name: New branch name.
         start: Start revision.
 
     """
@@ -265,23 +281,23 @@ def branch_create(name: str, path: str = ".", start: str = "HEAD") -> dict[str, 
         _invoke(
             "automata.git.branch_create",
             {
-                "name": name,
                 "path": path,
+                "name": name,
                 "start": start,
             },
         ),
     )
 
 
-def branch_delete(name: str, path: str = ".") -> dict[str, object]:
-    """Delete a merged unchecked-out branch.
+def branch_delete(path: str = ".", name: str = "") -> dict[str, object]:
+    """Delete a fully merged, unchecked-out local branch.
 
     Signature:
-        automata.git.branch_delete(name: str, path: str = ".") -> dict[str, object]
+        automata.git.branch_delete(path: str = ".", name: str = "") -> dict[str, object]
 
     Args:
-        name: Branch name.
         path: Repository path.
+        name: Branch name.
 
     """
     return cast(
@@ -289,28 +305,28 @@ def branch_delete(name: str, path: str = ".") -> dict[str, object]:
         _invoke(
             "automata.git.branch_delete",
             {
-                "name": name,
                 "path": path,
+                "name": name,
             },
         ),
     )
 
 
 def merge(
-    branch: str,
     path: str = ".",
+    branch: str = "",
     message: str | None = None,
     *,
     no_ff: bool = False,
 ) -> dict[str, object]:
-    """Merge a clean branch.
+    """Merge a branch into a clean worktree, leaving conflicts with paths.
 
     Signature:
-        automata.git.merge(branch: str, path: str = ".", message: str | None = None, *, no_ff: bool = False) -> dict[str, object]
+        automata.git.merge(path: str = ".", branch: str = "", message: str | None = None, *, no_ff: bool = False) -> dict[str, object]
 
     Args:
-        branch: Branch to merge.
         path: Repository path.
+        branch: Branch to merge.
         message: Merge message.
         no_ff: Disable fast-forward.
 
@@ -320,8 +336,8 @@ def merge(
         _invoke(
             "automata.git.merge",
             {
-                "branch": branch,
                 "path": path,
+                "branch": branch,
                 "message": message,
                 "no_ff": no_ff,
             },
@@ -330,17 +346,17 @@ def merge(
 
 
 def worktree_create(
-    name: str,
+    name: str = "",
     path: str = ".",
     base: str = "HEAD",
     branch: str | None = None,
     *,
     detach: bool = False,
 ) -> dict[str, object]:
-    """Create a managed linked worktree.
+    """Create a linked worktree under .automata/worktrees.
 
     Signature:
-        automata.git.worktree_create(name: str, path: str = ".", base: str = "HEAD", branch: str | None = None, *, detach: bool = False) -> dict[str, object]
+        automata.git.worktree_create(name: str = "", path: str = ".", base: str = "HEAD", branch: str | None = None, *, detach: bool = False) -> dict[str, object]
 
     Args:
         name: Managed worktree name.
@@ -366,15 +382,15 @@ def worktree_create(
 
 
 def worktree_remove(
-    name: str,
+    name: str = "",
     path: str = ".",
     *,
     delete_branch: bool = False,
 ) -> dict[str, object]:
-    """Remove a clean managed worktree.
+    """Remove a clean managed worktree, optionally deleting its merged branch.
 
     Signature:
-        automata.git.worktree_remove(name: str, path: str = ".", *, delete_branch: bool = False) -> dict[str, object]
+        automata.git.worktree_remove(name: str = "", path: str = ".", *, delete_branch: bool = False) -> dict[str, object]
 
     Args:
         name: Managed worktree name.

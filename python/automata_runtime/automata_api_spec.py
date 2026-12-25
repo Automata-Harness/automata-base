@@ -13,6 +13,13 @@ from dataclasses import dataclass
 _REQUIRED = object()
 
 
+class _UnsetType:
+    """Sentinel for an optional update parameter that was omitted."""
+
+
+UNSET = _UnsetType()
+
+
 @dataclass(frozen=True, slots=True)
 class ParameterSpec:
     """One typed parameter of a canonical automata tool."""
@@ -21,11 +28,17 @@ class ParameterSpec:
     annotation: str
     default: object = _REQUIRED
     description: str = ""
+    keyword_only: bool = False
 
     @property
     def required(self) -> bool:
         """Return whether the parameter has no default value."""
         return self.default is _REQUIRED
+
+    @property
+    def unset(self) -> bool:
+        """Return whether the parameter is omitted unless explicitly passed."""
+        return self.default is UNSET
 
 
 @dataclass(frozen=True, slots=True)
@@ -49,9 +62,11 @@ def _p(
     annotation: str,
     default: object = _REQUIRED,
     description: str = "",
+    *,
+    keyword_only: bool = False,
 ) -> ParameterSpec:
     """Build one parameter specification."""
-    return ParameterSpec(name, annotation, default, description)
+    return ParameterSpec(name, annotation, default, description, keyword_only)
 
 
 def _t(
@@ -139,14 +154,14 @@ MODULES: dict[str, tuple[ToolSpec, ...]] = {
         _t(
             "git",
             "repo_info",
-            "Report repository root, branch, head and state.",
+            "Report repository top level, branch, HEAD, upstream and in-progress operation.",
             DICT,
             _p("path", "str", ".", "Repository path."),
         ),
         _t(
             "git",
             "status",
-            "Report staged, unstaged, untracked and conflicted paths.",
+            "Report structured staged, unstaged, untracked and conflicted paths.",
             DICT,
             _p("path", "str", ".", "Repository path."),
             _p("limit", "int", 200, "Maximum entries."),
@@ -154,11 +169,12 @@ MODULES: dict[str, tuple[ToolSpec, ...]] = {
         _t(
             "git",
             "log",
-            "List commits newest first.",
+            "List commits newest first with author, time and parents.",
             DICT,
             _p("path", "str", ".", "Repository path."),
             _p("rev", "str", "HEAD", "Revision to walk."),
             _p("limit", "int", 20, "Maximum commits."),
+            _p("paths", "list[str] | None", None, "Optional path filters."),
         ),
         _t(
             "git",
@@ -169,6 +185,8 @@ MODULES: dict[str, tuple[ToolSpec, ...]] = {
             _p("from_rev", "str | None", None, "Base revision."),
             _p("to_rev", "str | None", None, "Target revision."),
             _p("staged", "bool", default=False, description="Diff the index."),
+            _p("paths", "list[str] | None", None, "Optional path filters."),
+            _p("context", "int", 3, "Patch context lines."),
             _p("max_chars", "int", 12000, "Patch bound."),
         ),
         _t(
@@ -183,66 +201,66 @@ MODULES: dict[str, tuple[ToolSpec, ...]] = {
         _t(
             "git",
             "branch_list",
-            "List local branches and worktrees.",
+            "List local branches with head, upstream and checked-out worktree.",
             DICT,
             _p("path", "str", ".", "Repository path."),
         ),
         _t(
             "git",
             "worktree_list",
-            "List registered worktrees.",
+            "List registered worktrees with branch, detach, lock and managed flags.",
             DICT,
             _p("path", "str", ".", "Repository path."),
         ),
         _t(
             "git",
             "stage",
-            "Stage explicit workspace-relative paths.",
+            "Stage explicit workspace-relative paths with literal pathspecs.",
             DICT,
-            _p("paths", "Sequence[str]", description="Paths to stage."),
             _p("path", "str", ".", "Repository path."),
+            _p("paths", "list[str] | None", None, "Paths to stage."),
         ),
         _t(
             "git",
             "commit",
-            "Create a normal commit with hooks and signing.",
+            "Create a normal commit so project hooks and signing apply.",
             DICT,
-            _p("message", "str", description="Commit message."),
             _p("path", "str", ".", "Repository path."),
+            _p("message", "str", "", "Commit message."),
         ),
         _t(
             "git",
             "branch_create",
-            "Create a branch without switching.",
+            "Create a local branch from a validated commit without switching.",
             DICT,
-            _p("name", "str", description="New branch name."),
             _p("path", "str", ".", "Repository path."),
+            _p("name", "str", "", "New branch name."),
             _p("start", "str", "HEAD", "Start revision."),
         ),
         _t(
             "git",
             "branch_delete",
-            "Delete a merged unchecked-out branch.",
+            "Delete a fully merged, unchecked-out local branch.",
             DICT,
-            _p("name", "str", description="Branch name."),
             _p("path", "str", ".", "Repository path."),
+            _p("name", "str", "", "Branch name."),
         ),
         _t(
             "git",
             "merge",
-            "Merge a clean branch.",
+            "Merge a branch into a clean worktree, leaving conflicts with paths.",
             DICT,
-            _p("branch", "str", description="Branch to merge."),
             _p("path", "str", ".", "Repository path."),
+            _p("branch", "str", "", "Branch to merge."),
             _p("message", "str | None", None, "Merge message."),
             _p("no_ff", "bool", default=False, description="Disable fast-forward."),
         ),
         _t(
             "git",
             "worktree_create",
-            "Create a managed linked worktree.",
+            "Create a linked worktree under .automata/worktrees.",
             DICT,
-            _p("name", "str", description="Managed worktree name."),
+            _p("name", "str", "", "Managed worktree name."),
             _p("path", "str", ".", "Repository path."),
             _p("base", "str", "HEAD", "Base revision."),
             _p("branch", "str | None", None, "Optional branch."),
@@ -251,9 +269,9 @@ MODULES: dict[str, tuple[ToolSpec, ...]] = {
         _t(
             "git",
             "worktree_remove",
-            "Remove a clean managed worktree.",
+            "Remove a clean managed worktree, optionally deleting its merged branch.",
             DICT,
-            _p("name", "str", description="Managed worktree name."),
+            _p("name", "str", "", "Managed worktree name."),
             _p("path", "str", ".", "Repository path."),
             _p(
                 "delete_branch",
@@ -264,154 +282,227 @@ MODULES: dict[str, tuple[ToolSpec, ...]] = {
         ),
     ),
     "knowledge": (
-        _t("knowledge", "status", "Report knowledge index status.", DICT),
+        _t(
+            "knowledge",
+            "status",
+            "Report index coverage, freshness, target kinds, graph edge counts and revision.",
+            DICT,
+            _p("scope", "object | None", None, "Optional scope selector."),
+        ),
         _t(
             "knowledge",
             "search",
-            "Search indexed workspace knowledge.",
+            "Find pointer targets for query aspects or a bug/crash report.",
             DICT,
-            _p("query", "str", description="Search query."),
-            _p("budget_tokens", "int", 1600, "Answer token budget."),
+            _p("aspects", "object | None", None, "Query aspects or identifier."),
+            _p("scope", "object | None", None, "Optional scope selector."),
+            _p("kinds", "list[str] | None", None, "Optional target kinds."),
+            _p("labels", "list[str] | None", None, "Optional required labels."),
+            _p("limit", "int", 5, "Maximum results."),
+            _p("budget_tokens", "int | None", None, "Answer token budget."),
+            _p("detail", "bool", default=False, description="Return full metadata."),
+            _p("report", "str | None", None, "Optional bug/crash report text."),
         ),
         _t(
             "knowledge",
             "resolve_many",
-            "Resolve knowledge identities.",
+            "Resolve exact symbol names to compact pointer targets in one call.",
             DICT,
-            _p("keys", "Sequence[str]", description="Keys to resolve."),
+            _p("symbols", "object | None", None, "Symbol names to resolve."),
+            _p("limit_per", "int", 1, "Maximum matches per symbol."),
         ),
         _t(
             "knowledge",
             "node",
-            "Read one knowledge node.",
+            "Read one target's compact one-hop graph links and metadata.",
             DICT,
-            _p("key", "str", description="Knowledge node key."),
+            _p("target_id", "str", description="Knowledge target id."),
+            _p("depth", "int", 0, "Child depth."),
+            _p("budget_tokens", "int", 600, "Answer token budget."),
+            _p("detail", "bool", default=False, description="Return full metadata."),
         ),
         _t(
             "knowledge",
             "outline",
-            "Read one file outline.",
+            "List bounded INDEX/directory/file child pointers for orientation.",
             DICT,
-            _p("path", "str", description="Workspace-relative file path."),
+            _p("target", "str | None", None, "Optional target selector."),
+            _p("depth", "int", 2, "Child depth."),
+            _p("budget_tokens", "int", 1200, "Answer token budget."),
         ),
-        _t("knowledge", "refresh", "Refresh derived knowledge data.", DICT),
+        _t(
+            "knowledge",
+            "refresh",
+            "Incrementally refresh the workspace knowledge index and graph edges.",
+            DICT,
+            _p("scope", "object | None", None, "Optional scope selector."),
+            _p("paths", "list[str] | None", None, "Optional paths to refresh."),
+        ),
     ),
     "todo": (
-        _t("todo", "list_items", "List todo items.", ENTRIES),
+        _t(
+            "todo",
+            "list_items",
+            "Return the session todolist with counts, active id and derived readiness.",
+            DICT,
+        ),
         _t(
             "todo",
             "show_item",
-            "Show one todo item.",
+            "Return one todo item with derived readiness.",
             DICT,
-            _p("id", "str", description="Todo item id."),
+            _p("item_id", "str", description="Todo item id."),
         ),
         _t(
             "todo",
             "add_item",
-            "Add a todo item.",
+            "Add one todo item.",
             DICT,
             _p("title", "str", description="Item title."),
+            _p("kind", "str", "implement", "Item kind slug."),
             _p("description", "str", "", "Item description."),
+            _p("skills", "list[str] | None", None, "Assigned skills."),
+            _p("depends_on", "list[str] | None", None, "Dependency item ids."),
+            _p("checks", "list[dict[str, object]] | None", None, "Validation checks."),
         ),
         _t(
             "todo",
             "update_item",
-            "Update todo metadata.",
+            "Update todo item content before it is started.",
             DICT,
-            _p("id", "str", description="Todo item id."),
-            _p("title", "str | None", None, "New title."),
-            _p("description", "str | None", None, "New description."),
+            _p("item_id", "str", description="Todo item id."),
+            _p("title", "object", UNSET, "New title.", keyword_only=True),
+            _p("kind", "object", UNSET, "New kind.", keyword_only=True),
+            _p("description", "object", UNSET, "New description.", keyword_only=True),
+            _p("skills", "object", UNSET, "New skills.", keyword_only=True),
+            _p("depends_on", "object", UNSET, "New dependencies.", keyword_only=True),
+            _p("checks", "object", UNSET, "New checks.", keyword_only=True),
         ),
         _t(
             "todo",
             "start_item",
-            "Mark one todo item in progress.",
+            "Start one ready todo item and freeze its contract.",
             DICT,
-            _p("id", "str", description="Todo item id."),
+            _p("item_id", "str", description="Todo item id."),
         ),
         _t(
             "todo",
             "block_item",
-            "Mark one todo item blocked.",
+            "Mark the active todo item blocked.",
             DICT,
-            _p("id", "str", description="Todo item id."),
-            _p("reason", "str", "", "Block reason."),
+            _p("item_id", "str", description="Todo item id."),
+            _p("reason", "str", description="Block reason."),
         ),
         _t(
             "todo",
             "unblock_item",
-            "Unblock one todo item.",
+            "Return a blocked todo item to open.",
             DICT,
-            _p("id", "str", description="Todo item id."),
+            _p("item_id", "str", description="Todo item id."),
         ),
         _t(
             "todo",
             "complete_item",
-            "Complete one todo item.",
+            "Complete the active todo item after checks or judgement.",
             DICT,
-            _p("id", "str", description="Todo item id."),
+            _p("item_id", "str", description="Todo item id."),
+            _p("judgement", "str", "", "Rationale for unchecked items."),
         ),
         _t(
             "todo",
             "cancel_item",
             "Cancel one todo item.",
             DICT,
-            _p("id", "str", description="Todo item id."),
+            _p("item_id", "str", description="Todo item id."),
         ),
     ),
     "workspace": (
         _t(
             "workspace",
             "info",
-            "Report workspace configuration summary.",
+            "Report workspace root, marker, vault layout and project registry summary.",
             DICT,
-            _p("path", "str", ".", "Workspace path."),
         ),
-        _t("workspace", "validate", "Validate workspace configuration.", DICT),
-        _t("workspace", "list_projects", "List workspace projects.", ENTRIES),
+        _t(
+            "workspace",
+            "validate",
+            "Validate the project registry and return structured errors and projects.",
+            DICT,
+        ),
+        _t(
+            "workspace",
+            "list_projects",
+            "List validated projects declared in the workspace registry.",
+            DICT,
+        ),
         _t(
             "workspace",
             "show_project",
-            "Show one project configuration.",
+            "Show one project with resolved root, source file and dependencies.",
             DICT,
-            _p("name", "str", description="Project name."),
+            _p("project_id", "str", description="Project id."),
         ),
         _t(
             "workspace",
             "resolve_path",
-            "Resolve one workspace path safely.",
+            "Resolve a workspace-relative path and attribute it to its deepest project.",
             DICT,
-            _p("path", "str", description="Path to resolve."),
+            _p("path", "str", ".", "Workspace-relative path."),
         ),
         _t(
             "workspace",
             "init",
-            "Initialize a workspace project registry.",
+            "Create or repair the .automata marker and vault folders idempotently.",
             DICT,
-            _p("name", "str", description="Project name."),
         ),
         _t(
             "workspace",
             "add_project",
-            "Add one workspace project.",
+            "Validate and add a project as a registry fragment.",
             DICT,
-            _p("name", "str", description="Project name."),
-            _p("path", "str", description="Project path."),
+            _p("project_id", "str", description="Project id slug."),
+            _p("name", "str", description="Project display name."),
+            _p("root", "str", description="Workspace-relative project root."),
+            _p("languages", "list[str]", description="Declared languages."),
+            _p("ignore", "list[str] | None", None, "Ignore globs."),
+            _p("build", "list[str] | None", None, "Build commands."),
+            _p("default_branch", "str | None", None, "Default branch."),
+            _p("parent", "str | None", None, "Parent project id."),
+            _p("depends_on", "list[str] | None", None, "Dependency project ids."),
         ),
         _t(
             "workspace",
             "update_project",
-            "Update one workspace project.",
+            "Update a project declaration with full prospective validation.",
             DICT,
-            _p("name", "str", description="Project name."),
-            _p("path", "str | None", None, "New project path."),
+            _p("project_id", "str", description="Project id."),
+            _p("name", "object", UNSET, "New display name.", keyword_only=True),
+            _p("root", "object", UNSET, "New root.", keyword_only=True),
+            _p("languages", "object", UNSET, "New languages.", keyword_only=True),
+            _p("ignore", "object", UNSET, "New ignore globs.", keyword_only=True),
+            _p("build", "object", UNSET, "New build commands.", keyword_only=True),
+            _p(
+                "default_branch",
+                "object",
+                UNSET,
+                "New default branch.",
+                keyword_only=True,
+            ),
+            _p("parent", "object", UNSET, "New parent id.", keyword_only=True),
+            _p(
+                "depends_on",
+                "object",
+                UNSET,
+                "New dependency ids.",
+                keyword_only=True,
+            ),
         ),
         _t(
             "workspace",
             "remove_project",
-            "Remove one workspace project.",
+            "Remove a project declaration without deleting project files.",
             DICT,
-            _p("name", "str", description="Project name."),
+            _p("project_id", "str", description="Project id."),
         ),
     ),
     "terminal": (

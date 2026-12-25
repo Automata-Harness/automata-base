@@ -8,12 +8,12 @@ import argparse
 import json
 import pathlib
 import sys
-import textwrap
 
 from automata_runtime.automata_api_spec import (
     ALL_TOOLS,
     MODULE_NAMES,
     MODULES,
+    UNSET,
     ParameterSpec,
     ToolSpec,
 )
@@ -24,10 +24,13 @@ PACKAGE = ROOT / "automata"
 API_DOC = BASE / "docs" / "repl-terminal-api.md"
 Q = '"' * 3
 LINE_LIMIT = 88
+PARAMETER_NOQA_LIMIT = 5
 
 
 def literal(value: object) -> str:
     """Render one Python literal for a generated default value."""
+    if value is UNSET:
+        return "_UNSET"
     if isinstance(value, str):
         return json.dumps(value)
     if value is True:
@@ -46,12 +49,12 @@ def parameter_text(param: ParameterSpec) -> str:
     return f"{param.name}: {param.annotation} = {literal(param.default)}"
 
 
-def render_definition(tool: ToolSpec) -> str:  # noqa: C901, PLR0912
+def render_definition(tool: ToolSpec) -> str:  # noqa: C901, PLR0912, PLR0915
     """Render one generated function definition."""
     params: list[str] = []
     keyword_only = False
     for param in tool.parameters:
-        if param.annotation == "bool" and not keyword_only:
+        if (param.keyword_only or param.annotation == "bool") and not keyword_only:
             params.append("*")
             keyword_only = True
         params.append(parameter_text(param))
@@ -61,13 +64,22 @@ def render_definition(tool: ToolSpec) -> str:  # noqa: C901, PLR0912
         noqa_codes.append("A001")
     if any(param.name == "id" for param in tool.parameters):
         noqa_codes.append("A002")
+    if len(tool.parameters) > PARAMETER_NOQA_LIMIT:
+        noqa_codes.append("PLR0913")
+    positional = 0
+    for param in tool.parameters:
+        if param.keyword_only or param.annotation == "bool":
+            break
+        positional += 1
+    if positional > PARAMETER_NOQA_LIMIT:
+        noqa_codes.append("PLR0917")
     noqa_header = f"  # noqa: {', '.join(noqa_codes)}" if noqa_codes else ""
     if len(single) <= LINE_LIMIT:
         header = single + noqa_header
     else:
-        lines = [
-            f"def {tool.name}(" + ("  # noqa: A001" if tool.name == "list" else "")
-        ]
+        header_codes = [code for code in noqa_codes if code != "A002"]
+        header_multi = f"  # noqa: {', '.join(header_codes)}" if header_codes else ""
+        lines = [f"def {tool.name}(" + header_multi]
         param_index = 0
         for text in params:
             if text == "*":
@@ -80,10 +92,8 @@ def render_definition(tool: ToolSpec) -> str:  # noqa: C901, PLR0912
         lines.append(f") -> {tool.returns}:")
         header = "\n".join(lines)
     signature = f"{tool.canonical}({', '.join(params)}) -> {tool.returns}"
-    summary_lines = textwrap.wrap(tool.summary, width=76) or [tool.summary]
     doc_lines = [
-        summary_lines[0],
-        *summary_lines[1:],
+        tool.summary,
         "",
         "Signature:",
         f"    {signature}",
@@ -99,32 +109,57 @@ def render_definition(tool: ToolSpec) -> str:  # noqa: C901, PLR0912
         + "\n"
         + "\n".join(f"    {line}" if line else "" for line in doc_lines[1:])
     )
-    arguments = ", ".join(
-        f"{json.dumps(param.name)}: {param.name}" for param in tool.parameters
-    )
-    dict_text = "{" + arguments + "}"
     return_type = json.dumps(tool.returns)
-    single_return = f"    return cast({return_type}, _invoke({json.dumps(tool.canonical)}, {dict_text}))"
-    if len(single_return) <= LINE_LIMIT:
-        body = single_return
-    else:
-        if tool.parameters:
-            dict_lines = ",\n".join(
-                f"                {json.dumps(param.name)}: {param.name}"
-                for param in tool.parameters
-            )
-            dict_body = "{\n" + dict_lines + ",\n            }"
-        else:
-            dict_body = "{}"
-        body = (
-            "    return cast(\n"
-            f"        {return_type},\n"
-            "        _invoke(\n"
-            f"            {json.dumps(tool.canonical)},\n"
-            f"            {dict_body},\n"
-            "        ),\n"
-            "    )"
+    if any(param.unset for param in tool.parameters):
+        lines = ["    arguments: dict[str, object] = {"]
+        for param in tool.parameters:
+            if not param.unset:
+                lines.append(f"        {json.dumps(param.name)}: {param.name},")
+        lines.append("    }")
+        for param in tool.parameters:
+            if param.unset:
+                lines.append(f"    if {param.name} is not _UNSET:")
+                lines.append(
+                    f"        arguments[{json.dumps(param.name)}] = {param.name}"
+                )
+        lines.extend(
+            [
+                "    return cast(",
+                f"        {return_type},",
+                f"        _invoke({json.dumps(tool.canonical)}, arguments),",
+                "    )",
+            ]
         )
+        body = "\n".join(lines)
+    else:
+        arguments = ", ".join(
+            f"{json.dumps(param.name)}: {param.name}" for param in tool.parameters
+        )
+        dict_text = "{" + arguments + "}"
+        single_return = (
+            f"    return cast({return_type}, "
+            f"_invoke({json.dumps(tool.canonical)}, {dict_text}))"
+        )
+        if len(single_return) <= LINE_LIMIT:
+            body = single_return
+        else:
+            if tool.parameters:
+                dict_lines = ",\n".join(
+                    f"                {json.dumps(param.name)}: {param.name}"
+                    for param in tool.parameters
+                )
+                dict_body = "{\n" + dict_lines + ",\n            }"
+            else:
+                dict_body = "{}"
+            body = (
+                "    return cast(\n"
+                f"        {return_type},\n"
+                "        _invoke(\n"
+                f"            {json.dumps(tool.canonical)},\n"
+                f"            {dict_body},\n"
+                "        ),\n"
+                "    )"
+            )
     return header + "\n    " + Q + docstring + "\n    " + Q + "\n" + body
 
 
@@ -145,10 +180,19 @@ def render_module(module: str) -> str:
     header += ")\n"
     header += "from automata_runtime.automata_api import (\n"
     header += "    module_attribute_error as _module_attribute_error,\n"
-    header += ")\n\n"
+    header += ")\n"
+    if any(param.unset for tool in tools for param in tool.parameters):
+        header += "from automata_runtime.automata_api_spec import UNSET as _UNSET\n"
+    header += "\n"
     header += "if TYPE_CHECKING:\n"
     header += "    import builtins\n"
-    header += "    from collections.abc import Sequence\n\n"
+    if any(
+        "Sequence" in param.annotation or "Sequence" in tool.returns
+        for tool in tools
+        for param in tool.parameters
+    ):
+        header += "    from collections.abc import Sequence\n"
+    header += "\n"
     header += "__all__ = [\n" + all_text + "\n]\n\n\n"
     footer = "\n\n\ndef __getattr__(name: str) -> object:\n"
     footer += "    " + Q + "Refuse an unknown tool with the module catalog." + Q + "\n"

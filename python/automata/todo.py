@@ -11,10 +11,10 @@ from automata_runtime.automata_api import (
 from automata_runtime.automata_api import (
     module_attribute_error as _module_attribute_error,
 )
+from automata_runtime.automata_api_spec import UNSET as _UNSET
 
 if TYPE_CHECKING:
     import builtins
-    from collections.abc import Sequence
 
 __all__ = [
     "add_item",
@@ -29,38 +29,57 @@ __all__ = [
 ]
 
 
-def list_items() -> Sequence[dict[str, object]]:
-    """List todo items.
+def list_items() -> dict[str, object]:
+    """Return the session todolist with counts, active id and derived readiness.
 
     Signature:
-        automata.todo.list_items() -> Sequence[dict[str, object]]
+        automata.todo.list_items() -> dict[str, object]
 
     """
-    return cast("Sequence[dict[str, object]]", _invoke("automata.todo.list_items", {}))
+    return cast("dict[str, object]", _invoke("automata.todo.list_items", {}))
 
 
-def show_item(id: str) -> dict[str, object]:  # noqa: A002
-    """Show one todo item.
+def show_item(item_id: str) -> dict[str, object]:
+    """Return one todo item with derived readiness.
 
     Signature:
-        automata.todo.show_item(id: str) -> dict[str, object]
+        automata.todo.show_item(item_id: str) -> dict[str, object]
 
     Args:
-        id: Todo item id.
+        item_id: Todo item id.
 
     """
-    return cast("dict[str, object]", _invoke("automata.todo.show_item", {"id": id}))
+    return cast(
+        "dict[str, object]",
+        _invoke(
+            "automata.todo.show_item",
+            {
+                "item_id": item_id,
+            },
+        ),
+    )
 
 
-def add_item(title: str, description: str = "") -> dict[str, object]:
-    """Add a todo item.
+def add_item(  # noqa: PLR0913, PLR0917
+    title: str,
+    kind: str = "implement",
+    description: str = "",
+    skills: list[str] | None = None,
+    depends_on: list[str] | None = None,
+    checks: list[dict[str, object]] | None = None,
+) -> dict[str, object]:
+    """Add one todo item.
 
     Signature:
-        automata.todo.add_item(title: str, description: str = "") -> dict[str, object]
+        automata.todo.add_item(title: str, kind: str = "implement", description: str = "", skills: list[str] | None = None, depends_on: list[str] | None = None, checks: list[dict[str, object]] | None = None) -> dict[str, object]
 
     Args:
         title: Item title.
+        kind: Item kind slug.
         description: Item description.
+        skills: Assigned skills.
+        depends_on: Dependency item ids.
+        checks: Validation checks.
 
     """
     return cast(
@@ -69,62 +88,91 @@ def add_item(title: str, description: str = "") -> dict[str, object]:
             "automata.todo.add_item",
             {
                 "title": title,
+                "kind": kind,
                 "description": description,
+                "skills": skills,
+                "depends_on": depends_on,
+                "checks": checks,
             },
         ),
     )
 
 
-def update_item(
-    id: str,  # noqa: A002
-    title: str | None = None,
-    description: str | None = None,
+def update_item(  # noqa: PLR0913
+    item_id: str,
+    *,
+    title: object = _UNSET,
+    kind: object = _UNSET,
+    description: object = _UNSET,
+    skills: object = _UNSET,
+    depends_on: object = _UNSET,
+    checks: object = _UNSET,
 ) -> dict[str, object]:
-    """Update todo metadata.
+    """Update todo item content before it is started.
 
     Signature:
-        automata.todo.update_item(id: str, title: str | None = None, description: str | None = None) -> dict[str, object]
+        automata.todo.update_item(item_id: str, *, title: object = _UNSET, kind: object = _UNSET, description: object = _UNSET, skills: object = _UNSET, depends_on: object = _UNSET, checks: object = _UNSET) -> dict[str, object]
 
     Args:
-        id: Todo item id.
+        item_id: Todo item id.
         title: New title.
+        kind: New kind.
         description: New description.
+        skills: New skills.
+        depends_on: New dependencies.
+        checks: New checks.
+
+    """
+    arguments: dict[str, object] = {
+        "item_id": item_id,
+    }
+    if title is not _UNSET:
+        arguments["title"] = title
+    if kind is not _UNSET:
+        arguments["kind"] = kind
+    if description is not _UNSET:
+        arguments["description"] = description
+    if skills is not _UNSET:
+        arguments["skills"] = skills
+    if depends_on is not _UNSET:
+        arguments["depends_on"] = depends_on
+    if checks is not _UNSET:
+        arguments["checks"] = checks
+    return cast(
+        "dict[str, object]",
+        _invoke("automata.todo.update_item", arguments),
+    )
+
+
+def start_item(item_id: str) -> dict[str, object]:
+    """Start one ready todo item and freeze its contract.
+
+    Signature:
+        automata.todo.start_item(item_id: str) -> dict[str, object]
+
+    Args:
+        item_id: Todo item id.
 
     """
     return cast(
         "dict[str, object]",
         _invoke(
-            "automata.todo.update_item",
+            "automata.todo.start_item",
             {
-                "id": id,
-                "title": title,
-                "description": description,
+                "item_id": item_id,
             },
         ),
     )
 
 
-def start_item(id: str) -> dict[str, object]:  # noqa: A002
-    """Mark one todo item in progress.
+def block_item(item_id: str, reason: str) -> dict[str, object]:
+    """Mark the active todo item blocked.
 
     Signature:
-        automata.todo.start_item(id: str) -> dict[str, object]
+        automata.todo.block_item(item_id: str, reason: str) -> dict[str, object]
 
     Args:
-        id: Todo item id.
-
-    """
-    return cast("dict[str, object]", _invoke("automata.todo.start_item", {"id": id}))
-
-
-def block_item(id: str, reason: str = "") -> dict[str, object]:  # noqa: A002
-    """Mark one todo item blocked.
-
-    Signature:
-        automata.todo.block_item(id: str, reason: str = "") -> dict[str, object]
-
-    Args:
-        id: Todo item id.
+        item_id: Todo item id.
         reason: Block reason.
 
     """
@@ -133,50 +181,76 @@ def block_item(id: str, reason: str = "") -> dict[str, object]:  # noqa: A002
         _invoke(
             "automata.todo.block_item",
             {
-                "id": id,
+                "item_id": item_id,
                 "reason": reason,
             },
         ),
     )
 
 
-def unblock_item(id: str) -> dict[str, object]:  # noqa: A002
-    """Unblock one todo item.
+def unblock_item(item_id: str) -> dict[str, object]:
+    """Return a blocked todo item to open.
 
     Signature:
-        automata.todo.unblock_item(id: str) -> dict[str, object]
+        automata.todo.unblock_item(item_id: str) -> dict[str, object]
 
     Args:
-        id: Todo item id.
+        item_id: Todo item id.
 
     """
-    return cast("dict[str, object]", _invoke("automata.todo.unblock_item", {"id": id}))
+    return cast(
+        "dict[str, object]",
+        _invoke(
+            "automata.todo.unblock_item",
+            {
+                "item_id": item_id,
+            },
+        ),
+    )
 
 
-def complete_item(id: str) -> dict[str, object]:  # noqa: A002
-    """Complete one todo item.
+def complete_item(item_id: str, judgement: str = "") -> dict[str, object]:
+    """Complete the active todo item after checks or judgement.
 
     Signature:
-        automata.todo.complete_item(id: str) -> dict[str, object]
+        automata.todo.complete_item(item_id: str, judgement: str = "") -> dict[str, object]
 
     Args:
-        id: Todo item id.
+        item_id: Todo item id.
+        judgement: Rationale for unchecked items.
 
     """
-    return cast("dict[str, object]", _invoke("automata.todo.complete_item", {"id": id}))
+    return cast(
+        "dict[str, object]",
+        _invoke(
+            "automata.todo.complete_item",
+            {
+                "item_id": item_id,
+                "judgement": judgement,
+            },
+        ),
+    )
 
 
-def cancel_item(id: str) -> dict[str, object]:  # noqa: A002
+def cancel_item(item_id: str) -> dict[str, object]:
     """Cancel one todo item.
 
     Signature:
-        automata.todo.cancel_item(id: str) -> dict[str, object]
+        automata.todo.cancel_item(item_id: str) -> dict[str, object]
 
     Args:
-        id: Todo item id.
+        item_id: Todo item id.
 
     """
-    return cast("dict[str, object]", _invoke("automata.todo.cancel_item", {"id": id}))
+    return cast(
+        "dict[str, object]",
+        _invoke(
+            "automata.todo.cancel_item",
+            {
+                "item_id": item_id,
+            },
+        ),
+    )
 
 
 def __getattr__(name: str) -> object:
