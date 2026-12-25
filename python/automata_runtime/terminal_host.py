@@ -120,6 +120,8 @@ MAX_STDOUT_CHARS = 16_384
 MAX_LAST_EXPR_CHARS = 4_096
 MAX_EXCEPTION_CHARS = 2_048
 MAX_READ_CHARS = 16_384
+MAX_TOOLS_EXECUTED = 64
+_CANONICAL_TOOL_PATTERN = re.compile(r"^automata\.[a-z][a-z0-9_]*\.[a-z][a-z0-9_]*$")
 JSON_TERMINAL_TOOLS: dict[str, str] = {
     f"terminal_{spec.name}": spec.canonical for spec in MODULES["terminal"]
 }
@@ -389,6 +391,7 @@ class TerminalSession:
     interrupt_reason: str = ""
     environment: dict[str, object] | None = None
     environment_env: dict[str, str] | None = None
+    tools_executed: list[str] = field(default_factory=list)
 
     def summary(self, caller_chat_session_id: str) -> dict[str, object]:
         """Return the closed terminal summary projection for one caller."""
@@ -407,6 +410,7 @@ class TerminalSession:
             "active_run_id": self.active_run_id,
             "program": self.program,
             "environment": copy.deepcopy(self.environment),
+            "tools_executed": list(self.tools_executed),
         }
 
 
@@ -752,6 +756,7 @@ class TerminalHost:
             "program_result": copy.deepcopy(session.program_result),
             "interrupt_reason": session.interrupt_reason,
             "environment": copy.deepcopy(session.environment),
+            "tools_executed": list(session.tools_executed),
         }
 
     def _session_from_dict(
@@ -790,6 +795,13 @@ class TerminalHost:
                 if isinstance(data.get("environment"), dict)
                 else None,
             ),
+            tools_executed=[
+                str(item)
+                for item in cast("list[object]", data.get("tools_executed", []))
+                if isinstance(item, str) and _CANONICAL_TOOL_PATTERN.fullmatch(item)
+            ][:MAX_TOOLS_EXECUTED]
+            if isinstance(data.get("tools_executed"), list)
+            else [],
         )
         if state != "interrupted":
             session.state = "interrupted"
@@ -2162,6 +2174,28 @@ class TerminalHost:
         )
         selected = {key: data[key] for key in keys if key in data}
         return sha256_json(selected)
+
+    def _record_tool_executed(
+        self, chat_session_id: str, terminal_id: str, canonical: str
+    ) -> None:
+        """Record one successfully executed canonical REPL-Tool per terminal."""
+        if not _CANONICAL_TOOL_PATTERN.fullmatch(canonical):
+            return
+        changed = False
+        with self._lock:
+            chat = self._chats.get(chat_session_id)
+            if chat is None:
+                return
+            session = chat.terminals.get(terminal_id)
+            if session is None:
+                return
+            if canonical not in session.tools_executed:
+                if len(session.tools_executed) >= MAX_TOOLS_EXECUTED:
+                    session.tools_executed.pop(0)
+                session.tools_executed.append(canonical)
+                changed = True
+        if changed:
+            self._persist()
 
     def _journal_begin(
         self,
@@ -4137,6 +4171,12 @@ class TerminalHost:
                     self._workspace_for(caller_chat_session_id),
                     snapshot=snapshot,
                 )
+            record_terminal = caller_terminal_id
+            if spec.module == "terminal" and spec.name != "create":
+                requested_id = bound.get("id")
+                if isinstance(requested_id, str) and ID_PATTERN.fullmatch(requested_id):
+                    record_terminal = requested_id
+            self._record_tool_executed(caller_chat_session_id, record_terminal, method)
         except AutomataToolError as error:
             outcome = (
                 "refused"

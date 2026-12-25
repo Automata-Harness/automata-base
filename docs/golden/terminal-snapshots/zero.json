@@ -2,7 +2,7 @@
   "budget": {
     "max_chars": 8000,
     "truncated": false,
-    "used_chars": 627
+    "used_chars": 647
   },
   "caller_chat_session_id": "chat",
   "chat_session_id": "chat",
@@ -29,6 +29,7 @@
       "read_only": false,
       "schema": "automata.terminal.v1",
       "state": "idle",
+      "tools_executed": [],
       "unread": 0
     }
   ],

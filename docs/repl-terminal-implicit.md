@@ -33,7 +33,9 @@ Date: 2026-12-25. Status: implemented and verified by T-12.
   fallback label `<kind> terminal <id>` when it is omitted.
 - **Actionable refusals**: shell/process refusals name the correct tool, for
   example `automata.terminal.start` with explicit non-shell argv or
-  `automata.fs`/`automata.git`/`automata.knowledge`.
+  `automata.fs`/`automata.git`/`automata.knowledge`. Direct bash/shell
+  execution is forbidden and `bash` is not an activated REPL-Tool; processes
+  use the direct-argv program terminal.
 
 ## Explicit non-implicit rules
 

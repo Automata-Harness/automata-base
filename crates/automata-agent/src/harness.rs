@@ -12,7 +12,7 @@
 pub const FILE: &str = "prompts/harness.md";
 
 /// The version and fingerprint the prompt gate pins.
-pub const HARNESS_PIN: (u32, &str) = (8, "7e0074bf60b0603f");
+pub const HARNESS_PIN: (u32, &str) = (9, "e0a096856c0fc2cc");
 
 /// The shared harness instructions, including their header line.
 pub const HARNESS: &str = include_str!("../../../prompts/harness.md");

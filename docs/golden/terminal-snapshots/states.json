@@ -2,7 +2,7 @@
   "budget": {
     "max_chars": 8000,
     "truncated": false,
-    "used_chars": 1882
+    "used_chars": 2013
   },
   "caller_chat_session_id": "chat",
   "chat_session_id": "chat",
@@ -29,6 +29,7 @@
       "read_only": false,
       "schema": "automata.terminal.v1",
       "state": "idle",
+      "tools_executed": [],
       "unread": 0
     },
     {
@@ -45,6 +46,9 @@
       "read_only": false,
       "schema": "automata.terminal.v1",
       "state": "idle",
+      "tools_executed": [
+        "automata.terminal.create"
+      ],
       "unread": 0
     },
     {
@@ -69,6 +73,9 @@
       "read_only": false,
       "schema": "automata.terminal.v1",
       "state": "exited",
+      "tools_executed": [
+        "automata.terminal.start"
+      ],
       "unread": 1
     },
     {
@@ -85,6 +92,7 @@
       "read_only": false,
       "schema": "automata.terminal.v1",
       "state": "running",
+      "tools_executed": [],
       "unread": 0
     }
   ],

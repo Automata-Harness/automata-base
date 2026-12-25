@@ -410,3 +410,64 @@ def test_registry_docs_prompts_and_package_prompts_list_every_tool_once() -> Non
         ).read_text(encoding="utf-8")
         assert f"automata.{namespace}" in manifest
         assert f"tools.{namespace}" not in manifest
+
+
+def test_repl_tools_have_no_bash_and_record_per_terminal_canonical_tools(
+    tmp_path: pathlib.Path,
+) -> None:
+    workspace = tmp_path / "ws"
+    workspace.mkdir()
+    state = tmp_path / "state"
+    host = TerminalHost(workspace, state_dir=state, yield_ms=0)
+    # Bash and shell/process tools are not activated REPL-Tools.
+    canonical = tuple(
+        f"automata.{module}.{spec.name}"
+        for module, specs in MODULES.items()
+        for spec in specs
+    )
+    assert all(not name.endswith(".bash") for name in canonical)
+    assert all(not name.startswith("automata.proc.") for name in canonical)
+    assert "bash" not in MODULES
+    assert "proc" not in MODULES
+    prompt = prompt_text()
+    assert "bash is not an activated REPL-Tool" in prompt
+    assert "direct bash/shell execution is forbidden" in prompt.lower()
+    assert "automata.terminal.start" in prompt
+    assert "automata.terminal.start" in canonical
+    host.call_json_tool(
+        "chat_1",
+        "main",
+        "terminal_create",
+        {"id": "worker", "purpose": "worker"},
+    )
+    host.call_json_tool(
+        "chat_1",
+        "main",
+        "terminal_run",
+        {
+            "id": "worker",
+            "code": "automata.fs.list('.')",
+            "timeout_ms": 30000,
+        },
+    )
+    snapshot = as_dict(host.snapshot("chat_1"))
+    terminals = {
+        str(as_dict(item)["id"]): as_dict(item)
+        for item in as_list(snapshot["terminals"])
+    }
+    worker_tools = [
+        str(item) for item in as_list(terminals["worker"]["tools_executed"])
+    ]
+    assert "automata.terminal.run" in worker_tools
+    assert "automata.fs.list" in worker_tools
+    assert all(tool.startswith("automata.") for tool in worker_tools)
+    assert "bash" not in worker_tools
+    reloaded = TerminalHost(workspace, state_dir=state, yield_ms=0)
+    reloaded_terminals = as_dict(reloaded.snapshot("chat_1"))["terminals"]
+    assert isinstance(reloaded_terminals, list)
+    worker = next(
+        as_dict(item) for item in reloaded_terminals if as_dict(item)["id"] == "worker"
+    )
+    assert worker["tools_executed"] == worker_tools
+    host.close()
+    reloaded.close()
