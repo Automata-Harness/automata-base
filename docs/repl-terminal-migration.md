@@ -72,3 +72,8 @@ Explicit changes recorded by T-05:
   terminal direct-argv execution (`automata.terminal.start`) returns
   `terminal.unavailable` until T-07 implements the runner; ordered batches,
   idempotency and the full run state machine are T-06.
+
+T-06 extends the host with the closed terminal/run state machine, ordered
+batches, host-call idempotency, timeout handling, cursor paging and output
+artifacts; see `docs/terminal-state-machine.md` and
+`docs/terminal-tools.schema.json`.

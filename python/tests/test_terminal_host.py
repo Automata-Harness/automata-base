@@ -214,7 +214,7 @@ def test_rpc_socket_serves_registered_methods_and_refuses_unknown(
         assert refused.value.code == "permission.denied"
         with pytest.raises(AutomataToolError) as missing:
             client("automata.terminal.status", {})
-        assert missing.value.code == "tool.invalid_argument"
+        assert missing.value.code == "terminal.invalid_argument"
         client.close()
         assert "rpc_helper" in host._chats["chat_1"].terminals
 

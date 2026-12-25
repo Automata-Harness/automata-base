@@ -15,6 +15,7 @@ from __future__ import annotations
 import ast
 import contextlib
 import copy
+import hashlib
 import io
 import json
 import os
@@ -50,8 +51,14 @@ from automata_runtime.terminal_sandbox import (
     TerminalSandboxError,
     validate_source,
 )
+from automata_runtime.terminal_state import (
+    StateTransitionError,
+    run_transition,
+    transition,
+)
 
 if TYPE_CHECKING:
+    import types
     from collections.abc import Callable
 
 TERMINAL_SCHEMA = "automata.terminal.v1"
@@ -70,6 +77,14 @@ MAX_READ_CHARS = 16_384
 JSON_TERMINAL_TOOLS: dict[str, str] = {
     f"terminal_{spec.name}": spec.canonical for spec in MODULES["terminal"]
 }
+
+
+class _RunCancelledError(Exception):
+    """Internal signal that a running cell was interrupted or terminated."""
+
+
+class _RunTimedOutError(Exception):
+    """Internal signal that a running cell reached its timeout."""
 
 
 def _now_ms() -> int:
@@ -137,6 +152,7 @@ class TerminalSession:
     event_seq: int = 0
     run_seq: int = 0
     cancel_requested: bool = False
+    run_thread_id: int | None = None
 
     def summary(self, caller_chat_session_id: str) -> dict[str, object]:
         """Return the closed terminal summary projection for one caller."""
@@ -291,11 +307,16 @@ def _discover_packages(
 
 def _bind_arguments(spec: ToolSpec, arguments: dict[str, object]) -> dict[str, object]:
     """Validate argument names and fill declared defaults for one tool."""
+    invalid_code = (
+        "terminal.invalid_argument"
+        if spec.module == "terminal"
+        else "tool.invalid_argument"
+    )
     names = {param.name for param in spec.parameters}
     unknown = sorted(set(arguments) - names)
     if unknown:
         raise AutomataToolError(
-            "tool.invalid_argument",
+            invalid_code,
             f"{spec.canonical} does not take {unknown[0]!r}",
         )
     bound: dict[str, object] = {}
@@ -304,7 +325,7 @@ def _bind_arguments(spec: ToolSpec, arguments: dict[str, object]) -> dict[str, o
             bound[param.name] = arguments[param.name]
         elif param.required:
             raise AutomataToolError(
-                "tool.invalid_argument",
+                invalid_code,
                 f"{spec.canonical} requires {param.name!r}",
             )
         elif param.unset:
@@ -350,6 +371,9 @@ class TerminalHost:
         self._journal_seq = 0
         self._subscriptions: list[dict[str, object]] = []
         self._transcripts: dict[str, list[dict[str, object]]] = {}
+        self._artifacts: dict[str, bytes] = {}
+        self._idempotency: dict[tuple[str, str], tuple[bool, object]] = {}
+        self._batch_locks: dict[str, threading.RLock] = {}
         self._lock = threading.RLock()
         self._condition = threading.Condition(self._lock)
         self.fs = WorkspaceFs(self.workspace_root, authorize=authorize)
@@ -474,19 +498,20 @@ class TerminalHost:
         origin: str,
         detail: str = "",
     ) -> None:
-        self._journal_seq += 1
-        self._journal.append(
-            JournalRecord(
-                seq=self._journal_seq,
-                ts_ms=_now_ms(),
-                chat_session_id=caller_chat,
-                terminal_id=caller_terminal,
-                canonical=canonical,
-                outcome=outcome,
-                origin=origin,
-                detail=detail,
+        with self._lock:
+            self._journal_seq += 1
+            self._journal.append(
+                JournalRecord(
+                    seq=self._journal_seq,
+                    ts_ms=_now_ms(),
+                    chat_session_id=caller_chat,
+                    terminal_id=caller_terminal,
+                    canonical=canonical,
+                    outcome=outcome,
+                    origin=origin,
+                    detail=detail,
+                )
             )
-        )
 
     @property
     def journal(self) -> list[JournalRecord]:
@@ -523,18 +548,17 @@ class TerminalHost:
         raw_arguments = dict(arguments or {})
         try:
             bound = _bind_arguments(spec, raw_arguments)
-            with self._lock:
-                if spec.module == "terminal":
-                    result = self._call_terminal(
-                        caller_chat_session_id,
-                        caller_terminal_id,
-                        spec.name,
-                        bound,
-                    )
-                elif spec.module == "fs":
-                    result = self._call_fs(spec.name, bound)
-                else:
-                    result = self._call_domain(spec, bound)
+            if spec.module == "terminal":
+                result = self._call_terminal(
+                    caller_chat_session_id,
+                    caller_terminal_id,
+                    spec.name,
+                    bound,
+                )
+            elif spec.module == "fs":
+                result = self._call_fs(spec.name, bound)
+            else:
+                result = self._call_domain(spec, bound)
         except AutomataToolError as error:
             outcome = (
                 "refused"
@@ -580,8 +604,15 @@ class TerminalHost:
         caller_terminal_id: str,
         json_tool: str,
         arguments: dict[str, object] | None = None,
+        *,
+        host_call_id: str | None = None,
     ) -> object:
-        """Dispatch one flat snake-case JSON terminal tool twin."""
+        """Dispatch one flat snake-case JSON terminal tool twin.
+
+        The host tool call id is the only idempotency key; a repeated call with
+        the same chat and host call id returns the recorded result or refusal
+        without repeating creation, execution or termination.
+        """
         canonical = JSON_TERMINAL_TOOLS.get(json_tool)
         if canonical is None:
             self._journal_log(
@@ -597,13 +628,145 @@ class TerminalHost:
                 f"unknown terminal JSON tool {json_tool!r}",
                 catalog=tuple(JSON_TERMINAL_TOOLS),
             )
-        return self.dispatch(
-            caller_chat_session_id,
-            caller_terminal_id,
-            canonical,
-            arguments,
-            origin="json",
+        key = (
+            (caller_chat_session_id, host_call_id)
+            if host_call_id is not None and host_call_id != ""
+            else None
         )
+        if key is not None:
+            with self._lock:
+                cached = self._idempotency.get(key)
+            if cached is not None:
+                ok, payload = cached
+                if ok:
+                    return copy.deepcopy(payload)
+                code, message = cast("tuple[str, str]", payload)
+                raise AutomataToolError(code, message)
+        try:
+            result = self.dispatch(
+                caller_chat_session_id,
+                caller_terminal_id,
+                canonical,
+                arguments,
+                origin="json",
+            )
+        except AutomataToolError as error:
+            if key is not None:
+                with self._lock:
+                    self._idempotency[key] = (False, (error.code, error.message))
+            raise
+        if key is not None:
+            with self._lock:
+                self._idempotency[key] = (True, copy.deepcopy(result))
+        return result
+
+    def process_batch(
+        self,
+        caller_chat_session_id: str,
+        calls: list[object],
+        *,
+        caller_terminal_id: str = "main",
+    ) -> list[dict[str, object]]:
+        """Process terminal tool calls in emitted order for one Chat Session.
+
+        Batches for one Chat Session serialize on a per-chat lock, while reads
+        do not take that lock and may overlap. Each call is validated and
+        dispatched atomically; a refusal is reported in its own slot and leaves
+        no partial terminal or run behind.
+        """
+        if not isinstance(calls, list):
+            raise AutomataToolError("terminal.invalid_argument", "calls must be a list")
+        with self._lock:
+            batch_lock = self._batch_locks.setdefault(
+                caller_chat_session_id, threading.RLock()
+            )
+        outcomes: list[dict[str, object]] = []
+        with batch_lock:
+            for index, raw in enumerate(calls):
+                if not isinstance(raw, dict):
+                    outcomes.append(
+                        {
+                            "index": index,
+                            "ok": False,
+                            "error": {
+                                "code": "terminal.invalid_argument",
+                                "message": "batch entry must be an object",
+                            },
+                        }
+                    )
+                    continue
+                tool = raw.get("tool")
+                args = raw.get("args", {})
+                call_id = raw.get("call_id")
+                if not isinstance(tool, str) or not isinstance(args, dict):
+                    outcomes.append(
+                        {
+                            "index": index,
+                            "tool": tool,
+                            "ok": False,
+                            "error": {
+                                "code": "terminal.invalid_argument",
+                                "message": "batch entry needs string tool and object args",
+                            },
+                        }
+                    )
+                    continue
+                host_call_id = call_id if isinstance(call_id, str) and call_id else None
+                try:
+                    if tool in JSON_TERMINAL_TOOLS:
+                        result = self.call_json_tool(
+                            caller_chat_session_id,
+                            caller_terminal_id,
+                            tool,
+                            cast("dict[str, object]", args),
+                            host_call_id=host_call_id,
+                        )
+                    elif tool in TOOLS_BY_CANONICAL:
+                        result = self.dispatch(
+                            caller_chat_session_id,
+                            caller_terminal_id,
+                            tool,
+                            cast("dict[str, object]", args),
+                            origin="batch",
+                        )
+                    else:
+                        raise AutomataToolError(
+                            "tool.unknown", f"unknown terminal tool {tool!r}"
+                        )
+                except AutomataToolError as error:
+                    outcomes.append(
+                        {
+                            "index": index,
+                            "tool": tool,
+                            "call_id": host_call_id,
+                            "ok": False,
+                            "error": {
+                                "code": error.code,
+                                "message": error.message,
+                            },
+                        }
+                    )
+                    continue
+                outcomes.append(
+                    {
+                        "index": index,
+                        "tool": tool,
+                        "call_id": host_call_id,
+                        "ok": True,
+                        "result": result,
+                    }
+                )
+        return outcomes
+
+    def artifact(self, sha256: str) -> bytes:
+        """Return one daemon-side full-output artifact by digest."""
+        with self._lock:
+            data = self._artifacts.get(sha256)
+        if data is None:
+            raise AutomataToolError(
+                "terminal.not_found", f"no output artifact {sha256!r}"
+            )
+        return data
 
     def _call_fs(self, name: str, arguments: dict[str, object]) -> object:
         if name == "list":
@@ -749,21 +912,23 @@ class TerminalHost:
             )
         return value
 
-    def _cursor_index(self, cursor: object) -> int:
+    def _cursor_index(self, cursor: object) -> tuple[int, int | None]:
+        """Parse c0, c0:seq (after event) or c0:seq:offset (inside event)."""
         if cursor is None:
-            return 0
+            return 0, None
         if not isinstance(cursor, str) or not cursor:
             raise AutomataToolError(
                 "terminal.invalid_argument", "cursor must be an opaque token"
             )
         if cursor == "c0":
-            return 0
-        match = re.fullmatch(r"c0:(\d+)", cursor)
+            return 0, None
+        match = re.fullmatch(r"c0:(\d+)(?::(\d+))?", cursor)
         if match is None:
             raise AutomataToolError(
                 "terminal.invalid_argument", f"invalid cursor {cursor!r}"
             )
-        return int(match.group(1))
+        offset = int(match.group(2)) if match.group(2) is not None else None
+        return int(match.group(1)), offset
 
     def _append_event(
         self,
@@ -772,9 +937,13 @@ class TerminalHost:
         run_id: str | None,
         *,
         text: str = "",
+        payload_extra: dict[str, object] | None = None,
     ) -> str:
         session.event_seq += 1
         session.cursor = f"c0:{session.event_seq}"
+        payload: dict[str, object] = {"text": text}
+        if payload_extra is not None:
+            payload.update(payload_extra)
         session.events.append(
             {
                 "schema": "automata.terminal-event.v1",
@@ -786,14 +955,23 @@ class TerminalHost:
                 "kind": kind,
                 "cursor": session.cursor,
                 "read_only": False,
-                "payload": {"text": text},
+                "payload": payload,
             }
         )
         return session.cursor
 
+    def _transition(self, session: TerminalSession, target: str) -> None:
+        try:
+            session.state = transition(session.state, target)
+        except StateTransitionError as error:
+            raise AutomataToolError("terminal.invalid_state", str(error)) from error
+
     def _execute_python(
-        self, session: TerminalSession, tree: ast.Module
-    ) -> tuple[str, str | None, str | None, bool]:
+        self,
+        session: TerminalSession,
+        tree: ast.Module,
+        deadline: float | None,
+    ) -> tuple[str, str | None, str | None, bool, bool]:
         context = AutomataContext(
             chat_session_id=session.chat_session_id,
             terminal_id=session.id,
@@ -803,28 +981,51 @@ class TerminalHost:
         stderr = io.StringIO()
         value: object = None
         exception: str | None = None
+        timed_out = False
+        cancelled = False
         body = tree.body
-        with (
-            bind_context(context),
-            contextlib.redirect_stdout(stdout),
-            contextlib.redirect_stderr(stderr),
-        ):
-            try:
-                if body and isinstance(body[-1], ast.Expr):
-                    prefix = ast.Module(body=body[:-1], type_ignores=[])
-                    if prefix.body:
-                        exec(compile(prefix, "<terminal>", "exec"), session.namespace)  # noqa: S102
-                    expression = ast.Expression(body[-1].value)
-                    value = eval(  # noqa: S307
-                        compile(expression, "<terminal>", "eval"), session.namespace
-                    )
-                else:
-                    exec(compile(tree, "<terminal>", "exec"), session.namespace)  # noqa: S102
-            except BaseException as error:  # noqa: BLE001 - reported as the run exception
-                exception = f"{type(error).__name__}: {error}"
+        previous_trace = sys.gettrace()
+
+        def trace(frame: types.FrameType, event: str, _arg: object) -> object:
+            if event == "line" and frame.f_code.co_filename == "<terminal>":
+                if session.cancel_requested:
+                    raise _RunCancelledError
+                if deadline is not None and time.monotonic() >= deadline:
+                    raise _RunTimedOutError
+            return trace
+
+        sys.settrace(trace)  # ty: ignore[invalid-argument-type]
+        try:
+            with (
+                bind_context(context),
+                contextlib.redirect_stdout(stdout),
+                contextlib.redirect_stderr(stderr),
+            ):
+                try:
+                    if body and isinstance(body[-1], ast.Expr):
+                        prefix = ast.Module(body=body[:-1], type_ignores=[])
+                        if prefix.body:
+                            exec(  # noqa: S102
+                                compile(prefix, "<terminal>", "exec"), session.namespace
+                            )
+                        expression = ast.Expression(body[-1].value)
+                        value = eval(  # noqa: S307
+                            compile(expression, "<terminal>", "eval"),
+                            session.namespace,
+                        )
+                    else:
+                        exec(compile(tree, "<terminal>", "exec"), session.namespace)  # noqa: S102
+                except _RunTimedOutError:
+                    timed_out = True
+                except _RunCancelledError:
+                    cancelled = True
+                except BaseException as error:  # noqa: BLE001 - reported as the run exception
+                    exception = f"{type(error).__name__}: {error}"
+        finally:
+            sys.settrace(previous_trace)
         output = stdout.getvalue() + stderr.getvalue()
-        last = None if exception is not None else repr(value)
-        return output, last, exception, False
+        last = None if exception is not None or timed_out or cancelled else repr(value)
+        return output, last, exception, timed_out, cancelled
 
     def _run_summary(
         self,
@@ -838,6 +1039,8 @@ class TerminalHost:
         exception: str | None,
         exit_status: int | None,
         truncated: bool,
+        artifacts: list[dict[str, object]] | None = None,
+        semantic_events: list[str] | None = None,
     ) -> dict[str, object]:
         return {
             "schema": RUN_SCHEMA,
@@ -852,8 +1055,8 @@ class TerminalHost:
             "exit_status": exit_status,
             "truncated": truncated,
             "cursor": session.cursor,
-            "artifacts": [],
-            "semantic_events": [],
+            "artifacts": artifacts or [],
+            "semantic_events": semantic_events or [],
         }
 
     def _terminal_create(
@@ -888,88 +1091,136 @@ class TerminalHost:
         chat.terminals[terminal_id] = session
         return session.summary(caller_chat)
 
-    def _terminal_run(
+    def _terminal_run(  # noqa: PLR0915
         self, caller_chat: str, arguments: dict[str, object]
     ) -> dict[str, object]:
-        session, _chat, _read_only = self._lookup(
-            caller_chat, arguments["id"], owner_only=True
-        )
-        code = arguments["code"]
-        if not isinstance(code, str):
-            raise AutomataToolError(
-                "terminal.invalid_argument", "code must be a string"
+        with self._lock:
+            session, _chat, _read_only = self._lookup(
+                caller_chat, arguments["id"], owner_only=True
             )
-        timeout_ms = arguments["timeout_ms"]
-        if (
-            isinstance(timeout_ms, bool)
-            or not isinstance(timeout_ms, int)
-            or not 0 <= timeout_ms <= 600_000
-        ):
-            raise AutomataToolError(
-                "terminal.invalid_argument", "timeout_ms must be 0..600000"
+            code = arguments["code"]
+            if not isinstance(code, str):
+                raise AutomataToolError(
+                    "terminal.invalid_argument", "code must be a string"
+                )
+            timeout_ms = arguments["timeout_ms"]
+            if (
+                isinstance(timeout_ms, bool)
+                or not isinstance(timeout_ms, int)
+                or not 0 <= timeout_ms <= 600_000
+            ):
+                raise AutomataToolError(
+                    "terminal.invalid_argument", "timeout_ms must be 0..600000"
+                )
+            if session.kind != "python":
+                raise AutomataToolError(
+                    "terminal.invalid_state", f"{session.id} is not a Python terminal"
+                )
+            if session.state == "running":
+                raise AutomataToolError(
+                    "terminal.busy", f"{session.id} already has an active run"
+                )
+            if session.state != "idle":
+                raise AutomataToolError(
+                    "terminal.invalid_state",
+                    f"{session.id} is {session.state}, not idle",
+                )
+            try:
+                tree = validate_source(code)
+            except TerminalSandboxError as error:
+                hint = f"; {error.hint}" if error.hint else ""
+                raise AutomataToolError(error.code, f"{error.message}{hint}") from error
+            self._transition(session, "running")
+            session.run_seq += 1
+            run_id = f"{session.id}-run_{session.run_seq}"
+            started_ms = _now_ms()
+            session.active_run_id = run_id
+            session.cancel_requested = False
+            session.run_thread_id = threading.get_ident()
+            self._append_event(session, "run_started", run_id)
+            deadline = time.monotonic() + timeout_ms / 1000.0
+        (
+            full_stdout,
+            last_expression,
+            exception,
+            timed_out,
+            cancelled,
+        ) = self._execute_python(session, tree, deadline)
+        with self._lock:
+            chat = self._chats.get(session.chat_session_id)
+            tombstone = chat.tombstones.get(session.id) if chat else None
+            terminated_during_run = tombstone is not None
+            if terminated_during_run:
+                run_state = run_transition("running", "killed")
+            elif timed_out or cancelled:
+                run_state = run_transition("running", "cancelled")
+                self._transition(session, "idle")
+            elif exception is not None:
+                run_state = run_transition("running", "error")
+                self._transition(session, "idle")
+            else:
+                run_state = run_transition("running", "ok")
+                self._transition(session, "idle")
+            stdout_text, truncated_out = _clip(full_stdout, MAX_STDOUT_CHARS)
+            last_expression, truncated_last = _clip(
+                last_expression or "", MAX_LAST_EXPR_CHARS
             )
-        if session.kind != "python":
-            raise AutomataToolError(
-                "terminal.invalid_state", f"{session.id} is not a Python terminal"
+            exception_text, truncated_exc = _clip(exception or "", MAX_EXCEPTION_CHARS)
+            truncated = truncated_out or truncated_last or truncated_exc
+            artifacts: list[dict[str, object]] = []
+            if truncated_out:
+                data = full_stdout.encode("utf-8")
+                digest = hashlib.sha256(data).hexdigest()
+                self._artifacts[digest] = data
+                artifacts.append(
+                    {
+                        "sha256": digest,
+                        "bytes": len(data),
+                        "name": f"{run_id}-stdout.txt",
+                    }
+                )
+            session.active_run_id = None
+            session.run_thread_id = None
+            session.unread += 1
+            output_event = stdout_text + (
+                exception_text if exception is not None else ""
             )
-        if session.state == "running":
-            raise AutomataToolError(
-                "terminal.busy", f"{session.id} already has an active run"
+            self._append_event(
+                session,
+                "run_finished",
+                run_id,
+                text=output_event,
+                payload_extra={
+                    "run_state": run_state,
+                    "timed_out": timed_out,
+                },
             )
-        if session.state != "idle":
-            raise AutomataToolError(
-                "terminal.invalid_state", f"{session.id} is {session.state}, not idle"
+            if exception is not None or timed_out or cancelled:
+                run_last_expression: str | None = None
+            else:
+                run_last_expression = last_expression or "None"
+            run = self._run_summary(
+                session,
+                run_id,
+                run_state,
+                started_ms,
+                _now_ms(),
+                stdout_text,
+                run_last_expression,
+                exception_text or None,
+                (0 if run_state == "ok" else 1 if run_state == "error" else None),
+                truncated,
+                artifacts,
+                ["timeout"] if timed_out else [],
             )
-        try:
-            tree = validate_source(code)
-        except TerminalSandboxError as error:
-            hint = f"; {error.hint}" if error.hint else ""
-            raise AutomataToolError(error.code, f"{error.message}{hint}") from error
-        session.run_seq += 1
-        run_id = f"run_{session.run_seq}"
-        started_ms = _now_ms()
-        session.state = "running"
-        session.active_run_id = run_id
-        session.cancel_requested = False
-        self._append_event(session, "run_started", run_id)
-        try:
-            stdout_text, last_expression, exception, _truncated = self._execute_python(
-                session, tree
-            )
-        finally:
-            state = "cancelled" if self._was_cancelled(session) else "idle"
-        if exception is not None:
-            run_state = "error"
-        elif state == "cancelled":
-            run_state = "cancelled"
-        else:
-            run_state = "ok"
-        stdout_text, truncated_out = _clip(stdout_text, MAX_STDOUT_CHARS)
-        last_expression, truncated_last = _clip(
-            last_expression or "", MAX_LAST_EXPR_CHARS
-        )
-        exception_text, truncated_exc = _clip(exception or "", MAX_EXCEPTION_CHARS)
-        truncated = truncated_out or truncated_last or truncated_exc
-        session.state = state
-        session.active_run_id = None
-        session.unread += 1
-        output_event = stdout_text + (exception_text if exception is not None else "")
-        self._append_event(session, "run_finished", run_id, text=output_event)
-        run = self._run_summary(
-            session,
-            run_id,
-            run_state,
-            started_ms,
-            _now_ms(),
-            stdout_text,
-            None if exception is not None else (last_expression or "None"),
-            exception_text or None,
-            0 if run_state == "ok" else 1,
-            truncated,
-        )
-        session.runs.append(run)
-        self._condition.notify_all()
-        return run
+            session.runs.append(run)
+            if terminated_during_run:
+                assert tombstone is not None  # noqa: S101
+                self._transcripts[tombstone.transcript_ref] = copy.deepcopy(
+                    session.events
+                )
+            self._condition.notify_all()
+            return run
 
     def _terminal_read(
         self, caller_chat: str, arguments: dict[str, object]
@@ -977,7 +1228,7 @@ class TerminalHost:
         session, _chat, read_only = self._lookup(
             caller_chat, arguments["id"], owner_only=False
         )
-        after = self._cursor_index(arguments["cursor"])
+        after_seq, after_offset = self._cursor_index(arguments["cursor"])
         limit = arguments["limit"]
         if (
             isinstance(limit, bool)
@@ -988,25 +1239,56 @@ class TerminalHost:
                 "terminal.invalid_argument", "limit must be 1..65536"
             )
         pieces: list[str] = []
+        remaining = limit
         last_cursor = session.cursor
-        for event in session.events:
-            seq = event["seq"]
-            if isinstance(seq, int) and seq <= after:
+        truncated = False
+        for index, event in enumerate(session.events):
+            seq = event.get("seq")
+            if not isinstance(seq, int):
                 continue
+            if after_offset is None:
+                if seq <= after_seq:
+                    continue
+                start = 0
+            else:
+                if seq < after_seq:
+                    continue
+                start = after_offset if seq == after_seq else 0
             payload = event.get("payload")
+            text = ""
             if isinstance(payload, dict):
-                text = payload.get("text")
-                if isinstance(text, str) and text:
-                    pieces.append(text)
-            last_cursor = str(event["cursor"])
-        text = "".join(pieces)
-        clipped, truncated = _clip(text, limit)
+                raw_text = payload.get("text")
+                if isinstance(raw_text, str):
+                    text = raw_text
+            available = text[start:]
+            if not available:
+                last_cursor = f"c0:{seq}"
+                continue
+            piece = available[:remaining]
+            pieces.append(piece)
+            remaining -= len(piece)
+            if len(piece) < len(available):
+                last_cursor = f"c0:{seq}:{start + len(piece)}"
+                truncated = True
+                break
+            last_cursor = f"c0:{seq}"
+            if remaining == 0:
+                for later in session.events[index + 1 :]:
+                    later_payload = later.get("payload")
+                    if (
+                        isinstance(later_payload, dict)
+                        and isinstance(later_payload.get("text"), str)
+                        and later_payload["text"]
+                    ):
+                        truncated = True
+                        break
+                break
         return {
             "id": session.id,
             "chat_session_id": session.chat_session_id,
             "state": session.state,
             "cursor": last_cursor,
-            "text": clipped,
+            "text": "".join(pieces),
             "truncated": truncated,
             "read_only": read_only,
         }
@@ -1028,7 +1310,8 @@ class TerminalHost:
                 "terminal.invalid_argument", "timeout_ms must be 0..600000"
             )
         timed_out = False
-        if session.state == "running":
+        same_thread = session.run_thread_id == threading.get_ident()
+        if session.state == "running" and not same_thread:
             deadline = time.monotonic() + timeout_ms / 1000.0
             while self._is_running(session):
                 remaining = deadline - time.monotonic()
@@ -1084,6 +1367,14 @@ class TerminalHost:
                 "terminal.invalid_state", f"{session.id} has no active run"
             )
         session.cancel_requested = True
+        if session.run_thread_id != threading.get_ident():
+            deadline = time.monotonic() + 2.0
+            while session.active_run_id is not None:
+                remaining = deadline - time.monotonic()
+                if remaining <= 0:
+                    break
+                self._condition.wait(remaining)
+        self._condition.notify_all()
         return session.summary(caller_chat)
 
     def _terminal_terminate(
@@ -1097,6 +1388,9 @@ class TerminalHost:
             arguments["transcript_ref"], "transcript_ref", MAX_TRANSCRIPT_REF_CHARS
         )
         now = _now_ms()
+        if session.state == "running":
+            session.cancel_requested = True
+        self._transition(session, "terminated")
         del chat.terminals[session.id]
         tombstone = Tombstone(
             id=session.id,
@@ -1116,6 +1410,7 @@ class TerminalHost:
             "terminated_at_ms": now,
             "transcript_ref": ref,
         }
+        self._condition.notify_all()
         return summary
 
     def _terminal_notify(
@@ -1167,7 +1462,10 @@ class TerminalHost:
         handler = handlers.get(name)
         if handler is None:
             raise AutomataToolError("tool.unknown", f"unknown automata.terminal.{name}")
-        return handler(caller_chat, arguments)
+        if name == "run":
+            return handler(caller_chat, arguments)
+        with self._lock:
+            return handler(caller_chat, arguments)
 
     def snapshot(
         self,
@@ -1177,31 +1475,58 @@ class TerminalHost:
         generated_from: str = "registry",
     ) -> dict[str, object]:
         """Return a generated terminal snapshot for one chat and caller."""
-        target_chat = chat_session_id or caller_chat
-        chat = self._ensure_chat(target_chat)
-        read_only = caller_chat != target_chat
-        terminals = [
-            chat.terminals[terminal_id].summary(caller_chat)
-            for terminal_id in sorted(chat.terminals)
-        ]
-        return {
-            "schema": SNAPSHOT_SCHEMA,
-            "chat_session_id": target_chat,
-            "caller_chat_session_id": caller_chat,
-            "generated_at_ms": _now_ms(),
-            "read_only": read_only,
-            "generated_from": generated_from,
-            "terminals": terminals,
-        }
+        with self._lock:
+            target_chat = chat_session_id or caller_chat
+            chat = self._ensure_chat(target_chat)
+            read_only = caller_chat != target_chat
+            terminals = [
+                chat.terminals[terminal_id].summary(caller_chat)
+                for terminal_id in sorted(chat.terminals)
+            ]
+            return {
+                "schema": SNAPSHOT_SCHEMA,
+                "chat_session_id": target_chat,
+                "caller_chat_session_id": caller_chat,
+                "generated_at_ms": _now_ms(),
+                "read_only": read_only,
+                "generated_from": generated_from,
+                "terminals": terminals,
+            }
 
     def transcript(self, transcript_ref: str) -> list[dict[str, object]]:
         """Return the archived transcript for one termination reference."""
-        events = self._transcripts.get(transcript_ref)
+        with self._lock:
+            events = self._transcripts.get(transcript_ref)
         if events is None:
             raise AutomataToolError(
                 "terminal.not_found", f"no archived transcript {transcript_ref!r}"
             )
         return copy.deepcopy(events)
+
+    def json_tool_schemas(self) -> list[dict[str, object]]:
+        """Return the JSON/MCP terminal tool schema snapshot."""
+        schemas: list[dict[str, object]] = []
+        for spec in MODULES["terminal"]:
+            name = f"terminal_{spec.name}"
+            parameters: dict[str, object] = {}
+            for param in spec.parameters:
+                entry: dict[str, object] = {
+                    "annotation": param.annotation,
+                    "required": param.required,
+                    "description": param.description,
+                }
+                if not param.required and not param.unset:
+                    entry["default"] = param.default
+                parameters[param.name] = entry
+            schemas.append(
+                {
+                    "name": name,
+                    "canonical": spec.canonical,
+                    "description": spec.summary,
+                    "parameters": parameters,
+                }
+            )
+        return schemas
 
     def _was_cancelled(self, session: TerminalSession) -> bool:
         return session.cancel_requested
