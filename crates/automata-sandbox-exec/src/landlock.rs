@@ -52,7 +52,9 @@
 //!   has them. `FS_IOCTL_DEV` is a file right and rides on the write grant,
 //!   which is the access the four device grants use; on a regular file the
 //!   ioctl commands that matter are exempt from the right anyway.
-//! - `FS_RESOLVE_UNIX` (ABI 9): handled in `off` mode only, and allowed nowhere.
+//! - `FS_RESOLVE_UNIX` (ABI 9): handled in `off` mode only; no general grant
+//!   allows it, and only an explicit read-write grant on an actual socket file
+//!   (the scoped terminal RPC socket) adds it for that one endpoint.
 //!   That is what makes a pathname unix socket outside every grant unreachable -
 //!   without it a cell could `connect(2)` the daemon's own socket, or a
 //!   container runtime's, and be talking to a privileged process. `proxy` and
@@ -77,6 +79,7 @@ use std::ffi::CString;
 use std::os::fd::{AsRawFd, FromRawFd, OwnedFd, RawFd};
 use std::os::raw::{c_char, c_int, c_long, c_uint, c_void};
 use std::os::unix::ffi::OsStrExt;
+use std::os::unix::fs::FileTypeExt as _;
 use std::path::Path;
 
 use crate::args::{Access, Network, Rule};
@@ -457,16 +460,29 @@ fn create_ruleset(attr: &RulesetAttr, size: usize) -> Result<Fd, Refusal> {
     Ok(Fd(unsafe { OwnedFd::from_raw_fd(raw) }))
 }
 
-#[allow(unsafe_code)]
-fn add_path_rule(ruleset: RawFd, rule: &Rule, handled_fs: u64, abi: i32) -> Result<(), Refusal> {
-    let path = rule.path.as_path();
-    let fd = open_path(path)?;
-    let mut allowed = allowed_rights(rule.access, abi) & handled_fs;
+fn path_rule_rights(path: &Path, access: Access, handled_fs: u64, abi: i32) -> u64 {
+    let mut allowed = allowed_rights(access, abi) & handled_fs;
     if !path.is_dir() {
         // A rule for a file with directory rights is a rule whose rights never
         // fire, and the kernel refuses to guess whether that is what was meant.
         allowed &= FILE_RIGHTS;
+        // A scoped daemon RPC socket is an explicit read-write grant on the
+        // socket file itself. Other pathname sockets stay denied in off mode,
+        // including any socket created under a writable directory grant.
+        if access == Access::ReadWrite
+            && std::fs::symlink_metadata(path).is_ok_and(|meta| meta.file_type().is_socket())
+        {
+            allowed |= FS_RESOLVE_UNIX & handled_fs;
+        }
     }
+    allowed
+}
+
+#[allow(unsafe_code)]
+fn add_path_rule(ruleset: RawFd, rule: &Rule, handled_fs: u64, abi: i32) -> Result<(), Refusal> {
+    let path = rule.path.as_path();
+    let fd = open_path(path)?;
+    let allowed = path_rule_rights(path, rule.access, handled_fs, abi);
     if allowed == 0 {
         return Err(Refusal::landlock(format!(
             "the grant on {} asks for nothing this kernel can express",
@@ -586,6 +602,7 @@ mod tests {
         ABI_NETWORK, ABI_RESOLVE_UNIX, Access, FS_EXECUTE, FS_IOCTL_DEV, FS_MAKE_BLOCK,
         FS_MAKE_CHAR, FS_MAKE_FIFO, FS_MAKE_SOCK, FS_READ_DIR, FS_READ_FILE, FS_RESOLVE_UNIX,
         FS_TRUNCATE, Network, abi, allowed_rights, attr_size, fs_rights, handled_fs,
+        path_rule_rights,
     };
 
     #[test]
@@ -661,6 +678,39 @@ mod tests {
                 );
             }
         }
+    }
+
+    #[test]
+    fn explicit_socket_file_grant_allows_only_that_scoped_endpoint() {
+        use std::os::unix::net::UnixListener;
+        let dir = std::env::temp_dir().join(format!(
+            "automata-landlock-socket-grant-{}",
+            std::process::id()
+        ));
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(&dir).unwrap();
+        let socket = dir.join("rpc.sock");
+        let listener = UnixListener::bind(&socket).unwrap();
+        let off = handled_fs(&Network::Off, 11);
+        let on = handled_fs(&Network::On, 11);
+        assert_ne!(
+            path_rule_rights(&socket, Access::ReadWrite, off, 11) & FS_RESOLVE_UNIX,
+            0
+        );
+        assert_eq!(
+            path_rule_rights(&socket, Access::Read, off, 11) & FS_RESOLVE_UNIX,
+            0
+        );
+        assert_eq!(
+            path_rule_rights(&dir, Access::ReadWrite, off, 11) & FS_RESOLVE_UNIX,
+            0
+        );
+        assert_eq!(
+            path_rule_rights(&socket, Access::ReadWrite, on, 11) & FS_RESOLVE_UNIX,
+            0
+        );
+        drop(listener);
+        let _ = std::fs::remove_dir_all(&dir);
     }
 
     #[test]

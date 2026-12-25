@@ -77,6 +77,7 @@ mod grant;
 pub mod launcher;
 mod network;
 mod profile;
+pub mod terminal;
 
 pub use error::{
     BACKEND_UNAVAILABLE, GrantRefusal, LANDLOCK_FAILED, NetworkRefusal, PROFILE_MISSING,
@@ -94,3 +95,7 @@ pub use grant::{Access, Grant, Need};
 pub use launcher::{LAUNCHER, Launcher, path as launcher_path};
 pub use network::{Endpoint, NetworkMode};
 pub use profile::{Absorbed, Profile, Verdict};
+pub use terminal::{
+    DENIED_PROCESS_SYSCALLS, SHELL_BINARIES, SHELL_FORBIDDEN, TERMINAL_UNAVAILABLE,
+    TerminalHostCapabilities, TerminalResourceLimits, TerminalSandboxError, TerminalSandboxProfile,
+};
