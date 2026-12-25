@@ -39,6 +39,7 @@ pub mod error;
 pub mod event;
 pub mod frame;
 pub mod handshake;
+pub mod identity;
 pub mod message;
 pub mod method;
 pub mod server;
