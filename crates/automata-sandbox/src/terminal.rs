@@ -37,8 +37,15 @@ const TERMINAL_SYSTEM_EXECUTE: &[&str] = &[
 const TERMINAL_DEVICES: &[&str] = &["/dev/null", "/dev/zero", "/dev/urandom", "/dev/random"];
 
 /// Syscalls denied by the terminal seccomp filter.
-pub const DENIED_PROCESS_SYSCALLS: &[&str] =
-    &["fork", "vfork", "clone", "clone3", "execve", "execveat"];
+pub const DENIED_PROCESS_SYSCALLS: &[&str] = &[
+    "fork",
+    "vfork",
+    "clone",
+    "clone3",
+    "execve",
+    "execveat",
+    "pidfd_getfd",
+];
 /// Shell/interpreter binaries that a terminal must never execute.
 pub const SHELL_BINARIES: &[&str] = &["sh", "bash", "dash", "zsh", "busybox", "pwsh", "cmd.exe"];
 

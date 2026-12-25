@@ -201,7 +201,10 @@ fn terminal_profile_grants_only_runtime_scratch_rpc_and_system_paths() {
         Some(String::from("--"))
     );
     let description = profile.describe();
-    assert!(description.contains("seccomp denies: fork, vfork, clone, clone3, execve, execveat"));
+    assert!(
+        description
+            .contains("seccomp denies: fork, vfork, clone, clone3, execve, execveat, pidfd_getfd")
+    );
     assert!(
         description.contains("shell binaries refused: sh, bash, dash, zsh, busybox, pwsh, cmd.exe")
     );

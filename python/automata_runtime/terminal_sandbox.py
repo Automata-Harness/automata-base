@@ -13,12 +13,18 @@ process or network modules.
 from __future__ import annotations
 
 import ast
+import contextlib
+import contextvars
 import ctypes
+import os
 import platform
 import sys
-from typing import Any, NoReturn, override
+from typing import TYPE_CHECKING, Any, NoReturn, override
 
 from automata_runtime.automata_api_spec import TOOLS_BY_CANONICAL
+
+if TYPE_CHECKING:
+    from collections.abc import Generator
 
 SHELL_FORBIDDEN = "automata.policy.shell_forbidden"
 TERMINAL_UNAVAILABLE = "terminal.unavailable"
@@ -27,29 +33,76 @@ PERMISSION_DENIED = "permission.denied"
 FORBIDDEN_PROCESS_MODULES = frozenset(
     {
         "os",
+        "posix",
+        "nt",
+        "_posixsubprocess",
         "subprocess",
         "pty",
         "ctypes",
+        "_ctypes",
+        "cffi",
+        "cffi_backend",
         "multiprocessing",
-        "posix",
-        "nt",
+        "concurrent",
         "popen2",
         "commands",
         "signal",
         "resource",
+        "mmap",
+        "fcntl",
+        "termios",
+        "tty",
+        "sys",
+        "builtins",
+        "importlib",
+        "inspect",
+        "gc",
+        "types",
+        "operator",
+        "functools",
+        "pickle",
+        "marshal",
+        "shelve",
+        "dbm",
+        "runpy",
+        "code",
+        "codeop",
+        "pkgutil",
+        "zipimport",
+        "linecache",
+        "dis",
+        "trace",
+        "bdb",
+        "pdb",
+        "profile",
+        "cProfile",
+        "timeit",
+        "automata_runtime",
     }
 )
 FORBIDDEN_NETWORK_MODULES = frozenset(
     {
         "socket",
+        "socketserver",
         "http",
         "urllib",
         "asyncio",
+        "asyncore",
+        "asynchat",
         "ftplib",
         "smtplib",
+        "poplib",
+        "imaplib",
+        "nntplib",
         "ssl",
+        "select",
         "selectors",
         "xmlrpc",
+        "telnetlib",
+        "webbrowser",
+        "requests",
+        "httpx",
+        "aiohttp",
     }
 )
 FORBIDDEN_PROCESS_ATTRS = frozenset(
@@ -79,9 +132,74 @@ FORBIDDEN_PROCESS_ATTRS = frozenset(
         "Popen",
         "CDLL",
         "PyDLL",
+        "getattr",
+        "setattr",
+        "delattr",
+        "attrgetter",
+        "itemgetter",
+        "methodcaller",
+        "__dict__",
+        "__class__",
+        "__bases__",
+        "__base__",
+        "__mro__",
+        "__subclasses__",
+        "__globals__",
+        "__code__",
+        "__closure__",
+        "__getattribute__",
+        "__getattr__",
+        "__setattr__",
+        "__delattr__",
+        "__builtins__",
+        "__loader__",
+        "__spec__",
+        "__import__",
+        "__reduce__",
+        "__reduce_ex__",
+        "__getstate__",
+        "__setstate__",
+        "__init_subclass__",
+        "__class_getitem__",
+        "gi_frame",
+        "gi_code",
+        "cr_frame",
+        "cr_code",
+        "f_back",
+        "f_globals",
+        "f_locals",
+        "f_builtins",
+        "tb_frame",
+        "tb_next",
+        "func_globals",
+        "func_code",
     }
 )
-FORBIDDEN_DYNAMIC_NAMES = frozenset({"__import__", "eval", "exec", "compile"})
+FORBIDDEN_DYNAMIC_NAMES = frozenset(
+    {
+        "__import__",
+        "eval",
+        "exec",
+        "compile",
+        "getattr",
+        "setattr",
+        "delattr",
+        "vars",
+        "globals",
+        "locals",
+        "dir",
+        "type",
+        "object",
+        "super",
+        "memoryview",
+        "breakpoint",
+        "__builtins__",
+        "__build_class__",
+        "__loader__",
+        "__spec__",
+        "__subclasses__",
+    }
+)
 SHELL_AUDIT_EVENTS = frozenset(
     {
         "os.system",
@@ -89,12 +207,27 @@ SHELL_AUDIT_EVENTS = frozenset(
         "os.forkpty",
         "os.posix_spawn",
         "os.spawn",
+        "os.exec",
+        "os.startfile",
         "subprocess.Popen",
+        "pty.spawn",
         "ctypes.dlopen",
         "ctypes.dlsym",
         "ctypes.call_function",
     }
 )
+PATH_AUDIT_EVENTS = frozenset(
+    {
+        "open",
+        "os.listdir",
+        "os.scandir",
+        "os.readlink",
+        "os.chdir",
+        "os.stat",
+        "os.lstat",
+    }
+)
+_SENSITIVE_PATH_PREFIXES = ("/proc/", "/sys/", "/dev/fd/", "/dev/pts/")
 ALLOWED_RPC_METHODS = frozenset(TOOLS_BY_CANONICAL)
 
 
@@ -172,9 +305,15 @@ def _validate_import(node: ast.AST) -> None:
 
 def _validate_node(node: ast.AST) -> None:
     _validate_import(node)
-    if isinstance(node, ast.Name) and node.id in FORBIDDEN_DYNAMIC_NAMES:
+    if isinstance(node, ast.Name) and (
+        node.id in FORBIDDEN_DYNAMIC_NAMES
+        or (node.id.startswith("__") and node.id.endswith("__"))
+    ):
         _forbid(f"{node.id} is forbidden in a Python terminal; {PROCESS_TOOL_HINT}")
-    if isinstance(node, ast.Attribute) and node.attr in FORBIDDEN_PROCESS_ATTRS:
+    if isinstance(node, ast.Attribute) and (
+        node.attr in FORBIDDEN_PROCESS_ATTRS
+        or (node.attr.startswith("__") and node.attr.endswith("__"))
+    ):
         _forbid(
             f"attribute {node.attr!r} is a process or native-library API; "
             f"{PROCESS_TOOL_HINT}"
@@ -200,26 +339,89 @@ def validate_source(source: str) -> ast.Module:
     return tree
 
 
+def _path_is_sensitive(raw: object) -> bool:
+    if not isinstance(raw, (str, bytes, os.PathLike)):
+        return False
+    try:
+        text = os.fsdecode(raw)
+    except TypeError, ValueError:
+        return False
+    if not text.startswith("/"):
+        return False
+    normalized = os.path.normpath(text)
+    if normalized in {"/proc", "/sys", "/dev/fd", "/dev/pts"}:
+        return True
+    return normalized.startswith(_SENSITIVE_PATH_PREFIXES)
+
+
+def _check_audit_event(event: str, args: tuple[Any, ...]) -> None:
+    if event in SHELL_AUDIT_EVENTS or event.startswith("os.exec"):
+        _forbid(f"audit event {event} is forbidden; {PROCESS_TOOL_HINT}")
+    if event.startswith("ctypes."):
+        _forbid(
+            f"native library event {event} is forbidden; use pure Python or an automata.* tool"
+        )
+    if event in PATH_AUDIT_EVENTS and args and _path_is_sensitive(args[0]):
+        _forbid(
+            f"access to {os.fsdecode(args[0])!r} is forbidden by the terminal sandbox; "
+            f"{PROCESS_TOOL_HINT}"
+        )
+
+
 def install_audit_hook() -> None:
     """Install the CPython audit hook that refuses process/shell events."""
 
-    def hook(event: str, _args: tuple[Any, ...]) -> None:
-        if event in SHELL_AUDIT_EVENTS or event.startswith("os.exec"):
-            _forbid(f"audit event {event} is forbidden; {PROCESS_TOOL_HINT}")
-        if event.startswith("ctypes."):
-            _forbid(
-                f"native library event {event} is forbidden; use pure Python or an automata.* tool"
-            )
+    def hook(event: str, args: tuple[Any, ...]) -> None:
+        _check_audit_event(event, args)
 
     sys.addaudithook(hook)
+
+
+_RUN_GUARD_ACTIVE: contextvars.ContextVar[bool] = contextvars.ContextVar(
+    "automata_terminal_run_guard", default=False
+)
+_RUN_GUARD_HOOK_STATE = {"installed": False}
+
+
+def _install_run_guard_hook() -> None:
+    if _RUN_GUARD_HOOK_STATE["installed"]:
+        return
+
+    def hook(event: str, args: tuple[Any, ...]) -> None:
+        if _RUN_GUARD_ACTIVE.get():
+            _check_audit_event(event, args)
+
+    sys.addaudithook(hook)
+    _RUN_GUARD_HOOK_STATE["installed"] = True
+
+
+@contextlib.contextmanager
+def terminal_run_guard() -> Generator[None]:
+    """Enable the audit guard only for in-process user terminal execution."""
+    _install_run_guard_hook()
+    token = _RUN_GUARD_ACTIVE.set(True)
+    try:
+        yield
+    finally:
+        _RUN_GUARD_ACTIVE.reset(token)
+
+
+@contextlib.contextmanager
+def suspend_terminal_run_guard() -> Generator[None]:
+    """Temporarily disable the in-process guard for a typed host tool call."""
+    token = _RUN_GUARD_ACTIVE.set(False)
+    try:
+        yield
+    finally:
+        _RUN_GUARD_ACTIVE.reset(token)
 
 
 def _seccomp_numbers() -> tuple[int, int, tuple[int, ...]]:
     machine = platform.machine().lower()
     if machine in {"x86_64", "amd64"}:
-        return 317, 38, (56, 57, 58, 435, 59, 322)
+        return 317, 38, (56, 57, 58, 435, 59, 322, 438)
     if machine in {"aarch64", "arm64"}:
-        return 277, 38, (220, 435, 221, 281)
+        return 277, 38, (220, 435, 221, 281, 438)
     raise TerminalSandboxError(
         TERMINAL_UNAVAILABLE,
         f"unsupported architecture {machine!r} for terminal seccomp",

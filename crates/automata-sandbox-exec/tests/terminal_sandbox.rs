@@ -89,6 +89,9 @@ def no_child():
 def workspace_read():
     return open(os.environ["AUTOMATA_WORKSPACE_SECRET"], encoding="utf-8").read()
 
+def proc_fd_read():
+    return open("/proc/self/fd/0", encoding="utf-8").read()
+
 def external_socket():
     sock = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
     sock.settimeout(1)
@@ -131,6 +134,7 @@ probe("execve", exec_once)
 probe("shell_binaries", shell_exec)
 probe("no_child", no_child)
 probe("workspace_read", workspace_read)
+probe("proc_fd_read", proc_fd_read)
 probe("external_socket", external_socket)
 probe("rpc_unregistered", lambda: ts.TerminalRpcGate().call("daemon.shutdown", {}))
 probe("rpc_allowed_source", lambda: "ok" if ts.validate_source('automata.terminal.status("main")') else "bad")
@@ -300,10 +304,16 @@ fn sandboxed_python_terminal_denies_process_shell_workspace_network_and_rpc_esca
         "ctypes_fork",
         "execve",
         "shell_binaries",
+        "proc_fd_read",
     ] {
         let row = audit_rows.get(name).expect("audit row");
         assert_eq!(row.code, SHELL_FORBIDDEN, "{name}: {row:?}");
     }
+    let kernel_proc = kernel_rows.get("proc_fd_read").expect("kernel proc row");
+    assert!(
+        kernel_proc.errno == "13" || (kernel_proc.status == "ok" && kernel_proc.detail.is_empty()),
+        "kernel proc fd: {kernel_proc:?}"
+    );
     for name in ["os_fork", "execve", "ctypes_fork"] {
         let row = kernel_rows.get(name).expect("kernel row");
         assert_eq!(row.errno, "1", "{name}: {row:?}");

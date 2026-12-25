@@ -70,6 +70,8 @@ from automata_runtime.repl_tools import (
 from automata_runtime.replay_diagnostics import diagnose_action
 from automata_runtime.terminal_sandbox import (
     TerminalSandboxError,
+    suspend_terminal_run_guard,
+    terminal_run_guard,
     validate_source,
 )
 from automata_runtime.terminal_state import (
@@ -4046,6 +4048,7 @@ class TerminalHost:
             with (
                 self._deterministic_context(),
                 bind_context(context),
+                terminal_run_guard(),
                 _route_stdio(stream),
             ):
                 try:
@@ -5298,13 +5301,14 @@ class TerminalHost:
         self, caller_chat: str, caller_terminal: str
     ) -> Callable[[str, dict[str, object]], object]:
         def transport(canonical: str, arguments: dict[str, object]) -> object:
-            return self.dispatch(
-                caller_chat,
-                caller_terminal,
-                canonical,
-                arguments,
-                origin="automata",
-            )
+            with suspend_terminal_run_guard():
+                return self.dispatch(
+                    caller_chat,
+                    caller_terminal,
+                    canonical,
+                    arguments,
+                    origin="automata",
+                )
 
         return transport
 

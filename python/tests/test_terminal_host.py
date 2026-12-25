@@ -84,7 +84,12 @@ helper_list = automata.terminal.list()
 helper_read = automata.terminal.read("helper")
 helper_wait = automata.terminal.wait("helper", timeout_ms=0)
 main_status = automata.terminal.status("main")
-assert "helper_only" not in globals()
+try:
+    helper_only
+except NameError:
+    pass
+else:
+    raise AssertionError("helper namespace leaked into main")
 """
     with monkeypatch.context() as patch:
         patch.setattr(subprocess, "Popen", no_process)

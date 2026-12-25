@@ -10,8 +10,12 @@ refused with `automata.policy.shell_forbidden` before any process starts.
 
 from __future__ import annotations
 
+import contextlib
+import functools
+import hashlib
 import os
 import pathlib
+import shlex
 import shutil
 from dataclasses import dataclass
 
@@ -65,6 +69,8 @@ MAX_ARGV = 256
 MAX_ARG_CHARS = 8192
 MAX_ENV_VALUE_CHARS = 4096
 MAX_STDIN_CHARS = 65_536
+MAX_ENV_SPLIT_DEPTH = 8
+ENV_SPLIT_FLAG_CHARS = 2
 
 
 class ProgramPolicyError(RuntimeError):
@@ -114,27 +120,119 @@ def _shell_refusal(what: str) -> ProgramPolicyError:
     )
 
 
-def _check_env_wrapper(argv: list[str], names: tuple[str, ...]) -> None:
-    if "env" not in names:
+def _file_digest(path: pathlib.Path) -> str | None:
+    try:
+        digest = hashlib.sha256()
+        with path.open("rb") as handle:
+            while True:
+                chunk = handle.read(1024 * 1024)
+                if not chunk:
+                    break
+                digest.update(chunk)
+        return digest.hexdigest()
+    except OSError:
+        return None
+
+
+@functools.cache
+def _known_shell_digests() -> dict[str, str]:
+    candidates: set[pathlib.Path] = set()
+    for name in (*sorted(SHELL_NAMES), "busybox"):
+        found = shutil.which(name)
+        if found is not None:
+            with contextlib.suppress(OSError):
+                candidates.add(pathlib.Path(found).resolve())
+    for raw in (
+        "/bin/sh",
+        "/bin/bash",
+        "/bin/dash",
+        "/bin/zsh",
+        "/usr/bin/sh",
+        "/usr/bin/bash",
+        "/usr/bin/dash",
+        "/usr/bin/zsh",
+    ):
+        candidate = pathlib.Path(raw)
+        if candidate.exists():
+            with contextlib.suppress(OSError):
+                candidates.add(candidate.resolve())
+    digests: dict[str, str] = {}
+    for candidate in candidates:
+        value = _file_digest(candidate)
+        if value is not None:
+            digests[value] = str(candidate)
+    return digests
+
+
+def _is_known_shell_binary(executable: pathlib.Path) -> bool:
+    if _is_shell_name(_basename(str(executable))):
+        return True
+    digest = _file_digest(executable)
+    if digest is None:
+        return False
+    return digest in _known_shell_digests()
+
+
+def _check_env_split_payload(payload: str, *, depth: int = 0) -> None:
+    if depth > MAX_ENV_SPLIT_DEPTH:
+        raise ProgramPolicyError(INVALID_ARGUMENT, "env split-string nesting too deep")
+    try:
+        tokens = shlex.split(payload)
+    except ValueError as error:
+        raise ProgramPolicyError(
+            INVALID_ARGUMENT, f"env split-string is malformed: {error}"
+        ) from error
+    if not tokens:
         return
-    index = 1
+    target = _env_target(tokens, 0, depth=depth + 1)
+    if target is not None and _is_shell_name(_basename(target)):
+        raise _shell_refusal(target)
+
+
+def _env_target(argv: list[str], start: int, *, depth: int = 0) -> str | None:
+    index = start
     while index < len(argv):
         entry = argv[index]
         if entry == "--":
             index += 1
             break
-        if entry in {"-u", "--unset", "-C", "--chdir"}:
+        if entry in {"-S", "--split-string"}:
+            if index + 1 >= len(argv):
+                raise ProgramPolicyError(
+                    INVALID_ARGUMENT, "env -S requires a split-string argument"
+                )
+            _check_env_split_payload(argv[index + 1], depth=depth)
+            index += 2
+            continue
+        if entry.startswith("--split-string="):
+            _check_env_split_payload(entry.split("=", 1)[1], depth=depth)
+            index += 1
+            continue
+        if entry.startswith("-S") and len(entry) > ENV_SPLIT_FLAG_CHARS:
+            _check_env_split_payload(entry[2:], depth=depth)
+            index += 1
+            continue
+        if entry in {"-u", "--unset", "-C", "--chdir", "--argv0"}:
             index += 2
             continue
         if entry.startswith("-") or "=" in entry:
             index += 1
             continue
         break
-    if index < len(argv) and _is_shell_name(_basename(argv[index])):
-        raise _shell_refusal(argv[index])
+    if index < len(argv):
+        return argv[index]
+    return None
 
 
-def _check_shebang(executable: pathlib.Path) -> None:  # noqa: C901
+def _check_env_wrapper(argv: list[str], names: tuple[str, ...]) -> None:
+    if "env" not in names:
+        return
+    target = _env_target(argv, 1)
+    if target is not None and _is_shell_name(_basename(target)):
+        raise _shell_refusal(target)
+
+
+def _check_shebang(executable: pathlib.Path) -> None:
     try:
         with executable.open("rb") as handle:
             header = handle.read(512)
@@ -143,7 +241,10 @@ def _check_shebang(executable: pathlib.Path) -> None:  # noqa: C901
     if not header.startswith(b"#!"):
         return
     line = header.split(b"\n", 1)[0][2:].decode("utf-8", errors="replace").strip()
-    parts = line.split()
+    try:
+        parts = shlex.split(line)
+    except ValueError:
+        parts = line.split()
     if not parts:
         return
     interpreter = parts[0]
@@ -152,22 +253,9 @@ def _check_shebang(executable: pathlib.Path) -> None:  # noqa: C901
         raise _shell_refusal(interpreter)
     if name != "env":
         return
-    tokens = parts[1:]
-    index = 0
-    while index < len(tokens):
-        entry = tokens[index]
-        if entry == "-S" or entry.startswith("-"):
-            index += 1
-            if entry in ("-u", "--unset") and index < len(tokens):
-                index += 1
-            continue
-        if "=" in entry:
-            index += 1
-            continue
-        target = _basename(entry)
-        if _is_shell_name(target):
-            raise _shell_refusal(entry)
-        return
+    target = _env_target(parts, 1)
+    if target is not None and _is_shell_name(_basename(target)):
+        raise _shell_refusal(target)
 
 
 def _validate_argv(argv: object) -> list[str]:
@@ -300,7 +388,7 @@ def validate_program_request(
     built_env = _build_env(env, workspace_root)
     resolved_cwd, cwd_relative = _resolve_cwd(workspace_root, cwd)
     launch_path, executable = _resolve_executable(raw_argv[0], resolved_cwd, built_env)
-    if _is_shell_name(_basename(str(executable))):
+    if _is_shell_name(_basename(str(executable))) or _is_known_shell_binary(executable):
         raise _shell_refusal(str(executable))
     _check_env_wrapper(raw_argv, (invoked_name, _basename(str(executable))))
     _check_shebang(executable)
