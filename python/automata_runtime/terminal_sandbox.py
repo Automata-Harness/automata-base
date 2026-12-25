@@ -18,6 +18,8 @@ import platform
 import sys
 from typing import Any, NoReturn, override
 
+from automata_runtime.automata_api_spec import TOOLS_BY_CANONICAL
+
 SHELL_FORBIDDEN = "automata.policy.shell_forbidden"
 TERMINAL_UNAVAILABLE = "terminal.unavailable"
 PERMISSION_DENIED = "permission.denied"
@@ -93,21 +95,7 @@ SHELL_AUDIT_EVENTS = frozenset(
         "ctypes.call_function",
     }
 )
-ALLOWED_RPC_METHODS = frozenset(
-    {
-        "automata.terminal.create",
-        "automata.terminal.start",
-        "automata.terminal.run",
-        "automata.terminal.read",
-        "automata.terminal.wait",
-        "automata.terminal.notify",
-        "automata.terminal.interrupt",
-        "automata.terminal.terminate",
-        "automata.terminal.list",
-        "automata.terminal.status",
-        "automata.terminal.update",
-    }
-)
+ALLOWED_RPC_METHODS = frozenset(TOOLS_BY_CANONICAL)
 
 
 class TerminalSandboxError(RuntimeError):
