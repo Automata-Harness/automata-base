@@ -513,6 +513,14 @@ impl SessionSearchIndex {
         count
     }
 
+    /// Drop documents older than a retention cutoff timestamp.
+    pub fn prune_before(&mut self, cutoff_ms: u64) -> usize {
+        let before = self.documents.len();
+        self.documents
+            .retain(|_, document| document.timestamp_ms >= cutoff_ms);
+        before - self.documents.len()
+    }
+
     /// Remove all documents for one session from the index.
     pub fn remove_session(&mut self, workspace: &str, session_id: &str) -> usize {
         let prefix = session_prefix(workspace, session_id);

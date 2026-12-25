@@ -218,6 +218,11 @@ fn search_index_large_fixture_meets_latency_budget_and_round_trips_json() {
     filter.tool = Some(String::from("cargo"));
     assert_eq!(index.search("needle", &filter).len(), 2);
     let serialized = index.to_json().expect("serialize large index");
+    assert!(
+        serialized.len() > 100_000 && serialized.len() < 4_000_000,
+        "unexpected serialized index size {}",
+        serialized.len()
+    );
     let restored = SessionSearchIndex::from_json(&serialized).expect("restore large index");
     assert_eq!(restored.len(), 2_000);
     assert_eq!(
@@ -534,4 +539,58 @@ fn search_index_backfills_from_real_event_log() {
         },
     );
     assert_eq!(hits_meta.len(), 1);
+}
+
+#[test]
+fn search_index_recall_and_retention_pruning_are_deterministic() {
+    let mut index = SessionSearchIndex::new();
+    for number in 0..100_u64 {
+        let session = format!("noise{number}");
+        index
+            .upsert(doc("ws", &session, 1, 100, "prompt", "parser only noise"))
+            .expect("noise");
+    }
+    for number in 0..3_u64 {
+        let session = format!("relevant{number}");
+        index
+            .upsert(doc(
+                "ws",
+                &session,
+                1,
+                1_000 + number,
+                "prompt",
+                "zephyr parser retry exact fix",
+            ))
+            .expect("relevant");
+    }
+    let filter = SearchFilter::for_workspace("ws");
+    let hits = index.search("zephyr parser retry", &filter);
+    assert_eq!(hits.len(), 3);
+    let sessions: Vec<&str> = hits.iter().map(|hit| hit.session_id.as_str()).collect();
+    assert!(sessions.contains(&"relevant0"));
+    assert!(sessions.contains(&"relevant1"));
+    assert!(sessions.contains(&"relevant2"));
+    assert!(hits.iter().all(|hit| hit.score >= 30));
+
+    let mut old = doc("ws", "old", 1, 50, "prompt", "retained zephyr parser retry");
+    old.timestamp_ms = 50;
+    index.upsert(old).expect("old doc");
+    index
+        .upsert(doc(
+            "ws",
+            "new",
+            1,
+            5_000,
+            "prompt",
+            "retained zephyr parser retry",
+        ))
+        .expect("new doc");
+    assert_eq!(index.prune_before(1_000), 101);
+    assert_eq!(index.search("retry", &filter).len(), 4);
+    assert!(
+        index
+            .search("retry", &filter)
+            .iter()
+            .all(|hit| hit.session_id != "old")
+    );
 }
