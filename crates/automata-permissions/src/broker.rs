@@ -42,6 +42,7 @@
 
 use core::fmt;
 use std::path::{Path, PathBuf};
+use std::sync::Arc;
 
 use crate::action::Action;
 use crate::decision::Decision;
@@ -52,13 +53,35 @@ use crate::question::{Consumed, Grant};
 use crate::request::Request;
 use crate::resource::{Resource, canonical_root};
 
+/// A live source of policies evaluated at every decision.
+///
+/// The daemon uses this for generationed reloads: the workspace and capability
+/// handlers hold one broker, and the closure reads the current generation's
+/// policies, so a tightening between two calls applies to the next call even
+/// inside an already-running run.
+pub type PolicySource = dyn Fn() -> Vec<Policy> + Send + Sync;
+
 /// Every scope's rules, plus the grants a human has answered with.
-#[derive(Debug, Clone)]
+#[derive(Clone)]
 pub struct Broker {
     root: PathBuf,
     combined: Combined,
+    dynamic: Option<Arc<PolicySource>>,
     grants: Vec<Grant>,
     principal: Principal,
+}
+
+impl fmt::Debug for Broker {
+    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
+        formatter
+            .debug_struct("Broker")
+            .field("root", &self.root)
+            .field("combined", &self.combined)
+            .field("dynamic", &self.dynamic.is_some())
+            .field("grants", &self.grants)
+            .field("principal", &self.principal)
+            .finish()
+    }
 }
 
 impl Broker {
@@ -84,6 +107,7 @@ impl Broker {
         Ok(Broker {
             root: canonical_root(&root.into())?,
             combined: Combined::new(),
+            dynamic: None,
             grants: Vec::new(),
             principal: Principal::Agent,
         })
@@ -95,6 +119,18 @@ impl Broker {
     #[must_use]
     pub fn with_policy(mut self, policy: Policy) -> Broker {
         self.combined = self.combined.with(policy);
+        self
+    }
+
+    /// Evaluate policies from source on every decision.
+    ///
+    /// The source's policies are met with the static policies already added to
+    /// this broker. It is called per decision, so a caller can swap the
+    /// generation behind it without rebuilding every handler that holds a
+    /// clone of this broker.
+    #[must_use]
+    pub fn with_dynamic_policies(mut self, source: Arc<PolicySource>) -> Broker {
+        self.dynamic = Some(source);
         self
     }
 
@@ -143,6 +179,17 @@ impl Broker {
         self.combined.layers()
     }
 
+    /// The static layers plus the current dynamic layers, in scope order.
+    fn effective_combined(&self) -> Combined {
+        let mut combined = self.combined.clone();
+        if let Some(source) = &self.dynamic {
+            for policy in source() {
+                combined = combined.with(policy);
+            }
+        }
+        combined
+    }
+
     /// Parse a request against this broker's root.
     ///
     /// # Errors
@@ -179,7 +226,8 @@ impl Broker {
             };
         }
 
-        let resolution = self.combined.resolve(request);
+        let combined = self.effective_combined();
+        let resolution = combined.resolve(request);
         let considered = resolution.considered().to_vec();
         // What the rules reached, before any grant. `opinion` is `None` when no
         // rule applied at all, which is what tells a grant that it may replace
@@ -721,6 +769,50 @@ mod tests {
         assert_eq!(explanation.decision(), Decision::Ask);
         assert_eq!(explanation.default_decision(), Some(Decision::Ask));
         assert!(explanation.winner().is_some());
+        Ok(())
+    }
+
+    #[test]
+    fn dynamic_policies_are_evaluated_on_every_decision() -> TestResult {
+        let root = TempRoot::new()?;
+        let policies = Arc::new(std::sync::Mutex::new(vec![Policy::build(
+            Scope::Workspace,
+            vec![Rule::exact(
+                Action::FsWrite,
+                "notes.md",
+                Decision::Allow,
+                Scope::Workspace,
+            )],
+        )?]));
+        let source = {
+            let policies = Arc::clone(&policies);
+            Arc::new(move || {
+                policies
+                    .lock()
+                    .unwrap_or_else(std::sync::PoisonError::into_inner)
+                    .clone()
+            })
+        };
+        let broker = Broker::new(root.path())?.with_dynamic_policies(source);
+        assert_eq!(
+            broker.check("fs.write", "notes.md", 0, &none()).decision(),
+            Decision::Allow
+        );
+        *policies
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner) = vec![Policy::build(
+            Scope::Workspace,
+            vec![Rule::exact(
+                Action::FsWrite,
+                "notes.md",
+                Decision::Deny,
+                Scope::Workspace,
+            )],
+        )?];
+        assert_eq!(
+            broker.check("fs.write", "notes.md", 0, &none()).decision(),
+            Decision::Deny
+        );
         Ok(())
     }
 

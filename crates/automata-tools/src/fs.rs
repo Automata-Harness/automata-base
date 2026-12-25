@@ -864,6 +864,20 @@ impl Workspace {
         self
     }
 
+    /// Evaluate policies from a dynamic source on every decision.
+    ///
+    /// The daemon's generation manager uses this so a capability handler that
+    /// holds one Workspace sees the current generation's permission rules on
+    /// the next call, without rebuilding the run's bridge.
+    #[must_use]
+    pub fn with_dynamic_policies(
+        mut self,
+        source: Arc<dyn Fn() -> Vec<Policy> + Send + Sync>,
+    ) -> Self {
+        self.broker = self.broker.with_dynamic_policies(source);
+        self
+    }
+
     /// Add a grant a human answered with.
     ///
     /// A grant is the broker's record of an answer, and the broker it belongs to
