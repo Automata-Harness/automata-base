@@ -43,7 +43,7 @@ from automata_runtime import policy, wire
 from automata_runtime.ai import install as _install_ai
 from automata_runtime.bash import bash
 from automata_runtime.interrupt import CellInterrupted
-from automata_runtime.repl_tools import install as _install_tools
+from automata_runtime.legacy import install_legacy_tools as _install_tools
 from automata_runtime.show import ContextOptions, Diff, Table, Target, Tree, show
 from automata_runtime.ui import install as _install_ui
 

@@ -61,7 +61,7 @@ def ws(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> tuple[ToolsRoot, Path
     (root / "alpha" / "inner").mkdir()
     monkeypatch.chdir(root)
     monkeypatch.setenv("AUTOMATA_REPL_TOOLS", _descriptor())
-    return cast("ToolsRoot", new_namespace()["tools"]), root
+    return cast("ToolsRoot", install()), root
 
 
 def test_init_is_idempotent_and_add_update_remove_projects(

@@ -205,6 +205,15 @@ impl Catalog {
             ],
         },
         CodeEntry {
+            code: ErrorCode::ToolRemoved,
+            hint: "the capability was removed or moved to a canonical replacement; the \
+                   detail names the replacement",
+            next_actions: &[
+                "use automata.<module>.<tool> instead of the removed name",
+                "use automata.terminal.run or the terminal tools for Python execution",
+            ],
+        },
+        CodeEntry {
             code: ErrorCode::ToolInvalidArgument,
             hint: "an argument is missing, unexpected, or not the type the schema declares; \
                    the detail names the parameter",

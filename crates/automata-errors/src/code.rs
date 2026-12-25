@@ -63,6 +63,8 @@ pub enum ErrorCode {
     SessionCollectFailed,
     /// The capability is not one this host declares.
     ToolUnknown,
+    /// The capability was removed or moved to a canonical replacement.
+    ToolRemoved,
     /// An argument is missing, unexpected, or the wrong type.
     ToolInvalidArgument,
     /// The capability ran and failed.
@@ -165,7 +167,7 @@ impl ErrorCode {
     /// is not a variant are both red. The count is this constant's length and
     /// nowhere else: `Catalog::ENTRIES` is declared against it, and a test reads
     /// the enum's own source to prove no variant was left out of it.
-    pub const ALL: [Self; 62] = [
+    pub const ALL: [Self; 63] = [
         Self::PermissionDenied,
         Self::PermissionAskTimeout,
         Self::PermissionGrantExpired,
@@ -182,6 +184,7 @@ impl ErrorCode {
         Self::KernelFailed,
         Self::SessionCollectFailed,
         Self::ToolUnknown,
+        Self::ToolRemoved,
         Self::ToolInvalidArgument,
         Self::ToolFailed,
         Self::ToolCancelled,
@@ -250,6 +253,7 @@ impl ErrorCode {
             Self::KernelFailed => "kernel.failed",
             Self::SessionCollectFailed => "session.collect_failed",
             Self::ToolUnknown => "tool.unknown",
+            Self::ToolRemoved => "tool.removed",
             Self::ToolInvalidArgument => "tool.invalid_argument",
             Self::ToolFailed => "tool.failed",
             Self::ToolCancelled => "tool.cancelled",
@@ -318,6 +322,7 @@ impl ErrorCode {
             | Self::KernelSnapshotFailed
             | Self::KernelFailed
             | Self::ToolUnknown
+            | Self::ToolRemoved
             | Self::ToolInvalidArgument
             | Self::ToolFailed
             | Self::ToolCancelled
@@ -389,6 +394,7 @@ impl ErrorCode {
             | Self::KernelFailed => Category::Kernel,
             Self::SessionCollectFailed => Category::Session,
             Self::ToolUnknown
+            | Self::ToolRemoved
             | Self::ToolInvalidArgument
             | Self::ToolFailed
             | Self::ToolCancelled => Category::Tool,

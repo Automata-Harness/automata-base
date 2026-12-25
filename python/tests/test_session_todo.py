@@ -4,10 +4,10 @@ from __future__ import annotations
 
 import json
 from pathlib import Path
-from typing import TYPE_CHECKING, cast
+from typing import TYPE_CHECKING
 
 import pytest
-from automata_runtime.namespace import new_namespace
+from automata_runtime.repl_tools import install
 
 if TYPE_CHECKING:
     from automata_runtime.repl_tools import ToolsRoot
@@ -62,7 +62,7 @@ def todo(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> ToolsRoot:
     session.mkdir()
     monkeypatch.setenv("AUTOMATA_SESSION_DIR", str(session))
     monkeypatch.setenv("AUTOMATA_REPL_TOOLS", _descriptor(tmp_path))
-    return cast("ToolsRoot", new_namespace()["tools"])
+    return install()
 
 
 def test_add_list_show_and_dependencies_gate_start(
@@ -287,8 +287,6 @@ def test_session_isolation_and_corrupt_state(
 def test_bundled_root_fallback_discovers_tracked_todo(
     monkeypatch: pytest.MonkeyPatch, tmp_path: Path
 ) -> None:
-    from automata_runtime.repl_tools import install
-
     monkeypatch.delenv("AUTOMATA_REPL_TOOLS", raising=False)
     monkeypatch.setenv("AUTOMATA_BUNDLED_TOOLS", str(PACKAGE.parent))
     monkeypatch.chdir(tmp_path)

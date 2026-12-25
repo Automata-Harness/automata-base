@@ -93,7 +93,7 @@ def git_repo(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> tuple[ToolsRoot
     monkeypatch.chdir(root)
     monkeypatch.setenv("AUTOMATA_REPL_TOOLS", _descriptor())
     (root / ".automata/worktrees").mkdir(parents=True, exist_ok=True)
-    return cast("ToolsRoot", new_namespace()["tools"]), repo
+    return cast("ToolsRoot", install()), repo
 
 
 def test_status_stage_commit_log_diff_show_and_branches(
