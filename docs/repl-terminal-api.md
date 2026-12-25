@@ -82,7 +82,7 @@ Generated from automata_runtime/automata_api_spec.py by
 | `automata.terminal.run` | `automata.terminal.run(code: str, id: str = "main", timeout_ms: int = 30000) -> dict[str, object]` | Run Python code in a terminal. |
 | `automata.terminal.read` | `automata.terminal.read(id: str = "main", cursor: str | None = None, limit: int = 16384) -> dict[str, object]` | Read bounded terminal output from a cursor. |
 | `automata.terminal.wait` | `automata.terminal.wait(id: str = "main", cursor: str | None = None, timeout_ms: int = 30000) -> dict[str, object]` | Wait for terminal state or output at a cursor. |
-| `automata.terminal.notify` | `automata.terminal.notify(id: str, cursor: str | None = None) -> dict[str, object]` | Register a bounded notification subscription. |
+| `automata.terminal.notify` | `automata.terminal.notify(id: str, cursor: str | None = None, run_id: str | None = None) -> dict[str, object]` | Register a bounded notification subscription. |
 | `automata.terminal.status` | `automata.terminal.status(id: str) -> dict[str, object]` | Read one terminal status projection. |
 | `automata.terminal.list` | `automata.terminal.list() -> Sequence[dict[str, object]]` | List visible terminals for the caller. |
 | `automata.terminal.interrupt` | `automata.terminal.interrupt(id: str) -> dict[str, object]` | Interrupt the active run. |
