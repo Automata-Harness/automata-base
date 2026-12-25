@@ -1824,8 +1824,13 @@ class TerminalHost:
         if self._package_generation_cache is not None:
             return copy.deepcopy(self._package_generation_cache)
         snapshot = self._repl_tools_snapshot
+        descriptors = (
+            self._package_descriptors
+            if self._package_descriptors is not None
+            else snapshot.descriptors
+        )
         entries: list[dict[str, object]] = []
-        for package in snapshot.descriptors:
+        for package in descriptors:
             namespace = str(package.get("namespace", ""))
             raw_tools = package.get("tools", [])
             names: list[str] = []
