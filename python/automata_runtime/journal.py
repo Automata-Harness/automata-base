@@ -10,6 +10,7 @@ outcomes after; records are immutable once appended.
 
 from __future__ import annotations
 
+import copy
 import hashlib
 import json
 import re
@@ -72,6 +73,8 @@ OPTIONAL_FIELDS = frozenset(
         "workspace_snapshot",
         "recovered",
         "transcript",
+        "generations",
+        "runtime_controls",
     }
 )
 ALL_FIELDS = REQUIRED_FIELDS | OPTIONAL_FIELDS
@@ -283,6 +286,46 @@ def validate_journal_dict(data: object) -> None:  # noqa: C901, PLR0912, PLR0915
             all(isinstance(item, dict) for item in cast("list[object]", transcript)),
             "transcript entries must be objects",
         )
+    if "generations" in record:
+        generations = record.get("generations")
+        _require(isinstance(generations, dict), "generations must be an object")
+        for key, entry in cast("dict[str, object]", generations).items():
+            _require(
+                isinstance(key, str) and bool(key), "generation key must be non-empty"
+            )
+            _require(isinstance(entry, dict), "generation entry must be an object")
+            item = cast("dict[str, object]", entry)
+            _require(
+                set(item) == {"id", "hash"}, "generation entry needs id and hash only"
+            )
+            _require(
+                isinstance(item.get("id"), str) and bool(item.get("id")),
+                "generation id invalid",
+            )
+            value = item.get("hash")
+            _require(
+                isinstance(value, str) and bool(HEX64.fullmatch(value)),
+                "generation hash must be 64 hex characters",
+            )
+    if "runtime_controls" in record:
+        controls = record.get("runtime_controls")
+        _require(isinstance(controls, dict), "runtime_controls must be an object")
+        control_map = cast("dict[str, object]", controls)
+        _require(
+            set(control_map) <= {"random_seed", "fixed_time_ms"},
+            "runtime_controls has unexpected fields",
+        )
+        seed = control_map.get("random_seed")
+        _require(
+            seed is None or _is_int(seed),
+            "runtime_controls.random_seed must be int or null",
+        )
+        fixed_time = control_map.get("fixed_time_ms")
+        _require(
+            fixed_time is None
+            or (_is_int(fixed_time) and int(cast("int", fixed_time)) >= 0),
+            "runtime_controls.fixed_time_ms must be non-negative int or null",
+        )
 
 
 def validate_journal_records(records: list[dict[str, object]]) -> None:
@@ -356,6 +399,8 @@ class JournalRecord:
     workspace_snapshot: str = ""
     recovered: bool = False
     transcript: tuple[dict[str, object], ...] = ()
+    generations: dict[str, dict[str, str]] = field(default_factory=dict)
+    runtime_controls: dict[str, int | None] = field(default_factory=dict)
     actor_chat_session_id: str = ""
 
     @property
@@ -421,6 +466,8 @@ class JournalRecord:
             "workspace_snapshot": self.workspace_snapshot,
             "recovered": self.recovered,
             "transcript": [dict(item) for item in self.transcript],
+            "generations": copy.deepcopy(self.generations),
+            "runtime_controls": copy.deepcopy(self.runtime_controls),
         }
         validate_journal_dict(data)
         return data
@@ -449,6 +496,29 @@ class JournalRecord:
             for item in cast("list[object]", raw_transcript)
             if isinstance(item, dict)
         )
+        raw_generations = data.get("generations", {})
+        generations: dict[str, dict[str, str]] = {}
+        if isinstance(raw_generations, dict):
+            for key, value in cast("dict[str, object]", raw_generations).items():
+                if isinstance(value, dict):
+                    generations[str(key)] = {
+                        "id": str(cast("dict[str, object]", value).get("id", "")),
+                        "hash": str(cast("dict[str, object]", value).get("hash", "")),
+                    }
+        raw_controls = data.get("runtime_controls", {})
+        runtime_controls: dict[str, int | None] = {}
+        if isinstance(raw_controls, dict):
+            controls = cast("dict[str, object]", raw_controls)
+            seed = controls.get("random_seed")
+            fixed = controls.get("fixed_time_ms")
+            runtime_controls = {
+                "random_seed": seed
+                if isinstance(seed, int) and not isinstance(seed, bool)
+                else None,
+                "fixed_time_ms": fixed
+                if isinstance(fixed, int) and not isinstance(fixed, bool)
+                else None,
+            }
         tool = str(data.get("tool", ""))
         return cls(
             seq=int(cast("int", data["seq"])),
@@ -510,6 +580,8 @@ class JournalRecord:
             workspace_snapshot=str(data.get("workspace_snapshot") or ""),
             recovered=bool(data.get("recovered", False)),
             transcript=transcript,
+            generations=generations,
+            runtime_controls=runtime_controls,
             actor_chat_session_id=str(
                 actor.get("chat_session_id") or data["chat_session_id"]
             ),

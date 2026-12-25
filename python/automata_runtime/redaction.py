@@ -106,6 +106,55 @@ class Redactor:
         result = self.redact(value)
         return json.dumps(result.value, sort_keys=True, separators=(",", ":"))
 
+    def configured_secrets(self) -> tuple[str, ...]:
+        """Return configured secret values for an explicitly authorized child."""
+        return tuple(self._secrets)
+
+    def secret_value_for_ref(self, ref: str) -> str | None:
+        """Return one configured secret value for an explicit internal ref."""
+        for secret, mapped in self._secret_refs.items():
+            if mapped == ref:
+                return secret
+        return None
+
+    def _resolve_secret(self, refs: Iterable[str]) -> str | None:
+        values: list[str] = []
+        for ref in refs:
+            secret = self.secret_value_for_ref(ref)
+            if secret is None:
+                return None
+            if secret not in values:
+                values.append(secret)
+        return values[0] if len(values) == 1 else None
+
+    def _restore_secret(self, value: object, secret: str) -> object | None:
+        if isinstance(value, str):
+            return value.replace(REDACTED, secret)
+        if isinstance(value, list):
+            restored_items: list[object] = []
+            for item in value:
+                restored = self._restore_secret(item, secret)
+                if restored is None and isinstance(item, str) and REDACTED in item:
+                    return None
+                restored_items.append(item if restored is None else restored)
+            return restored_items
+        if isinstance(value, dict):
+            mapping: dict[str, object] = {}
+            for key, item in value.items():
+                restored = self._restore_secret(item, secret)
+                if restored is None and isinstance(item, str) and REDACTED in item:
+                    return None
+                mapping[str(key)] = item if restored is None else restored
+            return mapping
+        return value
+
+    def unredact(self, value: object, refs: Iterable[str]) -> object | None:
+        """Restore redacted placeholders for explicit authorized replay."""
+        secret = self._resolve_secret(refs)
+        if secret is None:
+            return None
+        return self._restore_secret(value, secret)
+
     def secret_refs_in(self, value: object) -> list[str]:
         """Return opaque references for secrets and token shapes in one value."""
         refs: set[str] = set()

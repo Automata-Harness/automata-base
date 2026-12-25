@@ -7,7 +7,7 @@
   "caller_chat_session_id": "chat",
   "chat_session_id": "chat",
   "compacting": false,
-  "generated_at_ms": 1027,
+  "generated_at_ms": 1034,
   "generated_from": "registry",
   "pending_notifications": [],
   "read_only": false,
@@ -18,7 +18,7 @@
     {
       "active_run_id": null,
       "chat_session_id": "chat",
-      "created_at_ms": 1019,
+      "created_at_ms": 1024,
       "cursor": "c0",
       "id": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
       "kind": "python",
@@ -70,7 +70,7 @@
     {
       "active_run_id": "running-run_1",
       "chat_session_id": "chat",
-      "created_at_ms": 1022,
+      "created_at_ms": 1028,
       "cursor": "c0:1",
       "id": "running",
       "kind": "python",
@@ -89,7 +89,7 @@
       "id": "dead",
       "kind": "python",
       "reason": "done",
-      "terminated_at_ms": 1016,
+      "terminated_at_ms": 1020,
       "transcript_ref": "t-dead"
     }
   ]

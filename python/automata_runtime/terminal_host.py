@@ -20,6 +20,7 @@ import hashlib
 import json
 import os
 import platform
+import random
 import re
 import shutil
 import signal
@@ -66,6 +67,7 @@ from automata_runtime.repl_tools import (
     _load_function,
     _PackageWorker,
 )
+from automata_runtime.replay_diagnostics import diagnose_action
 from automata_runtime.terminal_sandbox import (
     TerminalSandboxError,
     validate_source,
@@ -78,7 +80,7 @@ from automata_runtime.terminal_state import (
 
 if TYPE_CHECKING:
     import types
-    from collections.abc import Callable, Iterable
+    from collections.abc import Callable, Generator, Iterable
 
 TERMINAL_SCHEMA = "automata.terminal.v1"
 RUN_SCHEMA = "automata.terminal-run.v1"
@@ -145,6 +147,9 @@ class _EventStream:
         return "".join(self._parts)
 
 
+_REAL_MONOTONIC = time.monotonic
+
+
 def _now_ms() -> int:
     return int(time.time() * 1000)
 
@@ -204,6 +209,8 @@ class JournalSpan:
     image_digest: str
     package_digest: str
     workspace_snapshot: str
+    generations: dict[str, dict[str, str]] = field(default_factory=dict)
+    runtime_controls: dict[str, int | None] = field(default_factory=dict)
     secret_refs: tuple[str, ...] = ()
     run_id: str | None = None
     finished: bool = False
@@ -212,6 +219,44 @@ class JournalSpan:
 _CURRENT_SPAN: contextvars.ContextVar[JournalSpan | None] = contextvars.ContextVar(
     "automata_journal_span", default=None
 )
+_FIXED_TIME_LOCK = threading.Lock()
+
+
+@contextlib.contextmanager
+def _fixed_time_context(fixed_time_ms: int | None) -> Generator[None]:
+    """Patch Python clock services for deterministic replay when requested."""
+    if fixed_time_ms is None:
+        yield
+        return
+    seconds = fixed_time_ms / 1000.0
+    nanoseconds = fixed_time_ms * 1_000_000
+    original = {
+        name: getattr(time, name)
+        for name in (
+            "time",
+            "time_ns",
+            "monotonic",
+            "monotonic_ns",
+            "perf_counter",
+            "perf_counter_ns",
+        )
+    }
+    replacements: dict[str, object] = {
+        "time": lambda: seconds,
+        "time_ns": lambda: nanoseconds,
+        "monotonic": lambda: seconds,
+        "monotonic_ns": lambda: nanoseconds,
+        "perf_counter": lambda: seconds,
+        "perf_counter_ns": lambda: nanoseconds,
+    }
+    with _FIXED_TIME_LOCK:
+        try:
+            for name, replacement in replacements.items():
+                setattr(time, name, replacement)
+            yield
+        finally:
+            for name, value in original.items():
+                setattr(time, name, value)
 
 
 @dataclass(frozen=True, slots=True)
@@ -466,6 +511,8 @@ class TerminalHost:
         yield_ms: int = DEFAULT_YIELD_MS,
         auto_subscribe: bool = True,
         pending_notification_limit: int = DEFAULT_PENDING_NOTIFICATIONS,
+        random_seed: int | None = None,
+        fixed_time_ms: int | None = None,
     ) -> None:
         """Create a host for one workspace and optional state/session dirs."""
         self.workspace_root = Path(workspace_root).resolve()
@@ -485,7 +532,24 @@ class TerminalHost:
             or pending_notification_limit < 1
         ):
             raise ValueError("pending_notification_limit must be an integer >= 1")
-        self._clock = clock or _now_ms
+        if random_seed is not None and (
+            isinstance(random_seed, bool) or not isinstance(random_seed, int)
+        ):
+            raise ValueError("random_seed must be an integer or None")
+        if fixed_time_ms is not None and (
+            isinstance(fixed_time_ms, bool)
+            or not isinstance(fixed_time_ms, int)
+            or fixed_time_ms < 0
+        ):
+            raise ValueError("fixed_time_ms must be a non-negative integer or None")
+        self._random_seed = random_seed
+        self._fixed_time_ms = fixed_time_ms
+        if clock is not None:
+            self._clock = clock
+        elif fixed_time_ms is not None:
+            self._clock = lambda: fixed_time_ms
+        else:
+            self._clock = _now_ms
         self._yield_ms = yield_ms
         self._auto_subscribe = auto_subscribe
         self._pending_notification_limit = pending_notification_limit
@@ -1060,6 +1124,57 @@ class TerminalHost:
         }
         return "gen-" + sha256_json(payload)[:16]
 
+    def _workspace_file_hashes(
+        self, root: Path, names: tuple[str, ...]
+    ) -> dict[str, str]:
+        hashes: dict[str, str] = {}
+        for name in names:
+            path = root / ".automata" / name
+            if not path.is_file():
+                continue
+            try:
+                hashes[name] = hashlib.sha256(path.read_bytes()).hexdigest()
+            except OSError:
+                continue
+        return hashes
+
+    def _generation_components(self) -> dict[str, dict[str, str]]:
+        root = self.workspace_root.resolve()
+        config_hash = sha256_json(
+            self._workspace_file_hashes(
+                root, ("config.toml", "workspace.toml", "permissions.toml")
+            )
+        )
+        provider_hash = sha256_json(
+            {
+                "files": self._workspace_file_hashes(
+                    root,
+                    ("providers.toml", "provider.toml", "models.toml"),
+                ),
+                "env": sorted(
+                    f"{key}={value}"
+                    for key, value in os.environ.items()
+                    if key.startswith(("AUTOMATA_PROVIDER", "AUTOMATA_MODEL"))
+                ),
+            }
+        )
+        plugin_hash = sha256_json(self._package_generation_payload())
+        tool_hash = sha256_json({"tools": sorted(TOOLS_BY_CANONICAL)})
+        env_hash = self._env_digest()
+        return {
+            "config": {"id": f"config-{config_hash[:12]}", "hash": config_hash},
+            "provider": {"id": f"provider-{provider_hash[:12]}", "hash": provider_hash},
+            "plugin": {"id": f"plugin-{plugin_hash[:12]}", "hash": plugin_hash},
+            "tool": {"id": f"tool-{tool_hash[:12]}", "hash": tool_hash},
+            "environment": {"id": f"environment-{env_hash[:12]}", "hash": env_hash},
+        }
+
+    def _runtime_controls(self) -> dict[str, int | None]:
+        return {
+            "random_seed": self._random_seed,
+            "fixed_time_ms": self._fixed_time_ms,
+        }
+
     def _env_digest(self) -> str:
         env = sorted(f"{key}={value}" for key, value in os.environ.items())
         return sha256_json({"env": env})
@@ -1341,6 +1456,8 @@ class TerminalHost:
                 (extra or {}).get("workspace_snapshot")
                 or (parent.workspace_snapshot if parent is not None else "")
             )
+            generations = self._generation_components()
+            runtime_controls = self._runtime_controls()
             request_id = host_call_id or f"req-{caller_chat}-{seq}"
             record = JournalRecord(
                 seq=seq,
@@ -1376,6 +1493,8 @@ class TerminalHost:
                 image_digest=image_digest,
                 package_digest=package_digest,
                 workspace_snapshot=workspace_snapshot,
+                generations=generations,
+                runtime_controls=runtime_controls,
                 secret_refs=raw_secret_refs,
                 actor_chat_session_id=caller_chat,
             )
@@ -1405,6 +1524,8 @@ class TerminalHost:
             image_digest=image_digest,
             package_digest=package_digest,
             workspace_snapshot=workspace_snapshot,
+            generations=generations,
+            runtime_controls=runtime_controls,
             secret_refs=raw_secret_refs,
         )
 
@@ -1469,7 +1590,7 @@ class TerminalHost:
             seq = self._journal_seq
             outcome_record = JournalRecord(
                 seq=seq,
-                ts_ms=_now_ms(),
+                ts_ms=self._clock(),
                 chat_session_id=span.chat_session_id,
                 terminal_id=span.terminal_id,
                 canonical=span.canonical,
@@ -1505,6 +1626,8 @@ class TerminalHost:
                 image_digest=span.image_digest,
                 package_digest=span.package_digest,
                 workspace_snapshot=span.workspace_snapshot,
+                generations=span.generations,
+                runtime_controls=span.runtime_controls,
                 recovered=False,
                 transcript=tuple(transcript),
                 actor_chat_session_id=span.actor_chat_session_id,
@@ -1515,7 +1638,7 @@ class TerminalHost:
                 artifact_seq = self._journal_seq
                 artifact_record = JournalRecord(
                     seq=artifact_seq,
-                    ts_ms=_now_ms(),
+                    ts_ms=self._clock(),
                     chat_session_id=span.chat_session_id,
                     terminal_id=span.terminal_id,
                     canonical=span.canonical,
@@ -1551,6 +1674,8 @@ class TerminalHost:
                     image_digest=span.image_digest,
                     package_digest=span.package_digest,
                     workspace_snapshot=span.workspace_snapshot,
+                    generations=span.generations,
+                    runtime_controls=span.runtime_controls,
                     recovered=False,
                     transcript=(),
                     actor_chat_session_id=span.actor_chat_session_id,
@@ -1587,7 +1712,7 @@ class TerminalHost:
                 self._journal.append(
                     JournalRecord(
                         seq=self._journal_seq,
-                        ts_ms=_now_ms(),
+                        ts_ms=self._clock(),
                         chat_session_id=intent.chat_session_id,
                         terminal_id=intent.terminal_id,
                         canonical=intent.canonical,
@@ -1626,6 +1751,8 @@ class TerminalHost:
                         image_digest=intent.image_digest,
                         package_digest=intent.package_digest,
                         workspace_snapshot=intent.workspace_snapshot,
+                        generations=intent.generations,
+                        runtime_controls=intent.runtime_controls,
                         recovered=True,
                         transcript=(),
                         actor_chat_session_id=intent.actor_chat_session_id,
@@ -1998,7 +2125,7 @@ class TerminalHost:
                 created_at_ms=(
                     source_session.created_at_ms
                     if source_session is not None
-                    else _now_ms()
+                    else self._clock()
                 ),
                 namespace=fresh_terminal_globals(),
                 state=state,
@@ -2055,7 +2182,7 @@ class TerminalHost:
                     self._journal.append(
                         JournalRecord(
                             seq=new_seq,
-                            ts_ms=_now_ms(),
+                            ts_ms=self._clock(),
                             chat_session_id=fork_chat,
                             terminal_id=mapped_terminal,
                             canonical=source_record.canonical,
@@ -2093,6 +2220,10 @@ class TerminalHost:
                             image_digest=source_record.image_digest,
                             package_digest=source_record.package_digest,
                             workspace_snapshot=source_record.workspace_snapshot,
+                            generations=copy.deepcopy(source_record.generations),
+                            runtime_controls=copy.deepcopy(
+                                source_record.runtime_controls
+                            ),
                             recovered=False,
                             transcript=(),
                             actor_chat_session_id=fork_chat,
@@ -2124,7 +2255,7 @@ class TerminalHost:
                 self._journal.append(
                     JournalRecord(
                         seq=new_seq,
-                        ts_ms=_now_ms(),
+                        ts_ms=self._clock(),
                         chat_session_id=fork_chat,
                         terminal_id=mapped_terminal,
                         canonical=source_record.canonical,
@@ -2160,6 +2291,8 @@ class TerminalHost:
                         image_digest=source_record.image_digest,
                         package_digest=source_record.package_digest,
                         workspace_snapshot=source_record.workspace_snapshot,
+                        generations=copy.deepcopy(source_record.generations),
+                        runtime_controls=copy.deepcopy(source_record.runtime_controls),
                         recovered=source_record.recovered,
                         transcript=tuple(mapped_transcript),
                         actor_chat_session_id=fork_chat,
@@ -2171,7 +2304,7 @@ class TerminalHost:
                     self._journal.append(
                         JournalRecord(
                             seq=artifact_seq,
-                            ts_ms=_now_ms(),
+                            ts_ms=self._clock(),
                             chat_session_id=fork_chat,
                             terminal_id=mapped_terminal,
                             canonical=source_record.canonical,
@@ -2207,6 +2340,10 @@ class TerminalHost:
                             image_digest=source_record.image_digest,
                             package_digest=source_record.package_digest,
                             workspace_snapshot=source_record.workspace_snapshot,
+                            generations=copy.deepcopy(source_record.generations),
+                            runtime_controls=copy.deepcopy(
+                                source_record.runtime_controls
+                            ),
                             recovered=False,
                             transcript=(),
                             actor_chat_session_id=fork_chat,
@@ -2356,6 +2493,54 @@ class TerminalHost:
             "fixed": True,
         }
 
+    def _generation_diffs(
+        self, recorded: object, current: object
+    ) -> list[dict[str, object]]:
+        diffs: list[dict[str, object]] = []
+        recorded_map = recorded if isinstance(recorded, dict) else {}
+        current_map = current if isinstance(current, dict) else {}
+        for component in (
+            "config",
+            "provider",
+            "plugin",
+            "tool",
+            "environment",
+        ):
+            rec = cast("dict[str, object]", recorded_map).get(component)
+            cur = cast("dict[str, object]", current_map).get(component)
+            valid_rec = (
+                isinstance(rec, dict)
+                and isinstance(cast("dict[str, object]", rec).get("id"), str)
+                and bool(cast("dict[str, object]", rec).get("id"))
+                and isinstance(cast("dict[str, object]", rec).get("hash"), str)
+                and bool(cast("dict[str, object]", rec).get("hash"))
+            )
+            if not valid_rec:
+                diffs.append(
+                    {
+                        "component": component,
+                        "reason": "missing",
+                        "recorded": copy.deepcopy(rec),
+                        "current": copy.deepcopy(cur),
+                    }
+                )
+                continue
+            if not isinstance(cur, dict) or (
+                cast("dict[str, object]", rec).get("id")
+                != cast("dict[str, object]", cur).get("id")
+                or cast("dict[str, object]", rec).get("hash")
+                != cast("dict[str, object]", cur).get("hash")
+            ):
+                diffs.append(
+                    {
+                        "component": component,
+                        "reason": "mismatch",
+                        "recorded": copy.deepcopy(rec),
+                        "current": copy.deepcopy(cur),
+                    }
+                )
+        return diffs
+
     def _live_audit_records(
         self,
         source_record: JournalRecord,
@@ -2364,6 +2549,14 @@ class TerminalHost:
         replay_result: object,
         replayed_output: str | None,
         diverged: bool,
+        *,
+        generation: str | None = None,
+        generations: dict[str, dict[str, str]] | None = None,
+        runtime_controls: dict[str, int | None] | None = None,
+        env_digest: str | None = None,
+        image_digest: str | None = None,
+        package_digest: str | None = None,
+        transcript: list[dict[str, object]] | None = None,
     ) -> str:
         replay_redacted = self.redactor.redact(replay_result).value
         refs = sorted(
@@ -2371,6 +2564,23 @@ class TerminalHost:
             | set(source_record.secret_refs)
         )
         artifacts = self._extract_artifacts(source_record.canonical, replay_redacted)
+        replay_generation = generation or self._generation
+        replay_generations = (
+            copy.deepcopy(generations)
+            if generations is not None
+            else self._generation_components()
+        )
+        replay_controls = (
+            copy.deepcopy(runtime_controls)
+            if runtime_controls is not None
+            else self._runtime_controls()
+        )
+        replay_env = env_digest or self._env_digest()
+        replay_image = image_digest or self._image_digest()
+        replay_package = package_digest or sha256_json(
+            self._package_generation_payload()
+        )
+        replay_transcript = tuple(copy.deepcopy(item) for item in (transcript or []))
         with self._lock:
             self._journal_seq += 1
             intent_seq = self._journal_seq
@@ -2378,7 +2588,7 @@ class TerminalHost:
             self._journal.append(
                 JournalRecord(
                     seq=intent_seq,
-                    ts_ms=_now_ms(),
+                    ts_ms=self._clock(),
                     chat_session_id=fork_chat,
                     terminal_id=source_record.terminal_id,
                     canonical=source_record.canonical,
@@ -2397,7 +2607,7 @@ class TerminalHost:
                     args_digest=source_record.args_digest,
                     result_digest=sha256_json(None),
                     output_digest=None,
-                    generation=self._generation,
+                    generation=replay_generation,
                     replay_mode="live_reexecution",
                     fork_of_chat_session_id=source_record.chat_session_id,
                     diverged=False,
@@ -2410,10 +2620,12 @@ class TerminalHost:
                     artifacts=(),
                     secret_refs=tuple(refs),
                     terminal_digest=source_record.terminal_digest,
-                    env_digest=self._env_digest(),
-                    image_digest=self._image_digest(),
-                    package_digest=sha256_json(self._package_generation_payload()),
+                    env_digest=replay_env,
+                    image_digest=replay_image,
+                    package_digest=replay_package,
                     workspace_snapshot=snapshot_id,
+                    generations=replay_generations,
+                    runtime_controls=replay_controls,
                     recovered=False,
                     transcript=(),
                     actor_chat_session_id=fork_chat,
@@ -2429,7 +2641,7 @@ class TerminalHost:
             self._journal.append(
                 JournalRecord(
                     seq=outcome_seq,
-                    ts_ms=_now_ms(),
+                    ts_ms=self._clock(),
                     chat_session_id=fork_chat,
                     terminal_id=source_record.terminal_id,
                     canonical=source_record.canonical,
@@ -2448,7 +2660,7 @@ class TerminalHost:
                     args_digest=source_record.args_digest,
                     result_digest=sha256_json(replay_redacted),
                     output_digest=replayed_output,
-                    generation=self._generation,
+                    generation=replay_generation,
                     replay_mode="live_reexecution",
                     fork_of_chat_session_id=source_record.chat_session_id,
                     diverged=diverged,
@@ -2461,15 +2673,66 @@ class TerminalHost:
                     artifacts=tuple(artifacts),
                     secret_refs=tuple(refs),
                     terminal_digest=source_record.terminal_digest,
-                    env_digest=self._env_digest(),
-                    image_digest=self._image_digest(),
-                    package_digest=sha256_json(self._package_generation_payload()),
+                    env_digest=replay_env,
+                    image_digest=replay_image,
+                    package_digest=replay_package,
                     workspace_snapshot=snapshot_id,
+                    generations=replay_generations,
+                    runtime_controls=replay_controls,
                     recovered=False,
-                    transcript=(),
+                    transcript=replay_transcript,
                     actor_chat_session_id=fork_chat,
                 )
             )
+            for artifact in artifacts:
+                self._journal_seq += 1
+                artifact_seq = self._journal_seq
+                self._journal.append(
+                    JournalRecord(
+                        seq=artifact_seq,
+                        ts_ms=self._clock(),
+                        chat_session_id=fork_chat,
+                        terminal_id=source_record.terminal_id,
+                        canonical=source_record.canonical,
+                        outcome="ok",
+                        origin=source_record.origin,
+                        detail=f"artifact {artifact['name']}",
+                        arguments=canonical_json(artifact)[:1024],
+                        redacted=source_record.redacted or bool(refs),
+                        kind="artifact",
+                        layer=4,
+                        span_id=span_id,
+                        parent_seq=outcome_seq,
+                        status="ok",
+                        run_id=run_id,
+                        args_redacted={},
+                        args_digest=sha256_json({}),
+                        result_digest=sha256_json(artifact),
+                        output_digest=str(artifact["sha256"]),
+                        generation=replay_generation,
+                        replay_mode="live_reexecution",
+                        fork_of_chat_session_id=source_record.chat_session_id,
+                        diverged=False,
+                        json_tool=source_record.json_tool,
+                        host_call_id=source_record.host_call_id,
+                        request_id=source_record.request_id,
+                        policy_decision=source_record.policy_decision,
+                        result_redacted=copy.deepcopy(artifact),
+                        error_redacted=None,
+                        artifacts=(dict(artifact),),
+                        secret_refs=tuple(refs),
+                        terminal_digest=source_record.terminal_digest,
+                        env_digest=replay_env,
+                        image_digest=replay_image,
+                        package_digest=replay_package,
+                        workspace_snapshot=snapshot_id,
+                        generations=replay_generations,
+                        runtime_controls=replay_controls,
+                        recovered=False,
+                        transcript=(),
+                        actor_chat_session_id=fork_chat,
+                    )
+                )
         self._persist()
         return span_id
 
@@ -2479,6 +2742,7 @@ class TerminalHost:
         fork_chat: str,
         *,
         caller_chat: str | None = None,
+        authorize_secrets: bool = False,
     ) -> dict[str, object]:
         """Re-execute recorded actions in fresh terminals from a snapshot."""
         caller = caller_chat or source_chat
@@ -2527,25 +2791,44 @@ class TerminalHost:
                 "journal.not_found",
                 f"chat {source_chat!r} has no top-level actions to re-execute",
             )
+        current_generations = self._generation_components()
         generation_mismatch = [
             record for record in top_level if record.generation != self._generation
         ]
         if generation_mismatch:
-            divergences = [
-                {
+            divergences: list[dict[str, object]] = []
+            for record in generation_mismatch:
+                gen_diffs = self._generation_diffs(
+                    record.generations, current_generations
+                )
+                reasons = ["generation_mismatch"]
+                if any(item["reason"] == "missing" for item in gen_diffs):
+                    reasons.append("generation_missing")
+                entry: dict[str, object] = {
                     "action_id": record.action_id,
                     "source_seq": record.seq,
                     "tool": record.canonical,
+                    "terminal_id": record.terminal_id,
+                    "run_id": record.run_id,
                     "reason": "generation_mismatch",
                     "recorded_generation": record.generation,
                     "current_generation": self._generation,
+                    "recorded_generations": copy.deepcopy(record.generations),
+                    "current_generations": copy.deepcopy(current_generations),
+                    "generation_component_diffs": gen_diffs,
                     "recorded_output_digest": record.output_digest,
                     "replayed_output_digest": None,
                     "recorded_result_digest": record.result_digest,
                     "replayed_result_digest": None,
                 }
-                for record in generation_mismatch
-            ]
+                entry["diagnostics"] = diagnose_action(
+                    record,
+                    replayed_result=None,
+                    replayed_output_digest=None,
+                    replayed_result_digest=None,
+                    reasons=reasons,
+                )
+                divergences.append(entry)
             report: dict[str, object] = {
                 "schema": "automata.terminal-live-reexecution.v1",
                 "mode": "live_reexecution",
@@ -2557,6 +2840,9 @@ class TerminalHost:
                     {record.generation for record in top_level}
                 ),
                 "current_generation": self._generation,
+                "generation_components": copy.deepcopy(current_generations),
+                "runtime_controls": self._runtime_controls(),
+                "authorize_secrets": authorize_secrets,
                 "diverged": True,
                 "action_ids": [record.action_id for record in top_level],
                 "actions": [],
@@ -2582,11 +2868,18 @@ class TerminalHost:
                 "journal.missing_snapshot",
                 f"chat {source_chat!r} has no workspace snapshot reference",
             )
+        recorded_controls = top_level[0].runtime_controls
+        replay_controls: dict[str, int | None] = {
+            "random_seed": recorded_controls.get("random_seed", self._random_seed),
+            "fixed_time_ms": recorded_controls.get(
+                "fixed_time_ms", self._fixed_time_ms
+            ),
+        }
         temp_root = tempfile.mkdtemp(prefix="automata-live-")
         fresh_ws = Path(temp_root) / "workspace"
         fresh_state = Path(temp_root) / "state"
         report_actions: list[dict[str, object]] = []
-        divergences: list[dict[str, object]] = []
+        divergences = []
         matched_count = 0
         skipped_count = 0
         skip_tools = {
@@ -2597,6 +2890,7 @@ class TerminalHost:
             "automata.terminal.list",
             "automata.terminal.interrupt",
         }
+        fresh: TerminalHost | None = None
         try:
             if not self._restore_workspace_snapshot(snapshot_id, fresh_ws):
                 raise AutomataToolError(
@@ -2609,20 +2903,27 @@ class TerminalHost:
                 yield_ms=0,
                 packages=self._package_descriptors,
                 bundled_tools=self.bundled_tools,
+                secrets=self.redactor.configured_secrets(),
+                random_seed=replay_controls["random_seed"],
+                fixed_time_ms=replay_controls["fixed_time_ms"],
             )
-        except BaseException:
-            shutil.rmtree(temp_root, ignore_errors=True)
-            raise
-        try:
+            fresh_generations = fresh._generation_components()
             if fresh._generation != self._generation:
                 divergences = [
                     {
                         "action_id": record.action_id,
                         "source_seq": record.seq,
                         "tool": record.canonical,
+                        "terminal_id": record.terminal_id,
+                        "run_id": record.run_id,
                         "reason": "generation_mismatch",
                         "recorded_generation": record.generation,
                         "current_generation": fresh._generation,
+                        "recorded_generations": copy.deepcopy(record.generations),
+                        "current_generations": copy.deepcopy(fresh_generations),
+                        "generation_component_diffs": self._generation_diffs(
+                            record.generations, fresh_generations
+                        ),
                         "recorded_output_digest": record.output_digest,
                         "replayed_output_digest": None,
                         "recorded_result_digest": record.result_digest,
@@ -2643,45 +2944,125 @@ class TerminalHost:
                         "recorded_result_digest": record.result_digest,
                         "replayed_output_digest": None,
                         "replayed_result_digest": None,
+                        "recorded_generations": copy.deepcopy(record.generations),
+                        "replayed_generations": copy.deepcopy(fresh_generations),
+                        "runtime_controls": copy.deepcopy(record.runtime_controls),
                         "executed": False,
                         "match": None,
                         "diverged": False,
                     }
+                    gen_diffs = self._generation_diffs(
+                        record.generations, fresh_generations
+                    )
+                    if gen_diffs:
+                        reasons = sorted(
+                            {
+                                "generation_missing"
+                                if item["reason"] == "missing"
+                                else "generation_mismatch"
+                                for item in gen_diffs
+                            }
+                        )
+                        action_entry["status"] = "diverged"
+                        action_entry["diverged"] = True
+                        action_entry["reason"] = reasons[0]
+                        action_entry["generation_component_diffs"] = gen_diffs
+                        divergence = {
+                            **action_entry,
+                            "recorded_result": copy.deepcopy(record.result_redacted),
+                            "replayed_result": None,
+                        }
+                        divergence["diagnostics"] = diagnose_action(
+                            record,
+                            replayed_result=None,
+                            replayed_output_digest=None,
+                            replayed_result_digest=None,
+                            reasons=reasons,
+                        )
+                        divergences.append(divergence)
+                        report_actions.append(action_entry)
+                        continue
                     if record.canonical in skip_tools:
                         action_entry["status"] = "skipped"
                         action_entry["match"] = True
                         skipped_count += 1
                         report_actions.append(action_entry)
                         continue
+                    dispatch_args = copy.deepcopy(record.args_redacted)
                     if record.secret_refs:
-                        reason = "secret_ref_unresolved"
-                        action_entry["status"] = "diverged"
-                        action_entry["diverged"] = True
-                        divergence: dict[str, object] = {
-                            **action_entry,
-                            "reason": reason,
-                            "recorded_result": copy.deepcopy(record.result_redacted),
-                            "replayed_result": None,
-                        }
-                        divergences.append(divergence)
-                        report_actions.append(action_entry)
-                        continue
+                        if not authorize_secrets:
+                            action_entry["status"] = "diverged"
+                            action_entry["diverged"] = True
+                            action_entry["reason"] = "secret_ref_unauthorized"
+                            divergence = {
+                                **action_entry,
+                                "recorded_result": copy.deepcopy(
+                                    record.result_redacted
+                                ),
+                                "replayed_result": None,
+                            }
+                            divergence["diagnostics"] = diagnose_action(
+                                record,
+                                replayed_result=None,
+                                replayed_output_digest=None,
+                                replayed_result_digest=None,
+                                reasons=["secret_ref_unauthorized"],
+                            )
+                            divergences.append(divergence)
+                            report_actions.append(action_entry)
+                            continue
+                        restored = self.redactor.unredact(
+                            record.args_redacted, record.secret_refs
+                        )
+                        if not isinstance(restored, dict):
+                            action_entry["status"] = "diverged"
+                            action_entry["diverged"] = True
+                            action_entry["reason"] = "secret_ref_unresolved"
+                            divergence = {
+                                **action_entry,
+                                "recorded_result": copy.deepcopy(
+                                    record.result_redacted
+                                ),
+                                "replayed_result": None,
+                            }
+                            divergence["diagnostics"] = diagnose_action(
+                                record,
+                                replayed_result=None,
+                                replayed_output_digest=None,
+                                replayed_result_digest=None,
+                                reasons=["secret_ref_unresolved"],
+                            )
+                            divergences.append(divergence)
+                            report_actions.append(action_entry)
+                            continue
+                        dispatch_args = cast("dict[str, object]", restored)
+                        action_entry["secrets_authorized"] = True
+                    replay_status = "ok"
                     try:
                         replay_result = fresh.dispatch(
                             source_chat,
                             "main",
                             record.canonical,
-                            copy.deepcopy(record.args_redacted),
+                            copy.deepcopy(dispatch_args),
                             origin="live_replay",
                         )
                         replay_redacted = fresh.redactor.redact(replay_result).value
                     except AutomataToolError as error:
+                        replay_status = "error"
                         replay_redacted = {
                             "error": {
                                 "code": error.code,
                                 "message": error.message,
                             }
                         }
+                    fresh_outcomes = fresh._journal_outcomes_for(
+                        source_chat, replay_mode=None
+                    )
+                    replayed_transcript = (
+                        [dict(item) for item in fresh_outcomes[-1].transcript]
+                        if fresh_outcomes
+                        else []
+                    )
                     replayed_output = fresh._output_digest_for(
                         record.canonical, replay_redacted
                     )
@@ -2713,25 +3094,39 @@ class TerminalHost:
                         replay_redacted,
                         replayed_output,
                         not matched,
+                        generation=fresh._generation,
+                        generations=fresh_generations,
+                        runtime_controls=replay_controls,
+                        env_digest=fresh._env_digest(),
+                        image_digest=fresh._image_digest(),
+                        package_digest=sha256_json(fresh._package_generation_payload()),
+                        transcript=replayed_transcript,
                     )
                     action_entry["replay_action_id"] = audit_action_id
                     if matched:
                         matched_count += 1
                     else:
                         action_entry["reason"] = reason
-                        divergences.append(
-                            {
-                                **action_entry,
-                                "reason": reason,
-                                "recorded_result": copy.deepcopy(
-                                    record.result_redacted
-                                ),
-                                "replayed_result": copy.deepcopy(replay_redacted),
-                            }
+                        divergence = {
+                            **action_entry,
+                            "reason": reason,
+                            "recorded_result": copy.deepcopy(record.result_redacted),
+                            "replayed_result": copy.deepcopy(replay_redacted),
+                        }
+                        divergence["diagnostics"] = diagnose_action(
+                            record,
+                            replayed_result=replay_redacted,
+                            replayed_output_digest=replayed_output,
+                            replayed_result_digest=replayed_result_digest,
+                            replayed_transcript=replayed_transcript,
+                            reasons=[reason],
+                            replayed_status=replay_status,
                         )
+                        divergences.append(divergence)
                     report_actions.append(action_entry)
         finally:
-            fresh.close()
+            if fresh is not None:  # ty: ignore[redundant-condition-strict]
+                fresh.close()
             shutil.rmtree(temp_root, ignore_errors=True)
         with self._lock:
             after_digest = canonical_json(
@@ -2752,6 +3147,9 @@ class TerminalHost:
             "workspace_snapshot": snapshot_id,
             "recorded_generation": sorted({record.generation for record in top_level}),
             "current_generation": self._generation,
+            "generation_components": copy.deepcopy(current_generations),
+            "runtime_controls": replay_controls,
+            "authorize_secrets": authorize_secrets,
             "diverged": bool(divergences),
             "action_ids": [record.action_id for record in top_level],
             "actions": report_actions,
@@ -3487,6 +3885,14 @@ class TerminalHost:
         except StateTransitionError as error:
             raise AutomataToolError("terminal.invalid_state", str(error)) from error
 
+    @contextlib.contextmanager
+    def _deterministic_context(self) -> Generator[None]:
+        """Apply optional seeded random and fixed clock services per run."""
+        if self._random_seed is not None:
+            random.seed(self._random_seed)
+        with _fixed_time_context(self._fixed_time_ms):
+            yield
+
     def _execute_python(
         self,
         session: TerminalSession,
@@ -3511,13 +3917,14 @@ class TerminalHost:
             if event == "line" and frame.f_code.co_filename == "<terminal>":
                 if session.cancel_requested:
                     raise _RunCancelledError
-                if deadline is not None and time.monotonic() >= deadline:
+                if deadline is not None and _REAL_MONOTONIC() >= deadline:
                     raise _RunTimedOutError
             return trace
 
         sys.settrace(trace)  # ty: ignore[invalid-argument-type]
         try:
             with (
+                self._deterministic_context(),
                 bind_context(context),
                 contextlib.redirect_stdout(stream),
                 contextlib.redirect_stderr(stream),
@@ -3839,7 +4246,7 @@ class TerminalHost:
             session.run_thread_id = None
             self._append_event(session, "run_started", run_id)
             run_event = session.events[-1]
-            deadline = time.monotonic() + timeout_ms / 1000.0
+            deadline = _REAL_MONOTONIC() + timeout_ms / 1000.0
         completion = threading.Event()
         outcome: dict[str, object] = {}
         journal_span = _CURRENT_SPAN.get()
@@ -4007,12 +4414,12 @@ class TerminalHost:
         cancelled = False
         met = False
         if session.state == "running":
-            deadline = time.monotonic() + timeout_ms / 1000.0
+            deadline = _REAL_MONOTONIC() + timeout_ms / 1000.0
             while self._is_running(session):
                 if self._turn_cancelled.get(caller_chat, False):
                     cancelled = True
                     break
-                remaining = deadline - time.monotonic()
+                remaining = deadline - _REAL_MONOTONIC()
                 if remaining <= 0:
                     timed_out = True
                     break
@@ -4080,9 +4487,9 @@ class TerminalHost:
         if session.kind == "program":
             self._kill_program_process(session)
         if session.run_thread_id != threading.get_ident():
-            deadline = time.monotonic() + 2.0
+            deadline = _REAL_MONOTONIC() + 2.0
             while session.active_run_id is not None:
-                remaining = deadline - time.monotonic()
+                remaining = deadline - _REAL_MONOTONIC()
                 if remaining <= 0:
                     break
                 self._condition.wait(remaining)
