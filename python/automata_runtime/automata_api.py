@@ -309,6 +309,19 @@ def prompt_text() -> str:
     lines: list[str] = [
         "Python terminals expose the pre-bound `automata` package.",
         "Call canonical automata.<module>.<tool> functions without identity arguments.",
+        "## Implicit defaults",
+        "- The automata root is pre-bound and permission-scoped; modules load lazily and explicit import is harmless.",
+        "- terminal run/read/wait omit id default to main; fs list, git paths and knowledge root default to the session workspace/repository root.",
+        "- A run returns its last expression value; stdout/stderr/exception are captured, bounded and artifacted without manual print or truncation.",
+        "- fs.edit performs an atomic write, formatter/lint pass, bounded diff summary and semantic diff event in one call; derived knowledge state is marked stale and refreshed automatically after workspace mutations.",
+        "- Host tool call ids provide idempotency; no request_id argument is accepted.",
+        "- A terminal run that yields running auto-subscribes the caller for one completion notification; no redundant notify is needed.",
+        "- Compaction snapshots restore the terminal snapshot and tool catalog; terminal purpose is optional with a stable fallback label.",
+        "- Shell/process refusals name the correct automata tool or the direct-argv program terminal.",
+        "## Explicit non-implicit rules",
+        "- Explicit id, path and scope arguments override every default.",
+        "- Unknown terminal ids fail with a typed error and are never auto-created.",
+        "- Never auto-restart, auto-retry or auto-run tests; irreversible actions such as terminate, delete, move, commit and program start remain explicit.",
     ]
     for module in MODULE_NAMES:
         lines.append(f"## automata.{module}")

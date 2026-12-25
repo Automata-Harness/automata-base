@@ -38,6 +38,7 @@ from automata_runtime.automata_api import (
     AutomataToolError,
     bind_context,
     fresh_terminal_globals,
+    prompt_text,
 )
 from automata_runtime.automata_api_spec import (
     MODULES,
@@ -269,7 +270,7 @@ class TerminalSession:
             "state": self.state,
             "owner_chat_session_id": self.chat_session_id,
             "read_only": caller_chat_session_id != self.chat_session_id,
-            "purpose": self.purpose,
+            "purpose": self.purpose or f"{self.kind} terminal {self.id}",
             "created_at_ms": self.created_at_ms,
             "cursor": self.cursor,
             "unread": self.unread,
@@ -450,7 +451,7 @@ def _bind_arguments(spec: ToolSpec, arguments: dict[str, object]) -> dict[str, o
 class TerminalHost:
     """Daemon-side owner of terminals, domain tools, journal and JSON twins."""
 
-    def __init__(
+    def __init__(  # noqa: PLR0915
         self,
         workspace_root: str | Path,
         *,
@@ -500,6 +501,10 @@ class TerminalHost:
         else:
             self._package_descriptors = packages
         self._packages: dict[str, _PackageRuntime] | None = None
+        self._packages_by_root: dict[str, dict[str, _PackageRuntime]] = {}
+        self._fs_by_root: dict[str, WorkspaceFs] = {}
+        self._authorize = authorize
+        self._derived_state: dict[str, dict[str, object]] = {}
         self._chats: dict[str, _ChatState] = {}
         self._journal: list[JournalRecord] = []
         self._journal_seq = 0
@@ -534,6 +539,7 @@ class TerminalHost:
         self._lock = threading.RLock()
         self._condition = threading.Condition(self._lock)
         self.fs = WorkspaceFs(self.workspace_root, authorize=authorize)
+        self._fs_by_root[str(self.workspace_root)] = self.fs
         self._load_state()
         self._loading = False
 
@@ -814,13 +820,26 @@ class TerminalHost:
                 for session in chat.terminals.values():
                     if session.kind == "program":
                         self._kill_program_process(session)
-            packages = self._packages or {}
-            for package in packages.values():
-                for tool in package.tools.values():
-                    worker = getattr(tool, "_worker", None)
-                    if worker is not None:
-                        with contextlib.suppress(Exception):
-                            worker._close()  # noqa: SLF001
+            seen_packages: set[int] = set()
+            for packages in self._packages_by_root.values():
+                for package in packages.values():
+                    if id(package) in seen_packages:
+                        continue
+                    seen_packages.add(id(package))
+                    for tool in package.tools.values():
+                        worker = getattr(tool, "_worker", None)
+                        if worker is not None:
+                            with contextlib.suppress(Exception):
+                                worker._close()  # noqa: SLF001
+            if self._packages is not None and id(self._packages) not in {
+                id(item) for item in self._packages_by_root.values()
+            }:
+                for package in self._packages.values():
+                    for tool in package.tools.values():
+                        worker = getattr(tool, "_worker", None)
+                        if worker is not None:
+                            with contextlib.suppress(Exception):
+                                worker._close()  # noqa: SLF001
 
     # ------------------------------------------------------------ lifecycle
 
@@ -846,12 +865,20 @@ class TerminalHost:
             self._persist()
         return chat
 
-    def _packages_or_load(self) -> dict[str, _PackageRuntime]:
-        if self._packages is not None:
+    def _packages_or_load(  # noqa: PLR0915
+        self, workspace_root: Path | None = None
+    ) -> dict[str, _PackageRuntime]:
+        root = (workspace_root or self.workspace_root).resolve()
+        cache_key = str(root)
+        cached = self._packages_by_root.get(cache_key)
+        if cached is not None:
+            return cached
+        if workspace_root is None and self._packages is not None:
+            self._packages_by_root[cache_key] = self._packages
             return self._packages
         descriptors = self._package_descriptors
         if descriptors is None:
-            descriptors = _discover_packages(self.workspace_root, self.bundled_tools)
+            descriptors = _discover_packages(root, self.bundled_tools)
         packages: dict[str, _PackageRuntime] = {}
         for package in descriptors:
             namespace = package.get("namespace")
@@ -884,19 +911,17 @@ class TerminalHost:
                     cleaned = raw_path.rstrip("*").rstrip("/")
                     cleaned = cleaned.removeprefix("./")
                     resolved = (
-                        self.workspace_root
-                        if cleaned in ("", ".")
-                        else (self.workspace_root / cleaned).resolve()
+                        root if cleaned in ("", ".") else (root / cleaned).resolve()
                     )
                 roots.append({"path": str(resolved), "write": access == "write"})
             if not roots and self.session_dir is not None:
                 roots.append({"path": str(self.session_dir), "write": False})
-            env: dict[str, str] = {"AUTOMATA_WORKSPACE_ROOT": str(self.workspace_root)}
+            env: dict[str, str] = {"AUTOMATA_WORKSPACE_ROOT": str(root)}
             if self.session_dir is not None:
                 env["AUTOMATA_SESSION_DIR"] = str(self.session_dir)
             worker = _PackageWorker(
                 str(package_dir.resolve()),
-                cwd=str(self.workspace_root),
+                cwd=str(root),
                 env=env,
             )
             bound: dict[str, ToolFunction] = {}
@@ -929,7 +954,9 @@ class TerminalHost:
                 tools=bound,
                 prompt=str(package.get("prompt", "")),
             )
-        self._packages = packages
+        self._packages_by_root[cache_key] = packages
+        if root == self.workspace_root:
+            self._packages = packages
         return packages
 
     # ------------------------------------------------------------- journal
@@ -1053,9 +1080,9 @@ class TerminalHost:
         digest = sha256_json(manifest)
         return f"ws-{digest[:16]}"
 
-    def _snapshot_workspace(self) -> str:  # noqa: PLR0915
+    def _snapshot_workspace(self, workspace_root: Path | None = None) -> str:  # noqa: PLR0915
         """Store a redacted workspace snapshot and return its reference id."""
-        root = self.workspace_root
+        root = (workspace_root or self.workspace_root).resolve()
         files: list[dict[str, object]] = []
         contents: dict[str, bytes] = {}
         skip_roots: list[Path] = []
@@ -1132,7 +1159,7 @@ class TerminalHost:
             existing = self._chat_initial_snapshots.get(chat_session_id)
         if existing is not None:
             return existing
-        snapshot_id = self._snapshot_workspace()
+        snapshot_id = self._snapshot_workspace(self._workspace_for(chat_session_id))
         with self._lock:
             self._chat_initial_snapshots.setdefault(chat_session_id, snapshot_id)
             return self._chat_initial_snapshots[chat_session_id]
@@ -2845,9 +2872,13 @@ class TerminalHost:
                     bound,
                 )
             elif spec.module == "fs":
-                result = self._call_fs(spec.name, bound)
+                result = self._call_fs(caller_chat_session_id, spec.name, bound)
             else:
-                result = self._call_domain(spec, bound)
+                result = self._call_domain(
+                    spec,
+                    bound,
+                    self._workspace_for(caller_chat_session_id),
+                )
         except AutomataToolError as error:
             outcome = (
                 "refused"
@@ -3106,32 +3137,160 @@ class TerminalHost:
             )
         return data
 
-    def _call_fs(self, name: str, arguments: dict[str, object]) -> object:
-        if name == "list":
-            return self.fs.list_entries(arguments["path"])
-        if name == "read":
-            return self.fs.read(
-                arguments["path"], arguments["offset"], arguments["limit"]
+    def _fs_for_chat(self, caller_chat: str) -> tuple[WorkspaceFs, Path]:
+        root = self._workspace_for(caller_chat).resolve()
+        key = str(root)
+        with self._lock:
+            fs = self._fs_by_root.get(key)
+            if fs is None:
+                fs = WorkspaceFs(root, authorize=self._authorize)
+                self._fs_by_root[key] = fs
+        return fs, root
+
+    def _refresh_derived_after_mutation(
+        self, caller_chat: str, paths: list[str]
+    ) -> dict[str, object]:
+        root = self._workspace_for(caller_chat).resolve()
+        index_path = root / ".automata" / "knowledge" / "index.sqlite"
+        knowledge: dict[str, object] = {
+            "index_present": index_path.is_file(),
+            "stale": False,
+            "refreshed": False,
+            "paths": paths,
+        }
+        if index_path.is_file():
+            try:
+                packages = self._packages_or_load(root)
+                package = packages.get("knowledge")
+                refresh_tool = (
+                    package.tools.get("refresh") if package is not None else None
+                )
+                if refresh_tool is None:
+                    raise RuntimeError("knowledge package is unavailable")
+                refresh_result = refresh_tool()
+                result_dict = (
+                    cast("dict[str, object]", refresh_result)
+                    if isinstance(refresh_result, dict)
+                    else {}
+                )
+                knowledge.update(
+                    {
+                        "stale": False,
+                        "refreshed": True,
+                        "revision": result_dict.get("revision"),
+                        "updated_files": result_dict.get("updated_files"),
+                        "removed_files": result_dict.get("removed_files"),
+                    }
+                )
+            except Exception as error:  # noqa: BLE001 - derived refresh is reported
+                knowledge.update(
+                    {
+                        "stale": True,
+                        "refreshed": False,
+                        "error": f"{type(error).__name__}: {error}",
+                    }
+                )
+        derived = {"knowledge": knowledge}
+        with self._lock:
+            self._derived_state[caller_chat] = derived
+        return derived
+
+    def _emit_diff_event(
+        self, caller_chat: str, result: dict[str, object]
+    ) -> dict[str, object] | None:
+        span = _CURRENT_SPAN.get()
+        terminal_id = span.terminal_id if span is not None else MAIN_ID
+        with self._lock:
+            chat = self._chats.get(caller_chat)
+            session = chat.terminals.get(terminal_id) if chat is not None else None
+            if session is None:
+                return None
+            payload: dict[str, object] = {
+                "cell": "diff",
+                "summary": result.get("summary"),
+                "path": result.get("path"),
+                "diff": result.get("diff"),
+                "diff_truncated": result.get("diff_truncated"),
+                "sha256": result.get("hash"),
+                "formatted": result.get("formatted"),
+                "lint": result.get("lint"),
+            }
+            redacted_payload = cast(
+                "dict[str, object]", self.redactor.redact(payload).value
             )
+            run_id = session.active_run_id or (
+                span.run_id if span is not None else None
+            )
+            cursor = self._append_event(
+                session,
+                "semantic_cell",
+                run_id,
+                payload_extra=redacted_payload,
+            )
+            event_seq = session.event_seq
+            self._condition.notify_all()
+            return {
+                "seq": event_seq,
+                "cursor": cursor,
+                "kind": "semantic_cell",
+                "cell": "diff",
+            }
+
+    def _call_fs(
+        self, caller_chat: str, name: str, arguments: dict[str, object]
+    ) -> object:
+        fs, _root = self._fs_for_chat(caller_chat)
+        if name == "list":
+            return fs.list_entries(arguments["path"])
+        if name == "read":
+            return fs.read(arguments["path"], arguments["offset"], arguments["limit"])
         if name == "write":
-            return self.fs.write(arguments["path"], arguments["content"])
+            result = fs.write(arguments["path"], arguments["content"])
+            result["derived"] = self._refresh_derived_after_mutation(
+                caller_chat, [str(result.get("path", ""))]
+            )
+            return result
         if name == "edit":
-            return self.fs.edit(
+            result = fs.edit(
                 arguments["path"],
                 arguments["old"],
                 arguments["new"],
                 arguments["count"],
             )
+            result["derived"] = self._refresh_derived_after_mutation(
+                caller_chat, [str(result.get("path", ""))]
+            )
+            event = self._emit_diff_event(caller_chat, result)
+            if event is not None:
+                result["event"] = event
+            return result
         if name == "delete":
-            return self.fs.delete(arguments["path"], arguments["recursive"])
+            result = fs.delete(arguments["path"], arguments["recursive"])
+            result["derived"] = self._refresh_derived_after_mutation(
+                caller_chat, [str(result.get("path", ""))]
+            )
+            return result
         if name == "move":
-            return self.fs.move(arguments["source"], arguments["destination"])
+            result = fs.move(arguments["source"], arguments["destination"])
+            result["derived"] = self._refresh_derived_after_mutation(
+                caller_chat,
+                [
+                    str(result.get("source", "")),
+                    str(result.get("destination", "")),
+                ],
+            )
+            return result
         if name == "stat":
-            return self.fs.stat(arguments["path"])
+            return fs.stat(arguments["path"])
         raise AutomataToolError("tool.unknown", f"unknown automata.fs.{name}")
 
-    def _call_domain(self, spec: ToolSpec, arguments: dict[str, object]) -> object:
-        packages = self._packages_or_load()
+    def _call_domain(
+        self,
+        spec: ToolSpec,
+        arguments: dict[str, object],
+        workspace_root: Path | None = None,
+    ) -> object:
+        packages = self._packages_or_load(workspace_root)
         package = packages.get(spec.module)
         if package is None:
             raise AutomataToolError(
@@ -3571,6 +3730,17 @@ class TerminalHost:
             else:
                 run_last_expression = last_expression or "None"
             exit_code = 0 if run_state == "ok" else 1 if run_state == "error" else None
+            semantic_events: list[str] = ["timeout"] if timed_out else []
+            for event in session.events:
+                if (
+                    event.get("run_id") != run_id
+                    or event.get("kind") != "semantic_cell"
+                ):
+                    continue
+                payload = event.get("payload")
+                cell = payload.get("cell") if isinstance(payload, dict) else None
+                if isinstance(cell, str) and cell and cell not in semantic_events:
+                    semantic_events.append(cell)
             run = self._run_summary(
                 session,
                 run_id,
@@ -3583,7 +3753,7 @@ class TerminalHost:
                 exit_code,
                 truncated,
                 artifacts,
-                ["timeout"] if timed_out else [],
+                semantic_events,
             )
             session.runs.append(run)
             transcript = [
@@ -3673,6 +3843,8 @@ class TerminalHost:
         completion = threading.Event()
         outcome: dict[str, object] = {}
         journal_span = _CURRENT_SPAN.get()
+        if journal_span is not None:
+            journal_span.run_id = run_id
         outcome["journal_span"] = journal_span
 
         def worker() -> None:
@@ -4331,6 +4503,8 @@ class TerminalHost:
             "pending_notifications": pending_notifications,
             "budget": budget,
         }
+        if generated_from == "compaction":
+            snapshot["tool_catalog"] = sorted(TOOLS_BY_CANONICAL)
         truncated = False
 
         def trim_once() -> bool:
@@ -4392,6 +4566,27 @@ class TerminalHost:
                 generated_from=generated_from,
                 max_chars=max_chars,
             )
+
+    def compaction_restore(
+        self, caller_chat: str, chat_session_id: str | None = None
+    ) -> dict[str, object]:
+        """Return the compaction snapshot, tool catalog and prompt to restore."""
+        snapshot = self.snapshot(
+            caller_chat,
+            chat_session_id,
+            generated_from="compaction",
+        )
+        return {
+            "schema": "automata.terminal-compaction-restore.v1",
+            "snapshot": snapshot,
+            "tool_catalog": sorted(TOOLS_BY_CANONICAL),
+            "prompt": prompt_text(),
+        }
+
+    def derived_state(self, caller_chat: str) -> dict[str, object]:
+        """Return the last derived-index state observed for one chat."""
+        with self._lock:
+            return copy.deepcopy(self._derived_state.get(caller_chat, {}))
 
     def transcript(self, transcript_ref: str) -> list[dict[str, object]]:
         """Return the archived transcript for one termination reference."""

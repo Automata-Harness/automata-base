@@ -110,7 +110,7 @@ def _shell_refusal(what: str) -> ProgramPolicyError:
     return ProgramPolicyError(
         SHELL_FORBIDDEN,
         f"shell interpreter or applet {what!r} is forbidden in a program terminal",
-        "pass explicit argv for a non-shell program; the harness never constructs a shell command",
+        "use automata.terminal.start with explicit argv for a non-shell program; the harness never constructs a shell command",
     )
 
 

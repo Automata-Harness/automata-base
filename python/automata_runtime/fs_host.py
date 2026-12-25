@@ -9,9 +9,17 @@ daemon attach its permission broker; the default enforces containment only.
 
 from __future__ import annotations
 
+import ast
+import contextlib
+import difflib
 import hashlib
+import json
 import os
 import shutil
+import subprocess
+import sys
+import tempfile
+import tomllib
 from collections.abc import Callable
 from pathlib import Path
 
@@ -41,6 +49,62 @@ def _require_int(
         bound = f"{minimum}..{maximum}" if maximum is not None else f">= {minimum}"
         raise _error("tool.invalid_argument", f"{label} must be {bound}")
     return value
+
+
+MAX_DIFF_CHARS = 12_000
+
+
+def _format_command(path: Path) -> list[str] | None:
+    """Return a direct-argv formatter command when one is available."""
+    if path.suffix != ".py":
+        return None
+    candidate = Path(sys.executable).parent / "ruff"
+    if candidate.is_file():
+        return [str(candidate), "format", "--quiet", str(path)]
+    found = shutil.which("ruff")
+    if found is not None:
+        return [found, "format", "--quiet", str(path)]
+    return None
+
+
+def _lint_text(path: Path, text: str) -> dict[str, object]:
+    """Run an in-process syntax lint appropriate for the file suffix."""
+    diagnostics: list[str] = []
+    tool = "none"
+    try:
+        if path.suffix == ".py":
+            tool = "python-ast"
+            ast.parse(text)
+        elif path.suffix == ".json":
+            tool = "json"
+            json.loads(text)
+        elif path.suffix == ".toml":
+            tool = "tomllib"
+            tomllib.loads(text)
+    except (
+        SyntaxError,
+        ValueError,
+        json.JSONDecodeError,
+        tomllib.TOMLDecodeError,
+    ) as error:
+        diagnostics.append(f"{type(error).__name__}: {error}")
+    return {"ok": not diagnostics, "tool": tool, "diagnostics": diagnostics}
+
+
+def _unified_diff(relative: str, before: str, after: str) -> tuple[str, bool]:
+    """Build a bounded unified diff and report truncation."""
+    lines = list(
+        difflib.unified_diff(
+            before.splitlines(keepends=True),
+            after.splitlines(keepends=True),
+            fromfile=f"a/{relative}",
+            tofile=f"b/{relative}",
+        )
+    )
+    text = "".join(lines)
+    if len(text) <= MAX_DIFF_CHARS:
+        return text, False
+    return text[:MAX_DIFF_CHARS], True
 
 
 class WorkspaceFs:
@@ -145,10 +209,10 @@ class WorkspaceFs:
             "hash": hashlib.sha256(data).hexdigest(),
         }
 
-    def edit(
+    def edit(  # noqa: PLR0912, PLR0915
         self, path: object, old: object, new: object, count: object = 1
     ) -> dict[str, object]:
-        """Replace up to count occurrences of old in one workspace text file."""
+        """Atomically replace text, format, lint and emit a diff summary."""
         resolved, relative = self._existing(path)
         self._check("fs.edit", relative)
         if resolved.is_dir():
@@ -167,17 +231,104 @@ class WorkspaceFs:
             raise _error("tool.failed", f"`old` does not occur in {relative}")
         replacements = min(limit, occurrences)
         updated = text.replace(old, new, replacements)
+        temporary: Path | None = None
         try:
-            resolved.write_text(updated, encoding="utf-8")
+            with tempfile.NamedTemporaryFile(
+                mode="w",
+                encoding="utf-8",
+                dir=resolved.parent,
+                prefix=f".{resolved.name}.",
+                suffix=resolved.suffix or ".tmp",
+                delete=False,
+            ) as handle:
+                handle.write(updated)
+                temporary = Path(handle.name)
+            with contextlib.suppress(OSError):
+                temporary.chmod(resolved.stat().st_mode & 0o777)
+            format_info: dict[str, object] = {
+                "tool": "none",
+                "applied": False,
+                "status": "skipped",
+            }
+            command = _format_command(temporary)
+            if command is not None:
+                try:
+                    completed = subprocess.run(  # noqa: S603
+                        command,
+                        cwd=str(self.root),
+                        capture_output=True,
+                        text=True,
+                        timeout=5,
+                        check=False,
+                    )
+                except (OSError, subprocess.TimeoutExpired) as error:
+                    format_info = {
+                        "tool": "ruff",
+                        "applied": False,
+                        "status": "error",
+                        "detail": f"{type(error).__name__}: {error}",
+                    }
+                else:
+                    before_format = temporary.read_text(encoding="utf-8")
+                    after_format = before_format
+                    if completed.returncode == 0:
+                        after_format = temporary.read_text(encoding="utf-8")
+                    applied = after_format != updated
+                    format_info = {
+                        "tool": "ruff",
+                        "applied": applied,
+                        "status": "ok" if completed.returncode == 0 else "error",
+                        "detail": completed.stderr.strip()[:512],
+                    }
+            final_text = temporary.read_text(encoding="utf-8")
+            lint_info = _lint_text(resolved, final_text)
+            if not lint_info["ok"]:
+                raw_diagnostics = lint_info.get("diagnostics")
+                diagnostics = (
+                    [str(item) for item in raw_diagnostics]
+                    if isinstance(raw_diagnostics, list)
+                    else ["lint failed"]
+                )
+                raise _error(
+                    "fs.lint_failed",
+                    f"{relative}: {'; '.join(diagnostics)}",
+                )
+            temporary.replace(resolved)
+            temporary = None
+            data = final_text.encode("utf-8")
+            diff_text, diff_truncated = _unified_diff(relative, text, final_text)
+            added = sum(
+                1
+                for line in diff_text.splitlines()
+                if line.startswith("+") and not line.startswith("+++")
+            )
+            removed = sum(
+                1
+                for line in diff_text.splitlines()
+                if line.startswith("-") and not line.startswith("---")
+            )
+            summary = (
+                f"Edited {relative}: {replacements} replacement(s), "
+                f"+{added}/-{removed} line(s)"
+            )
+            return {
+                "path": relative,
+                "replacements": replacements,
+                "bytes": len(data),
+                "hash": hashlib.sha256(data).hexdigest(),
+                "summary": summary,
+                "diff": diff_text,
+                "diff_truncated": diff_truncated,
+                "formatted": bool(format_info.get("applied", False)),
+                "format": format_info,
+                "lint": lint_info,
+            }
         except OSError as error:
             raise _error("tool.failed", f"cannot write {relative}: {error}") from error
-        data = updated.encode("utf-8")
-        return {
-            "path": relative,
-            "replacements": replacements,
-            "bytes": len(data),
-            "hash": hashlib.sha256(data).hexdigest(),
-        }
+        finally:
+            if temporary is not None:
+                with contextlib.suppress(OSError):
+                    temporary.unlink()
 
     def delete(self, path: object, recursive: object = False) -> dict[str, object]:
         """Delete one workspace file, symlink or recursively a directory."""

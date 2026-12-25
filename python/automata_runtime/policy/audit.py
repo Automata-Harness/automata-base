@@ -599,26 +599,33 @@ def _hook(event: str, args: tuple[object, ...]) -> None:  # noqa: C901, PLR0912,
         elif family in ("open", "filesystem"):
             subject_text = _subject(event, args)
             path_text = subject_text.split(":", 1)[0]
-            try:
-                resolved = os.path.realpath(path_text) if path_text else ""
-            except OSError:
-                resolved = path_text
-            write_event = (
-                _open_is_write(args)
-                if event == "open"
-                else event not in _READ_FILESYSTEM_EVENTS
-            )
-            for root in tool_scope.get("roots", []):
-                if not isinstance(root, dict):
-                    continue
-                prefix = str(root.get("path", "")).rstrip("/")
-                if (
-                    prefix
-                    and (resolved == prefix or resolved.startswith(prefix + "/"))
-                    and (not write_event or bool(root.get("write", False)))
-                ):
-                    allowed_by_scope = True
-                    break
+            if event == "open" and args and isinstance(args[0], int):
+                # CPython's subprocess/io wraps already-created pipe descriptors
+                # with io.open(fd), which raises an open audit event whose
+                # subject is the integer fd rather than a workspace path. The
+                # descriptor was created inside this tool's runtime scope.
+                allowed_by_scope = True
+            else:
+                try:
+                    resolved = os.path.realpath(path_text) if path_text else ""
+                except OSError:
+                    resolved = path_text
+                write_event = (
+                    _open_is_write(args)
+                    if event == "open"
+                    else event not in _READ_FILESYSTEM_EVENTS
+                )
+                for root in tool_scope.get("roots", []):
+                    if not isinstance(root, dict):
+                        continue
+                    prefix = str(root.get("path", "")).rstrip("/")
+                    if (
+                        prefix
+                        and (resolved == prefix or resolved.startswith(prefix + "/"))
+                        and (not write_event or bool(root.get("write", False)))
+                    ):
+                        allowed_by_scope = True
+                        break
             scope_reason = (
                 "the path is outside this REPL-Tool declared filesystem grants"
             )

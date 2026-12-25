@@ -109,3 +109,10 @@ snapshot-based live re-execution with divergence reports; see the umbrella
 security review at docs/security/journal-replay.md. The golden terminal
 snapshots were intentionally regenerated because sequence now counts the
 append-only journal records (intent + outcome + artifact).
+
+T-12 adds implicit ergonomics: default main/workspace/repo resolution,
+automatic last-expression/stdout/exception capture, atomic fs.edit with
+formatter/lint/diff semantic event, automatic derived knowledge refresh after
+mutations, compaction tool-catalog restoration, purpose fallback labels and
+actionable shell-refusal hints; the full implicit/explicit contract is in
+docs/repl-terminal-implicit.md.

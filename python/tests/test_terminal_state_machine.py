@@ -373,7 +373,7 @@ def test_defaults_idempotency_and_timeout_are_normal_results(
     assert created == retried_create
     assert list(host._chats["chat"].terminals) == ["main", "worker"]
     assert created["kind"] == "python"
-    assert created["purpose"] == ""
+    assert created["purpose"] == "python terminal worker"
 
     run = as_dict(
         host.call_json_tool(

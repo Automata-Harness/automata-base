@@ -114,7 +114,15 @@ class TerminalSandboxError(RuntimeError):
         return super().__str__()
 
 
-def _forbid(hint: str = "use pure Python or a registered automata.* tool") -> NoReturn:
+PROCESS_TOOL_HINT = (
+    "use automata.terminal.start with explicit non-shell argv for a program, "
+    "pure Python, or automata.fs/automata.git/automata.knowledge for files, "
+    "repositories and the index"
+)
+FILE_TOOL_HINT = "use automata.fs tools for files, automata.git for repository work or automata.knowledge for the index"
+
+
+def _forbid(hint: str = PROCESS_TOOL_HINT) -> NoReturn:
     raise TerminalSandboxError(
         SHELL_FORBIDDEN,
         "shell and process creation are forbidden in a Python terminal",
@@ -139,9 +147,12 @@ def _validate_import(node: ast.AST) -> None:
         for alias in node.names:
             root = _module_root(alias.name)
             if root in FORBIDDEN_PROCESS_MODULES:
-                _forbid(
-                    f"importing {alias.name!r} is forbidden; use an automata.* tool"
+                hint = (
+                    FILE_TOOL_HINT
+                    if root in {"pathlib", "shutil", "tempfile", "glob"}
+                    else PROCESS_TOOL_HINT
                 )
+                _forbid(f"importing {alias.name!r} is forbidden; {hint}")
             if root in FORBIDDEN_NETWORK_MODULES:
                 _forbid_network()
     elif isinstance(node, ast.ImportFrom):
@@ -149,7 +160,12 @@ def _validate_import(node: ast.AST) -> None:
             _forbid("relative imports are forbidden in a Python terminal")
         root = _module_root(node.module or "")
         if root in FORBIDDEN_PROCESS_MODULES:
-            _forbid(f"importing {node.module!r} is forbidden; use an automata.* tool")
+            hint = (
+                FILE_TOOL_HINT
+                if root in {"pathlib", "shutil", "tempfile", "glob"}
+                else PROCESS_TOOL_HINT
+            )
+            _forbid(f"importing {node.module!r} is forbidden; {hint}")
         if root in FORBIDDEN_NETWORK_MODULES:
             _forbid_network()
 
@@ -157,13 +173,16 @@ def _validate_import(node: ast.AST) -> None:
 def _validate_node(node: ast.AST) -> None:
     _validate_import(node)
     if isinstance(node, ast.Name) and node.id in FORBIDDEN_DYNAMIC_NAMES:
-        _forbid(f"{node.id} is forbidden in a Python terminal")
+        _forbid(f"{node.id} is forbidden in a Python terminal; {PROCESS_TOOL_HINT}")
     if isinstance(node, ast.Attribute) and node.attr in FORBIDDEN_PROCESS_ATTRS:
-        _forbid(f"attribute {node.attr!r} is a process or native-library API")
+        _forbid(
+            f"attribute {node.attr!r} is a process or native-library API; "
+            f"{PROCESS_TOOL_HINT}"
+        )
     if isinstance(node, ast.Call):
         func = node.func
         if isinstance(func, ast.Name) and func.id in FORBIDDEN_DYNAMIC_NAMES:
-            _forbid(f"{func.id} is forbidden in a Python terminal")
+            _forbid(f"{func.id} is forbidden in a Python terminal; {PROCESS_TOOL_HINT}")
 
 
 def validate_source(source: str) -> ast.Module:
@@ -186,9 +205,11 @@ def install_audit_hook() -> None:
 
     def hook(event: str, _args: tuple[Any, ...]) -> None:
         if event in SHELL_AUDIT_EVENTS or event.startswith("os.exec"):
-            _forbid(f"audit event {event} is forbidden")
+            _forbid(f"audit event {event} is forbidden; {PROCESS_TOOL_HINT}")
         if event.startswith("ctypes."):
-            _forbid(f"native library event {event} is forbidden")
+            _forbid(
+                f"native library event {event} is forbidden; use pure Python or an automata.* tool"
+            )
 
     sys.addaudithook(hook)
 
