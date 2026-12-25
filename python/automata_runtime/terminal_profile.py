@@ -175,9 +175,12 @@ def _make_fixture(
     ws.mkdir(parents=True, exist_ok=True)
     (ws / "data.txt").write_text("profile line\n" * 200, encoding="utf-8")
     state = root / "state"
+    session = root / "session"
+    session.mkdir(parents=True, exist_ok=True)
     host = TerminalHost(
         ws,
         state_dir=state if persist else None,
+        session_dir=session,
         yield_ms=yield_ms,
         pending_notification_limit=pending_limit,
     )

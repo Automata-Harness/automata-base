@@ -27,6 +27,14 @@ _PATTERNS: tuple[re.Pattern[str], ...] = (
     re.compile(r"pair_[A-Za-z0-9_-]{8,}"),
     re.compile(r"(?i)Bearer\s+[A-Za-z0-9._~+/=-]{8,}"),
 )
+_COMBINED_PATTERN = re.compile(
+    "|".join(
+        f"(?i:{pattern.pattern[4:]})"
+        if pattern.pattern.startswith("(?i)")
+        else f"(?:{pattern.pattern})"
+        for pattern in _PATTERNS
+    )
+)
 
 
 @dataclass(frozen=True, slots=True)
@@ -63,11 +71,10 @@ class Redactor:
             if secret in result:
                 result = result.replace(secret, REDACTED)
                 changed = True
-        for pattern in _PATTERNS:
-            replaced, count = pattern.subn(REDACTED, result)
-            if count:
-                result = replaced
-                changed = True
+        replaced, count = _COMBINED_PATTERN.subn(REDACTED, result)
+        if count:
+            result = replaced
+            changed = True
         return result, changed
 
     def redact(self, value: object) -> RedactionResult:

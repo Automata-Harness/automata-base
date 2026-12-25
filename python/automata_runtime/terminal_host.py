@@ -471,7 +471,13 @@ def _parse_package(directory: Path) -> dict[str, object] | None:
         return None
 
 
-def _discover_packages(
+_DISCOVERY_CACHE: dict[
+    tuple[str, tuple[str, ...]],
+    tuple[tuple[tuple[str, int, int, str], ...], list[dict[str, object]]],
+] = {}
+
+
+def _discover_packages(  # noqa: PLR0915
     workspace_root: Path,
     bundled_tools: Path | None,
 ) -> list[dict[str, object]]:
@@ -506,6 +512,29 @@ def _discover_packages(
         )
         if default_bundled.is_dir():
             roots.append(default_bundled)
+    cache_key = (str(workspace_root.resolve()), tuple(str(root) for root in roots))
+    manifest_signatures: list[tuple[str, int, int, str]] = []
+    for root in roots:
+        try:
+            entries = sorted(root.iterdir(), key=lambda entry: entry.name)
+        except OSError:
+            continue
+        for entry in entries:
+            manifest = entry / "tool.toml"
+            if not manifest.is_file():
+                continue
+            try:
+                stat = manifest.stat()
+                digest = hashlib.sha256(manifest.read_bytes()).hexdigest()
+            except OSError:
+                continue
+            manifest_signatures.append(
+                (str(manifest), stat.st_size, stat.st_mtime_ns, digest)
+            )
+    signature = tuple(manifest_signatures)
+    cached = _DISCOVERY_CACHE.get(cache_key)
+    if cached is not None and cached[0] == signature:
+        return copy.deepcopy(cached[1])
     packages: list[dict[str, object]] = []
     seen: set[str] = set()
     for root in roots:
@@ -524,6 +553,7 @@ def _discover_packages(
                 continue
             seen.add(name)
             packages.append(package)
+    _DISCOVERY_CACHE[cache_key] = (signature, copy.deepcopy(packages))
     return packages
 
 
@@ -652,6 +682,7 @@ class TerminalHost:
         self._notification_seq = 0
         self._deltas: dict[str, list[dict[str, object]]] = {}
         self._delta_seq: dict[str, int] = {}
+        self._journal_dict_cache: dict[int, dict[str, object]] = {}
         self._compacting: dict[str, bool] = {}
         self._state_file = (
             self.state_dir / "terminal-registry.json"
@@ -895,6 +926,14 @@ class TerminalHost:
         self._loading = False
         self._persist()
 
+    def _cached_journal_dict(self, record: JournalRecord) -> dict[str, object]:
+        key = id(record)
+        cached = self._journal_dict_cache.get(key)
+        if cached is None:
+            cached = record.to_dict()
+            self._journal_dict_cache[key] = cached
+        return cached
+
     def _persist(self) -> None:
         if self._state_file is None or self.state_dir is None or self._loading:
             return
@@ -903,7 +942,9 @@ class TerminalHost:
                 "schema": STORE_SCHEMA,
                 "journal_seq": self._journal_seq,
                 "notification_seq": self._notification_seq,
-                "journal": [record.to_dict() for record in self._journal],
+                "journal": [
+                    self._cached_journal_dict(record) for record in self._journal
+                ],
                 "chats": {
                     chat_id: {
                         "limits": chat.limits,
@@ -939,8 +980,7 @@ class TerminalHost:
                 "delta_seq": self._delta_seq,
                 "compacting": self._compacting,
             }
-            redacted_state = self.redactor.redact(state).value
-            payload = json.dumps(redacted_state, sort_keys=True, separators=(",", ":"))
+            payload = json.dumps(state, sort_keys=True, separators=(",", ":"))
             self.state_dir.mkdir(mode=0o700, parents=True, exist_ok=True)
             with contextlib.suppress(OSError):
                 self.state_dir.chmod(0o700)
@@ -1013,7 +1053,11 @@ class TerminalHost:
         return chat
 
     def _build_packages(
-        self, descriptors: list[dict[str, object]], root: Path
+        self,
+        descriptors: list[dict[str, object]],
+        root: Path,
+        *,
+        namespace_filter: str | None = None,
     ) -> dict[str, _PackageRuntime]:
         packages: dict[str, _PackageRuntime] = {}
         for package in descriptors:
@@ -1026,6 +1070,8 @@ class TerminalHost:
                 or not isinstance(directory, str)
                 or not isinstance(tools, list)
             ):
+                continue
+            if namespace_filter is not None and namespace != namespace_filter:
                 continue
             package_dir = Path(directory)
             if not package_dir.is_dir():
@@ -1093,19 +1139,34 @@ class TerminalHost:
         return packages
 
     def _packages_or_load(
-        self, workspace_root: Path | None = None
+        self,
+        workspace_root: Path | None = None,
+        namespace: str | None = None,
     ) -> dict[str, _PackageRuntime]:
         root = (workspace_root or self.workspace_root).resolve()
         cache_key = str(root)
         cached = self._packages_by_root.get(cache_key)
-        if cached is not None:
+        if cached is not None and namespace is not None and namespace in cached:
             return cached
-        if workspace_root is None and self._packages is not None:
+        if (
+            workspace_root is None
+            and self._packages is not None
+            and (namespace is None or namespace in self._packages)
+        ):
             self._packages_by_root[cache_key] = self._packages
             return self._packages
         descriptors = self._package_descriptors
         if descriptors is None:
             descriptors = _discover_packages(root, self.bundled_tools)
+        if namespace is not None:
+            packages = self._build_packages(
+                descriptors, root, namespace_filter=namespace
+            )
+            if cached is not None:
+                cached.update(packages)
+                return cached
+            self._packages_by_root[cache_key] = packages
+            return packages
         packages = self._build_packages(descriptors, root)
         self._packages_by_root[cache_key] = packages
         if root == self.workspace_root:
@@ -3680,7 +3741,7 @@ class TerminalHost:
         }
         if index_path.is_file():
             try:
-                packages = self._packages_or_load(root)
+                packages = self._packages_or_load(root, "knowledge")
                 package = packages.get("knowledge")
                 refresh_tool = (
                     package.tools.get("refresh") if package is not None else None
@@ -3810,7 +3871,7 @@ class TerminalHost:
         arguments: dict[str, object],
         workspace_root: Path | None = None,
     ) -> object:
-        packages = self._packages_or_load(workspace_root)
+        packages = self._packages_or_load(workspace_root, spec.module)
         package = packages.get(spec.module)
         if package is None:
             raise AutomataToolError(
@@ -4142,7 +4203,6 @@ class TerminalHost:
         chat.terminals[terminal_id] = session
         summary = session.summary(caller_chat)
         self._record_delta(caller_chat, "created", summary)
-        self._persist()
         return summary
 
     def _add_subscription(
@@ -4607,7 +4667,6 @@ class TerminalHost:
         session.purpose = self._purpose(arguments["purpose"])
         summary = session.summary(caller_chat)
         self._record_delta(caller_chat, "updated", summary)
-        self._persist()
         return summary
 
     def _terminal_interrupt(
@@ -4639,10 +4698,16 @@ class TerminalHost:
         session, chat, _read_only = self._lookup(
             caller_chat, arguments["id"], owner_only=True
         )
-        reason = self._check_text(arguments["reason"], "reason", MAX_REASON_CHARS)
-        ref = self._check_text(
-            arguments["transcript_ref"], "transcript_ref", MAX_TRANSCRIPT_REF_CHARS
-        )
+        reason = self.redactor.redact_text(
+            self._check_text(arguments["reason"], "reason", MAX_REASON_CHARS)
+        )[0]
+        ref = self.redactor.redact_text(
+            self._check_text(
+                arguments["transcript_ref"],
+                "transcript_ref",
+                MAX_TRANSCRIPT_REF_CHARS,
+            )
+        )[0]
         now = self._clock()
         if session.state == "running":
             session.cancel_requested = True
@@ -4670,7 +4735,6 @@ class TerminalHost:
         }
         self._publish_notifications(session, None, "terminated")
         self._record_delta(session.chat_session_id, "terminated", summary)
-        self._persist()
         self._condition.notify_all()
         return summary
 
@@ -4726,7 +4790,6 @@ class TerminalHost:
                 str(completed_run.get("state", "ok")),
                 exit_status if isinstance(exit_status, int) else None,
             )
-        self._persist()
         return subscription
 
     def _kill_program_process(self, session: TerminalSession) -> None:
@@ -5038,7 +5101,7 @@ class TerminalHost:
             "caller_chat_session_id": caller_chat,
             "generated_at_ms": self._clock(),
             "read_only": caller_chat != target_chat,
-            "generated_from": generated_from,
+            "generated_from": self.redactor.redact_text(generated_from)[0],
             "sequence": self._journal_seq,
             "compacting": bool(self._compacting.get(target_chat, False)),
             "terminals": terminals,
@@ -5076,7 +5139,7 @@ class TerminalHost:
             if budget["used_chars"] == size:
                 break
             budget["used_chars"] = size
-        return cast("dict[str, object]", self.redactor.redact(snapshot).value)
+        return snapshot
 
     def snapshot(
         self,
