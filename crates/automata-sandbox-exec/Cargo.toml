@@ -1,0 +1,27 @@
+[package]
+name = "automata-sandbox-exec"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+publish.workspace = true
+license = "MIT OR Apache-2.0"
+description = "Applies a landlock ruleset, then execs."
+
+[[bin]]
+name = "automata-sandbox-exec"
+path = "src/main.rs"
+
+[dev-dependencies]
+automata-testkit = { version = "0.1.0", path = "../automata-testkit" }
+automata-sandbox = { version = "0.1.0", path = "../automata-sandbox" }
+
+[lints.rust]
+unsafe_code = "deny"
+
+[lints.clippy]
+use_self = { level = "allow", priority = 1 }
+missing_const_for_fn = { level = "allow", priority = 1 }
+must_use_candidate = { level = "allow", priority = 1 }
+unnecessary_wraps = { level = "allow", priority = 1 }
+pedantic = { level = "warn", priority = -1 }
+nursery = { level = "warn", priority = -1 }

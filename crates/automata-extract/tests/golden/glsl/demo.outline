@@ -1,0 +1,19 @@
+language: glsl
+path: tests/fixtures/glsl/demo.glsl
+symbols: 7
+macro MAX_LIGHTS @4:0..5:0 bytes=105..126 public sig="#define MAX_LIGHTS 4" doc=-
+class Light @6:0..9:1 bytes=127..179 public sig="struct Light" doc=-
+  field Light.position @7:4..7:18 bytes=146..160 public sig="vec3 position;" doc=-
+  field Light.colour @8:4..8:16 bytes=165..177 public sig="vec3 colour;" doc=-
+variable camera @11:0..11:20 bytes=182..202 public sig="uniform vec3 camera;" doc=-
+function attenuate @14:0..16:1 bytes=240..340 public sig="float attenuate(float distance, float falloff)" doc=-
+function main @18:0..21:1 bytes=342..433 public sig="void main()" doc=-
+references: 5
+  mention vec3 @7:4..7:8 bytes=146..150 in=Light.position
+  mention vec3 @8:4..8:8 bytes=165..169 in=Light.colour
+  mention vec3 @11:8..11:12 bytes=190..194 in=camera
+  call attenuate @19:18..19:27 bytes=374..383 in=main
+  call vec4 @20:19..20:23 bytes=419..423 in=main
+imports: 1
+  common.glsl @2:9..2:22 bytes=90..103
+errors: 0

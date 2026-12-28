@@ -1,0 +1,20 @@
+---
+title: All three forms
+ai:
+  visibility: internal
+  category: kernel
+  covers:
+    - symbol: kernel::Kernel::spawn
+    - path: crates/automata-kernel/src/**
+---
+
+# Spawn and wait
+
+> [!ai-coverage]- Covers
+> `kernel::Kernel::spawn`, `symbol: kernel::Kernel::wait`
+
+<!-- ai:source symbol=kernel::Kernel::spawn -->
+
+```rust
+fn spawn() {}
+```

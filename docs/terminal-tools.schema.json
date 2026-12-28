@@ -1,0 +1,243 @@
+{
+  "schema": "automata.terminal-tools.schema.v1",
+  "tools": [
+    {
+      "canonical": "automata.terminal.create",
+      "description": "Create a sibling terminal.",
+      "name": "terminal_create",
+      "parameters": {
+        "environment": {
+          "annotation": "str | dict[str, object] | None",
+          "default": null,
+          "description": "Named classic environment profile or typed profile parameters.",
+          "required": false
+        },
+        "id": {
+          "annotation": "str",
+          "description": "Terminal slug.",
+          "required": true
+        },
+        "kind": {
+          "annotation": "str",
+          "default": "python",
+          "description": "Terminal kind.",
+          "required": false
+        },
+        "purpose": {
+          "annotation": "str",
+          "default": "",
+          "description": "Purpose metadata.",
+          "required": false
+        }
+      }
+    },
+    {
+      "canonical": "automata.terminal.start",
+      "description": "Start a direct-argv program terminal.",
+      "name": "terminal_start",
+      "parameters": {
+        "argv": {
+          "annotation": "Sequence[str]",
+          "description": "Direct argv without a shell.",
+          "required": true
+        },
+        "cwd": {
+          "annotation": "str",
+          "default": ".",
+          "description": "Workspace-relative virtual cwd.",
+          "required": false
+        },
+        "env": {
+          "annotation": "dict[str, str] | None",
+          "default": null,
+          "description": "Allowlisted environment overrides.",
+          "required": false
+        },
+        "environment": {
+          "annotation": "str | dict[str, object] | None",
+          "default": null,
+          "description": "Named classic environment profile for this program run.",
+          "required": false
+        },
+        "id": {
+          "annotation": "str",
+          "description": "Terminal slug.",
+          "required": true
+        },
+        "stdin": {
+          "annotation": "str | None",
+          "default": null,
+          "description": "Optional initial stdin text.",
+          "required": false
+        }
+      }
+    },
+    {
+      "canonical": "automata.terminal.run",
+      "description": "Run Python code in a terminal.",
+      "name": "terminal_run",
+      "parameters": {
+        "code": {
+          "annotation": "str",
+          "description": "Python source.",
+          "required": true
+        },
+        "id": {
+          "annotation": "str",
+          "default": "main",
+          "description": "Terminal id.",
+          "required": false
+        },
+        "timeout_ms": {
+          "annotation": "int",
+          "default": 30000,
+          "description": "Run timeout.",
+          "required": false
+        }
+      }
+    },
+    {
+      "canonical": "automata.terminal.read",
+      "description": "Read bounded terminal output from a cursor.",
+      "name": "terminal_read",
+      "parameters": {
+        "cursor": {
+          "annotation": "str | None",
+          "default": null,
+          "description": "Opaque cursor.",
+          "required": false
+        },
+        "id": {
+          "annotation": "str",
+          "default": "main",
+          "description": "Terminal id.",
+          "required": false
+        },
+        "limit": {
+          "annotation": "int",
+          "default": 16384,
+          "description": "Byte bound.",
+          "required": false
+        }
+      }
+    },
+    {
+      "canonical": "automata.terminal.wait",
+      "description": "Wait for terminal state or output at a cursor.",
+      "name": "terminal_wait",
+      "parameters": {
+        "cursor": {
+          "annotation": "str | None",
+          "default": null,
+          "description": "Opaque cursor.",
+          "required": false
+        },
+        "id": {
+          "annotation": "str",
+          "default": "main",
+          "description": "Terminal id.",
+          "required": false
+        },
+        "timeout_ms": {
+          "annotation": "int",
+          "default": 30000,
+          "description": "Wait timeout.",
+          "required": false
+        }
+      }
+    },
+    {
+      "canonical": "automata.terminal.notify",
+      "description": "Register a bounded notification subscription.",
+      "name": "terminal_notify",
+      "parameters": {
+        "cursor": {
+          "annotation": "str | None",
+          "default": null,
+          "description": "Opaque cursor.",
+          "required": false
+        },
+        "id": {
+          "annotation": "str",
+          "description": "Terminal id.",
+          "required": true
+        },
+        "run_id": {
+          "annotation": "str | None",
+          "default": null,
+          "description": "Optional known run id target.",
+          "required": false
+        }
+      }
+    },
+    {
+      "canonical": "automata.terminal.status",
+      "description": "Read one terminal status projection.",
+      "name": "terminal_status",
+      "parameters": {
+        "id": {
+          "annotation": "str",
+          "description": "Terminal id.",
+          "required": true
+        }
+      }
+    },
+    {
+      "canonical": "automata.terminal.list",
+      "description": "List visible terminals for the caller.",
+      "name": "terminal_list",
+      "parameters": {}
+    },
+    {
+      "canonical": "automata.terminal.interrupt",
+      "description": "Interrupt the active run.",
+      "name": "terminal_interrupt",
+      "parameters": {
+        "id": {
+          "annotation": "str",
+          "description": "Terminal id.",
+          "required": true
+        }
+      }
+    },
+    {
+      "canonical": "automata.terminal.terminate",
+      "description": "Retire a terminal into a tombstone.",
+      "name": "terminal_terminate",
+      "parameters": {
+        "id": {
+          "annotation": "str",
+          "description": "Terminal id.",
+          "required": true
+        },
+        "reason": {
+          "annotation": "str",
+          "description": "Termination reason.",
+          "required": true
+        },
+        "transcript_ref": {
+          "annotation": "str",
+          "description": "Transcript reference.",
+          "required": true
+        }
+      }
+    },
+    {
+      "canonical": "automata.terminal.update",
+      "description": "Update terminal purpose metadata.",
+      "name": "terminal_update",
+      "parameters": {
+        "id": {
+          "annotation": "str",
+          "description": "Terminal id.",
+          "required": true
+        },
+        "purpose": {
+          "annotation": "str",
+          "description": "New purpose.",
+          "required": true
+        }
+      }
+    }
+  ]
+}

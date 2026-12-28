@@ -1,0 +1,43 @@
+{
+  "schema": "automata.repl-terminals-benchmark.protocol/1",
+  "name": "repl-terminals-three-arm-reference",
+  "status": "frozen",
+  "frozen_date": "2026-12-25",
+  "frozen_baseline_revision": "063597a6e84252713fdad50df6888a319eb92dd0",
+  "mode": "offline_reference_executor",
+  "model": "reference-script",
+  "provider": "reference-script",
+  "provider_settings": {
+    "temperature": 0,
+    "max_tokens": 4096,
+    "note": "Deterministic scripted reference executor; no live model or network call is made. Live provider runs require operator credentials and must name the provider/model explicitly."
+  },
+  "arms": {
+    "legacy_cells": "persistent Python REPL cell namespace, one cell per model turn, legacy policy guard",
+    "explicit_terminals": "terminal tools with explicit terminal ids, purposes, read/wait/notify and program terminal start",
+    "implicit_terminals": "terminal tools with implicit main default, pre-bound automata, one-call fs.edit, auto-subscribe and compaction restore"
+  },
+  "repetitions": 3,
+  "token_estimator": "ceil(characters/4) over arm system prompt, assistant action text and bounded observation text",
+  "pricing_reference_micros": {
+    "input_per_million": 500000,
+    "output_per_million": 1500000,
+    "note": "Reference accounting in micro-credits, identical for all arms; not a provider invoice."
+  },
+  "rubric": {
+    "task_success": "acceptance check passes in the task workspace",
+    "turns": "model turns/actions issued by the scripted policy",
+    "tool_calls": "host tool or legacy cell executions",
+    "failed_refused_calls": "exceptions or typed refusal/error results",
+    "tokens": "reference estimated input/output tokens",
+    "cost_micros": "reference input/output token cost",
+    "wall_ms": "measured elapsed wall time",
+    "extras": [
+      "notification delivery count",
+      "semantic diff event count",
+      "compaction retention boolean",
+      "journal record count"
+    ]
+  },
+  "reproduce_command": "PYTHONPATH=python uv run --frozen python -m automata_runtime.terminal_benchmark --output report.json --check-baseline benchmarks/repl-terminals/baseline.json"
+}

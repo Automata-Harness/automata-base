@@ -1,0 +1,18 @@
+schema automata.bench/1
+source reference
+provider reference-script
+model reference-script
+cost_unit credits-micros
+currency not-recorded
+tasks 6
+accepted 6
+task id=csv-total accepted=yes cost_micros=1528000 wall_ms=41200 tokens_in=12400 tokens_out=640
+task id=dedupe-tags accepted=yes cost_micros=1206000 wall_ms=35700 tokens_in=9800 tokens_out=410
+task id=json-repair accepted=yes cost_micros=1864000 wall_ms=52800 tokens_in=15300 tokens_out=880
+task id=normalise-paths accepted=yes cost_micros=1072000 wall_ms=33100 tokens_in=8600 tokens_out=380
+task id=pad-dates accepted=yes cost_micros=876000 wall_ms=29400 tokens_in=7200 tokens_out=300
+task id=rename-key accepted=yes cost_micros=1336000 wall_ms=38600 tokens_in=10900 tokens_out=470
+aggregate pass_rate 6/6
+aggregate mean cost_micros=1313666 wall_ms=38466 tokens_in=10700 tokens_out=513
+aggregate median cost_micros=1271000 wall_ms=37150 tokens_in=10350 tokens_out=440
+aggregate cost_per_point_micros 78820

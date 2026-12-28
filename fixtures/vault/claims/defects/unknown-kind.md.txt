@@ -1,0 +1,7 @@
+---
+ai:
+  covers:
+    - bogus: kernel::Kernel::spawn
+---
+
+# Unknown kind

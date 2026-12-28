@@ -1,0 +1,65 @@
+# The recorded reference attempt (H8.9).
+#
+# These are the four numbers a *reference* run of the corpus produces: the
+# committed solution for each task is laid over a fresh workspace, the task's
+# acceptance check decides it, and the wall clock, tokens and settled spend are
+# the values recorded here. They exist so the machine - corpus, checks,
+# aggregation, report and committed baseline - can be exercised with no model
+# and no network, and so a change to any of those is a diff against
+# `baseline.txt` rather than an opinion.
+#
+# They are **not** a measurement of a model. A report produced from this record
+# says `source reference` on its face, and a live report names the provider and
+# the model it measured. Replacing these numbers with real ones means running
+# `automata-bench --live --provider <name> --model <id>`, which needs a provider and
+# a credential; that run is the live gate's, not this item's.
+#
+# `settled` is what the budget ledger charged, in weighted tokens; the report
+# converts it to micro-credits at the ledger's own 250_000 weighted tokens per
+# credit, so the number a reader sees is the ledger's, not a second accounting.
+schema = "automata.bench.reference/1"
+provider = "reference-script"
+model = "reference-script"
+note = "Recorded reference attempt over the committed solutions: it exercises the benchmark machine, and it is not a measurement of a model."
+
+[[task]]
+id = "csv-total"
+wall_ms = 41200
+tokens_in = 12400
+tokens_out = 640
+settled = 382000
+
+[[task]]
+id = "dedupe-tags"
+wall_ms = 35700
+tokens_in = 9800
+tokens_out = 410
+settled = 301500
+
+[[task]]
+id = "json-repair"
+wall_ms = 52800
+tokens_in = 15300
+tokens_out = 880
+settled = 466000
+
+[[task]]
+id = "normalise-paths"
+wall_ms = 33100
+tokens_in = 8600
+tokens_out = 380
+settled = 268000
+
+[[task]]
+id = "pad-dates"
+wall_ms = 29400
+tokens_in = 7200
+tokens_out = 300
+settled = 219000
+
+[[task]]
+id = "rename-key"
+wall_ms = 38600
+tokens_in = 10900
+tokens_out = 470
+settled = 334000

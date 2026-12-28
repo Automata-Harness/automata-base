@@ -1,0 +1,5 @@
+# No fence
+
+<!-- ai:source symbol=kernel::Kernel::spawn -->
+
+The marker has nothing to bind to.

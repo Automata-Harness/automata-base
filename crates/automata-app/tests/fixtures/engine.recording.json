@@ -1,0 +1,178 @@
+{
+  "version": 1,
+  "target": "yard",
+  "tolerance": "exact",
+  "snapshot": {
+    "level": "yard",
+    "tick": 0,
+    "timestep_ms": 16,
+    "seed": 6840143425043995324,
+    "rng": 6840143425043995324,
+    "player": "player",
+    "inputs": {
+      "move_x": 0,
+      "move_y": 0
+    },
+    "entities": [
+      {
+        "id": "crate-1",
+        "tag": "prop",
+        "name": "Crate",
+        "active": true,
+        "components": [
+          {
+            "name": "Transform",
+            "fields": {
+              "x": {
+                "int": 4
+              },
+              "y": {
+                "int": -2
+              }
+            }
+          }
+        ]
+      },
+      {
+        "id": "login",
+        "tag": "npc",
+        "name": "Login",
+        "active": true,
+        "components": [
+          {
+            "name": "Account",
+            "fields": {
+              "password": "<redacted>",
+              "pin": "<redacted>",
+              "user": "<redacted>"
+            }
+          }
+        ]
+      },
+      {
+        "id": "npc-1",
+        "tag": "npc",
+        "name": "Guard",
+        "active": true,
+        "components": [
+          {
+            "name": "Health",
+            "fields": {
+              "alive": {
+                "bool": true
+              },
+              "hp": {
+                "int": 6
+              }
+            }
+          },
+          {
+            "name": "Session",
+            "fields": {
+              "token": "<redacted>"
+            }
+          },
+          {
+            "name": "Transform",
+            "fields": {
+              "x": {
+                "int": 12
+              },
+              "y": {
+                "int": 0
+              }
+            }
+          }
+        ]
+      },
+      {
+        "id": "player",
+        "tag": "player",
+        "name": "Player",
+        "active": true,
+        "components": [
+          {
+            "name": "Health",
+            "fields": {
+              "alive": {
+                "bool": true
+              },
+              "hp": {
+                "int": 10
+              }
+            }
+          },
+          {
+            "name": "Transform",
+            "fields": {
+              "x": {
+                "int": 0
+              },
+              "y": {
+                "int": 0
+              }
+            }
+          }
+        ]
+      }
+    ],
+    "dialogue": null
+  },
+  "actions": [
+    {
+      "action": "spawn",
+      "args": {
+        "name": "crate-2",
+        "tag": "prop",
+        "x": 6,
+        "y": 6
+      },
+      "ok": true,
+      "ticks": 2
+    },
+    {
+      "action": "set_input",
+      "args": {
+        "axis": "move_x",
+        "value": 1000
+      },
+      "ok": true,
+      "ticks": 4
+    },
+    {
+      "action": "say",
+      "args": {
+        "line": "hello"
+      },
+      "ok": true,
+      "ticks": 1
+    },
+    {
+      "action": "set_component",
+      "args": {
+        "component": "Health",
+        "entity": "player",
+        "field": "hp",
+        "value": 7
+      },
+      "ok": true,
+      "ticks": 2
+    },
+    {
+      "action": "set_input",
+      "args": {
+        "axis": "move_x",
+        "value": 0
+      },
+      "ok": true,
+      "ticks": 3
+    }
+  ],
+  "digests": [
+    "28cc73ed95e8a85b0ce0d7ef6d55799d2b04b5f516d2cc4f9765c30e838a9d3f",
+    "0ef90bf1e607e132c8ab053443b5dc31da954f0221d62a56471b0088001cd0be",
+    "3c122e6317ab66140ffcfeacf8f0503474abec0b5fdb34e0c080ddfcda898ebd",
+    "13ce35e003c1bc21430b55983cf53fb126a16414543b0f33d868b2e9577ad292",
+    "6decaa40147ffc659b45e73efb3dd509849fb167216a60de24a6b770950e95bd"
+  ]
+}

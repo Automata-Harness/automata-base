@@ -1,0 +1,205 @@
+{
+  "contract": "automata.manager",
+  "version": 2,
+  "protocol": "1.1",
+  "features": ["event.cursor", "event.filter", "session.multiplex"],
+  "frame": {
+    "encoding": "jsonrpc-2.0",
+    "delimiter": "\n",
+    "max_bytes": 1048576
+  },
+  "event": {
+    "method": "event",
+    "members": ["seq", "session", "kind", "data"],
+    "kinds": [
+      "session.created",
+      "prompt.submitted",
+      "run.started",
+      "tool_call.started",
+      "display",
+      "tool_call.finished",
+      "turn.delta",
+      "error.recorded",
+      "run.finished",
+      "job.started",
+      "job.progress",
+      "job.milestone",
+      "job.finished",
+      "jobs.flush",
+      "workflow.started",
+      "workflow.step",
+      "workflow.finished",
+      "question.asked",
+      "question.answered"
+    ],
+    "stops": [
+      "stop.answer",
+      "stop.length",
+      "stop.filtered",
+      "stop.cancelled",
+      "stop.limit.turns",
+      "stop.limit.wall_clock",
+      "stop.limit.tokens",
+      "stop.limit.tool_calls",
+      "stop.budget",
+      "failed"
+    ]
+  },
+  "verbs": [
+    {
+      "verb": "report",
+      "methods": [
+        {
+          "method": "session.prompt",
+          "params": ["session", "text"]
+        }
+      ],
+      "events": ["prompt.submitted", "run.started", "run.finished", "error.recorded"]
+    },
+    {
+      "verb": "evidence",
+      "methods": [],
+      "events": [
+        "tool_call.started",
+        "tool_call.finished",
+        "job.finished",
+        "error.recorded",
+        "run.finished"
+      ]
+    },
+    {
+      "verb": "ask",
+      "methods": [
+        {
+          "method": "session.question",
+          "params": ["session", "question", "answer"]
+        }
+      ],
+      "events": ["question.asked", "question.answered"]
+    },
+    {
+      "verb": "status",
+      "methods": [
+        {
+          "method": "session.list",
+          "params": []
+        },
+        {
+          "method": "session.resume",
+          "params": ["session"]
+        },
+        {
+          "method": "budget.get",
+          "params": ["session"]
+        },
+        {
+          "method": "workflow.graph",
+          "params": ["session"]
+        }
+      ],
+      "events": []
+    }
+  ],
+  "refusals": [
+    {
+      "code": "protocol.malformed_frame",
+      "class": "terminal",
+      "rpc": -32700
+    },
+    {
+      "code": "protocol.frame_too_large",
+      "class": "terminal",
+      "rpc": -32600
+    },
+    {
+      "code": "protocol.invalid_request",
+      "class": "terminal",
+      "rpc": -32600
+    },
+    {
+      "code": "protocol.unknown_field",
+      "class": "terminal",
+      "rpc": -32600
+    },
+    {
+      "code": "protocol.unknown_method",
+      "class": "terminal",
+      "rpc": -32601
+    },
+    {
+      "code": "protocol.invalid_params",
+      "class": "terminal",
+      "rpc": -32602
+    },
+    {
+      "code": "protocol.version_mismatch",
+      "class": "terminal",
+      "rpc": -32000
+    },
+    {
+      "code": "protocol.handshake_required",
+      "class": "terminal",
+      "rpc": -32001
+    },
+    {
+      "code": "protocol.unsupported_method",
+      "class": "terminal",
+      "rpc": -32002
+    },
+    {
+      "code": "protocol.unknown_session",
+      "class": "terminal",
+      "rpc": -32003
+    },
+    {
+      "code": "protocol.unknown_agent",
+      "class": "terminal",
+      "rpc": -32006
+    },
+    {
+      "code": "budget.exhausted",
+      "class": "needs-human",
+      "rpc": -32004
+    },
+    {
+      "code": "provider.not_admitted",
+      "class": "needs-human",
+      "rpc": -32005
+    },
+    {
+      "code": "trust.not_accepted",
+      "class": "needs-human",
+      "rpc": -32007
+    },
+    {
+      "code": "permission.denied",
+      "class": "terminal",
+      "rpc": -32008
+    },
+    {
+      "code": "tool.failed",
+      "class": "terminal",
+      "rpc": -32009
+    },
+    {
+      "code": "internal.unexpected",
+      "class": "needs-human",
+      "rpc": -32603
+    }
+  ],
+  "state_ownership": {
+    "automata": [
+      "workspace",
+      "session",
+      "run",
+      "event_log",
+      "kernel",
+      "code_graph",
+      "vault",
+      "plan",
+      "budget",
+      "audit_log"
+    ],
+    "ai-manager": ["installation", "portfolio", "schedule", "merge_queue", "owner_console"]
+  }
+}

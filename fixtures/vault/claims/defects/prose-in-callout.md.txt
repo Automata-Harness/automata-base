@@ -1,0 +1,4 @@
+# Prose
+
+> [!ai-coverage]- Covers
+> This section covers the kernel.

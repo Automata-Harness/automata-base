@@ -1,0 +1,6 @@
+data: {"type":"message_start"}
+
+data: {"type":"content_block_delta","delta":{"type":"text_delta","text":"hello"}}
+
+data: {"type":"message_stop"}
+

@@ -1,0 +1,50 @@
+# A small but complete policy for the unit tests. The paths are fixture paths,
+# not this repository's, so a resolution test cannot depend on the tree it runs
+# in.
+
+[tiers]
+high = "required"
+medium = "reported"
+low = "reported"
+exempt = "ignored"
+
+[critical]
+categories = ["kernel", "security", "protocol", "data-format"]
+
+[module_overview]
+selector = "path"
+
+[metrics]
+public_api = true
+critical = true
+module = true
+stale = true
+orphan = true
+uncovered = true
+review_latency = true
+
+[[exemptions]]
+path = "generated/**"
+kind = "generated"
+reason = "   "
+review_date = "2027-01-31"
+
+[[exemptions]]
+path = "vendor/**"
+kind = "vendored"
+reason = "vendored upstream source is maintained by its own project"
+review_date = "2027-02-28"
+
+[[exemptions]]
+path = "tests/**"
+kind = "test-only"
+reason = "test code is exercised by the suite and is not a documented surface"
+review_date = "2027-03-31"
+
+[[overrides]]
+path = "crates/private/src/lib.rs"
+tier = "high"
+
+[[overrides]]
+path = "crates/critical/src/lib.rs"
+tier = "low"

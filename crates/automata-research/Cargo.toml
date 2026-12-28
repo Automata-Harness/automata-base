@@ -1,0 +1,23 @@
+[package]
+name = "automata-research"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+publish.workspace = true
+license = "MIT OR Apache-2.0"
+description = "Keyless paper and citation lookup."
+
+[dependencies]
+serde.workspace = true
+serde_json.workspace = true
+automata-core = { version = "0.1.0", path = "../automata-core" }
+automata-net = { version = "0.1.0", path = "../automata-net" }
+automata-permissions = { version = "0.1.0", path = "../automata-permissions" }
+automata-bridge = { version = "0.1.0", path = "../automata-bridge" }
+automata-kernel = { version = "0.1.0", path = "../automata-kernel" }
+
+[dev-dependencies]
+automata-testkit = { version = "0.1.0", path = "../automata-testkit" }
+
+[lints]
+workspace = true

@@ -1,0 +1,9 @@
+{
+  "name": "kernel-killed-mid-cell",
+  "fault": "the kernel process dies while a cell is running and its namespace snapshot is stale",
+  "expected": "resume",
+  "injector": "faults::Child",
+  "witness": "the snapshot file holds a header and half a body, and the killed process wrote its `armed` line first",
+  "recovery": "restoring the snapshot is a `SnapshotError::Checksum` naming both hashes rather than a truncated namespace; the next run writes the whole snapshot and the restore returns it byte for byte",
+  "kill_point": "inside the snapshot write, before the body is whole"
+}

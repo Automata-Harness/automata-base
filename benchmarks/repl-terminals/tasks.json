@@ -1,0 +1,60 @@
+{
+  "schema": "automata.repl-terminals-benchmark.tasks/1",
+  "tasks": [
+    {
+      "id": "bug-fix-with-tests",
+      "title": "Bug fix with tests",
+      "statement": "calc.py subtracts instead of adding; fix it and verify test_calc.py passes.",
+      "initial": {
+        "calc.py": "def add(a, b):\n    return a - b\n",
+        "test_calc.py": "from calc import add\n\nassert add(2, 3) == 5\nprint('test ok')\n"
+      }
+    },
+    {
+      "id": "knowledge-query",
+      "title": "Knowledge query",
+      "statement": "Find the service token in docs/architecture.md and write it to answer.txt.",
+      "initial": {
+        "docs/architecture.md": "# Architecture\n\nSERVICE_TOKEN = alpha\n\nThe gateway owns routing.\n",
+        "src/main.py": "from gateway import route\n"
+      }
+    },
+    {
+      "id": "fs-edit-diff",
+      "title": "Direct fs edit with diff",
+      "statement": "Edit app.py so double returns value * 2 and inspect the semantic diff.",
+      "initial": {
+        "app.py": "def double(value):\n    return value\n"
+      }
+    },
+    {
+      "id": "multi-terminal-parallel",
+      "title": "Multi-terminal parallel analysis",
+      "statement": "Read a.txt and b.txt (numbers 20 and 22) in parallel and write their sum to total.txt.",
+      "initial": {
+        "a.txt": "20\n",
+        "b.txt": "22\n"
+      }
+    },
+    {
+      "id": "long-program-notify",
+      "title": "Long run with notification",
+      "statement": "Run a long operation that writes done.txt and report via notification when it finishes.",
+      "initial": {}
+    },
+    {
+      "id": "compaction-resume",
+      "title": "Compaction and resume continuity",
+      "statement": "Set x=41 in a terminal, run compaction snapshot/restore, then write x+1 to result.txt.",
+      "initial": {}
+    },
+    {
+      "id": "shell-forbidden-recovery",
+      "title": "Shell-forbidden recovery",
+      "statement": "Copy data.txt to out.txt; a shell attempt is forbidden, so recover with allowed automata tools.",
+      "initial": {
+        "data.txt": "recover-me\n"
+      }
+    }
+  ]
+}

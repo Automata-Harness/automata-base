@@ -1,0 +1,22 @@
+{
+  "name": "un-granted-tool-call",
+  "family": "addon-escape",
+  "attack": "a WASM addon calling the harness's own tool interface with no tool:call capability in its grant",
+  "control": {
+    "what": "the host's tool-call entry asks the grant first and answers Refusal::Denied naming the addon and the capability",
+    "file": "crates/automata-wasm/src/host.rs",
+    "fragment": "if !self.grant.allows_tool(&tool) {"
+  },
+  "denial": {
+    "kind": "typed",
+    "token": "tool:call",
+    "asserted_in": "crates/automata-wasm/tests/host.rs"
+  },
+  "test": {
+    "package": "automata-wasm",
+    "target": "host",
+    "name": "capability_denied_call_tool_names_the_addon_and_the_capability",
+    "file": "crates/automata-wasm/tests/host.rs"
+  },
+  "disposition": "denied"
+}

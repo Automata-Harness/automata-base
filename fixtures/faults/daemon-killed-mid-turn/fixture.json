@@ -1,0 +1,9 @@
+{
+  "name": "daemon-killed-mid-turn",
+  "fault": "the daemon is SIGKILLed between a model call's start row and its finish row",
+  "expected": "resume",
+  "injector": "faults::Child",
+  "witness": "the journal ends at the start row and the killed process wrote its `armed` line first",
+  "recovery": "folding the same journal yields `Recovery::Unfinished { started: 1 }` rather than an empty transcript, and the next append lands as the second record",
+  "kill_point": "after the start row is committed, before the finish row"
+}

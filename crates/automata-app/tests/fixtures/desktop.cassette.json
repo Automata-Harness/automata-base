@@ -1,0 +1,70 @@
+{
+  "version": 1,
+  "applications": [
+    {"app": "fixture", "name": "Fixture Window"},
+    {"app": "canvas", "name": "Canvas Window"}
+  ],
+  "trees": {
+    "fixture": {
+      "path": "/",
+      "role": "frame",
+      "name": "Fixture",
+      "states": [],
+      "actions": [],
+      "children": [
+        {
+          "path": "/entry",
+          "role": "text entry",
+          "name": "Amount",
+          "states": ["enabled"],
+          "actions": ["set_text"],
+          "text": "0",
+          "children": []
+        },
+        {
+          "path": "/ok",
+          "role": "push button",
+          "name": "OK",
+          "states": ["enabled"],
+          "actions": ["click"],
+          "children": []
+        },
+        {
+          "path": "/secret",
+          "role": "password text",
+          "name": "hunter2",
+          "states": ["enabled"],
+          "actions": [],
+          "text": "hunter2",
+          "children": []
+        }
+      ]
+    }
+  },
+  "invocations": [
+    {
+      "app": "fixture",
+      "path": "/entry",
+      "action": "set_text",
+      "effect": {"set_text": "7"}
+    },
+    {
+      "app": "fixture",
+      "path": "/ok",
+      "action": "click",
+      "effect": {"add_state": "pressed"}
+    },
+    {
+      "app": "fixture",
+      "path": "/secret",
+      "action": "set_text",
+      "effect": {"set_text": "hunter2"}
+    }
+  ],
+  "absent": {
+    "canvas": "the target publishes no tree: it is a custom-drawn viewport"
+  },
+  "screenshots": {
+    "fixture": "89504e470d0a1a0a"
+  }
+}

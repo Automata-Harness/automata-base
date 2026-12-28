@@ -1,0 +1,10 @@
+pub mod kernel
+#[non_exhaustive] pub struct kernel::Kernel
+pub kernel::Kernel::name: &'static str
+pub fn kernel::Kernel::spawn(lanes: usize) -> kernel::Kernel
+pub fn kernel::Kernel::wait(&self)
+pub fn kernel::open(path: &str) -> kernel::Handle
+pub const kernel::DEFAULT_LANES: usize
+impl kernel::Kernel
+pub fn kernel::Kernel<'_>::hidden_generic<T>() where T: core::fmt::Debug
+pub use kernel::Kernel as PublicKernel

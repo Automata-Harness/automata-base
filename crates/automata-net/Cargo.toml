@@ -1,0 +1,26 @@
+[package]
+name = "automata-net"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+publish.workspace = true
+license = "MIT OR Apache-2.0"
+description = "HTTP with host policy, SSRF protection and redaction."
+
+[dependencies]
+serde.workspace = true
+serde_json.workspace = true
+toml.workspace = true
+reqwest.workspace = true
+url.workspace = true
+nix.workspace = true
+automata-core = { version = "0.1.0", path = "../automata-core" }
+automata-errors = { version = "0.1.0", path = "../automata-errors" }
+automata-permissions = { version = "0.1.0", path = "../automata-permissions" }
+automata-secrets = { version = "0.1.0", path = "../automata-secrets" }
+
+[dev-dependencies]
+automata-testkit = { version = "0.1.0", path = "../automata-testkit" }
+
+[lints]
+workspace = true

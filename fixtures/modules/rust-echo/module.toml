@@ -1,0 +1,19 @@
+[module]
+name = "rust-echo"
+version = "0.1.0"
+description = "Typed Python module whose internal implementation is a Rust extension."
+instructions = "Call echo to exercise the Rust-backed internal tool."
+persistent = false
+
+[python]
+module = "rust_echo"
+pure = false
+
+[tools.echo]
+entry = "rust_echo:echo"
+description = "Echo text through the Rust extension."
+
+[permissions]
+filesystem = []
+network = false
+subprocess = false

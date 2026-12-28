@@ -1,0 +1,25 @@
+[package]
+name = "automata-coverage"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+publish.workspace = true
+license = "MIT OR Apache-2.0"
+exclude = ["tests/fixtures"]
+description = "Claims, semantic hashes, statuses and the lockfile."
+
+[dependencies]
+blake3.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+automata-core = { version = "0.1.0", path = "../automata-core" }
+automata-graph = { version = "0.1.0", path = "../automata-graph" }
+automata-vault = { version = "0.1.0", path = "../automata-vault" }
+automata-errors = { version = "0.1.0", path = "../automata-errors" }
+automata-plan = { version = "0.1.0", path = "../automata-plan" }
+
+[dev-dependencies]
+automata-testkit = { version = "0.1.0", path = "../automata-testkit" }
+
+[lints]
+workspace = true

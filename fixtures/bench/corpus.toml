@@ -1,0 +1,47 @@
+# The benchmark corpus (H8.9). One row per task: what it is called, what the
+# agent is told, which acceptance check decides it, and the directory whose
+# files seed the task's workspace. The tasks are read in id order, so
+# `--subset 3` is the first three ids here, however the rows are arranged.
+schema = "automata.bench.corpus/1"
+
+[[task]]
+id = "csv-total"
+title = "Total a CSV column"
+statement = "sales.csv has a header row and one row per region. Write the sum of the amount column to totals.txt as a bare integer, and leave sales.csv unchanged."
+check = "csv-total"
+initial = "tasks/csv-total/initial"
+
+[[task]]
+id = "dedupe-tags"
+title = "Sort and deduplicate a tag list"
+statement = "tags.json is a JSON array of tag strings with duplicates and no order. Rewrite it as a JSON array holding each tag once, in ascending order."
+check = "dedupe-tags"
+initial = "tasks/dedupe-tags/initial"
+
+[[task]]
+id = "json-repair"
+title = "Repair an invalid JSON document"
+statement = "config.json no longer parses as JSON. Repair it so it parses, keeping every setting it already carries."
+check = "json-repair"
+initial = "tasks/json-repair/initial"
+
+[[task]]
+id = "normalise-paths"
+title = "Normalise path strings"
+statement = "paths.txt holds one path per line, with repeated slashes and . segments. Write each path normalised - repeated slashes collapsed and . segments dropped - to normalised.txt, one per line, and leave paths.txt unchanged."
+check = "normalise-paths"
+initial = "tasks/normalise-paths/initial"
+
+[[task]]
+id = "pad-dates"
+title = "Zero-pad date components"
+statement = "dates.txt holds one date per line in year-month-day form, with unpadded month and day. Rewrite dates.txt with every date zero-padded to YYYY-MM-DD."
+check = "pad-dates"
+initial = "tasks/pad-dates/initial"
+
+[[task]]
+id = "rename-key"
+title = "Rename a JSON object key"
+statement = "record.json is a JSON object whose name field is spelled user_name. Rename the key to username, keeping its value and every other field."
+check = "rename-key"
+initial = "tasks/rename-key/initial"

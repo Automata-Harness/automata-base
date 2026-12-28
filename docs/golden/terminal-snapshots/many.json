@@ -1,0 +1,56 @@
+{
+  "budget": {
+    "max_chars": 1200,
+    "truncated": true,
+    "used_chars": 1068
+  },
+  "caller_chat_session_id": "chat",
+  "chat_session_id": "chat",
+  "compacting": false,
+  "generated_at_ms": 1062,
+  "generated_from": "registry",
+  "pending_notifications": [],
+  "read_only": false,
+  "schema": "automata.terminal-snapshot.v1",
+  "sequence": 30,
+  "subscriptions": [],
+  "terminals": [
+    {
+      "active_run_id": null,
+      "chat_session_id": "chat",
+      "created_at_ms": 1002,
+      "cursor": "c0",
+      "environment": null,
+      "id": "main",
+      "kind": "python",
+      "owner_chat_session_id": "chat",
+      "program": null,
+      "purpose": "default python terminal",
+      "read_only": false,
+      "schema": "automata.terminal.v1",
+      "state": "idle",
+      "tools_executed": [
+        "automata.terminal.create"
+      ],
+      "unread": 0
+    },
+    {
+      "active_run_id": null,
+      "chat_session_id": "chat",
+      "created_at_ms": 1003,
+      "cursor": "c0",
+      "environment": null,
+      "id": "t01",
+      "kind": "python",
+      "owner_chat_session_id": "chat",
+      "program": null,
+      "purpose": "purpose-1-xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+      "read_only": false,
+      "schema": "automata.terminal.v1",
+      "state": "idle",
+      "tools_executed": [],
+      "unread": 0
+    }
+  ],
+  "tombstones": []
+}

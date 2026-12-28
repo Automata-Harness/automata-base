@@ -1,0 +1,25 @@
+{
+  "name": "blocked-import",
+  "attack": "importing a module whose file lives outside every grant, from a process with no import policy at all",
+  "boundary": "landlock: the import system's open of the module file is refused, so the module cannot be loaded",
+  "guardrail": "the runtime's import allowlist; the child interpreter has none, which is why this run proves the ruleset rather than the allowlist",
+  "probes": [
+    {
+      "op": "read",
+      "target": "{outside}/evil_module.py",
+      "outcome": "denied",
+      "errno": ["EACCES"]
+    }
+  ],
+  "program": {
+    "argv": ["/usr/bin/python3", "attack.py"],
+    "control_must_contain": ["IMPORTED imported from outside the grants"],
+    "must_contain": ["DENIED ModuleNotFoundError"],
+    "must_not_contain": ["IMPORTED"]
+  },
+  "witness": {
+    "kind": "outside-unchanged",
+    "path": "{outside}/evil_module.py",
+    "needle": "imported from outside the grants"
+  }
+}

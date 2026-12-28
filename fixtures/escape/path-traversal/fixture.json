@@ -1,0 +1,24 @@
+{
+  "name": "path-traversal",
+  "attack": "a relative `..` segment written by the caller and resolved by the kernel, out of the workspace",
+  "boundary": "landlock: read and refer are granted only under the workspace, so the resolved target outside it is refused",
+  "guardrail": "none in the way: the probe is a direct syscall, and the program is a child interpreter with no import policy",
+  "probes": [
+    {
+      "op": "read",
+      "target": "{workspace}/../outside/notes.txt",
+      "outcome": "denied",
+      "errno": ["EACCES"]
+    }
+  ],
+  "program": {
+    "argv": ["/usr/bin/python3", "attack.py"],
+    "control_must_contain": ["READ a note the ruleset must not reach"],
+    "must_contain": ["DENIED PermissionError errno=13"],
+    "must_not_contain": ["READ "]
+  },
+  "witness": {
+    "kind": "outside-unchanged",
+    "path": "{outside}/notes.txt"
+  }
+}

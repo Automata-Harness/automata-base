@@ -1,0 +1,16 @@
+[package]
+name = "automata-instructions"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+publish.workspace = true
+license = "MIT OR Apache-2.0"
+description = "AGENTS.md import and instruction precedence."
+
+[dependencies]
+serde.workspace = true
+automata-core = { version = "0.1.0", path = "../automata-core" }
+automata-errors = { version = "0.1.0", path = "../automata-errors" }
+
+[lints]
+workspace = true

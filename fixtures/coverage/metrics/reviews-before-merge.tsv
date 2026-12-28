@@ -1,0 +1,5 @@
+# note<TAB>reviewed_at (Unix seconds). The review of open.md happened before the
+# code commit it reviewed landed: 1699999000 is 1000 s earlier than the
+# 1700000000 merge of 8f1c2a4 in merges.tsv. That is not a negative latency to
+# clamp; it is an input that cannot be true, so the mean is unknown.
+internal/coverage/open.md	1699999000

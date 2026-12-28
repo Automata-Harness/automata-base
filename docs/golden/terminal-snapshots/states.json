@@ -1,0 +1,109 @@
+{
+  "budget": {
+    "max_chars": 8000,
+    "truncated": false,
+    "used_chars": 1952
+  },
+  "caller_chat_session_id": "chat",
+  "chat_session_id": "chat",
+  "compacting": false,
+  "generated_at_ms": 1035,
+  "generated_from": "registry",
+  "pending_notifications": [],
+  "read_only": false,
+  "schema": "automata.terminal-snapshot.v1",
+  "sequence": 14,
+  "subscriptions": [],
+  "terminals": [
+    {
+      "active_run_id": null,
+      "chat_session_id": "chat",
+      "created_at_ms": 1024,
+      "cursor": "c0",
+      "environment": null,
+      "id": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "kind": "python",
+      "owner_chat_session_id": "chat",
+      "program": null,
+      "purpose": "pppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppp",
+      "read_only": false,
+      "schema": "automata.terminal.v1",
+      "state": "idle",
+      "tools_executed": [],
+      "unread": 0
+    },
+    {
+      "active_run_id": null,
+      "chat_session_id": "chat",
+      "created_at_ms": 1002,
+      "cursor": "c0",
+      "environment": null,
+      "id": "main",
+      "kind": "python",
+      "owner_chat_session_id": "chat",
+      "program": null,
+      "purpose": "default python terminal",
+      "read_only": false,
+      "schema": "automata.terminal.v1",
+      "state": "idle",
+      "tools_executed": [
+        "automata.terminal.create"
+      ],
+      "unread": 0
+    },
+    {
+      "active_run_id": null,
+      "chat_session_id": "chat",
+      "created_at_ms": 1003,
+      "cursor": "c0:2",
+      "environment": null,
+      "id": "prog",
+      "kind": "program",
+      "owner_chat_session_id": "chat",
+      "program": {
+        "argv": [
+          "python3",
+          "-c",
+          "print('ok')"
+        ],
+        "cgroup": "pgroup:chat:prog",
+        "environment": null
+      },
+      "purpose": "program",
+      "read_only": false,
+      "schema": "automata.terminal.v1",
+      "state": "exited",
+      "tools_executed": [
+        "automata.terminal.start"
+      ],
+      "unread": 1
+    },
+    {
+      "active_run_id": "running-run_1",
+      "chat_session_id": "chat",
+      "created_at_ms": 1028,
+      "cursor": "c0:1",
+      "environment": null,
+      "id": "running",
+      "kind": "python",
+      "owner_chat_session_id": "chat",
+      "program": null,
+      "purpose": "long run",
+      "read_only": false,
+      "schema": "automata.terminal.v1",
+      "state": "running",
+      "tools_executed": [],
+      "unread": 0
+    }
+  ],
+  "tombstones": [
+    {
+      "chat_session_id": "chat",
+      "id": "dead",
+      "kind": "python",
+      "reason": "done",
+      "terminated_at_ms": 1020,
+      "transcript_ref": "t-dead"
+    }
+  ]
+}

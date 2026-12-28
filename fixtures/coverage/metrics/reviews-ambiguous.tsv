@@ -1,0 +1,4 @@
+# note<TAB>reviewed_at (Unix seconds). The note has one review event, but its
+# two claims are reviewed against different commits (see merges-ambiguous.tsv),
+# so the latency of "the note" is not one number and the mean is unknown.
+internal/coverage/metrics-two-claims.md	1700001000

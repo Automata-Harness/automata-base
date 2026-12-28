@@ -1,0 +1,16 @@
+---
+title: Claims in frontmatter
+ai:
+  visibility: internal
+  category: kernel
+  covers:
+    - symbol: kernel::Kernel::spawn
+    - file: crates/automata-kernel/src/lib.rs
+    - file: crates/automata-kernel/src/lib.rs::fn spawn
+    - path: crates/automata-kernel/src/**
+    - query: how does the kernel spawn a cell
+---
+
+# Claims in frontmatter
+
+The note-level form declares every selector kind.

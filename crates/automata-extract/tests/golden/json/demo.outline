@@ -1,0 +1,13 @@
+language: json
+path: tests/fixtures/json/demo.json
+symbols: 7
+field name @1:2..1:16 bytes=4..18 public sig="\"name\": \"demo\"" doc=-
+field version @2:2..2:14 bytes=22..34 public sig="\"version\": 3" doc=-
+field private @3:2..3:17 bytes=38..53 public sig="\"private\": true" doc=-
+field scripts @4:2..7:3 bytes=57..126 public sig="\"scripts\": {\n    \"build\": \"cargo build\",\n    \"test\": \"cargo test\"\n  }" doc=-
+  field scripts.build @5:4..5:26 bytes=74..96 public sig="\"build\": \"cargo build\"" doc=-
+  field scripts.test @6:4..6:24 bytes=102..122 public sig="\"test\": \"cargo test\"" doc=-
+field dependencies @8:2..8:41 bytes=130..169 public sig="\"dependencies\": [\"serde\", \"serde_json\"]" doc=-
+references: 0
+imports: 0
+errors: 0

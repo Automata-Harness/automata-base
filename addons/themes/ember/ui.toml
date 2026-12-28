@@ -1,0 +1,44 @@
+# `ember`: a warm page, every entry open, and `Ctrl+k` for `/compact`.
+#
+# No `[layout]` table, so the frame is the client's own: a theme addon that only
+# paints does not have to restate the panes it is not changing.
+#
+# `[commands]` binds a key to a slash command from `crates/automata-tui/src/command.rs`
+# and needs `command:register` in the manifest. A name the command table does not
+# have is refused by name, with the commands that exist listed beside it.
+
+[theme]
+name = "ember"
+description = "Warm neutrals on a soft page, with an ember accent."
+density = "full"
+
+[theme.colors]
+bg = "terminal"
+surface = "#241d18"
+text = "#ece0d4"
+muted = "#b3a094"
+faint = "#8d7a6d"
+accent = "#e8894a"
+success = "#9bbf6a"
+warning = "#e0b25c"
+danger = "#d4706a"
+border = "#5c4a3d"
+diff-add = "#a8c97f"
+diff-remove = "#cf8079"
+selection = "#b96a37"
+
+[theme.status]
+open = "muted"
+in_progress = "accent"
+in_review = "warning"
+closed = "success"
+
+[theme.border]
+style = "rounded"
+
+[keys]
+help = "F7"
+cycle_density = "Ctrl+n"
+
+[commands]
+"/compact" = "Ctrl+k"

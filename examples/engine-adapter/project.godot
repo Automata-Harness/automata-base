@@ -1,0 +1,22 @@
+; The reference project for the automata game-engine adapter.
+;
+; It has one autoload and no scene: the bridge is the whole program, and a
+; headless run starts it with
+;
+;   godot --headless --path examples/engine-adapter
+;
+; The gate does not run this file. `crates/automata-app/src/engine/headless.rs` is the
+; headless fixture the tests use, so the contract is proven with no GPU and no
+; engine installed; this project is the engine-side half a real deployment loads.
+
+config_version=5
+
+[application]
+
+config/name="automata engine adapter example"
+config/description="The reference plugin for the automata game-engine adapter."
+config/features=PackedStringArray("4.5")
+
+[autoload]
+
+engine_bridge="*res://addons/engine_bridge/engine_bridge.gd"

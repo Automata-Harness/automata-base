@@ -1,0 +1,6 @@
+# path<TAB>shape<TAB>symbol. A target the policy refuses:
+# `PolicyErrorKind::InconsistentTarget` for a symbol-shaped target with no
+# symbol identity. `uncovered` builds every target with its symbol, so no
+# compile can reach the refusal branch; this fixture is the only input that can
+# prove the branch maps to PolicyRefused rather than to a skipped row.
+sources/rust/lib.rs	symbol	none

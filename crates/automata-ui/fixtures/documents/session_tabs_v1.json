@@ -1,0 +1,62 @@
+{
+  "schema_version": 1,
+  "root": {
+    "id": "workspace.tabs",
+    "kind": "tab-strip",
+    "title": "Session tabs",
+    "hints": {
+      "tui.width": "22",
+      "web.aria-label": "Session tabs",
+      "gui.role": "tab-list",
+      "plugin.source": "automata-ui"
+    },
+    "props": {
+      "selected": "sess_review",
+      "wrap": false
+    },
+    "bind": {
+      "source": "open_sessions",
+      "field": "title",
+      "format": "{title}",
+      "when": { "field": "active", "equals": true },
+      "take": 8
+    },
+    "fallback": "Sessions",
+    "children": [
+      {
+        "id": "session.actions",
+        "kind": "row",
+        "children": [
+          {
+            "id": "new.session",
+            "kind": "button",
+            "text": "New session",
+            "action": "new_session",
+            "fallback": "New"
+          },
+          {
+            "id": "session.list",
+            "kind": "list",
+            "bind": {
+              "source": "sessions",
+              "field": "title",
+              "filter": { "active": false },
+              "take": 16
+            },
+            "fallback": "No sessions"
+          }
+        ]
+      },
+      {
+        "id": "session.hover",
+        "kind": "hover-card",
+        "bind": {
+          "source": "open_sessions",
+          "format": "{title} - {status}",
+          "when": { "field": "active", "equals": true }
+        },
+        "fallback": "Session details"
+      }
+    ]
+  }
+}

@@ -1,0 +1,34 @@
+{
+  "claims": [
+    {
+      "hashes": {
+        "aggregate": "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef",
+        "nodes": [
+          {
+            "api": null,
+            "body": "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef",
+            "deps": "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef",
+            "signature": "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef",
+            "snippet": null,
+            "symbol": "kernel:sources/rust/lib.rs#close"
+          },
+          {
+            "api": null,
+            "body": "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef",
+            "deps": "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef",
+            "signature": "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef",
+            "snippet": null,
+            "symbol": "kernel:sources/rust/lib.rs#open"
+          }
+        ]
+      },
+      "id": "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef",
+      "kind": "symbol",
+      "note": "internal/coverage/open.md",
+      "reviewed_commit": "8f1c2a4",
+      "status": "fresh",
+      "target": "kernel::open"
+    }
+  ],
+  "version": 2
+}

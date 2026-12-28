@@ -1,0 +1,165 @@
+# Built-in configuration defaults.
+#
+# This file is the lowest layer and the only source of defaults: no default
+# value lives in Rust. A schema struct has no `Default` implementation, so a
+# field added here is picked up everywhere and a field removed here fails the
+# build of the schema rather than drifting quietly.
+#
+# Precedence, later wins:
+#   built-in (this file) < global (~/.automata) < ancestors (<dir>/.automata)
+#   < workspace (<ws>/.automata) < project (<ws>/.automata/projects/<name>)
+#   < session (--set key=value)
+#
+# Every key below is a leaf the schema knows. An unknown key in any layer is a
+# typed refusal that names the file, the line and the key.
+
+version = "1.0"
+schema_version = 1
+
+[workspace]
+# A workspace with no name is still a workspace; the daemon fills this in when
+# it creates one.
+name = "unnamed"
+# State and cache are derived data, never the record. Both are defaults with an
+# override, per SPEC.md section 3.
+state_dir = "~/.local/state/automata"
+cache_dir = "~/.cache/automata"
+# Projects hosted by this workspace. Empty means "the workspace is the project".
+projects = []
+
+[browser]
+# The hosts a browser target may reach, as `host`, `host:port` or
+# `scheme://host:port`. This is the `browser.net` grant, and it is separate
+# from `app.control`: driving the page does not imply reaching the network.
+# Empty means the browser reaches nothing, which is the default.
+net_allow = []
+
+[network]
+# The hosts the outbound HTTP capability (`ai.http.request`) may reach. An
+# entry is `host`, `host:port`, `scheme://host:port` or a path prefix such as
+# `https://example.test/api`. Empty means the capability client reaches
+# nothing, which is the default; `[permissions]` still decides whether a
+# request is allowed, asked or denied.
+allow = []
+
+[tools]
+# A tool call that outlives this is cancelled, and its partial output kept.
+default_timeout_ms = 60000
+# The largest tool result the context compiler will accept without truncating.
+max_output_bytes = 262144
+
+# Backends, by tool name: "shell", "native" or a crate name. Empty means the
+# compiled-in default backend for each tool.
+[tools.backends]
+
+[coverage]
+# Coverage policy: whether a change needs evidence, and the floor that evidence
+# must clear. Both are policy, so both are data.
+enabled = true
+require_evidence = true
+minimum_percent = 80
+
+[permissions]
+# The default decision for an action no rule matches: "allow" or "deny".
+mode = "allow"
+# Rules are strings the permission broker parses; the broker owns the grammar.
+allow = []
+deny = []
+
+[git]
+# How a lane integrates with its base: "merge", "rebase" or "squash".
+history = "merge"
+# The branch prefix a lane gets: automata/dev-<item>.
+lane_prefix = "automata/dev-"
+# The subject limit and body width the commit-message check enforces.
+commit_subject_limit = 72
+commit_body_width = 80
+
+[providers]
+# A provider request that outlives this is retried, then refused.
+timeout_ms = 120000
+max_retries = 3
+# Whether a live provider client may open a socket: "on" sends the request the
+# entry names, under the client's target and address policy. "off" refuses a
+# live provider by name before a socket exists, so the run says what it did
+# rather than silently downgrading. `automata run --network off` (or `--offline`)
+# wins over this value, and `--set providers.network=off` is the session layer.
+network = "on"
+
+# The provider catalogue, by name. Each entry declares its adapter kind and,
+# optionally, where it lives and which model it defaults to.
+#
+# `mock` is the scripted transport `automata run` selects when `--provider` is
+# absent, and the one provider this build can reach with neither a credential
+# nor a socket. The entry, and its name in `[routing.approved]` below, are what
+# make `automata run --provider mock` resolve in a workspace that configures no
+# provider of its own. Shipping it is a decision, not a convenience: the
+# default configuration admits one provider whose conformance verdict is
+# `scripted` rather than `proven`, so a fresh workspace's first run has a
+# target. It admits nothing live: no other entry exists, and the approved list
+# gates every name by the same rule.
+#
+# `kind` is the whole entry. `base_url` and `default_model` are absent on
+# purpose, because `automata run` already falls back to the scripted transport's own
+# URL and model, and a copy here would be a second source for them.
+[providers.catalog.mock]
+kind = "mock"
+
+[routing]
+# The approved providers, most preferred first. This list is the order a request
+# falls back in, and a provider absent from it is never called, whatever a role
+# says.
+#
+# `mock` is approved because it is the transport `automata run` selects when
+# `--provider` is absent: a scripted double with no wire and no credential.
+# The default role table is empty, so this entry competes with no live route; a
+# workspace that overrides this list must name `mock` again if it wants that
+# command to work, because arrays replace across layers. Setting the list empty
+# refuses every provider: a harness with no model is a valid state.
+approved = ["mock"]
+
+# The models each role may use, by role name. Empty means no role has a route.
+[routing.roles]
+
+# The model catalogue, by the name a role refers to. `automata-routing` refuses an
+# entry that leaves out a field it needs, naming the model and the key, so an
+# empty catalogue is the only silent state and it is silent by construction.
+#
+# A model entry may declare `efforts = ["low", "high"]`: the effort levels
+# that model is offered at, in the operator's own spelling. Absent means the
+# model offers none. An empty list, a blank entry or a duplicate is refused
+# at resolution naming the model; omitting the key is how "none" is spelled.
+# No entry is written here, because the built-in catalogue is empty: model
+# entries are operator data, and their defaults live in the layers above.
+[routing.models]
+
+
+[extensions]
+# Extension overrides. Configuration can disable an extension or narrow its
+# declared plugin.toml targets; it can never widen them.
+
+[extensions.tools]
+
+[extensions.plugins]
+
+[mcp]
+# Folded REPL-MCP servers; validated by automata-repl-mcp.
+
+[mcp.servers]
+
+[managed]
+# Organization-managed policy controls. The defaults are open so a machine
+# without a managed policy behaves exactly as before; the managed policy layer
+# is the only layer allowed to set this table. A star list means open; an empty
+# list in a managed policy means nothing is allowed.
+allowed_providers = ["*"]
+allowed_models = ["*"]
+allowed_tools = ["*"]
+allowed_plugins = ["*"]
+allowed_mcp_servers = ["*"]
+blocked_interceptors = []
+allow_bypass = true
+allow_auto_build = true
+require_sandbox = false
+require_audit = false
+allow_telemetry = true

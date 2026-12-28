@@ -1,0 +1,64 @@
+# `slate`: a cool palette, a narrower rail, and help on `F6`.
+#
+# The entry of a declarative UI addon. Four tables are possible; this one uses
+# three:
+#
+# - `[theme]` is the `crates/automata-tui/themes/` shape, plus `density`, the fold a
+#   new transcript opens at.
+# - `[layout]` is the frame: which panes exist, the order they stack in, the
+#   pane drawn beside the transcript, the columns it takes, and the width below
+#   which it is dropped.
+# - `[keys]` is the table `--keys` reads: one row per action, and an action
+#   this document does not name keeps its default key.
+#
+# Every colour the interface draws is named here, and a name that is not one of
+# the thirteen roles is refused by name rather than ignored, so a misspelt
+# `accentt` cannot become a pane drawn in the default colour.
+
+[theme]
+name = "slate"
+description = "Cool greys on a deep page, with a blue voice."
+density = "compact"
+
+[theme.colors]
+# This theme paints its own page rather than using the terminal's.
+bg = "#0d1117"
+surface = "#161b22"
+text = "#c9d1d9"
+muted = "#8b949e"
+faint = "#6e7681"
+accent = "#7aa2f7"
+success = "#7ee787"
+warning = "#e3b341"
+danger = "#f85149"
+border = "#30363d"
+diff-add = "#56d364"
+diff-remove = "#ff7b72"
+selection = "#3b6ea5"
+
+[theme.status]
+open = "muted"
+in_progress = "accent"
+in_review = "warning"
+closed = "success"
+
+[theme.border]
+style = "double"
+
+# The rail is drawn beside the transcript at 28 columns, and dropped on a
+# terminal narrower than 90. The transcript and the input line are not listed
+# under `hide` and cannot be: a layout may rearrange the frame, not remove the
+# conversation or the place the reader types.
+[layout]
+order = ["header", "agents", "transcript", "rail", "live", "input", "status"]
+
+[layout.side]
+pane = "rail"
+width = 28
+
+[layout.hide]
+rail = 90
+
+# `F1` is free again: the help overlay answers to `F6`.
+[keys]
+help = "F6"

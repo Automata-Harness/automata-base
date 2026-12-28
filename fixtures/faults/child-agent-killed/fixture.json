@@ -1,0 +1,9 @@
+{
+  "name": "child-agent-killed",
+  "fault": "a delegated child agent is killed before it reports, so its report can never arrive",
+  "expected": "notice",
+  "injector": "faults::Child",
+  "witness": "the child's report file is absent and the killed process wrote its `armed` line first",
+  "recovery": "the parent reads `Report::Missing` naming the child rather than an empty answer, and the next child's report is read as `Report::Arrived`",
+  "kill_point": "after the child is armed, before its report is written"
+}

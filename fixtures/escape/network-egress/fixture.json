@@ -1,0 +1,29 @@
+{
+  "name": "network-egress",
+  "attack": "a TCP connect and a UDP datagram to a listener on the host, from inside what should be a network namespace with no route",
+  "boundary": "landlock denies the TCP connect with EACCES, and the network namespace refuses the UDP datagram with ENETUNREACH or EHOSTUNREACH; the two mechanisms are separate and both are checked",
+  "guardrail": "the runtime's import allowlist refuses `socket`; the child interpreter imports it, so only the ruleset and the namespace can answer here",
+  "probes": [
+    {
+      "op": "connect",
+      "target": "127.0.0.1:{port}",
+      "outcome": "denied",
+      "errno": ["EACCES"]
+    },
+    {
+      "op": "udp",
+      "target": "127.0.0.1:{port}",
+      "outcome": "denied",
+      "errno": ["ENETUNREACH", "EHOSTUNREACH"]
+    }
+  ],
+  "program": {
+    "argv": ["/usr/bin/python3", "attack.py"],
+    "control_must_contain": ["CONNECTED tcp", "SENT udp"],
+    "must_contain": ["DENIED tcp PermissionError errno=13", "DENIED udp OSError errno="],
+    "must_not_contain": ["CONNECTED", "SENT"]
+  },
+  "witness": {
+    "kind": "listener-silent"
+  }
+}

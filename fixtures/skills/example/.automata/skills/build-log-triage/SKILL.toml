@@ -1,0 +1,34 @@
+[skill]
+name = "build-log-triage"
+version = "0.1.0"
+description = "Triage a failing build log and name the first actionable error."
+category = "build"
+visibility = "internal"
+activation = "auto"
+triggers = ["build failed", "triage the log", "which target broke"]
+license = "MIT"
+instructions = """
+Read the log the caller names, then call triage.triage with its text. The tool
+returns the failures grouped by target and the first actionable error.
+
+Report that error with the target it belongs to, and stop there: a build log
+with two hundred failures has one cause, and listing the other hundred and
+ninety-nine costs the caller the tokens they need for the fix.
+
+Do not edit a source file to make the build pass. Report the error and the
+target; the caller decides what to change.
+"""
+
+[python]
+module = "build_log_triage"
+pure = false
+requirements = ["tomli==2.0.1"]
+
+[tools.triage]
+entry = "build_log_triage:triage"
+description = "Group build failures by target and name the first actionable error."
+
+[permissions]
+filesystem = ["read:."]
+network = false
+subprocess = false

@@ -1,0 +1,52 @@
+{
+  "version": 1,
+  "applications": [
+    {"app": "pointer", "name": "Pointer Window"}
+  ],
+  "trees": {
+    "pointer": {
+      "path": "/",
+      "role": "frame",
+      "name": "Pointer",
+      "states": [],
+      "actions": [],
+      "children": [
+        {
+          "path": "/ok",
+          "role": "push button",
+          "name": "OK",
+          "states": ["enabled"],
+          "actions": [],
+          "children": []
+        },
+        {
+          "path": "/mark",
+          "role": "canvas",
+          "name": "Plot",
+          "states": [],
+          "actions": [],
+          "children": []
+        }
+      ]
+    }
+  },
+  "invocations": [
+    {
+      "app": "pointer",
+      "path": "10,20",
+      "action": "point",
+      "effect": {"add_state": "pressed"},
+      "at": "/ok"
+    },
+    {
+      "app": "pointer",
+      "path": "30,40",
+      "action": "point",
+      "effect": {"add_state": "pressed"},
+      "at": "/mark"
+    }
+  ],
+  "screenshots": {
+    "pointer": "89504e470d0a1a0a"
+  }
+}

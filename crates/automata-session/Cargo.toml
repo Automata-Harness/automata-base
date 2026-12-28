@@ -1,0 +1,18 @@
+[package]
+name = "automata-session"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+publish.workspace = true
+license = "MIT OR Apache-2.0"
+description = "Session state as a projection, and resume."
+
+[dependencies]
+serde.workspace = true
+serde_json.workspace = true
+automata-core = { version = "0.1.0", path = "../automata-core" }
+automata-store = { version = "0.1.0", path = "../automata-store" }
+automata-events = { version = "0.1.0", path = "../automata-events" }
+
+[lints]
+workspace = true

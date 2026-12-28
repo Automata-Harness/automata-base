@@ -1,0 +1,26 @@
+# A policy that claims C++ by writing the `[manifest.cpp]` table and then names
+# no header list. That is a missing key, not an empty list: the table exists,
+# so the reader has no honest default to fall back on.
+
+[tiers]
+high = "required"
+medium = "reported"
+low = "reported"
+exempt = "ignored"
+
+[critical]
+categories = ["kernel", "security", "protocol", "data-format"]
+
+[module_overview]
+selector = "path"
+
+[metrics]
+public_api = true
+critical = true
+module = true
+stale = true
+orphan = true
+uncovered = true
+review_latency = true
+
+[manifest.cpp]

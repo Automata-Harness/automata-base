@@ -1,0 +1,3 @@
+# Sections by comment
+
+<!-- ai:coverage symbol=kernel::Kernel::spawn, symbol=kernel::Kernel::wait -->

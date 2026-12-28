@@ -1,0 +1,22 @@
+language: typescript
+path: tests/fixtures/typescript/demo.ts
+symbols: 11
+constant LIMIT @3:7..3:24 bytes=120..137 public sig="const LIMIT = 10;" doc=-
+class Counter @6:7..15:1 bytes=176..337 public sig="class Counter" doc="A counter that counts."
+  field Counter.total @7:2..7:27 bytes=194..219 private sig="private total: number = 0" doc=-
+  method Counter.constructor @9:2..9:38 bytes=224..260 public sig="constructor(private step: number)" doc=-
+  method Counter.bump @12:2..14:3 bytes=288..335 public sig="bump(): void" doc="Adds one step."
+trait Shape @17:7..19:1 bytes=346..383 public sig="interface Shape" doc=-
+type Pair @21:7..21:36 bytes=392..421 public sig="type Pair = [number, number];" doc=-
+enum Mode @23:7..26:1 bytes=430..459 public sig="enum Mode" doc=-
+function add @29:7..31:1 bytes=493..569 public sig="function add(left: number, right: number): number" doc="Adds two numbers."
+function helper @33:0..33:26 bytes=571..597 internal sig="function helper(): void" doc=-
+constant counter @35:0..35:31 bytes=599..630 internal sig="const counter = new Counter(1);" doc=-
+references: 4
+  call Counter @35:20..35:27 bytes=619..626 in=counter
+  call counter.bump @36:0..36:12 bytes=631..643 in=-
+  call console.log @37:0..37:11 bytes=647..658 in=-
+  call add @37:12..37:15 bytes=659..662 in=-
+imports: 1
+  node:fs @1:25..1:34 bytes=101..110
+errors: 0

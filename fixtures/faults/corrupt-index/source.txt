@@ -1,0 +1,4 @@
+src/a.rs a
+src/a.rs b
+src/b.rs c
+src/c.rs d

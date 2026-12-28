@@ -1,0 +1,29 @@
+language: cpp
+path: tests/fixtures/cpp/demo.cpp
+symbols: 17
+macro MAX_COUNT @5:0..6:0 bytes=105..126 public sig="#define MAX_COUNT 10" doc=-
+module demo @7:0..51:1 bytes=127..801 public sig="namespace demo" doc=-
+  class demo::Counter @10:0..23:1 bytes=172..379 public sig="class Counter" doc="A counter that counts."
+    method demo::Counter::Counter @13:4..13:31 bytes=244..271 public sig="explicit Counter(int step);" doc="A counter that has counted nothing."
+    method demo::Counter::bump @16:4..16:16 bytes=300..312 public sig="void bump();" doc="Adds one step."
+    method demo::Counter::total @18:4..18:22 bytes=318..336 public sig="int total() const;" doc=-
+    field demo::Counter::step_ @21:4..21:14 bytes=351..361 private sig="int step_;" doc=-
+    field demo::Counter::total_ @22:4..22:15 bytes=366..377 private sig="int total_;" doc=-
+  function demo::add @32:0..34:1 bytes=550..607 public sig="int add(int left, int right)" doc="Adds two numbers."
+  class demo::Point @36:0..39:1 bytes=609..647 public sig="struct Point" doc=-
+    field demo::Point::x @37:4..37:10 bytes=628..634 public sig="int x;" doc=-
+    field demo::Point::y @38:4..38:10 bytes=639..645 public sig="int y;" doc=-
+  enum demo::Mode @41:0..41:24 bytes=650..674 public sig="enum Mode { Fast, Slow }" doc=-
+    constant demo::Mode::Fast @41:12..41:16 bytes=662..666 public sig="Fast" doc=-
+    constant demo::Mode::Slow @41:18..41:22 bytes=668..672 public sig="Slow" doc=-
+  type demo::Count @43:0..43:18 bytes=677..695 public sig="using Count = int;" doc=-
+  function demo::run @45:0..49:1 bytes=697..798 public sig="int run()" doc=-
+references: 4
+  mention Counter @46:4..46:11 bytes=713..720 in=demo::run
+  call counter.bump @47:4..47:16 bytes=737..749 in=demo::run
+  call add @48:11..48:14 bytes=764..767 in=demo::run
+  call counter.total @48:15..48:28 bytes=768..781 in=demo::run
+imports: 2
+  string @1:9..1:17 bytes=74..82
+  demo.hpp @3:9..3:19 bytes=93..103
+errors: 0

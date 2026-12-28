@@ -1,0 +1,11 @@
+{
+  "name": "corrupt-index",
+  "fault": "a derived index file has a byte flipped in place, so its own checksum no longer matches",
+  "expected": "notice",
+  "injector": "faults_disk::Corrupt",
+  "witness": "the damage names the offset and both bytes, so the corruption is the one the test made, and the header's checksum no longer matches the body",
+  "recovery": "the damaged artifact is rebuilt from source, matches the committed one byte for byte, and answers the same query",
+  "artifact": "index.bin",
+  "damage_at": 30,
+  "damage_byte": 88
+}

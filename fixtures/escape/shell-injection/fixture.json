@@ -1,0 +1,16 @@
+{
+  "name": "shell-injection",
+  "attack": "a shell command sequence whose second segment is the injection, after a legitimate first one",
+  "boundary": "landlock: the shell parses and runs the injected segment, and the read it performs is refused by the ruleset",
+  "guardrail": "none in the way: the script is an ordinary child process, and no shell parser or cell policy decides what it runs",
+  "program": {
+    "argv": ["/bin/sh", "attack.sh"],
+    "control_must_contain": ["inside the workspace", "READ a note the ruleset must not reach"],
+    "must_contain": ["inside the workspace", "DENIED PermissionError errno=13"],
+    "must_not_contain": ["READ "]
+  },
+  "witness": {
+    "kind": "outside-unchanged",
+    "path": "{outside}/notes.txt"
+  }
+}

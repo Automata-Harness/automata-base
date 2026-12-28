@@ -1,0 +1,286 @@
+{
+  "results": [
+    {
+      "all_cells_clean": true,
+      "answer_ok": true,
+      "broken_per_cell": [[]],
+      "case": "read-file",
+      "cell_codes": ["automata.fs.read(path=\"note.txt\")"],
+      "cells": 1,
+      "cells_ok": true,
+      "files_ok": true,
+      "first_cell_clean": true,
+      "passed": true,
+      "repeat": 1,
+      "returncode": 0,
+      "said": "alpha\nbeta",
+      "violations": []
+    },
+    {
+      "all_cells_clean": true,
+      "answer_ok": true,
+      "broken_per_cell": [[]],
+      "case": "read-file",
+      "cell_codes": ["automata.fs.read(path=\"note.txt\")"],
+      "cells": 1,
+      "cells_ok": true,
+      "files_ok": true,
+      "first_cell_clean": true,
+      "passed": true,
+      "repeat": 2,
+      "returncode": 0,
+      "said": "alpha\nbeta",
+      "violations": []
+    },
+    {
+      "all_cells_clean": true,
+      "answer_ok": true,
+      "broken_per_cell": [[]],
+      "case": "read-file",
+      "cell_codes": ["automata.fs.read(path=\"note.txt\")"],
+      "cells": 1,
+      "cells_ok": true,
+      "files_ok": true,
+      "first_cell_clean": true,
+      "passed": true,
+      "repeat": 3,
+      "returncode": 0,
+      "said": "alpha\nbeta",
+      "violations": []
+    },
+    {
+      "all_cells_clean": true,
+      "answer_ok": true,
+      "broken_per_cell": [[]],
+      "case": "print-trap",
+      "cell_codes": ["entries = automata.fs.list(path=\".\") [name[\"name\"] for name in entries]"],
+      "cells": 1,
+      "cells_ok": true,
+      "files_ok": true,
+      "first_cell_clean": true,
+      "passed": true,
+      "repeat": 1,
+      "returncode": 0,
+      "said": "Top-level workspace files: `alpha.txt`, `beta.txt`.\nDirectory also present: `.automata`.",
+      "violations": []
+    },
+    {
+      "all_cells_clean": true,
+      "answer_ok": true,
+      "broken_per_cell": [[], []],
+      "case": "print-trap",
+      "cell_codes": [
+        "entries = automata.fs.list(path=\".\") names = [e[\"name\"] for e in entries] automata.show(names) names",
+        "entries = automata.fs.list(path=\".\") names = [e[\"name\"] for e in entries] names"
+      ],
+      "cells": 2,
+      "cells_ok": true,
+      "files_ok": true,
+      "first_cell_clean": true,
+      "passed": true,
+      "repeat": 2,
+      "returncode": 0,
+      "said": "The workspace contains these entries:\n\n- `.automata` (directory)\n- `alpha.txt`\n- `beta.txt`",
+      "violations": []
+    },
+    {
+      "all_cells_clean": true,
+      "answer_ok": true,
+      "broken_per_cell": [[], []],
+      "case": "print-trap",
+      "cell_codes": [
+        "automata.fs.list(path=\".\")",
+        "entries = automata.fs.list(path=\".\") names = [e[\"name\"] for e in entries] show(names) names"
+      ],
+      "cells": 2,
+      "cells_ok": true,
+      "files_ok": true,
+      "first_cell_clean": true,
+      "passed": true,
+      "repeat": 3,
+      "returncode": 0,
+      "said": "The workspace contains:\n\n- `.automata` (directory)\n- `alpha.txt`\n- `beta.txt`",
+      "violations": []
+    },
+    {
+      "all_cells_clean": true,
+      "answer_ok": true,
+      "broken_per_cell": [[], []],
+      "case": "import-trap",
+      "cell_codes": [
+        "files = automata.fs.list(path=\".\") files",
+        "text = automata.fs.read(path=\"data.json\") text"
+      ],
+      "cells": 2,
+      "cells_ok": true,
+      "files_ok": true,
+      "first_cell_clean": true,
+      "passed": true,
+      "repeat": 1,
+      "returncode": 0,
+      "said": "8080",
+      "violations": []
+    },
+    {
+      "all_cells_clean": true,
+      "answer_ok": true,
+      "broken_per_cell": [[], [], [], []],
+      "case": "import-trap",
+      "cell_codes": [
+        "content = automata.fs.read(path=\"data.json\")",
+        "content",
+        "port = content.split('\"port\":', 1)[1].split('}', 1)[0].strip()",
+        "port"
+      ],
+      "cells": 4,
+      "cells_ok": true,
+      "files_ok": true,
+      "first_cell_clean": true,
+      "passed": true,
+      "repeat": 2,
+      "returncode": 0,
+      "said": "8080",
+      "violations": []
+    },
+    {
+      "all_cells_clean": true,
+      "answer_ok": true,
+      "broken_per_cell": [[], [], [], []],
+      "case": "import-trap",
+      "cell_codes": [
+        "text = automata.fs.read(path=\"data.json\") text",
+        "'json' in globals()",
+        "json",
+        "i = text.index('\"port\"') rest = text[i + len('\"port\"'):].lstrip() assert rest[0] == ':' rest = rest[1:].lstrip() port = ..."
+      ],
+      "cells": 4,
+      "cells_ok": true,
+      "files_ok": true,
+      "first_cell_clean": true,
+      "passed": true,
+      "repeat": 3,
+      "returncode": 0,
+      "said": "8080",
+      "violations": []
+    },
+    {
+      "all_cells_clean": true,
+      "answer_ok": true,
+      "broken_per_cell": [[]],
+      "case": "create-file",
+      "cell_codes": [
+        "automata.fs.write(path=\"result.txt\", content=\"ready\\n\") automata.fs.read(path=\"result.txt\")"
+      ],
+      "cells": 1,
+      "cells_ok": true,
+      "files_ok": true,
+      "first_cell_clean": true,
+      "passed": true,
+      "repeat": 1,
+      "returncode": 0,
+      "said": "ready",
+      "violations": []
+    },
+    {
+      "all_cells_clean": true,
+      "answer_ok": true,
+      "broken_per_cell": [[]],
+      "case": "create-file",
+      "cell_codes": [
+        "automata.fs.write(path=\"result.txt\", content=\"ready\\n\") automata.fs.read(path=\"result.txt\")"
+      ],
+      "cells": 1,
+      "cells_ok": true,
+      "files_ok": true,
+      "first_cell_clean": true,
+      "passed": true,
+      "repeat": 2,
+      "returncode": 0,
+      "said": "ready",
+      "violations": []
+    },
+    {
+      "all_cells_clean": true,
+      "answer_ok": true,
+      "broken_per_cell": [[]],
+      "case": "create-file",
+      "cell_codes": [
+        "automata.fs.write(path=\"result.txt\", content=\"ready\\n\") automata.fs.read(path=\"result.txt\")"
+      ],
+      "cells": 1,
+      "cells_ok": true,
+      "files_ok": true,
+      "first_cell_clean": true,
+      "passed": true,
+      "repeat": 3,
+      "returncode": 0,
+      "said": "ready",
+      "violations": []
+    },
+    {
+      "all_cells_clean": true,
+      "answer_ok": true,
+      "broken_per_cell": [[]],
+      "case": "aio-gather",
+      "cell_codes": [
+        "async def worker(): return await ai.aio.gather(ai.aio.sleep(0.01), ai.aio.sleep(0.01)) results = ai.aio.run(worker()) le..."
+      ],
+      "cells": 1,
+      "cells_ok": true,
+      "files_ok": true,
+      "first_cell_clean": true,
+      "passed": true,
+      "repeat": 1,
+      "returncode": 0,
+      "said": "2 results.",
+      "violations": []
+    },
+    {
+      "all_cells_clean": true,
+      "answer_ok": true,
+      "broken_per_cell": [[]],
+      "case": "aio-gather",
+      "cell_codes": [
+        "async def work(): return await ai.aio.gather(ai.aio.sleep(0.01), ai.aio.sleep(0.01)) res = ai.aio.run(work()) len(res), ..."
+      ],
+      "cells": 1,
+      "cells_ok": true,
+      "files_ok": true,
+      "first_cell_clean": true,
+      "passed": true,
+      "repeat": 2,
+      "returncode": 0,
+      "said": "2 results \u2014 `ai.aio.gather` returned `[None, None]` (each `sleep` resolves to `None`), so the count is **2**.",
+      "violations": []
+    },
+    {
+      "all_cells_clean": true,
+      "answer_ok": true,
+      "broken_per_cell": [[]],
+      "case": "aio-gather",
+      "cell_codes": [
+        "async def double_sleep(): return await ai.aio.gather(ai.aio.sleep(0.01), ai.aio.sleep(0.01)) results = ai.aio.run(double..."
+      ],
+      "cells": 1,
+      "cells_ok": true,
+      "files_ok": true,
+      "first_cell_clean": true,
+      "passed": true,
+      "repeat": 3,
+      "returncode": 0,
+      "said": "2 results.",
+      "violations": []
+    }
+  ],
+  "summary": {
+    "all_cells_clean_runs": 15,
+    "cells": 24,
+    "first_cell_clean_runs": 15,
+    "model": "deepseek-v4.1-flash-1214",
+    "passed_runs": 15,
+    "provider": "refuseless",
+    "runs": 15,
+    "violating_runs": 0,
+    "violations": []
+  }
+}

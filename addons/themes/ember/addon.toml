@@ -1,0 +1,12 @@
+# The `ember` UI addon: a warm palette, and `Ctrl+k` for `/compact`.
+#
+# The second shipped example, and the one that declares two capabilities:
+# `ui:pane` for the theme and the keymap, and `command:register` for the
+# `[commands]` table its entry carries. Drop either tag and the client refuses
+# the table that needs it, naming this addon and the capability.
+id = "ember"
+version = "0.1.0"
+api = "1.0"
+kind = "config"
+entry = "ui.toml"
+capabilities = ["ui:pane", "command:register"]

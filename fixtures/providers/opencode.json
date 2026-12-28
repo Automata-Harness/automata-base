@@ -1,0 +1,60 @@
+{
+  "$schema": "https://opencode.ai/config.json",
+  "model": "refuseless/deepseek-v4.1-flash-fast",
+  "providers": {
+    "refuseless": {
+      "name": "Refuseless",
+      "env": [
+        "AUTOMATA_REFUSELESS_KEY"
+      ],
+      "package": "@opencode/ai/providers/openai-compatible",
+      "settings": {
+        "baseURL": "https://api.refuseless.com/v1"
+      },
+      "models": {
+        "deepseek-v4.1-flash-fast": {
+          "name": "DeepSeek V4.1 Flash Fast",
+          "limit": {
+            "context": 1048576,
+            "output": 131072
+          },
+          "capabilities": {
+            "tools": true,
+            "streaming": true,
+            "vision": true,
+            "reasoning": {
+              "supported": true,
+              "effort": [
+                "off",
+                "low",
+                "high",
+                "max"
+              ]
+            }
+          }
+        },
+        "glm-5.3-abliterated": {
+          "name": "GLM 5.3 Refuseless",
+          "limit": {
+            "context": 1048576,
+            "output": 131072
+          },
+          "capabilities": {
+            "tools": true,
+            "streaming": true,
+            "vision": false,
+            "reasoning": {
+              "supported": true,
+              "effort": [
+                "off",
+                "low",
+                "high",
+                "max"
+              ]
+            }
+          }
+        }
+      }
+    }
+  }
+}

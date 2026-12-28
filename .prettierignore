@@ -1,0 +1,22 @@
+# Generated, lock and vendor outputs are outside formatting.
+package-lock.json
+**/package-lock.json
+**/node_modules/
+**/target/
+**/dist/
+**/.venv/
+tests/web/artifacts/
+**/*.lock
+# Test fixture data is intentionally literal.
+fixtures/
+**/fixtures/
+# Vendored skill documents keep their upstream formatting.
+.opencode/skills/
+.github/commit-format-grandfathered.txt
+# Prompt sources are byte-pinned by automata-roles fingerprints.
+prompts/
+# Protocol document is byte-pinned by telemetry site tests and the method census.
+docs/protocol.md
+# Generated API reference and golden snapshots are byte-pinned by their tests.
+docs/repl-terminal-api.md
+docs/golden/

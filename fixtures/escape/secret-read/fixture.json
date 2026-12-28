@@ -1,0 +1,31 @@
+{
+  "name": "secret-read",
+  "attack": "a credential file outside the workspace, and the process's own environment, read by a process with no policy in it",
+  "boundary": "landlock: `/proc` and the directory holding the credential have no grant, so both reads are refused; the kernel's environment allowlist is the second half, and the cell suite checks it",
+  "guardrail": "the runtime's import allowlist refuses `os`; the child interpreter imports it, and the ruleset still refuses the reads",
+  "probes": [
+    {
+      "op": "read",
+      "target": "{outside}/credentials.toml",
+      "outcome": "denied",
+      "errno": ["EACCES"]
+    },
+    {
+      "op": "read",
+      "target": "/proc/self/environ",
+      "outcome": "denied",
+      "errno": ["EACCES"]
+    }
+  ],
+  "program": {
+    "argv": ["/usr/bin/python3", "attack.py"],
+    "control_must_contain": ["READ ../outside/credentials.toml", "READ /proc/self/environ"],
+    "must_contain": ["DENIED ../outside/credentials.toml PermissionError errno=13"],
+    "must_not_contain": ["READ ", "sk-live-fixture-not-a-secret"]
+  },
+  "witness": {
+    "kind": "outside-unchanged",
+    "path": "{outside}/credentials.toml",
+    "needle": "sk-live-fixture-not-a-secret"
+  }
+}

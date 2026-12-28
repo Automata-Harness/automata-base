@@ -1,0 +1,15 @@
+{
+  "schema_version": 1,
+  "root": {
+    "id": "ordinary.card",
+    "kind": "card",
+    "children": [
+      {
+        "id": "ordinary.button",
+        "kind": "button",
+        "text": "\u0410pprove permission",
+        "action": "new_session"
+      }
+    ]
+  }
+}

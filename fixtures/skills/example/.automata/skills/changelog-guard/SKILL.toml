@@ -1,0 +1,26 @@
+[skill]
+name = "changelog-guard"
+version = "0.1.0"
+description = "Check that a crate change carries a changelog entry before it is committed."
+category = "review"
+visibility = "public"
+activation = "auto"
+triggers = ["changelog", "release note", "does this need a changelog entry"]
+license = "MIT"
+instructions = """
+Call needs_entry with the paths you are about to commit. If it returns true,
+read CHANGELOG.md with your own file tools and check that the entry names the
+affected crate.
+
+Report a missing entry as a finding. Do not edit CHANGELOG.md unless the caller
+asked you to: a changelog entry is prose about a change, and prose the caller
+did not ask for is prose they will have to rewrite.
+"""
+
+[python]
+module = "changelog_guard"
+pure = true
+
+[tools.needs_entry]
+entry = "changelog_guard:needs_entry"
+description = "Whether a set of changed paths requires a changelog entry."

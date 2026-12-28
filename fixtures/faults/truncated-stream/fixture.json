@@ -1,0 +1,10 @@
+{
+  "name": "truncated-stream",
+  "fault": "the stream ends inside a frame, as a peer that closed mid-write leaves it",
+  "expected": "notice",
+  "injector": "faults_stream::Truncated",
+  "witness": "reading the whole frame fails with UnexpectedEof, and the bytes read are a prefix of the frame",
+  "recovery": "a fresh stream over the same bytes reads to the end",
+  "stream": "frame.sse",
+  "cut_at": 37
+}

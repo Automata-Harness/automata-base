@@ -1,0 +1,17 @@
+[package]
+name = "automata-scheduler"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+publish.workspace = true
+license = "MIT OR Apache-2.0"
+description = "Readiness, conflicts, slots and reservations."
+
+[dependencies]
+automata-core = { version = "0.1.0", path = "../automata-core" }
+automata-plan = { version = "0.1.0", path = "../automata-plan" }
+automata-budget = { version = "0.1.0", path = "../automata-budget" }
+automata-graph = { version = "0.1.0", path = "../automata-graph" }
+
+[lints]
+workspace = true

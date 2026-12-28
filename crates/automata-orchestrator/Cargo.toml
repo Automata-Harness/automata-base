@@ -1,0 +1,17 @@
+[package]
+name = "automata-orchestrator"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+publish.workspace = true
+license = "MIT OR Apache-2.0"
+description = "The transition table and the stuck detector."
+
+[dependencies]
+automata-core = { version = "0.1.0", path = "../automata-core" }
+automata-plan = { version = "0.1.0", path = "../automata-plan" }
+automata-decide = { version = "0.1.0", path = "../automata-decide" }
+automata-errors = { version = "0.1.0", path = "../automata-errors" }
+
+[lints]
+workspace = true

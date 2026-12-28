@@ -1,0 +1,11 @@
+{
+  "schema_version": 1,
+  "root": {
+    "id": "root",
+    "kind": "text",
+    "bind": {
+      "source": "workspace",
+      "field": "../secret"
+    }
+  }
+}

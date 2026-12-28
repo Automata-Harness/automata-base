@@ -1,0 +1,8 @@
+language: rust
+path: tests/fixtures/rust/broken.rs
+symbols: 2
+function first @2:0..4:1 bytes=55..85 public sig="pub fn first() -> u8" doc=-
+function second @6:0..8:1 bytes=87..118 public sig="pub fn second() -> u8" doc=-
+references: 0
+imports: 0
+errors: 1

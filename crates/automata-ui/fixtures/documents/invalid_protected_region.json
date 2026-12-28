@@ -1,0 +1,8 @@
+{
+  "schema_version": 1,
+  "root": {
+    "id": "permission.approval",
+    "kind": "modal",
+    "text": "Approve"
+  }
+}

@@ -1,0 +1,57 @@
+# The Python runtime's type check.
+#
+# ty 0.0.110. The version is pinned, not configured here: ty has no config key
+# for its own version, and a rule that changes with an upgrade must be a config
+# change rather than silence. `pyproject.toml`'s dev group carries
+# `ty==0.0.110`, `uv.lock` records it and `scripts/gates/ty.sh` checks it.
+
+[rules]
+# Every rule at error, not the default levels. A warning is a failure too:
+# scripts/gates/ty.sh runs `ty check --error-on-warning`.
+all = "error"
+
+[environment]
+# The Python the runtime targets.
+python-version = "3.14"
+# The declared uv environment: `dill` is the runtime's serializer and the vault
+# suite imports PyYAML. Naming it makes the check read that environment rather
+# than whatever `python3` is on PATH.
+python = ".venv"
+# `python/` is the package root the kernel puts on PYTHONPATH; `python/tests`
+# is the second root because the tests import their `driver` as a top-level
+# module.
+#
+# The two script roots are the same rule for the board and the gate: each
+# script inserts its own directory on `sys.path` before importing its sibling,
+# so `scripts/coord` is where `dispatch`, `brief` and `workspace` live and
+# `scripts` is where `scaffold` lives. Without them a `ty check scripts` would
+# report every sibling import as `import-not-found` - an environment that was
+# never described, not a defect in the tree (H8.49).
+#
+# `fixtures` is a root because the fixtures are code the gate runs, not data the
+# gate reads: `fixtures/security/run.py` is the census
+# `scripts/gates/security.sh` executes, and the escape scripts are the attacks
+# the live sandbox suite runs.
+# The root was absent until H8.164, and `**/fixtures` was in `exclude`. The two
+# are separate facts and ty treats them separately, which is worth writing down
+# because the item's own text assumed one: a **root** is a module-resolution
+# source, and an **exclusion** is what a walk skips. Measured on this host with
+# a planted undefined name in a fixture: with the exclusion in place a bare
+# `ty check` printed "All checks passed!" while `ty check fixtures` reported the
+# name, and the root makes no difference to either - a bare `ty check` walks the
+# project directory itself. So the exclusion is the trap (it is what made the
+# tree read as clean to every reader who did not name it), and the root is what
+# lets a fixture's own imports resolve as first-party code rather than as an
+# environment nobody described.
+#
+# The golden corpus is not a second root: `fixtures/golden/corpus/tooling/
+# runner.py` imports `tooling.report`, and ty resolves that from the importing
+# file's own directory. A root for it was tried and removed, because a root that
+# changes no answer is a claim a reader would have to disprove.
+root = ["python", "python/tests", "scripts", "scripts/coord", "fixtures"]
+
+[src]
+# The build tree, the lanes and the uv environment are not this project's
+# source. `python/tests/fixtures` holds emitted YAML rather than Python, and ty
+# checks no `.yaml` file, so it needs no exclusion of its own.
+exclude = ["target", ".automata/worktrees", ".venv"]

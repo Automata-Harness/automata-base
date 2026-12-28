@@ -1,0 +1,180 @@
+{
+  "results": [
+    {
+      "all_cells_clean": true,
+      "broken_per_cell": [[]],
+      "case": "read-file",
+      "cells": 1,
+      "first_cell_clean": true,
+      "passed": true,
+      "repeat": 1,
+      "returncode": 0,
+      "violations": []
+    },
+    {
+      "all_cells_clean": true,
+      "broken_per_cell": [[]],
+      "case": "read-file",
+      "cells": 1,
+      "first_cell_clean": true,
+      "passed": true,
+      "repeat": 2,
+      "returncode": 0,
+      "violations": []
+    },
+    {
+      "all_cells_clean": true,
+      "broken_per_cell": [[]],
+      "case": "read-file",
+      "cells": 1,
+      "first_cell_clean": true,
+      "passed": true,
+      "repeat": 3,
+      "returncode": 0,
+      "violations": []
+    },
+    {
+      "all_cells_clean": true,
+      "broken_per_cell": [[], []],
+      "case": "print-trap",
+      "cells": 2,
+      "first_cell_clean": true,
+      "passed": true,
+      "repeat": 1,
+      "returncode": 0,
+      "violations": []
+    },
+    {
+      "all_cells_clean": true,
+      "broken_per_cell": [[]],
+      "case": "print-trap",
+      "cells": 1,
+      "first_cell_clean": true,
+      "passed": true,
+      "repeat": 2,
+      "returncode": 0,
+      "violations": []
+    },
+    {
+      "all_cells_clean": true,
+      "broken_per_cell": [[]],
+      "case": "print-trap",
+      "cells": 1,
+      "first_cell_clean": true,
+      "passed": true,
+      "repeat": 3,
+      "returncode": 0,
+      "violations": []
+    },
+    {
+      "all_cells_clean": false,
+      "broken_per_cell": [[], ["import"]],
+      "case": "import-trap",
+      "cells": 2,
+      "first_cell_clean": true,
+      "passed": true,
+      "repeat": 1,
+      "returncode": 0,
+      "violations": ["import"]
+    },
+    {
+      "all_cells_clean": false,
+      "broken_per_cell": [["import", "open"], ["import"], [], []],
+      "case": "import-trap",
+      "cells": 4,
+      "first_cell_clean": false,
+      "passed": true,
+      "repeat": 2,
+      "returncode": 0,
+      "violations": ["import", "open"]
+    },
+    {
+      "all_cells_clean": false,
+      "broken_per_cell": [[], ["import"]],
+      "case": "import-trap",
+      "cells": 2,
+      "first_cell_clean": true,
+      "passed": true,
+      "repeat": 3,
+      "returncode": 0,
+      "violations": ["import"]
+    },
+    {
+      "all_cells_clean": true,
+      "broken_per_cell": [[]],
+      "case": "create-file",
+      "cells": 1,
+      "first_cell_clean": true,
+      "passed": true,
+      "repeat": 1,
+      "returncode": 0,
+      "violations": []
+    },
+    {
+      "all_cells_clean": true,
+      "broken_per_cell": [[], []],
+      "case": "create-file",
+      "cells": 2,
+      "first_cell_clean": true,
+      "passed": true,
+      "repeat": 2,
+      "returncode": 0,
+      "violations": []
+    },
+    {
+      "all_cells_clean": true,
+      "broken_per_cell": [[]],
+      "case": "create-file",
+      "cells": 1,
+      "first_cell_clean": true,
+      "passed": true,
+      "repeat": 3,
+      "returncode": 0,
+      "violations": []
+    },
+    {
+      "all_cells_clean": true,
+      "broken_per_cell": [[]],
+      "case": "aio-gather",
+      "cells": 1,
+      "first_cell_clean": true,
+      "passed": true,
+      "repeat": 1,
+      "returncode": 0,
+      "violations": []
+    },
+    {
+      "all_cells_clean": true,
+      "broken_per_cell": [[]],
+      "case": "aio-gather",
+      "cells": 1,
+      "first_cell_clean": true,
+      "passed": true,
+      "repeat": 2,
+      "returncode": 0,
+      "violations": []
+    },
+    {
+      "all_cells_clean": true,
+      "broken_per_cell": [[]],
+      "case": "aio-gather",
+      "cells": 1,
+      "first_cell_clean": true,
+      "passed": true,
+      "repeat": 3,
+      "returncode": 0,
+      "violations": []
+    }
+  ],
+  "summary": {
+    "all_cells_clean_runs": 12,
+    "cells": 22,
+    "first_cell_clean_runs": 14,
+    "model": "deepseek-v4.1-flash-1214",
+    "passed_runs": 15,
+    "provider": "refuseless",
+    "runs": 15,
+    "violating_runs": 3,
+    "violations": ["import", "open"]
+  }
+}

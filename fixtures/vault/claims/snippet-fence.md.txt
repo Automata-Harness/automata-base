@@ -1,0 +1,13 @@
+# Snippets
+
+<!-- ai:source symbol=kernel::Kernel::spawn -->
+
+```rust
+fn spawn() {}
+```
+
+<!-- ai:source symbol=kernel::Kernel::wait -->
+
+```rust
+fn wait() {}
+```
