@@ -139,7 +139,6 @@ jobs:
         run: |
           cargo test --locked -p automata-sandbox --lib
           cargo test --locked -p automata-sandbox --test network --test wire
-          cargo test --locked -p automata-sandbox-exec
       - name: Live confinement smoke (Linux sandbox-exec tests)
         if: runner.os == 'Linux'
         shell: bash
@@ -150,7 +149,7 @@ jobs:
           if [ -e /proc/sys/kernel/unprivileged_userns_clone ]; then
             sudo sysctl -w kernel.unprivileged_userns_clone=1
           fi
-          cargo test --locked -p automata-sandbox-exec --test confinement --test escape
+          cargo test --locked -p automata-sandbox-exec
 
   ci-required:
     if: always()
