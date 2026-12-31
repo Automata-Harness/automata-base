@@ -2,7 +2,7 @@
 
 Claims, semantic hashes, statuses and the lockfile.
 
-[![crates.io](https://img.shields.io/crates/v/replen-coverage.svg)](https://crates.io/crates/replen-coverage) [![docs.rs](https://img.shields.io/docsrs/replen-coverage)](https://docs.rs/replen-coverage) [![CI](https://github.com/Automata-Harness/replen-base/actions/workflows/ci.yml/badge.svg)](https://github.com/Automata-Harness/replen-base/actions/workflows/ci.yml) [![License](https://img.shields.io/badge/license-MIT%20OR%20Apache--2.0-blue.svg)](../../LICENSE-MIT) [![MSRV](https://img.shields.io/badge/MSRV-1.100-blue.svg)](../../Cargo.toml)
+[![crates.io](https://img.shields.io/crates/v/replen-coverage.svg)](https://crates.io/crates/replen-coverage) [![docs.rs](https://img.shields.io/docsrs/replen-coverage)](https://docs.rs/replen-coverage) [![CI](https://github.com/replen-harness/replen-base/actions/workflows/ci.yml/badge.svg)](https://github.com/replen-harness/replen-base/actions/workflows/ci.yml) [![License](https://img.shields.io/badge/license-MIT%20OR%20Apache--2.0-blue.svg)](../../LICENSE-MIT) [![MSRV](https://img.shields.io/badge/MSRV-1.100-blue.svg)](../../Cargo.toml)
 
 ## Status
 
@@ -76,7 +76,7 @@ Rust 1.100 or newer. It is pure Rust and has no platform-specific code.
 ## Documentation
 
 - API reference: <https://docs.rs/replen-coverage>
-- Repository: <https://github.com/Automata-Harness/replen-base>
+- Repository: <https://github.com/replen-harness/replen-base>
 - Umbrella architecture: [docs/architecture.md](../../../replen/docs/architecture.md)
 - Workspace overview: [README.md](../../README.md)
 

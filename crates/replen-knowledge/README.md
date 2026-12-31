@@ -4,7 +4,7 @@ Retrieval: fusion, budgets and provenance.
 
 [![crates.io](https://img.shields.io/crates/v/replen-knowledge.svg)](https://crates.io/crates/replen-knowledge)
 [![docs.rs](https://img.shields.io/docsrs/replen-knowledge)](https://docs.rs/replen-knowledge)
-[![CI](https://github.com/Automata-Harness/replen-base/actions/workflows/ci.yml/badge.svg?branch=dev)](https://github.com/Automata-Harness/replen-base/actions/workflows/ci.yml)
+[![CI](https://github.com/replen-harness/replen-base/actions/workflows/ci.yml/badge.svg?branch=dev)](https://github.com/replen-harness/replen-base/actions/workflows/ci.yml)
 [![License: MIT OR Apache-2.0](https://img.shields.io/badge/license-MIT%20OR%20Apache--2.0-blue.svg)](#license)
 [![MSRV](https://img.shields.io/badge/MSRV-1.100-blue.svg)](#msrv-and-platform)
 
@@ -76,7 +76,7 @@ This crate defines no optional feature flags.
 ## Documentation
 
 - API reference: <https://docs.rs/replen-knowledge>
-- Source repository: <https://github.com/Automata-Harness/replen-base>
+- Source repository: <https://github.com/replen-harness/replen-base>
 - Knowledge absorption notes: [docs/migration/knowledge.md](../../docs/migration/knowledge.md)
 - Extension and REPL-MCP configuration: [docs/extensions.md](../../docs/extensions.md)
 - Workspace documentation: [replen-base README](../../README.md)

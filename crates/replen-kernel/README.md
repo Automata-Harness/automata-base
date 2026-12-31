@@ -4,7 +4,7 @@ The CPython supervisor, protocol and artifacts.
 
 [![crates.io](https://img.shields.io/crates/v/replen-kernel.svg)](https://crates.io/crates/replen-kernel)
 [![docs.rs](https://img.shields.io/docsrs/replen-kernel)](https://docs.rs/replen-kernel)
-[![CI](https://github.com/Automata-Harness/replen-base/actions/workflows/ci.yml/badge.svg?branch=dev)](https://github.com/Automata-Harness/replen-base/actions/workflows/ci.yml)
+[![CI](https://github.com/replen-harness/replen-base/actions/workflows/ci.yml/badge.svg?branch=dev)](https://github.com/replen-harness/replen-base/actions/workflows/ci.yml)
 [![License: MIT OR Apache-2.0](https://img.shields.io/badge/license-MIT%20OR%20Apache--2.0-blue.svg)](#license)
 [![MSRV](https://img.shields.io/badge/MSRV-1.100-blue.svg)](#msrv-and-platform)
 
@@ -81,7 +81,7 @@ This crate defines no optional feature flags.
 ## Documentation
 
 - API reference: <https://docs.rs/replen-kernel>
-- Source repository: <https://github.com/Automata-Harness/replen-base>
+- Source repository: <https://github.com/replen-harness/replen-base>
 - Kernel wire protocol: [PROTOCOL.md](PROTOCOL.md)
 - Client protocol (a different wire): [docs/protocol.md](../../docs/protocol.md)
 - Workspace documentation: [replen-base README](../../README.md)

@@ -1,6 +1,6 @@
 # replen-scheduler
 
-[![crates.io](https://img.shields.io/crates/v/replen-scheduler.svg)](https://crates.io/crates/replen-scheduler) [![docs.rs](https://img.shields.io/docsrs/replen-scheduler.svg)](https://docs.rs/replen-scheduler) [![CI](https://github.com/Automata-Harness/replen-base/actions/workflows/ci.yml/badge.svg?branch=dev)](https://github.com/Automata-Harness/replen-base/actions/workflows/ci.yml) [![License: MIT OR Apache-2.0](https://img.shields.io/badge/license-MIT%20OR%20Apache--2.0-blue.svg)](../../LICENSE-MIT) [![MSRV: 1.100](https://img.shields.io/badge/MSRV-1.100-blue.svg)](https://github.com/Automata-Harness/replen-base/blob/dev/Cargo.toml)
+[![crates.io](https://img.shields.io/crates/v/replen-scheduler.svg)](https://crates.io/crates/replen-scheduler) [![docs.rs](https://img.shields.io/docsrs/replen-scheduler.svg)](https://docs.rs/replen-scheduler) [![CI](https://github.com/replen-harness/replen-base/actions/workflows/ci.yml/badge.svg?branch=dev)](https://github.com/replen-harness/replen-base/actions/workflows/ci.yml) [![License: MIT OR Apache-2.0](https://img.shields.io/badge/license-MIT%20OR%20Apache--2.0-blue.svg)](../../LICENSE-MIT) [![MSRV: 1.100](https://img.shields.io/badge/MSRV-1.100-blue.svg)](https://github.com/replen-harness/replen-base/blob/dev/Cargo.toml)
 
 Readiness, conflicts, slots and reservations.
 
@@ -9,7 +9,7 @@ Readiness, conflicts, slots and reservations.
 Pre-1.0 (`0.x`). The API may change before 1.0. This crate is part of the
 crates.io publication set of [replen-base](../../README.md); `dev` is the
 integration branch and `main` is release-only. See the
-[umbrella project](https://github.com/Automata-Harness/replen) for overall
+[umbrella project](https://github.com/replen-harness/replen) for overall
 status and component relationships.
 
 ## Install
@@ -64,11 +64,11 @@ deterministic for a given set of inputs, limits and tick.
 ## Documentation
 
 - API reference: [docs.rs/replen-scheduler](https://docs.rs/replen-scheduler)
-- Source repository: [Automata-Harness/replen-base](https://github.com/Automata-Harness/replen-base)
+- Source repository: [replen-harness/replen-base](https://github.com/replen-harness/replen-base)
 - Refusal codes: [docs/errors.md](../../docs/errors.md)
-- Umbrella docs: [budgets](https://github.com/Automata-Harness/replen/blob/dev/docs/budgets.md),
-  [architecture](https://github.com/Automata-Harness/replen/blob/dev/docs/architecture.md),
-  [delegation](https://github.com/Automata-Harness/replen/blob/dev/docs/delegation.md)
+- Umbrella docs: [budgets](https://github.com/replen-harness/replen/blob/dev/docs/budgets.md),
+  [architecture](https://github.com/replen-harness/replen/blob/dev/docs/architecture.md),
+  [delegation](https://github.com/replen-harness/replen/blob/dev/docs/delegation.md)
 
 ## License and contributing
 

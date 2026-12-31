@@ -4,14 +4,14 @@ SCIP indexes, the precise tier.
 
 [![crates.io](https://img.shields.io/crates/v/replen-scip.svg)](https://crates.io/crates/replen-scip)
 [![docs.rs](https://img.shields.io/docsrs/replen-scip)](https://docs.rs/replen-scip)
-[![CI](https://github.com/Automata-Harness/replen-base/actions/workflows/ci.yml/badge.svg?branch=dev)](https://github.com/Automata-Harness/replen-base/actions/workflows/ci.yml)
+[![CI](https://github.com/replen-harness/replen-base/actions/workflows/ci.yml/badge.svg?branch=dev)](https://github.com/replen-harness/replen-base/actions/workflows/ci.yml)
 [![License: MIT OR Apache-2.0](https://img.shields.io/badge/license-MIT%20OR%20Apache--2.0-blue.svg)](#license)
 [![MSRV: 1.100](https://img.shields.io/badge/MSRV-1.100-blue.svg)](#msrv-and-platform)
 
 ## Status
 
 Version 0.x, pre-1.0. The crate is published to crates.io and part of the
-[Replen harness](https://github.com/Automata-Harness/replen). The API may
+[Replen harness](https://github.com/replen-harness/replen). The API may
 change before 1.0.
 
 ## Install
@@ -62,8 +62,8 @@ fn main() -> Result<(), replen_scip::ScipError> {
 ## Documentation
 
 - API reference: <https://docs.rs/replen-scip>
-- Repository: <https://github.com/Automata-Harness/replen-base>
-- Umbrella architecture: <https://github.com/Automata-Harness/replen/blob/dev/docs/architecture.md>
+- Repository: <https://github.com/replen-harness/replen-base>
+- Umbrella architecture: <https://github.com/replen-harness/replen/blob/dev/docs/architecture.md>
 - Crate documentation comments live in `src/lib.rs` and the module docs.
 
 ## Contributing and security

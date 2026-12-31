@@ -2,7 +2,7 @@
 
 Identifiers, versions and the shared vocabulary.
 
-[![crates.io](https://img.shields.io/crates/v/replen-core.svg)](https://crates.io/crates/replen-core) [![docs.rs](https://img.shields.io/docsrs/replen-core)](https://docs.rs/replen-core) [![CI](https://github.com/Automata-Harness/replen-base/actions/workflows/ci.yml/badge.svg)](https://github.com/Automata-Harness/replen-base/actions/workflows/ci.yml) [![License](https://img.shields.io/badge/license-MIT%20OR%20Apache--2.0-blue.svg)](../../LICENSE-MIT) [![MSRV](https://img.shields.io/badge/MSRV-1.100-blue.svg)](../../Cargo.toml)
+[![crates.io](https://img.shields.io/crates/v/replen-core.svg)](https://crates.io/crates/replen-core) [![docs.rs](https://img.shields.io/docsrs/replen-core)](https://docs.rs/replen-core) [![CI](https://github.com/replen-harness/replen-base/actions/workflows/ci.yml/badge.svg)](https://github.com/replen-harness/replen-base/actions/workflows/ci.yml) [![License](https://img.shields.io/badge/license-MIT%20OR%20Apache--2.0-blue.svg)](../../LICENSE-MIT) [![MSRV](https://img.shields.io/badge/MSRV-1.100-blue.svg)](../../Cargo.toml)
 
 ## Status
 
@@ -57,7 +57,7 @@ Rust 1.100 or newer. It is pure Rust and has no platform-specific code.
 ## Documentation
 
 - API reference: <https://docs.rs/replen-core>
-- Repository: <https://github.com/Automata-Harness/replen-base>
+- Repository: <https://github.com/replen-harness/replen-base>
 - Umbrella architecture: [docs/architecture.md](../../../replen/docs/architecture.md)
 - Protocol and schema reference: [docs/references/schemas.md](../../../replen/docs/references/schemas.md)
 - Workspace overview: [README.md](../../README.md)

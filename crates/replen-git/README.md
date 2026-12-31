@@ -2,11 +2,11 @@
 
 Lanes: worktrees, branches and commit policy.
 
-[![crates.io](https://img.shields.io/crates/v/replen-git)](https://crates.io/crates/replen-git) [![docs.rs](https://img.shields.io/docsrs/replen-git)](https://docs.rs/replen-git) [![CI](https://github.com/Automata-Harness/replen-base/actions/workflows/ci.yml/badge.svg)](https://github.com/Automata-Harness/replen-base/actions/workflows/ci.yml) [![License: MIT OR Apache-2.0](https://img.shields.io/badge/license-MIT%20OR%20Apache--2.0-blue.svg)](https://github.com/Automata-Harness/replen-base#license) [![MSRV](https://img.shields.io/badge/MSRV-1.100-blue.svg)](https://github.com/Automata-Harness/replen-base/blob/dev/Cargo.toml)
+[![crates.io](https://img.shields.io/crates/v/replen-git)](https://crates.io/crates/replen-git) [![docs.rs](https://img.shields.io/docsrs/replen-git)](https://docs.rs/replen-git) [![CI](https://github.com/replen-harness/replen-base/actions/workflows/ci.yml/badge.svg)](https://github.com/replen-harness/replen-base/actions/workflows/ci.yml) [![License: MIT OR Apache-2.0](https://img.shields.io/badge/license-MIT%20OR%20Apache--2.0-blue.svg)](https://github.com/replen-harness/replen-base#license) [![MSRV](https://img.shields.io/badge/MSRV-1.100-blue.svg)](https://github.com/replen-harness/replen-base/blob/dev/Cargo.toml)
 
 ## Status
 
-`0.x` (currently `0.1.0`): APIs may change before 1.0. This crate is part of the 65-crate `replen-base` crates.io publication set. `dev` is the default integration branch and `main` is release-only; see the [umbrella repository](https://github.com/Automata-Harness/replen). GitHub Actions workflows are currently disabled; run the local gates.
+`0.x` (currently `0.1.0`): APIs may change before 1.0. This crate is part of the 65-crate `replen-base` crates.io publication set. `dev` is the default integration branch and `main` is release-only; see the [umbrella repository](https://github.com/replen-harness/replen). GitHub Actions workflows are currently disabled; run the local gates.
 
 ## Install
 
@@ -50,9 +50,9 @@ The crate invokes the `git` command-line tool with fixed argument vectors, so `g
 ## Documentation
 
 - API reference: [docs.rs/replen-git](https://docs.rs/replen-git)
-- Source repository: [Automata-Harness/replen-base](https://github.com/Automata-Harness/replen-base)
+- Source repository: [replen-harness/replen-base](https://github.com/replen-harness/replen-base)
 - Local docs: [coordinator runbook](../../docs/runbook-coordinator.md), [Rust lint policy](../../docs/clippy.md)
-- Umbrella docs: [architecture](https://github.com/Automata-Harness/replen/blob/dev/docs/architecture.md), [coordinator runbook](https://github.com/Automata-Harness/replen/blob/dev/docs/runbook-coordinator.md)
+- Umbrella docs: [architecture](https://github.com/replen-harness/replen/blob/dev/docs/architecture.md), [coordinator runbook](https://github.com/replen-harness/replen/blob/dev/docs/runbook-coordinator.md)
 
 ## Contributing and security
 

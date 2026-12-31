@@ -4,7 +4,7 @@ The client protocol: JSON-RPC methods and events.
 
 [![crates.io](https://img.shields.io/crates/v/replen-proto.svg)](https://crates.io/crates/replen-proto)
 [![docs.rs](https://img.shields.io/docsrs/replen-proto)](https://docs.rs/replen-proto)
-[![CI](https://github.com/Automata-Harness/replen-base/actions/workflows/ci.yml/badge.svg?branch=dev)](https://github.com/Automata-Harness/replen-base/actions/workflows/ci.yml)
+[![CI](https://github.com/replen-harness/replen-base/actions/workflows/ci.yml/badge.svg?branch=dev)](https://github.com/replen-harness/replen-base/actions/workflows/ci.yml)
 [![license](https://img.shields.io/badge/license-MIT%20OR%20Apache--2.0-blue.svg)](../../LICENSE-MIT)
 [![MSRV](https://img.shields.io/badge/MSRV-1.100-blue.svg)](Cargo.toml)
 
@@ -77,7 +77,7 @@ No optional Cargo features. Minimum supported Rust version: 1.100 (edition
 ## Documentation
 
 - API reference: <https://docs.rs/replen-proto>
-- Repository: <https://github.com/Automata-Harness/replen-base>
+- Repository: <https://github.com/replen-harness/replen-base>
 - Client protocol: [docs/protocol.md](../../docs/protocol.md)
 - Error envelope: [docs/errors.md](../../docs/errors.md)
 - Workspace overview: [README.md](../../README.md)

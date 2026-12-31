@@ -4,7 +4,7 @@ Shared Rust UI model: scene tree, themes, layout and semantic actions.
 
 [![Crates.io](https://img.shields.io/crates/v/replen-ui.svg)](https://crates.io/crates/replen-ui)
 [![docs.rs](https://docs.rs/replen-ui/badge.svg)](https://docs.rs/replen-ui)
-[![CI](https://github.com/Automata-Harness/replen-base/actions/workflows/ci.yml/badge.svg?branch=dev)](https://github.com/Automata-Harness/replen-base/actions/workflows/ci.yml)
+[![CI](https://github.com/replen-harness/replen-base/actions/workflows/ci.yml/badge.svg?branch=dev)](https://github.com/replen-harness/replen-base/actions/workflows/ci.yml)
 [![License: MIT OR Apache-2.0](https://img.shields.io/badge/license-MIT%20OR%20Apache--2.0-blue.svg)](../../LICENSE-MIT)
 [![MSRV: 1.100](https://img.shields.io/badge/MSRV-1.100-blue.svg)](Cargo.toml)
 
@@ -75,7 +75,7 @@ MSRV: Rust 1.100 (edition 2024).
 ## Documentation
 
 - API reference: <https://docs.rs/replen-ui>
-- Source repository: <https://github.com/Automata-Harness/replen-base>
+- Source repository: <https://github.com/replen-harness/replen-base>
 - Workspace README: [../../README.md](../../README.md)
 - Umbrella architecture: [Architecture](../../../replen/docs/architecture.md)
 - Umbrella TUI guide: [TUI](../../../replen/docs/tui.md)

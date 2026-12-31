@@ -4,7 +4,7 @@ The application adapter protocol, and the desktop adapter.
 
 [![crates.io](https://img.shields.io/crates/v/replen-app.svg)](https://crates.io/crates/replen-app)
 [![docs.rs](https://img.shields.io/docsrs/replen-app.svg)](https://docs.rs/replen-app)
-[![CI](https://github.com/Automata-Harness/replen-base/actions/workflows/ci.yml/badge.svg?branch=dev)](https://github.com/Automata-Harness/replen-base/actions/workflows/ci.yml)
+[![CI](https://github.com/replen-harness/replen-base/actions/workflows/ci.yml/badge.svg?branch=dev)](https://github.com/replen-harness/replen-base/actions/workflows/ci.yml)
 [![License: MIT OR Apache-2.0](https://img.shields.io/badge/license-MIT%20OR%20Apache--2.0-blue.svg)](../../LICENSE-MIT)
 [![MSRV 1.100](https://img.shields.io/badge/MSRV-1.100-blue.svg)](#msrv)
 
@@ -94,7 +94,7 @@ The minimum supported Rust version is 1.100 (edition 2024).
 ## Documentation
 
 - API reference: [docs.rs/replen-app](https://docs.rs/replen-app)
-- Repository: [Automata-Harness/replen-base](https://github.com/Automata-Harness/replen-base)
+- Repository: [replen-harness/replen-base](https://github.com/replen-harness/replen-base)
 - Workspace README: [replen-base](../../README.md)
 - Umbrella docs: [protocol](../../../replen/docs/protocol.md),
   [permissions](../../../replen/docs/permissions.md),

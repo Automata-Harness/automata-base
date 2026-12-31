@@ -4,7 +4,7 @@ Dependency documentation: lockfile, ingester, staleness.
 
 [![crates.io](https://img.shields.io/crates/v/replen-docs.svg)](https://crates.io/crates/replen-docs)
 [![docs.rs](https://img.shields.io/docsrs/replen-docs)](https://docs.rs/replen-docs)
-[![CI](https://github.com/Automata-Harness/replen-base/actions/workflows/ci.yml/badge.svg?branch=dev)](https://github.com/Automata-Harness/replen-base/actions/workflows/ci.yml)
+[![CI](https://github.com/replen-harness/replen-base/actions/workflows/ci.yml/badge.svg?branch=dev)](https://github.com/replen-harness/replen-base/actions/workflows/ci.yml)
 [![License](https://img.shields.io/badge/license-MIT%20OR%20Apache--2.0-blue.svg)](../../LICENSE-MIT)
 [![MSRV](https://img.shields.io/badge/MSRV-1.100-blue.svg)](../../Cargo.toml)
 
@@ -68,7 +68,7 @@ feature from the workspace dependency configuration.
 ## Documentation
 
 - API reference: <https://docs.rs/replen-docs>
-- Repository: <https://github.com/Automata-Harness/replen-base>
+- Repository: <https://github.com/replen-harness/replen-base>
 - Workspace README: [../../README.md](../../README.md)
 - Umbrella architecture: [../../../replen/docs/architecture.md](../../../replen/docs/architecture.md)
 - Protocol and reference docs: [../../docs/protocol.md](../../docs/protocol.md)

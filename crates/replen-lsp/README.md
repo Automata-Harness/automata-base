@@ -4,7 +4,7 @@ Language servers: sessions, backends, diagnostics.
 
 [![crates.io](https://img.shields.io/crates/v/replen-lsp.svg)](https://crates.io/crates/replen-lsp)
 [![docs.rs](https://img.shields.io/docsrs/replen-lsp)](https://docs.rs/replen-lsp)
-[![CI](https://github.com/Automata-Harness/replen-base/actions/workflows/ci.yml/badge.svg?branch=dev)](https://github.com/Automata-Harness/replen-base/actions/workflows/ci.yml)
+[![CI](https://github.com/replen-harness/replen-base/actions/workflows/ci.yml/badge.svg?branch=dev)](https://github.com/replen-harness/replen-base/actions/workflows/ci.yml)
 [![License: MIT OR Apache-2.0](https://img.shields.io/badge/license-MIT%20OR%20Apache--2.0-blue.svg)](#license)
 [![MSRV](https://img.shields.io/badge/MSRV-1.100-blue.svg)](#msrv-and-platform)
 
@@ -83,7 +83,7 @@ This crate defines no optional feature flags.
 ## Documentation
 
 - API reference: <https://docs.rs/replen-lsp>
-- Source repository: <https://github.com/Automata-Harness/replen-base>
+- Source repository: <https://github.com/replen-harness/replen-base>
 - LSP absorption notes: [docs/migration/lsp.md](../../docs/migration/lsp.md)
 - Permissions and trust: [docs/permissions.md](../../docs/permissions.md),
   [security.md](../../docs/security.md)

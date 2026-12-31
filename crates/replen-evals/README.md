@@ -4,7 +4,7 @@ Behavioural evals: what the agent did, not what it said.
 
 [![crates.io](https://img.shields.io/crates/v/replen-evals.svg)](https://crates.io/crates/replen-evals)
 [![docs.rs](https://img.shields.io/docsrs/replen-evals)](https://docs.rs/replen-evals)
-[![CI](https://github.com/Automata-Harness/replen-base/actions/workflows/ci.yml/badge.svg?branch=dev)](https://github.com/Automata-Harness/replen-base/actions/workflows/ci.yml)
+[![CI](https://github.com/replen-harness/replen-base/actions/workflows/ci.yml/badge.svg?branch=dev)](https://github.com/replen-harness/replen-base/actions/workflows/ci.yml)
 [![License](https://img.shields.io/badge/license-MIT%20OR%20Apache--2.0-blue.svg)](../../LICENSE-MIT)
 [![MSRV](https://img.shields.io/badge/MSRV-1.100-blue.svg)](../../Cargo.toml)
 
@@ -92,7 +92,7 @@ directory for its fixture workspace.
 - API reference: <https://docs.rs/replen-evals>
 - Eval catalogue: [../../evals/catalogue.txt](../../evals/catalogue.txt)
 - Prompt-cell evaluation report: [../../docs/prompt-cell-evals.md](../../docs/prompt-cell-evals.md)
-- Repository: <https://github.com/Automata-Harness/replen-base>
+- Repository: <https://github.com/replen-harness/replen-base>
 - Workspace README: [../../README.md](../../README.md)
 - Umbrella architecture: [../../../replen/docs/architecture.md](../../../replen/docs/architecture.md)
 - Umbrella live evals: [../../../replen/docs/evals-live.md](../../../replen/docs/evals-live.md)

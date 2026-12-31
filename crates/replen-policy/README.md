@@ -4,7 +4,7 @@ Policies: the rung ladder before any model is asked.
 
 [![crates.io](https://img.shields.io/crates/v/replen-policy.svg)](https://crates.io/crates/replen-policy)
 [![docs.rs](https://img.shields.io/docsrs/replen-policy)](https://docs.rs/replen-policy)
-[![CI](https://github.com/Automata-Harness/replen-base/actions/workflows/ci.yml/badge.svg?branch=dev)](https://github.com/Automata-Harness/replen-base/actions/workflows/ci.yml)
+[![CI](https://github.com/replen-harness/replen-base/actions/workflows/ci.yml/badge.svg?branch=dev)](https://github.com/replen-harness/replen-base/actions/workflows/ci.yml)
 [![license](https://img.shields.io/badge/license-MIT%20OR%20Apache--2.0-blue.svg)](../../LICENSE-MIT)
 [![MSRV](https://img.shields.io/badge/MSRV-1.100-blue.svg)](Cargo.toml)
 
@@ -81,7 +81,7 @@ No optional Cargo features. Minimum supported Rust version: 1.100 (edition
 ## Documentation
 
 - API reference: <https://docs.rs/replen-policy>
-- Repository: <https://github.com/Automata-Harness/replen-base>
+- Repository: <https://github.com/replen-harness/replen-base>
 - Permission layers and related policy: [docs/permissions.md](../../docs/permissions.md)
 - Loop design notes: [docs/design/loop.md](../../docs/design/loop.md)
 - Workspace overview: [README.md](../../README.md)

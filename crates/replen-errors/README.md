@@ -4,7 +4,7 @@ The error taxonomy and its model-facing formatting.
 
 [![crates.io](https://img.shields.io/crates/v/replen-errors.svg)](https://crates.io/crates/replen-errors)
 [![docs.rs](https://img.shields.io/docsrs/replen-errors)](https://docs.rs/replen-errors)
-[![CI](https://github.com/Automata-Harness/replen-base/actions/workflows/ci.yml/badge.svg?branch=dev)](https://github.com/Automata-Harness/replen-base/actions/workflows/ci.yml)
+[![CI](https://github.com/replen-harness/replen-base/actions/workflows/ci.yml/badge.svg?branch=dev)](https://github.com/replen-harness/replen-base/actions/workflows/ci.yml)
 [![License](https://img.shields.io/badge/license-MIT%20OR%20Apache--2.0-blue.svg)](../../LICENSE-MIT)
 [![MSRV](https://img.shields.io/badge/MSRV-1.100-blue.svg)](../../Cargo.toml)
 
@@ -85,7 +85,7 @@ platform-specific code.
 - API reference: <https://docs.rs/replen-errors>
 - Error taxonomy reference: [../../docs/errors.md](../../docs/errors.md)
 - Providers and errors: [../../docs/providers.md](../../docs/providers.md)
-- Repository: <https://github.com/Automata-Harness/replen-base>
+- Repository: <https://github.com/replen-harness/replen-base>
 - Workspace README: [../../README.md](../../README.md)
 - Umbrella architecture: [../../../replen/docs/architecture.md](../../../replen/docs/architecture.md)
 

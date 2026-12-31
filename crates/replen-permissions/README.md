@@ -4,7 +4,7 @@ Actions, resources, scopes and rule resolution.
 
 [![crates.io](https://img.shields.io/crates/v/replen-permissions.svg)](https://crates.io/crates/replen-permissions)
 [![docs.rs](https://img.shields.io/docsrs/replen-permissions)](https://docs.rs/replen-permissions)
-[![CI](https://github.com/Automata-Harness/replen-base/actions/workflows/ci.yml/badge.svg?branch=dev)](https://github.com/Automata-Harness/replen-base/actions/workflows/ci.yml)
+[![CI](https://github.com/replen-harness/replen-base/actions/workflows/ci.yml/badge.svg?branch=dev)](https://github.com/replen-harness/replen-base/actions/workflows/ci.yml)
 [![license](https://img.shields.io/badge/license-MIT%20OR%20Apache--2.0-blue.svg)](../../LICENSE-MIT)
 [![MSRV](https://img.shields.io/badge/MSRV-1.100-blue.svg)](Cargo.toml)
 
@@ -82,7 +82,7 @@ supported where the target filesystem APIs are available.
 ## Documentation
 
 - API reference: <https://docs.rs/replen-permissions>
-- Repository: <https://github.com/Automata-Harness/replen-base>
+- Repository: <https://github.com/replen-harness/replen-base>
 - Permission model and layers: [docs/permissions.md](../../docs/permissions.md)
 - Security claims: [docs/security.md](../../docs/security.md)
 - Workspace overview: [README.md](../../README.md)

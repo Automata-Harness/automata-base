@@ -4,7 +4,7 @@ The provider trait and its adapters.
 
 [![crates.io](https://img.shields.io/crates/v/replen-provider.svg)](https://crates.io/crates/replen-provider)
 [![docs.rs](https://img.shields.io/docsrs/replen-provider)](https://docs.rs/replen-provider)
-[![CI](https://github.com/Automata-Harness/replen-base/actions/workflows/ci.yml/badge.svg?branch=dev)](https://github.com/Automata-Harness/replen-base/actions/workflows/ci.yml)
+[![CI](https://github.com/replen-harness/replen-base/actions/workflows/ci.yml/badge.svg?branch=dev)](https://github.com/replen-harness/replen-base/actions/workflows/ci.yml)
 [![license](https://img.shields.io/badge/license-MIT%20OR%20Apache--2.0-blue.svg)](../../LICENSE-MIT)
 [![MSRV](https://img.shields.io/badge/MSRV-1.100-blue.svg)](Cargo.toml)
 
@@ -90,7 +90,7 @@ process and filesystem APIs, so live network turns target Unix-like platforms.
 ## Documentation
 
 - API reference: <https://docs.rs/replen-provider>
-- Repository: <https://github.com/Automata-Harness/replen-base>
+- Repository: <https://github.com/replen-harness/replen-base>
 - Providers, capabilities and quirks: [docs/providers.md](../../docs/providers.md)
 - Errors: [docs/errors.md](../../docs/errors.md)
 - Workspace overview: [README.md](../../README.md)
