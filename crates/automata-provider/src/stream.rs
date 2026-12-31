@@ -78,6 +78,7 @@ impl EventStream {
                         }
                     }
                 }
+                drop(reader);
                 let _ = done_sender.send(());
             });
         Self {
@@ -254,7 +255,7 @@ impl Drop for EventStream {
     fn drop(&mut self) {
         self.requests.take();
         if let Some(done) = self.worker_done.take() {
-            let _ = done.recv_timeout(Duration::from_millis(100));
+            let _ = done.recv();
         }
     }
 }
