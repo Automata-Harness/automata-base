@@ -273,7 +273,7 @@ impl Session {
         });
         let mut params = json!({
             "textDocument": {"uri": uri},
-            "range": {"start": position.clone(), "end": position},
+            "range": {"start": position, "end": position},
         });
         if let Some(extra) = extra
             && let Some(object) = params.as_object_mut()
