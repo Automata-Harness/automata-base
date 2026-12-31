@@ -9,7 +9,7 @@ description = "Questions, triage and policy auto-answers."
 documentation = "https://docs.rs/automata-questions"
 repository.workspace = true
 homepage.workspace = true
-readme.workspace = true
+readme = "README.md"
 keywords.workspace = true
 categories.workspace = true
 

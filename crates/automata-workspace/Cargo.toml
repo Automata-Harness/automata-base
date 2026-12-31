@@ -9,7 +9,7 @@ description = "The workspace manifest and project registry."
 documentation = "https://docs.rs/automata-workspace"
 repository.workspace = true
 homepage.workspace = true
-readme.workspace = true
+readme = "README.md"
 keywords.workspace = true
 categories.workspace = true
 

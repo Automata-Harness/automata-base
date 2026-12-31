@@ -9,7 +9,7 @@ description = "The `ai.vault` annotation capabilities, over the vault's disk sto
 documentation = "https://docs.rs/automata-vault-tools"
 repository.workspace = true
 homepage.workspace = true
-readme.workspace = true
+readme = "README.md"
 keywords.workspace = true
 categories.workspace = true
 

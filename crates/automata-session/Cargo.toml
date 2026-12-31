@@ -9,7 +9,7 @@ description = "Session state as a projection, and resume."
 documentation = "https://docs.rs/automata-session"
 repository.workspace = true
 homepage.workspace = true
-readme.workspace = true
+readme = "README.md"
 keywords.workspace = true
 categories.workspace = true
 

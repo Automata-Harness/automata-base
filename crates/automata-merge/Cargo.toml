@@ -9,7 +9,7 @@ description = "The merge queue and its conflict handling."
 documentation = "https://docs.rs/automata-merge"
 repository.workspace = true
 homepage.workspace = true
-readme.workspace = true
+readme = "README.md"
 keywords.workspace = true
 categories.workspace = true
 

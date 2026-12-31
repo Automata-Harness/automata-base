@@ -9,7 +9,7 @@ description = "The Obsidian vault: parse, index, write, export."
 documentation = "https://docs.rs/automata-vault"
 repository.workspace = true
 homepage.workspace = true
-readme.workspace = true
+readme = "README.md"
 keywords.workspace = true
 categories.workspace = true
 

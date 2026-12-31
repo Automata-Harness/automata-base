@@ -9,7 +9,7 @@ description = "AGENTS.md import and instruction precedence."
 documentation = "https://docs.rs/automata-instructions"
 repository.workspace = true
 homepage.workspace = true
-readme.workspace = true
+readme = "README.md"
 keywords.workspace = true
 categories.workspace = true
 

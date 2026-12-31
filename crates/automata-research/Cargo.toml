@@ -9,7 +9,7 @@ description = "Keyless paper and citation lookup."
 documentation = "https://docs.rs/automata-research"
 repository.workspace = true
 homepage.workspace = true
-readme.workspace = true
+readme = "README.md"
 keywords.workspace = true
 categories.workspace = true
 

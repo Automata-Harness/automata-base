@@ -9,7 +9,7 @@ description = "The transition table and the stuck detector."
 documentation = "https://docs.rs/automata-orchestrator"
 repository.workspace = true
 homepage.workspace = true
-readme.workspace = true
+readme = "README.md"
 keywords.workspace = true
 categories.workspace = true
 

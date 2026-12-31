@@ -9,7 +9,7 @@ description = "The label registry and the semantic router."
 documentation = "https://docs.rs/automata-labels"
 repository.workspace = true
 homepage.workspace = true
-readme.workspace = true
+readme = "README.md"
 keywords.workspace = true
 categories.workspace = true
 

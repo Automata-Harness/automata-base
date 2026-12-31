@@ -9,7 +9,7 @@ description = "Internal Rust extension bindings exposed behind Python REPL modul
 documentation = "https://docs.rs/automata-pybindings"
 repository.workspace = true
 homepage.workspace = true
-readme.workspace = true
+readme = "README.md"
 keywords.workspace = true
 categories.workspace = true
 

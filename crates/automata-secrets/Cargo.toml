@@ -9,7 +9,7 @@ description = "Credential resolution, zeroization and redaction."
 documentation = "https://docs.rs/automata-secrets"
 repository.workspace = true
 homepage.workspace = true
-readme.workspace = true
+readme = "README.md"
 keywords.workspace = true
 categories.workspace = true
 

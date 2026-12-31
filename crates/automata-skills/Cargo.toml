@@ -9,7 +9,7 @@ description = "The SKILL.toml catalog, overlays and clean room."
 documentation = "https://docs.rs/automata-skills"
 repository.workspace = true
 homepage.workspace = true
-readme.workspace = true
+readme = "README.md"
 keywords.workspace = true
 categories.workspace = true
 

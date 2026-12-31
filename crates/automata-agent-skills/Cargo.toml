@@ -9,7 +9,7 @@ description = "Standard Agent Skills (SKILL.md) parsing, discovery and activatio
 documentation = "https://docs.rs/automata-agent-skills"
 repository.workspace = true
 homepage.workspace = true
-readme.workspace = true
+readme = "README.md"
 keywords.workspace = true
 categories.workspace = true
 

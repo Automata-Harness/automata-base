@@ -9,7 +9,7 @@ description = "Sandbox profiles: landlock, grants, network modes."
 documentation = "https://docs.rs/automata-sandbox"
 repository.workspace = true
 homepage.workspace = true
-readme.workspace = true
+readme = "README.md"
 keywords.workspace = true
 categories.workspace = true
 

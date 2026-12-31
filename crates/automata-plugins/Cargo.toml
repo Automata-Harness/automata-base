@@ -9,7 +9,7 @@ description = "Out-of-process Go plugin host for Automata."
 documentation = "https://docs.rs/automata-plugins"
 repository.workspace = true
 homepage.workspace = true
-readme.workspace = true
+readme = "README.md"
 keywords.workspace = true
 categories.workspace = true
 

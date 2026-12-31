@@ -9,7 +9,7 @@ description = "Shared Rust UI model: scene tree, themes, layout and semantic act
 documentation = "https://docs.rs/automata-ui"
 repository.workspace = true
 homepage.workspace = true
-readme.workspace = true
+readme = "README.md"
 keywords.workspace = true
 categories.workspace = true
 

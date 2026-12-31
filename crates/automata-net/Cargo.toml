@@ -9,7 +9,7 @@ description = "HTTP with host policy, SSRF protection and redaction."
 documentation = "https://docs.rs/automata-net"
 repository.workspace = true
 homepage.workspace = true
-readme.workspace = true
+readme = "README.md"
 keywords.workspace = true
 categories.workspace = true
 

@@ -9,7 +9,7 @@ description = "The derived code graph: schema, queries, labels."
 documentation = "https://docs.rs/automata-graph"
 repository.workspace = true
 homepage.workspace = true
-readme.workspace = true
+readme = "README.md"
 keywords.workspace = true
 categories.workspace = true
 

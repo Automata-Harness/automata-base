@@ -9,7 +9,7 @@ description = "Retrieval: fusion, budgets and provenance."
 documentation = "https://docs.rs/automata-knowledge"
 repository.workspace = true
 homepage.workspace = true
-readme.workspace = true
+readme = "README.md"
 keywords.workspace = true
 categories.workspace = true
 

@@ -9,7 +9,7 @@ description = "Layered configuration with provenance and `explain`."
 documentation = "https://docs.rs/automata-config"
 repository.workspace = true
 homepage.workspace = true
-readme.workspace = true
+readme = "README.md"
 keywords.workspace = true
 categories.workspace = true
 

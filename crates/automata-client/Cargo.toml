@@ -9,7 +9,7 @@ description = "The client that speaks the daemon protocol."
 documentation = "https://docs.rs/automata-client"
 repository.workspace = true
 homepage.workspace = true
-readme.workspace = true
+readme = "README.md"
 keywords.workspace = true
 categories.workspace = true
 

@@ -9,7 +9,7 @@ description = "Decision requests, proposals and their validator."
 documentation = "https://docs.rs/automata-decide"
 repository.workspace = true
 homepage.workspace = true
-readme.workspace = true
+readme = "README.md"
 keywords.workspace = true
 categories.workspace = true
 

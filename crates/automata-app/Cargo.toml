@@ -9,7 +9,7 @@ description = "The application adapter protocol, and the desktop adapter."
 documentation = "https://docs.rs/automata-app"
 repository.workspace = true
 homepage.workspace = true
-readme.workspace = true
+readme = "README.md"
 keywords.workspace = true
 categories.workspace = true
 

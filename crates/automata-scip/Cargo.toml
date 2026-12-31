@@ -9,7 +9,7 @@ description = "SCIP indexes, the precise tier."
 documentation = "https://docs.rs/automata-scip"
 repository.workspace = true
 homepage.workspace = true
-readme.workspace = true
+readme = "README.md"
 keywords.workspace = true
 categories.workspace = true
 

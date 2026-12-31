@@ -9,7 +9,7 @@ description = "Native capabilities behind the `ai` bridge."
 documentation = "https://docs.rs/automata-tools"
 repository.workspace = true
 homepage.workspace = true
-readme.workspace = true
+readme = "README.md"
 keywords.workspace = true
 categories.workspace = true
 

@@ -29,12 +29,19 @@ for p in meta["packages"]:
         problems.append(f"{p['name']}: license metadata is {p.get('license')!r}")
     if not p.get("description"):
         problems.append(f"{p['name']}: description missing")
-    if p.get("publish"):
-        problems.append(f"{p['name']}: publishing must stay disabled while private")
+    for field in ("repository", "homepage", "documentation", "readme", "keywords", "categories"):
+        if not p.get(field):
+            problems.append(f"{p['name']}: {field} metadata missing")
+    if "README.md" not in str(p.get("readme", "")):
+        problems.append(f"{p['name']}: crate README.md is not the readme target")
+    if p.get("publish") == []:
+        problems.append(f"{p['name']}: publishing is disabled for a published crate")
+    if not p.get("metadata", {}).get("docs", {}).get("rs"):
+        problems.append(f"{p['name']}: docs.rs metadata missing")
 if problems:
     print("\n".join("package: "+p for p in problems), file=sys.stderr)
     sys.exit(1)
-print(f"package: {len(meta['packages'])} crate manifests have license/description and publish disabled")
+print(f"package: {len(meta['packages'])} crate manifests carry publish metadata and a crate README")
 PY
 mkdir -p target/gates/api
 CARGO_NET_OFFLINE=true cargo public-api --simplified -p automata-base >target/gates/api/automata-base.public-api.txt

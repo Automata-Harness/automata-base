@@ -9,7 +9,7 @@ description = "The addon registry, capabilities and hooks."
 documentation = "https://docs.rs/automata-addons"
 repository.workspace = true
 homepage.workspace = true
-readme.workspace = true
+readme = "README.md"
 keywords.workspace = true
 categories.workspace = true
 

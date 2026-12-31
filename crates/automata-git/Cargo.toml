@@ -9,7 +9,7 @@ description = "Lanes: worktrees, branches and commit policy."
 documentation = "https://docs.rs/automata-git"
 repository.workspace = true
 homepage.workspace = true
-readme.workspace = true
+readme = "README.md"
 keywords.workspace = true
 categories.workspace = true
 

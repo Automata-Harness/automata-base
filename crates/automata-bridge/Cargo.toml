@@ -9,7 +9,7 @@ description = "The typed RPC between Python and Rust."
 documentation = "https://docs.rs/automata-bridge"
 repository.workspace = true
 homepage.workspace = true
-readme.workspace = true
+readme = "README.md"
 keywords.workspace = true
 categories.workspace = true
 

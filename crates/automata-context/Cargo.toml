@@ -9,7 +9,7 @@ description = "The context compiler and its section budgets."
 documentation = "https://docs.rs/automata-context"
 repository.workspace = true
 homepage.workspace = true
-readme.workspace = true
+readme = "README.md"
 keywords.workspace = true
 categories.workspace = true
 

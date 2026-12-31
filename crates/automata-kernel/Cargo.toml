@@ -9,7 +9,7 @@ description = "The CPython supervisor, protocol and artifacts."
 documentation = "https://docs.rs/automata-kernel"
 repository.workspace = true
 homepage.workspace = true
-readme.workspace = true
+readme = "README.md"
 keywords.workspace = true
 categories.workspace = true
 

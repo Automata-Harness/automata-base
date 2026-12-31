@@ -9,7 +9,7 @@ description = "The MCP client and server adapters."
 documentation = "https://docs.rs/automata-mcp"
 repository.workspace = true
 homepage.workspace = true
-readme.workspace = true
+readme = "README.md"
 keywords.workspace = true
 categories.workspace = true
 

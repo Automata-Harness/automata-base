@@ -9,7 +9,7 @@ description = "The provider trait and its adapters."
 documentation = "https://docs.rs/automata-provider"
 repository.workspace = true
 homepage.workspace = true
-readme.workspace = true
+readme = "README.md"
 keywords.workspace = true
 categories.workspace = true
 

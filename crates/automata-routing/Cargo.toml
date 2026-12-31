@@ -9,7 +9,7 @@ description = "Model selection from criteria, with a recorded reason."
 documentation = "https://docs.rs/automata-routing"
 repository.workspace = true
 homepage.workspace = true
-readme.workspace = true
+readme = "README.md"
 keywords.workspace = true
 categories.workspace = true
 

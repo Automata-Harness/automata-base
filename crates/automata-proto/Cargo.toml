@@ -9,7 +9,7 @@ description = "The client protocol: JSON-RPC methods and events."
 documentation = "https://docs.rs/automata-proto"
 repository.workspace = true
 homepage.workspace = true
-readme.workspace = true
+readme = "README.md"
 keywords.workspace = true
 categories.workspace = true
 
