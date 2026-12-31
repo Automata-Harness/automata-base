@@ -96,7 +96,7 @@ pub struct CuttingTransport {
 
 impl CuttingTransport {
     /// A transport whose body carries `head` and then drops.
-    pub fn new(head: String) -> Self {
+    pub const fn new(head: String) -> Self {
         Self {
             head: head.into_bytes(),
             sends: AtomicUsize::new(0),

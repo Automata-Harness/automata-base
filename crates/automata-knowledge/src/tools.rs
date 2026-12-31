@@ -804,7 +804,7 @@ fn source(root: &Path) -> Value {
 }
 
 /// Whether the budget cut every item a non-empty list held.
-fn cut_everything(answer: &fusion::Answer, budget: usize) -> bool {
+const fn cut_everything(answer: &fusion::Answer, budget: usize) -> bool {
     budget > 0 && answer.items.is_empty() && answer.envelope.total > 0
 }
 

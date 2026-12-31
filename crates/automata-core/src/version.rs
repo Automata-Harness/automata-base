@@ -40,7 +40,7 @@ pub const DAEMON_API: Version = Version::new(1, 0);
 /// the crate version is the label. This is diagnostic: compatibility is decided
 /// by [`PROTOCOL`] and [`DAEMON_API`].
 #[must_use]
-pub fn build_id() -> &'static str {
+pub const fn build_id() -> &'static str {
     match option_env!("AUTOMATA_BUILD_ID") {
         Some(value) if !value.is_empty() => value,
         _ => env!("CARGO_PKG_VERSION"),
@@ -106,7 +106,7 @@ impl Version {
     /// [`VersionMismatch::Major`] when the majors differ, and
     /// [`VersionMismatch::Minor`] when the found minor is newer than the
     /// supported one.
-    pub fn check(self, supported: Self) -> Result<(), VersionMismatch> {
+    pub const fn check(self, supported: Self) -> Result<(), VersionMismatch> {
         if self.major != supported.major {
             return Err(VersionMismatch::Major {
                 found: self,
@@ -135,7 +135,7 @@ impl Version {
     ///
     /// [`VersionMismatch::Major`] when the majors differ, and
     /// [`VersionMismatch::Minor`] when the minors differ.
-    pub fn check_peer(self, supported: Self) -> Result<(), VersionMismatch> {
+    pub const fn check_peer(self, supported: Self) -> Result<(), VersionMismatch> {
         if self.major != supported.major {
             return Err(VersionMismatch::Major {
                 found: self,
@@ -199,10 +199,10 @@ pub enum VersionError {
 impl fmt::Display for VersionError {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
-            VersionError::Shape { input } => {
+            Self::Shape { input } => {
                 write!(f, "`{input}` is not a version: expected `major.minor`")
             }
-            VersionError::Number { input, component } => write!(
+            Self::Number { input, component } => write!(
                 f,
                 "`{input}` is not a version: the {component} component is not a number"
             ),
@@ -234,11 +234,11 @@ pub enum VersionMismatch {
 impl fmt::Display for VersionMismatch {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
-            VersionMismatch::Major { found, supported } => write!(
+            Self::Major { found, supported } => write!(
                 f,
                 "version {found} is refused: this build speaks major {supported}",
             ),
-            VersionMismatch::Minor { found, supported } => {
+            Self::Minor { found, supported } => {
                 write!(
                     f,
                     "version {found} is refused: this build speaks {supported}",

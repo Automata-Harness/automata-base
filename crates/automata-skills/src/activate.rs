@@ -137,7 +137,7 @@ pub struct Resource {
 impl Resource {
     /// Which of the two directories holds it.
     #[must_use]
-    pub fn kind(&self) -> ResourceKind {
+    pub const fn kind(&self) -> ResourceKind {
         self.kind
     }
 
@@ -533,7 +533,7 @@ pub struct TriggerMatch<'a> {
 impl<'a> TriggerMatch<'a> {
     /// The skill.
     #[must_use]
-    pub fn skill(&self) -> &'a Skill {
+    pub const fn skill(&self) -> &'a Skill {
         self.skill
     }
 
@@ -545,7 +545,7 @@ impl<'a> TriggerMatch<'a> {
 
     /// What matched.
     #[must_use]
-    pub fn trigger(&self) -> Trigger {
+    pub const fn trigger(&self) -> Trigger {
         self.trigger
     }
 }
@@ -563,7 +563,7 @@ pub struct LevelOne<'a> {
 impl<'a> LevelOne<'a> {
     /// The level-1 view of one skill.
     #[must_use]
-    pub fn new(skill: &'a Skill) -> Self {
+    pub const fn new(skill: &'a Skill) -> Self {
         Self { skill }
     }
 
@@ -639,13 +639,13 @@ impl<'a> CatalogView<'a> {
 
     /// How many skills the catalog holds.
     #[must_use]
-    pub fn len(&self) -> usize {
+    pub const fn len(&self) -> usize {
         self.entries.len()
     }
 
     /// Whether the catalog is empty.
     #[must_use]
-    pub fn is_empty(&self) -> bool {
+    pub const fn is_empty(&self) -> bool {
         self.entries.is_empty()
     }
 }
@@ -664,7 +664,7 @@ pub struct Activations<'a> {
 impl<'a> Activations<'a> {
     /// No active skill, over the one installed catalog.
     #[must_use]
-    pub fn new(catalog: &'a Catalog) -> Self {
+    pub const fn new(catalog: &'a Catalog) -> Self {
         Self {
             catalog,
             active: BTreeMap::new(),

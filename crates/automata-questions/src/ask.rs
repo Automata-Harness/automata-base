@@ -118,7 +118,7 @@ impl QuestionId {
 
     /// The id after this one.
     #[must_use]
-    pub fn next(self) -> Self {
+    pub const fn next(self) -> Self {
         Self(self.0.saturating_add(1))
     }
 
@@ -298,7 +298,7 @@ impl QuestionDraft {
 
     /// Name the option the asker recommends, by index.
     #[must_use]
-    pub fn recommending(mut self, choice: usize) -> Self {
+    pub const fn recommending(mut self, choice: usize) -> Self {
         self.recommendation = Some(choice);
         self
     }
@@ -316,7 +316,7 @@ impl QuestionDraft {
     /// unanswered question" into "a run that is blocked", which is the
     /// difference between a run that is stuck and a run that looks slow.
     #[must_use]
-    pub fn for_run(mut self, run: RunId) -> Self {
+    pub const fn for_run(mut self, run: RunId) -> Self {
         self.run = Some(run);
         self
     }
@@ -372,7 +372,7 @@ impl QuestionDraft {
     /// options rather than silently swapping them under a reader who is already
     /// answering.
     #[must_use]
-    pub fn asks_same_as(&self, other: &QuestionDraft) -> bool {
+    pub fn asks_same_as(&self, other: &Self) -> bool {
         self.kind == other.kind && self.text == other.text
     }
 }

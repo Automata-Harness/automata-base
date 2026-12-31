@@ -419,7 +419,7 @@ pub struct CallEvent {
 /// `serde`'s `skip_serializing_if` calls this with a reference; the one-byte
 /// copy is the macro's signature, not a second choice.
 #[allow(clippy::trivially_copy_pass_by_ref)]
-fn is_false(value: &bool) -> bool {
+const fn is_false(value: &bool) -> bool {
     !*value
 }
 
@@ -458,7 +458,7 @@ pub enum CallStatus {
 impl CallStatus {
     /// The frame spelling, for a message.
     #[must_use]
-    pub fn as_str(self) -> &'static str {
+    pub const fn as_str(self) -> &'static str {
         match self {
             Self::Ok => "ok",
             Self::Error => "error",
@@ -717,7 +717,7 @@ fn check_error_code(code: &str) -> Result<(), ProtocolError> {
 impl Request {
     /// The frame name, for a log line and for a test that names a frame.
     #[must_use]
-    pub fn kind(&self) -> &'static str {
+    pub const fn kind(&self) -> &'static str {
         match self {
             Self::Execute(_) => "execute",
             Self::Interrupt(_) => "interrupt",
@@ -873,7 +873,7 @@ pub enum CellStatus {
 impl CellStatus {
     /// The frame spelling, for a message.
     #[must_use]
-    pub fn as_str(self) -> &'static str {
+    pub const fn as_str(self) -> &'static str {
         match self {
             Self::Ok => "ok",
             Self::Error => "error",
@@ -938,7 +938,7 @@ pub enum CellErrorKind {
 impl CellErrorKind {
     /// The frame spelling, for a message.
     #[must_use]
-    pub fn as_str(self) -> &'static str {
+    pub const fn as_str(self) -> &'static str {
         match self {
             Self::CellError => "cell_error",
             Self::Timeout => "timeout",
@@ -1190,7 +1190,7 @@ pub enum SnapshotBackend {
 impl SnapshotBackend {
     /// The frame spelling.
     #[must_use]
-    pub fn as_str(self) -> &'static str {
+    pub const fn as_str(self) -> &'static str {
         match self {
             Self::Dill => "dill",
             Self::Pickle => "pickle",
@@ -1228,7 +1228,7 @@ pub enum OmissionReason {
 impl OmissionReason {
     /// The frame spelling.
     #[must_use]
-    pub fn as_str(self) -> &'static str {
+    pub const fn as_str(self) -> &'static str {
         match self {
             Self::Unpicklable => "unpicklable",
             Self::ModuleMissing => "module_missing",
@@ -1269,7 +1269,7 @@ pub enum SnapshotErrorKind {
 impl SnapshotErrorKind {
     /// The frame spelling.
     #[must_use]
-    pub fn as_str(self) -> &'static str {
+    pub const fn as_str(self) -> &'static str {
         match self {
             Self::Unwritable => "unwritable",
             Self::Unreadable => "unreadable",
@@ -1347,7 +1347,7 @@ impl NamespaceReport {
 impl Event {
     /// The frame name, for a log line and for a test that names a frame.
     #[must_use]
-    pub fn kind(&self) -> &'static str {
+    pub const fn kind(&self) -> &'static str {
         match self {
             Self::Ready(_) => "ready",
             Self::Stderr(_) => "stderr",

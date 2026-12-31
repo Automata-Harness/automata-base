@@ -107,7 +107,7 @@ impl PendingEvent {
 
     /// The session, when the event belongs to one.
     #[must_use]
-    pub fn session_id(&self) -> Option<SessionId> {
+    pub const fn session_id(&self) -> Option<SessionId> {
         self.session
     }
 
@@ -119,7 +119,7 @@ impl PendingEvent {
 
     /// The payload.
     #[must_use]
-    pub fn data(&self) -> &Value {
+    pub const fn data(&self) -> &Value {
         &self.data
     }
 
@@ -164,7 +164,7 @@ pub struct SubscriptionFilter {
 impl SubscriptionFilter {
     /// Every event.
     #[must_use]
-    pub fn all() -> Self {
+    pub const fn all() -> Self {
         Self { sessions: None }
     }
 

@@ -75,6 +75,7 @@ pub enum AdapterKind {
 
 impl AdapterKind {
     /// The name the configuration uses and a refusal prints.
+    #[must_use]
     pub const fn label(self) -> &'static str {
         match self {
             Self::Openai => "openai",
@@ -109,6 +110,7 @@ pub struct Admitted {
 
 impl Admitted {
     /// The capability record the adapter uses.
+    #[must_use]
     pub const fn capability(&self) -> Capability {
         self.quirks.capability()
     }
@@ -335,7 +337,7 @@ impl<T: Transport> Routed<T> {
     ///
     /// Exposed so a test can assert which adapter the kind selected and what it
     /// sent, without reaching through the provider trait.
-    pub fn transport(&self) -> &T {
+    pub const fn transport(&self) -> &T {
         match self {
             Self::Chat(provider) => provider.transport(),
             Self::Messages(provider) => provider.transport(),

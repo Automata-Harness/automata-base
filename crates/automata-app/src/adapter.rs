@@ -184,7 +184,7 @@ impl AppError {
     /// The adapter ran and could not answer.
     #[must_use]
     pub fn failed(target: impl Into<String>, reason: impl Into<String>) -> Self {
-        AppError::Failed {
+        Self::Failed {
             target: target.into(),
             reason: reason.into(),
         }
@@ -193,7 +193,7 @@ impl AppError {
     /// A missing or malformed argument.
     #[must_use]
     pub fn invalid(field: &'static str, reason: impl Into<String>) -> Self {
-        AppError::InvalidArgument {
+        Self::InvalidArgument {
             field,
             reason: reason.into(),
         }
@@ -209,19 +209,19 @@ impl AppError {
     #[must_use]
     pub fn refusal(&self) -> Refusal {
         bound(match self {
-            AppError::UnknownTarget { target, known } => {
+            Self::UnknownTarget { target, known } => {
                 Refusal::invalid_params(format!("`{target}` is not a target this daemon can reach"))
                     .with_details(details(&[
                         ("target", Value::String(target.clone())),
                         ("known", strings(known)),
                     ]))
             }
-            AppError::Denied {
+            Self::Denied {
                 action,
                 resource,
                 reason,
             } => Refusal::permission_denied(action, resource, reason.clone()),
-            AppError::UndeclaredAction {
+            Self::UndeclaredAction {
                 target,
                 action,
                 declared,
@@ -238,12 +238,12 @@ impl AppError {
                 ("action", Value::String(action.clone())),
                 ("declared", strings(declared)),
             ])),
-            AppError::NotSteppable { target, step_mode } => Refusal::unsupported("app.step")
+            Self::NotSteppable { target, step_mode } => Refusal::unsupported("app.step")
                 .with_details(details(&[
                     ("target", Value::String(target.clone())),
                     ("step_mode", Value::String(step_mode.as_str().to_owned())),
                 ])),
-            AppError::Unsupported {
+            Self::Unsupported {
                 target,
                 verb,
                 capabilities,
@@ -252,7 +252,7 @@ impl AppError {
                 ("verb", Value::String(verb.clone())),
                 ("capabilities", strings(capabilities)),
             ])),
-            AppError::Failed { target, reason } => Refusal::new(
+            Self::Failed { target, reason } => Refusal::new(
                 Code::ToolFailed,
                 format!("the adapter could not answer for `{target}`: {reason}"),
             )
@@ -260,11 +260,11 @@ impl AppError {
                 ("target", Value::String(target.clone())),
                 ("reason", Value::String(reason.clone())),
             ])),
-            AppError::InvalidArgument { field, reason } => {
+            Self::InvalidArgument { field, reason } => {
                 Refusal::invalid_params(format!("`{field}`: {reason}"))
                     .with_details(details(&[("field", Value::String((*field).to_owned()))]))
             }
-            AppError::Artifact { source } => Refusal::new(
+            Self::Artifact { source } => Refusal::new(
                 Code::ToolFailed,
                 format!("the artifact could not be written: {source}"),
             ),
@@ -294,7 +294,7 @@ impl std::error::Error for AppError {}
 
 impl From<ArtifactError> for AppError {
     fn from(source: ArtifactError) -> Self {
-        AppError::Artifact { source }
+        Self::Artifact { source }
     }
 }
 

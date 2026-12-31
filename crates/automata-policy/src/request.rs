@@ -51,7 +51,7 @@ impl Evidence {
 
     /// The identifier a proposal cites.
     #[must_use]
-    pub fn id(&self) -> &EvidenceId {
+    pub const fn id(&self) -> &EvidenceId {
         &self.id
     }
 
@@ -81,7 +81,7 @@ impl Constraint {
 
     /// Which check this constraint belongs to.
     #[must_use]
-    pub fn check(&self) -> Check {
+    pub const fn check(&self) -> Check {
         self.check
     }
 
@@ -113,10 +113,10 @@ pub enum RequestError {
 impl fmt::Display for RequestError {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
-            RequestError::NoAllowedActions { id } => {
+            Self::NoAllowedActions { id } => {
                 write!(f, "request `{id}` allows no action")
             }
-            RequestError::DefaultNotAllowed { id, default } => write!(
+            Self::DefaultNotAllowed { id, default } => write!(
                 f,
                 "request `{id}` names `{default}` as its default, which it does not allow"
             ),
@@ -158,25 +158,25 @@ impl DecisionRequest {
 
     /// The identifier a recording is keyed by.
     #[must_use]
-    pub fn id(&self) -> &RequestId {
+    pub const fn id(&self) -> &RequestId {
         &self.id
     }
 
     /// The kind of decision this is.
     #[must_use]
-    pub fn kind(&self) -> &Tag {
+    pub const fn kind(&self) -> &Tag {
         &self.kind
     }
 
     /// The facts the answer may rest on.
     #[must_use]
-    pub fn state(&self) -> &State {
+    pub const fn state(&self) -> &State {
         &self.state
     }
 
     /// The closed set of actions.
     #[must_use]
-    pub fn allowed(&self) -> &AllowedActions {
+    pub const fn allowed(&self) -> &AllowedActions {
         &self.allowed
     }
 
@@ -194,7 +194,7 @@ impl DecisionRequest {
 
     /// The action taken when no model is available. Always present.
     #[must_use]
-    pub fn default(&self) -> &Action {
+    pub const fn default(&self) -> &Action {
         &self.default
     }
 

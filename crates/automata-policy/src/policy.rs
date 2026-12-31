@@ -107,9 +107,9 @@ impl When {
     #[must_use]
     pub fn matches(&self, event: &Event) -> bool {
         match self {
-            When::Any => true,
-            When::Kind(kind) => event.kind() == kind,
-            When::About { kind, subject } => {
+            Self::Any => true,
+            Self::Kind(kind) => event.kind() == kind,
+            Self::About { kind, subject } => {
                 event.kind() == kind && event.subject() == Some(subject.as_str())
             }
         }
@@ -145,7 +145,7 @@ impl Rule {
 
     /// What the rule matches on.
     #[must_use]
-    pub fn when(&self) -> &When {
+    pub const fn when(&self) -> &When {
         &self.when
     }
 }
@@ -182,13 +182,13 @@ pub struct ModelRung {
 impl ModelRung {
     /// Close the ladder with a model rung.
     #[must_use]
-    pub fn new(request: DecisionRequest) -> Self {
+    pub const fn new(request: DecisionRequest) -> Self {
         Self { request }
     }
 
     /// The request this rung will hand over.
     #[must_use]
-    pub fn request(&self) -> &DecisionRequest {
+    pub const fn request(&self) -> &DecisionRequest {
         &self.request
     }
 }
@@ -215,13 +215,13 @@ pub struct HumanRung {
 impl HumanRung {
     /// Close the ladder with a person.
     #[must_use]
-    pub fn new(question: Question) -> Self {
+    pub const fn new(question: Question) -> Self {
         Self { question }
     }
 
     /// The question this rung will ask.
     #[must_use]
-    pub fn question(&self) -> &Question {
+    pub const fn question(&self) -> &Question {
         &self.question
     }
 }

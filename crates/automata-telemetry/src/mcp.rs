@@ -92,9 +92,9 @@ impl IdentifierKind {
     #[must_use]
     pub const fn as_wire(self) -> &'static str {
         match self {
-            IdentifierKind::Doi => "doi",
-            IdentifierKind::Arxiv => "arxiv",
-            IdentifierKind::Path => "path",
+            Self::Doi => "doi",
+            Self::Arxiv => "arxiv",
+            Self::Path => "path",
         }
     }
 }
@@ -234,7 +234,7 @@ impl McpUseReport {
     /// A row that cannot be placed is still a call the session made; it is
     /// reported here rather than assigned to a server it never named.
     #[must_use]
-    pub fn unparsed(&self) -> u64 {
+    pub const fn unparsed(&self) -> u64 {
         self.unparsed
     }
 
@@ -243,7 +243,7 @@ impl McpUseReport {
     /// A log defect, and one that makes a server's elapsed total unknown: the
     /// call's start is missing, so no delta can be taken.
     #[must_use]
-    pub fn orphans(&self) -> u64 {
+    pub const fn orphans(&self) -> u64 {
         self.orphans
     }
 }

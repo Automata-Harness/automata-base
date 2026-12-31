@@ -295,11 +295,11 @@ fn end(id: Option<&str>) -> Frame {
     }
 }
 
-fn finish(reason: StopReason) -> Frame {
+const fn finish(reason: StopReason) -> Frame {
     Frame::Finish { reason }
 }
 
-fn usage(output_tokens: u64, cache_read_tokens: Option<u64>) -> Frame {
+const fn usage(output_tokens: u64, cache_read_tokens: Option<u64>) -> Frame {
     Frame::Usage {
         input_tokens: 100,
         output_tokens,
@@ -307,7 +307,7 @@ fn usage(output_tokens: u64, cache_read_tokens: Option<u64>) -> Frame {
     }
 }
 
-fn reasoning(tokens: u64) -> Frame {
+const fn reasoning(tokens: u64) -> Frame {
     Frame::Reasoning { tokens }
 }
 
@@ -319,7 +319,7 @@ fn call(id: &str, name: &str, arguments_text: &str) -> ToolCall {
     }
 }
 
-fn turn(frames: Vec<Frame>, completion: Completion) -> Step {
+const fn turn(frames: Vec<Frame>, completion: Completion) -> Step {
     Step::Turn(Turn::new(frames, completion))
 }
 

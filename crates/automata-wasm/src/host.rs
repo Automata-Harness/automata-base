@@ -373,7 +373,7 @@ impl HostState {
     }
 
     /// The first output-limit refusal, if one was handed back.
-    fn limit_refusal(&self) -> Option<&Refusal> {
+    const fn limit_refusal(&self) -> Option<&Refusal> {
         self.limit_hit.as_ref()
     }
 }

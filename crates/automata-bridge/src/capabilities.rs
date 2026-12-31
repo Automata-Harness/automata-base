@@ -152,7 +152,7 @@ pub(crate) fn declared() -> Result<Vec<(CapabilitySchema, Handler)>, DeclareErro
 }
 
 /// The hand-written prompts for the namespaces this crate declares.
-pub(crate) fn prompts() -> [(&'static str, &'static str); 3] {
+pub(crate) const fn prompts() -> [(&'static str, &'static str); 3] {
     [
         ("capability", CAPABILITY_PROMPT),
         ("error", ERROR_PROMPT),

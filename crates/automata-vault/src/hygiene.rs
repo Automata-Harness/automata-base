@@ -112,13 +112,13 @@ pub struct StaleLink {
 impl StaleLink {
     /// The note the link is written in.
     #[must_use]
-    pub fn note(&self) -> &NotePath {
+    pub const fn note(&self) -> &NotePath {
         &self.note
     }
 
     /// The line the link is written on, 1-based.
     #[must_use]
-    pub fn line(&self) -> usize {
+    pub const fn line(&self) -> usize {
         self.line
     }
 
@@ -130,7 +130,7 @@ impl StaleLink {
 
     /// Why the link is stale.
     #[must_use]
-    pub fn reason(&self) -> &StaleReason {
+    pub const fn reason(&self) -> &StaleReason {
         &self.reason
     }
 }
@@ -379,7 +379,7 @@ impl VaultHygiene {
 
     /// Whether there is nothing to fix.
     #[must_use]
-    pub fn is_clean(&self) -> bool {
+    pub const fn is_clean(&self) -> bool {
         self.broken_links.is_empty()
             && self.broken_claims.is_empty()
             && self.stale_links.is_empty()

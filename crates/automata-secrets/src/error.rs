@@ -88,18 +88,16 @@ pub enum SecretError {
 impl SecretError {
     /// The stable code from `docs/errors.md`.
     #[must_use]
-    pub fn code(&self) -> &'static str {
+    pub const fn code(&self) -> &'static str {
         match self {
-            SecretError::Missing { .. }
-            | SecretError::Empty { .. }
-            | SecretError::InvalidProvider => "secret.missing",
-            SecretError::PermissionMode { .. } => "secret.permission_mode",
-            SecretError::Owner { .. }
-            | SecretError::Unreadable { .. }
-            | SecretError::Unwritable { .. }
-            | SecretError::Malformed { .. }
-            | SecretError::Input { .. }
-            | SecretError::KeyringUnavailable { .. } => "secret.unreadable",
+            Self::Missing { .. } | Self::Empty { .. } | Self::InvalidProvider => "secret.missing",
+            Self::PermissionMode { .. } => "secret.permission_mode",
+            Self::Owner { .. }
+            | Self::Unreadable { .. }
+            | Self::Unwritable { .. }
+            | Self::Malformed { .. }
+            | Self::Input { .. }
+            | Self::KeyringUnavailable { .. } => "secret.unreadable",
         }
     }
 
@@ -107,16 +105,16 @@ impl SecretError {
     #[must_use]
     pub fn path(&self) -> Option<&std::path::Path> {
         match self {
-            SecretError::PermissionMode { path, .. }
-            | SecretError::Owner { path, .. }
-            | SecretError::Unreadable { path, .. }
-            | SecretError::Unwritable { path, .. }
-            | SecretError::Malformed { path, .. } => Some(path),
-            SecretError::Missing { .. }
-            | SecretError::Empty { .. }
-            | SecretError::InvalidProvider
-            | SecretError::Input { .. }
-            | SecretError::KeyringUnavailable { .. } => None,
+            Self::PermissionMode { path, .. }
+            | Self::Owner { path, .. }
+            | Self::Unreadable { path, .. }
+            | Self::Unwritable { path, .. }
+            | Self::Malformed { path, .. } => Some(path),
+            Self::Missing { .. }
+            | Self::Empty { .. }
+            | Self::InvalidProvider
+            | Self::Input { .. }
+            | Self::KeyringUnavailable { .. } => None,
         }
     }
 }
@@ -124,24 +122,24 @@ impl SecretError {
 impl fmt::Display for SecretError {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
-            SecretError::Missing { provider, tried } => {
+            Self::Missing { provider, tried } => {
                 write!(
                     f,
                     "no credential for provider `{provider}`; tried {}",
                     tried.join(", ")
                 )
             }
-            SecretError::Empty { provider } => write!(
+            Self::Empty { provider } => write!(
                 f,
                 "the value read for provider `{provider}` is empty; nothing was stored"
             ),
-            SecretError::InvalidProvider => f.write_str(crate::file::PROVIDER_NAME_RULE),
-            SecretError::PermissionMode { path, mode } => write!(
+            Self::InvalidProvider => f.write_str(crate::file::PROVIDER_NAME_RULE),
+            Self::PermissionMode { path, mode } => write!(
                 f,
                 "the credentials file {} has mode {mode:04o}; it must grant nothing beyond 0600",
                 path.display()
             ),
-            SecretError::Owner {
+            Self::Owner {
                 path,
                 owner,
                 expected: Some(expected),
@@ -150,7 +148,7 @@ impl fmt::Display for SecretError {
                 "the credentials file {} is owned by uid {owner}, not by uid {expected}",
                 path.display()
             ),
-            SecretError::Owner {
+            Self::Owner {
                 path,
                 owner,
                 expected: None,
@@ -160,19 +158,19 @@ impl fmt::Display for SecretError {
                  establish the current user's uid, so ownership cannot be confirmed",
                 path.display()
             ),
-            SecretError::Unreadable { path, message } => {
+            Self::Unreadable { path, message } => {
                 write!(
                     f,
                     "cannot read the credentials file {}: {message}",
                     path.display()
                 )
             }
-            SecretError::Unwritable { path, message } => write!(
+            Self::Unwritable { path, message } => write!(
                 f,
                 "cannot write the credentials file {}: {message}",
                 path.display()
             ),
-            SecretError::Malformed {
+            Self::Malformed {
                 path,
                 line,
                 message,
@@ -181,8 +179,8 @@ impl fmt::Display for SecretError {
                 "the credentials file {}:{line} is malformed: {message}",
                 path.display()
             ),
-            SecretError::Input { message } => write!(f, "cannot read the value: {message}"),
-            SecretError::KeyringUnavailable { reason } => write!(
+            Self::Input { message } => write!(f, "cannot read the value: {message}"),
+            Self::KeyringUnavailable { reason } => write!(
                 f,
                 "the OS keyring could not be updated: {reason}; use the credentials file or an environment variable"
             ),

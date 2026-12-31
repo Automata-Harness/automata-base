@@ -284,7 +284,7 @@ impl Bridge {
 
     /// How many calls this bridge has answered, for a log line and a test.
     #[must_use]
-    pub fn calls(&self) -> u64 {
+    pub const fn calls(&self) -> u64 {
         self.calls
     }
 

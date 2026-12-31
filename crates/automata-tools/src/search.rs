@@ -472,7 +472,7 @@ struct GrepWalk<'a> {
 
 impl<'a> GrepWalk<'a> {
     /// A walk with nothing collected yet.
-    fn new(
+    const fn new(
         workspace: &'a Workspace,
         pattern: &'a str,
         matcher: &'a grep_regex::RegexMatcher,

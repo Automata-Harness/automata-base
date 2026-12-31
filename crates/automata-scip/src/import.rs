@@ -184,12 +184,12 @@ impl ApproximateSymbol {
     }
 
     /// Whether this declaration's span contains a byte span.
-    fn contains(&self, start: usize, end: usize) -> bool {
+    const fn contains(&self, start: usize, end: usize) -> bool {
         self.start <= start && end <= self.end
     }
 
     /// How many bytes the declaration covers.
-    fn width(&self) -> usize {
+    const fn width(&self) -> usize {
         self.end.saturating_sub(self.start)
     }
 }
@@ -243,13 +243,13 @@ pub struct ImportReport {
 impl ImportReport {
     /// Whether any document fell back to the approximate tier.
     #[must_use]
-    pub fn is_degraded(&self) -> bool {
+    pub const fn is_degraded(&self) -> bool {
         !self.dirty.is_empty()
     }
 
     /// How many rows the report accounts for.
     #[must_use]
-    pub fn rows(&self) -> usize {
+    pub const fn rows(&self) -> usize {
         self.definitions + self.references + self.exact_edges
     }
 }
@@ -299,7 +299,7 @@ impl ScipDrafts {
 
     /// Whether the import produced no row at all.
     #[must_use]
-    pub fn is_empty(&self) -> bool {
+    pub const fn is_empty(&self) -> bool {
         self.symbols.is_empty() && self.occurrences.is_empty() && self.edges.is_empty()
     }
 }
@@ -334,21 +334,21 @@ impl<'a> Importer<'a> {
 
     /// Use the approximate tier's view of the same documents.
     #[must_use]
-    pub fn with_approximate(mut self, approximate: &'a Approximate) -> Self {
+    pub const fn with_approximate(mut self, approximate: &'a Approximate) -> Self {
         self.approximate = approximate;
         self
     }
 
     /// Use these document texts, keyed by project-relative path.
     #[must_use]
-    pub fn with_sources(mut self, sources: &'a BTreeMap<String, String>) -> Self {
+    pub const fn with_sources(mut self, sources: &'a BTreeMap<String, String>) -> Self {
         self.sources = sources;
         self
     }
 
     /// Distrust the documents whose bytes the tree has changed.
     #[must_use]
-    pub fn with_freshness(mut self, freshness: &'a Freshness) -> Self {
+    pub const fn with_freshness(mut self, freshness: &'a Freshness) -> Self {
         self.freshness = Some(freshness);
         self
     }
@@ -798,7 +798,7 @@ pub fn separator(language: &str) -> &'static str {
 /// SCIP records reads, writes and imports; it does not record calls. A call is a
 /// read of a callable, and claiming `calls` for it would be the precise tier
 /// asserting something the index never said.
-fn edge_kind(import: bool, writes: bool, reads: bool) -> EdgeKind {
+const fn edge_kind(import: bool, writes: bool, reads: bool) -> EdgeKind {
     if import {
         EdgeKind::Imports
     } else if writes {
@@ -873,7 +873,7 @@ impl<'a> Lines<'a> {
     }
 
     /// How many lines the document has.
-    fn len(&self) -> usize {
+    const fn len(&self) -> usize {
         self.starts.len()
     }
 

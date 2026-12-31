@@ -35,7 +35,7 @@ fn session() -> Result<SessionId, Box<dyn Error>> {
     Ok(SessionId::parse("sess_0000000000000000000000000a")?)
 }
 
-fn ts() -> Timestamp {
+const fn ts() -> Timestamp {
     Timestamp::from_millis(1_700_000_000_000)
 }
 
@@ -85,7 +85,7 @@ enum Plant {
 }
 
 impl Plant {
-    fn name(self) -> &'static str {
+    const fn name(self) -> &'static str {
         match self {
             Self::Symlink => "symlink",
             Self::Hardlink => "hardlink",

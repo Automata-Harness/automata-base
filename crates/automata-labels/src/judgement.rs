@@ -223,13 +223,13 @@ impl Palette {
 
     /// How many candidates were returned.
     #[must_use]
-    pub fn len(&self) -> usize {
+    pub const fn len(&self) -> usize {
         self.offered.len()
     }
 
     /// Whether the suggester found nothing.
     #[must_use]
-    pub fn is_empty(&self) -> bool {
+    pub const fn is_empty(&self) -> bool {
         self.offered.is_empty()
     }
 
@@ -419,7 +419,7 @@ impl Violations {
 
     /// Whether there were none, which cannot happen for a value that exists.
     #[must_use]
-    pub fn is_empty(&self) -> bool {
+    pub const fn is_empty(&self) -> bool {
         self.0.is_empty()
     }
 }

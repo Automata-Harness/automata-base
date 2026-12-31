@@ -184,7 +184,7 @@ pub enum AddonError {
 impl AddonError {
     /// The file the refusal is about.
     #[must_use]
-    pub fn path(&self) -> &PathBuf {
+    pub const fn path(&self) -> &PathBuf {
         match self {
             Self::Read { path, .. }
             | Self::Syntax { path, .. }

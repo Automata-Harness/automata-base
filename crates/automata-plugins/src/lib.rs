@@ -145,7 +145,7 @@ pub const RUNTIME_CAPABILITIES: [&str; 6] = [
 /// Closed UI contribution capability set shared by manifests and adapters.
 pub const UI_CAPABILITIES: [&str; 5] = ["ui:pane", "ui:block", "ui:theme", "ui:control", "ui:keys"];
 
-fn default_manifest_version() -> u32 {
+const fn default_manifest_version() -> u32 {
     LEGACY_MANIFEST_VERSION
 }
 
@@ -153,7 +153,7 @@ fn default_manifest_version() -> u32 {
     clippy::trivially_copy_pass_by_ref,
     reason = "serde skip_serializing_if passes the field by reference"
 )]
-fn is_legacy_manifest_version(version: &u32) -> bool {
+const fn is_legacy_manifest_version(version: &u32) -> bool {
     *version == LEGACY_MANIFEST_VERSION
 }
 
@@ -224,7 +224,7 @@ pub struct PluginManifest {
     clippy::trivially_copy_pass_by_ref,
     reason = "serde skip_serializing_if passes the field by reference"
 )]
-fn is_false(value: &bool) -> bool {
+const fn is_false(value: &bool) -> bool {
     !*value
 }
 
@@ -246,7 +246,7 @@ pub enum PluginScope {
 impl PluginScope {
     /// The short label listings use.
     #[must_use]
-    pub fn label(self) -> &'static str {
+    pub const fn label(self) -> &'static str {
         match self {
             Self::Project => "project",
             Self::Ancestor => "ancestor",
@@ -282,13 +282,13 @@ impl DiscoveredPlugin {
 
     /// The validated manifest.
     #[must_use]
-    pub fn manifest(&self) -> &PluginManifest {
+    pub const fn manifest(&self) -> &PluginManifest {
         &self.manifest
     }
 
     /// The discovery scope.
     #[must_use]
-    pub fn scope(&self) -> PluginScope {
+    pub const fn scope(&self) -> PluginScope {
         self.scope
     }
 
@@ -349,7 +349,7 @@ impl RefusedPlugin {
 
     /// The refusal reason.
     #[must_use]
-    pub fn error(&self) -> &PluginError {
+    pub const fn error(&self) -> &PluginError {
         &self.error
     }
 }
@@ -369,7 +369,7 @@ pub struct Discovery {
 impl Discovery {
     /// No roots.
     #[must_use]
-    pub fn new() -> Self {
+    pub const fn new() -> Self {
         Self { roots: Vec::new() }
     }
 
@@ -1226,7 +1226,7 @@ impl PluginManifest {
     }
 }
 
-fn empty_registration() -> PluginRegistration {
+const fn empty_registration() -> PluginRegistration {
     PluginRegistration {
         name: String::new(),
         version: String::new(),
@@ -1877,7 +1877,7 @@ impl PluginHost {
 
     /// The validated manifest.
     #[must_use]
-    pub fn manifest(&self) -> &PluginManifest {
+    pub const fn manifest(&self) -> &PluginManifest {
         &self.manifest
     }
 
@@ -1889,7 +1889,7 @@ impl PluginHost {
 
     /// Isolation/environment report for this plugin process.
     #[must_use]
-    pub fn launch_report(&self) -> &launch::LaunchReport {
+    pub const fn launch_report(&self) -> &launch::LaunchReport {
         &self.launch_report
     }
 
@@ -1903,7 +1903,7 @@ impl PluginHost {
 
     /// The validated plugin registration.
     #[must_use]
-    pub fn registration(&self) -> &PluginRegistration {
+    pub const fn registration(&self) -> &PluginRegistration {
         &self.registration
     }
 

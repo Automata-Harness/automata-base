@@ -411,7 +411,7 @@ impl Pin {
     /// the lockfile reader refuses the other combinations, so the same rule
     /// holds for a pin built here and a pin read from the file.
     #[must_use]
-    pub fn new(
+    pub const fn new(
         id: AddonName,
         version: String,
         digest: Digest,
@@ -484,7 +484,7 @@ fn quote(text: &str) -> String {
 }
 
 /// The name a value has, for a type refusal that says what was found.
-fn describe(value: &Value) -> &'static str {
+const fn describe(value: &Value) -> &'static str {
     match value {
         Value::String(_) => "a string",
         Value::Integer(_) => "an integer",

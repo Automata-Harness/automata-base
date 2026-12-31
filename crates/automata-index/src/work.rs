@@ -42,7 +42,7 @@ impl FileKey {
 
     /// The project.
     #[must_use]
-    pub fn project(&self) -> &ProjectKey {
+    pub const fn project(&self) -> &ProjectKey {
         &self.project
     }
 
@@ -80,7 +80,7 @@ pub enum WorkUnit {
 impl WorkUnit {
     /// The file.
     #[must_use]
-    pub fn key(&self) -> &FileKey {
+    pub const fn key(&self) -> &FileKey {
         match self {
             Self::Touched(key) | Self::Deleted(key) => key,
         }
@@ -88,7 +88,7 @@ impl WorkUnit {
 
     /// What is believed to have happened.
     #[must_use]
-    pub fn change(&self) -> Change {
+    pub const fn change(&self) -> Change {
         match self {
             Self::Touched(_) => Change::Touched,
             Self::Deleted(_) => Change::Deleted,
@@ -147,13 +147,13 @@ impl WorkBatch {
 
     /// How many units the batch holds.
     #[must_use]
-    pub fn len(&self) -> usize {
+    pub const fn len(&self) -> usize {
         self.units.len()
     }
 
     /// Whether the batch holds nothing.
     #[must_use]
-    pub fn is_empty(&self) -> bool {
+    pub const fn is_empty(&self) -> bool {
         self.units.is_empty()
     }
 

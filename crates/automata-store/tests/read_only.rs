@@ -35,7 +35,7 @@ fn session() -> Result<SessionId, Box<dyn Error>> {
     Ok(SessionId::parse("sess_0000000000000000000000000a")?)
 }
 
-fn ts() -> Timestamp {
+const fn ts() -> Timestamp {
     Timestamp::from_millis(1_700_000_000_000)
 }
 
@@ -133,7 +133,7 @@ fn assert_refused(log: &Path, at: &Path, plant: Plant, decoy: &Path, scratch: &P
     Ok(())
 }
 
-fn plant_name(plant: Plant) -> &'static str {
+const fn plant_name(plant: Plant) -> &'static str {
     match plant {
         Plant::Symlink => "symlink",
         Plant::Hardlink => "hardlink",
@@ -150,7 +150,7 @@ enum At {
 }
 
 impl At {
-    fn suffix(self) -> &'static str {
+    const fn suffix(self) -> &'static str {
         match self {
             Self::Log => "",
             Self::Wal => "-wal",

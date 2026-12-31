@@ -29,8 +29,8 @@ pub struct Rule {
 impl Rule {
     /// Build a rule.
     #[must_use]
-    pub fn new(action: Action, pattern: Pattern, decision: Decision, scope: Scope) -> Rule {
-        Rule {
+    pub const fn new(action: Action, pattern: Pattern, decision: Decision, scope: Scope) -> Self {
+        Self {
             action,
             pattern,
             decision,
@@ -41,14 +41,14 @@ impl Rule {
 
     /// A rule for one exact resource.
     #[must_use]
-    pub fn exact(action: Action, resource: &str, decision: Decision, scope: Scope) -> Rule {
-        Rule::new(action, Pattern::exact(resource), decision, scope)
+    pub fn exact(action: Action, resource: &str, decision: Decision, scope: Scope) -> Self {
+        Self::new(action, Pattern::exact(resource), decision, scope)
     }
 
     /// A rule for a prefix of resources.
     #[must_use]
-    pub fn prefix(action: Action, prefix: &str, decision: Decision, scope: Scope) -> Rule {
-        Rule::new(action, Pattern::prefix(prefix), decision, scope)
+    pub fn prefix(action: Action, prefix: &str, decision: Decision, scope: Scope) -> Self {
+        Self::new(action, Pattern::prefix(prefix), decision, scope)
     }
 
     /// A rule for a glob. The pattern is validated here, so a malformed glob
@@ -63,8 +63,8 @@ impl Rule {
         glob: &str,
         decision: Decision,
         scope: Scope,
-    ) -> Result<Rule, PermissionError> {
-        Ok(Rule::new(action, Pattern::glob(glob)?, decision, scope))
+    ) -> Result<Self, PermissionError> {
+        Ok(Self::new(action, Pattern::glob(glob)?, decision, scope))
     }
 
     /// A rule read from one `[permissions]` entry: `"<action>:<pattern>"`.
@@ -99,7 +99,7 @@ impl Rule {
         entry: &str,
         decision: Decision,
         scope: Scope,
-    ) -> Result<Rule, PermissionError> {
+    ) -> Result<Self, PermissionError> {
         let Some((action, pattern)) = entry.split_once(':') else {
             return Err(PermissionError::MalformedRule {
                 entry: entry.to_owned(),
@@ -109,30 +109,30 @@ impl Rule {
         let action = Action::parse(action)?;
         let pattern = Pattern::glob(pattern)?;
         check_can_match(action, entry, pattern.as_str())?;
-        Ok(Rule::new(action, pattern, decision, scope))
+        Ok(Self::new(action, pattern, decision, scope))
     }
 
     /// The action this rule governs.
     #[must_use]
-    pub fn action(&self) -> Action {
+    pub const fn action(&self) -> Action {
         self.action
     }
 
     /// The resources it governs.
     #[must_use]
-    pub fn pattern(&self) -> &Pattern {
+    pub const fn pattern(&self) -> &Pattern {
         &self.pattern
     }
 
     /// The decision it makes.
     #[must_use]
-    pub fn decision(&self) -> Decision {
+    pub const fn decision(&self) -> Decision {
         self.decision
     }
 
     /// The scope it came from.
     #[must_use]
-    pub fn scope(&self) -> Scope {
+    pub const fn scope(&self) -> Scope {
         self.scope
     }
 
@@ -145,7 +145,7 @@ impl Rule {
 
     /// Attach the note an operator wrote next to the rule.
     #[must_use]
-    pub fn with_note(mut self, note: impl Into<String>) -> Rule {
+    pub fn with_note(mut self, note: impl Into<String>) -> Self {
         self.note = Some(note.into());
         self
     }
@@ -153,7 +153,7 @@ impl Rule {
     /// How the rule is spelled. Descriptive only: a shape is not a rank, and
     /// what orders two rules is [`Pattern::contains`].
     #[must_use]
-    pub fn shape(&self) -> Shape {
+    pub const fn shape(&self) -> Shape {
         self.pattern.shape()
     }
 
@@ -187,7 +187,7 @@ impl Rule {
     /// The same set, not the same text: `any` and `glob "**"` are one rule as
     /// far as resolution is concerned, and so are `exact "a"` and `glob "a"`.
     #[must_use]
-    pub fn governs_same_set_as(&self, other: &Rule) -> bool {
+    pub fn governs_same_set_as(&self, other: &Self) -> bool {
         self.action == other.action && self.pattern.governs_same_set(&other.pattern)
     }
 }

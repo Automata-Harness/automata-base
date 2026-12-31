@@ -122,13 +122,13 @@ pub enum ProposalError {
 impl core::fmt::Display for ProposalError {
     fn fmt(&self, f: &mut core::fmt::Formatter<'_>) -> core::fmt::Result {
         match self {
-            ProposalError::NotRecorded { request, attempt } => write!(
+            Self::NotRecorded { request, attempt } => write!(
                 f,
                 "no recorded proposal for request `{request}` attempt {attempt}"
             ),
-            ProposalError::Malformed { detail } => write!(f, "malformed proposal: {detail}"),
-            ProposalError::Model { detail } => write!(f, "the model did not answer: {detail}"),
-            ProposalError::Unkeyable { detail } => {
+            Self::Malformed { detail } => write!(f, "malformed proposal: {detail}"),
+            Self::Model { detail } => write!(f, "the model did not answer: {detail}"),
+            Self::Unkeyable { detail } => {
                 write!(f, "the request body could not be encoded: {detail}")
             }
         }
@@ -147,7 +147,11 @@ pub struct Attempt<'a> {
 impl<'a> Attempt<'a> {
     /// Assemble one ask.
     #[must_use]
-    pub fn new(request: &'a DecisionRequest, attempt: u32, previous: &'a [Violation]) -> Self {
+    pub const fn new(
+        request: &'a DecisionRequest,
+        attempt: u32,
+        previous: &'a [Violation],
+    ) -> Self {
         Self {
             request,
             number: attempt,
@@ -157,20 +161,20 @@ impl<'a> Attempt<'a> {
 
     /// The request to answer.
     #[must_use]
-    pub fn request(&self) -> &DecisionRequest {
+    pub const fn request(&self) -> &DecisionRequest {
         self.request
     }
 
     /// The attempt number, counting from one.
     #[must_use]
-    pub fn attempt(&self) -> u32 {
+    pub const fn attempt(&self) -> u32 {
         self.number
     }
 
     /// The violations the previous attempt was rejected with, so a retry can be
     /// told everything that was wrong rather than one thing at a time.
     #[must_use]
-    pub fn previous(&self) -> &[Violation] {
+    pub const fn previous(&self) -> &[Violation] {
         self.previous
     }
 }
@@ -216,13 +220,13 @@ pub struct LiveSource<M> {
 impl<M: ProposalModel> LiveSource<M> {
     /// Wrap a model.
     #[must_use]
-    pub fn new(model: M) -> Self {
+    pub const fn new(model: M) -> Self {
         Self { model }
     }
 
     /// The model behind the source.
     #[must_use]
-    pub fn model(&self) -> &M {
+    pub const fn model(&self) -> &M {
         &self.model
     }
 }
@@ -344,7 +348,7 @@ pub struct Recorder<M> {
 impl<M: ProposalModel> Recorder<M> {
     /// Wrap a model.
     #[must_use]
-    pub fn new(model: M) -> Self {
+    pub const fn new(model: M) -> Self {
         Self {
             model,
             entries: RefCell::new(BTreeMap::new()),
@@ -353,7 +357,7 @@ impl<M: ProposalModel> Recorder<M> {
 
     /// The model being recorded.
     #[must_use]
-    pub fn model(&self) -> &M {
+    pub const fn model(&self) -> &M {
         &self.model
     }
 

@@ -102,7 +102,7 @@ impl Block {
 
     /// The 1-based line the block starts on.
     #[must_use]
-    pub fn line(&self) -> usize {
+    pub const fn line(&self) -> usize {
         match self {
             Self::Blank(block) => block.line,
             Self::Heading(block) => block.line,
@@ -126,7 +126,7 @@ impl Block {
 
     /// The block's heading, when it is one.
     #[must_use]
-    pub fn heading(&self) -> Option<&Heading> {
+    pub const fn heading(&self) -> Option<&Heading> {
         match self {
             Self::Heading(block) => Some(block),
             Self::Blank(_)
@@ -139,7 +139,7 @@ impl Block {
 
     /// The block's callout, when it is one.
     #[must_use]
-    pub fn callout(&self) -> Option<&Callout> {
+    pub const fn callout(&self) -> Option<&Callout> {
         match self {
             Self::Callout(block) => Some(block),
             Self::Blank(_)
@@ -152,7 +152,7 @@ impl Block {
 
     /// The block's fence, when it is one.
     #[must_use]
-    pub fn fence(&self) -> Option<&Fence> {
+    pub const fn fence(&self) -> Option<&Fence> {
         match self {
             Self::Fence(block) => Some(block),
             Self::Blank(_)
@@ -240,7 +240,7 @@ impl Fence {
     /// the end of the note, so refusing it would refuse a note a human can
     /// read.
     #[must_use]
-    pub fn is_closed(&self) -> bool {
+    pub const fn is_closed(&self) -> bool {
         self.close.is_some()
     }
 

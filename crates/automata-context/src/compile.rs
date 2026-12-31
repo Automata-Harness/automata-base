@@ -217,7 +217,7 @@ impl<M: Meter> Compiler<M> {
     }
 
     /// The budget in force.
-    pub fn limits(&self) -> &Limits {
+    pub const fn limits(&self) -> &Limits {
         &self.limits
     }
 
@@ -702,7 +702,7 @@ fn position_prefix(messages: &[Message]) -> Vec<usize> {
 
 /// A section that contributed nothing, for the case the allocation loop cannot
 /// reach: every section is either required or optional, so every slot is filled.
-fn empty() -> Fitted {
+const fn empty() -> Fitted {
     Fitted {
         placed: Placed::Lines(Vec::new()),
         used: Tokens::ZERO,
@@ -809,26 +809,31 @@ pub struct Compiled {
 
 impl Compiled {
     /// The request's messages, in order.
+    #[must_use]
     pub fn messages(&self) -> &[Message] {
         &self.messages
     }
 
     /// The messages, taken.
+    #[must_use]
     pub fn into_messages(self) -> Vec<Message> {
         self.messages
     }
 
     /// Where the cache boundaries are.
+    #[must_use]
     pub fn cache_breakpoints(&self) -> &[CacheBreakpoint] {
         &self.breakpoints
     }
 
     /// What the compile did, section by section.
-    pub fn report(&self) -> &CompileReport {
+    #[must_use]
+    pub const fn report(&self) -> &CompileReport {
         &self.report
     }
 
     /// The labelled blocks of the compiled request, in jump-list order.
+    #[must_use]
     pub fn outline(&self) -> &[ContextBlock] {
         &self.outline
     }
@@ -842,6 +847,7 @@ impl Compiled {
     /// [`CompileReport::used`]. The join is done by `join_messages` rather
     /// than by `str::join`, because a message that already ends in a newline
     /// must not be given a second separator that the report never charged for.
+    #[must_use]
     pub fn text(&self) -> String {
         join_messages(&self.messages)
     }
@@ -861,6 +867,7 @@ impl Compiled {
     /// would be a compiler bug, not an empty request. A caller that compares
     /// this across turns is checking the property prompt caching rests on: the
     /// same state must produce the same prefix, byte for byte.
+    #[must_use]
     pub fn prefix(&self) -> String {
         let Some(first) = self.breakpoints.first().map(|boundary| boundary.message) else {
             // Defensive: the system section always carries the format line, so
@@ -876,6 +883,7 @@ impl Compiled {
     ///
     /// It grows by appending as the conversation does, so it is not the prefix
     /// to compare across turns; it is the region the most recent request wrote.
+    #[must_use]
     pub fn cached_prefix(&self) -> String {
         let Some(last) = self.breakpoints.last().map(|boundary| boundary.message) else {
             return String::new();
@@ -918,7 +926,7 @@ impl Compiled {
 }
 
 /// Label and kind for one section in the client's context outline.
-fn section_label(kind: SectionKind) -> (&'static str, &'static str) {
+const fn section_label(kind: SectionKind) -> (&'static str, &'static str) {
     match kind {
         SectionKind::System => ("System instructions", "system"),
         SectionKind::Tools => ("Tool context", "tools"),

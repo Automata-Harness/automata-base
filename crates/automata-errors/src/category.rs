@@ -82,7 +82,7 @@ impl Category {
 
     /// The namespace half of every code in this category.
     #[must_use]
-    pub fn as_str(self) -> &'static str {
+    pub const fn as_str(self) -> &'static str {
         match self {
             Self::Permission => "permission",
             Self::Path => "path",
@@ -112,7 +112,7 @@ impl Category {
     /// keeping it here means a link a refusal carries cannot point at a heading
     /// that was renamed.
     #[must_use]
-    pub fn anchor(self) -> &'static str {
+    pub const fn anchor(self) -> &'static str {
         self.as_str()
     }
 }

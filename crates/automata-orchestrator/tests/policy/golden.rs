@@ -829,7 +829,7 @@ struct Host {
 }
 
 impl Host {
-    fn new(fixture: Fixture) -> Self {
+    const fn new(fixture: Fixture) -> Self {
         Self {
             fixture,
             item: None,

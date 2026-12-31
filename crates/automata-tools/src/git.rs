@@ -157,7 +157,7 @@ fn branch_of(repository: &gix::Repository) -> Option<String> {
 }
 
 /// The kind of one status entry, in the vocabulary `git status` uses.
-fn status_kind(item: &gix::status::Item) -> &'static str {
+const fn status_kind(item: &gix::status::Item) -> &'static str {
     use gix::status::plumbing::index_as_worktree::{Change, EntryStatus};
 
     match item {
@@ -181,7 +181,7 @@ fn status_kind(item: &gix::status::Item) -> &'static str {
 }
 
 /// The kind of one tree change, in the vocabulary `git diff --name-status` uses.
-fn change_kind(change: &gix::diff::tree_with_rewrites::Change) -> &'static str {
+const fn change_kind(change: &gix::diff::tree_with_rewrites::Change) -> &'static str {
     match change {
         gix::diff::tree_with_rewrites::Change::Addition { .. } => "added",
         gix::diff::tree_with_rewrites::Change::Deletion { .. } => "deleted",

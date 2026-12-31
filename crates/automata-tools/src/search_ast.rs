@@ -112,27 +112,27 @@ pub enum Language {
 
 impl Language {
     /// Every language, for the error message and for a test.
-    pub const ALL: [Language; 7] = [
-        Language::Rust,
-        Language::Python,
-        Language::TypeScript,
-        Language::Tsx,
-        Language::Cpp,
-        Language::Bash,
-        Language::Json,
+    pub const ALL: [Self; 7] = [
+        Self::Rust,
+        Self::Python,
+        Self::TypeScript,
+        Self::Tsx,
+        Self::Cpp,
+        Self::Bash,
+        Self::Json,
     ];
 
     /// The name a caller writes.
     #[must_use]
-    pub fn as_str(self) -> &'static str {
+    pub const fn as_str(self) -> &'static str {
         match self {
-            Language::Rust => "rust",
-            Language::Python => "python",
-            Language::TypeScript => "typescript",
-            Language::Tsx => "tsx",
-            Language::Cpp => "cpp",
-            Language::Bash => "bash",
-            Language::Json => "json",
+            Self::Rust => "rust",
+            Self::Python => "python",
+            Self::TypeScript => "typescript",
+            Self::Tsx => "tsx",
+            Self::Cpp => "cpp",
+            Self::Bash => "bash",
+            Self::Json => "json",
         }
     }
 
@@ -167,13 +167,13 @@ impl Language {
     pub fn from_path(path: &Path) -> Option<Self> {
         let extension = path.extension()?.to_str()?.to_ascii_lowercase();
         match extension.as_str() {
-            "rs" => Some(Language::Rust),
-            "py" | "pyi" => Some(Language::Python),
-            "ts" | "mts" | "cts" => Some(Language::TypeScript),
-            "tsx" => Some(Language::Tsx),
-            "c" | "cc" | "cpp" | "cxx" | "h" | "hh" | "hpp" | "hxx" => Some(Language::Cpp),
-            "sh" | "bash" => Some(Language::Bash),
-            "json" => Some(Language::Json),
+            "rs" => Some(Self::Rust),
+            "py" | "pyi" => Some(Self::Python),
+            "ts" | "mts" | "cts" => Some(Self::TypeScript),
+            "tsx" => Some(Self::Tsx),
+            "c" | "cc" | "cpp" | "cxx" | "h" | "hh" | "hpp" | "hxx" => Some(Self::Cpp),
+            "sh" | "bash" => Some(Self::Bash),
+            "json" => Some(Self::Json),
             _ => None,
         }
     }
@@ -181,13 +181,13 @@ impl Language {
     /// The tree-sitter grammar.
     fn ts_language(self) -> TSLanguage {
         match self {
-            Language::Rust => tree_sitter_rust::LANGUAGE.into(),
-            Language::Python => tree_sitter_python::LANGUAGE.into(),
-            Language::TypeScript => tree_sitter_typescript::LANGUAGE_TYPESCRIPT.into(),
-            Language::Tsx => tree_sitter_typescript::LANGUAGE_TSX.into(),
-            Language::Cpp => tree_sitter_cpp::LANGUAGE.into(),
-            Language::Bash => tree_sitter_bash::LANGUAGE.into(),
-            Language::Json => tree_sitter_json::LANGUAGE.into(),
+            Self::Rust => tree_sitter_rust::LANGUAGE.into(),
+            Self::Python => tree_sitter_python::LANGUAGE.into(),
+            Self::TypeScript => tree_sitter_typescript::LANGUAGE_TYPESCRIPT.into(),
+            Self::Tsx => tree_sitter_typescript::LANGUAGE_TSX.into(),
+            Self::Cpp => tree_sitter_cpp::LANGUAGE.into(),
+            Self::Bash => tree_sitter_bash::LANGUAGE.into(),
+            Self::Json => tree_sitter_json::LANGUAGE.into(),
         }
     }
 }
@@ -211,13 +211,13 @@ impl AstLanguage for Language {
     }
 
     fn from_path<P: AsRef<Path>>(path: P) -> Option<Self> {
-        Language::from_path(path.as_ref())
+        Self::from_path(path.as_ref())
     }
 
     fn expando_char(&self) -> char {
         match self {
-            Language::Python | Language::Rust => 'µ',
-            Language::Cpp => '\u{10000}',
+            Self::Python | Self::Rust => 'µ',
+            Self::Cpp => '\u{10000}',
             _ => '$',
         }
     }

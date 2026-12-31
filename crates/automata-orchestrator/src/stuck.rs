@@ -106,8 +106,8 @@ impl Progress {
     #[must_use]
     pub fn dispatch(&self) -> &[ItemId] {
         match self {
-            Progress::Runnable { dispatch } => dispatch,
-            Progress::Complete | Progress::Waiting { .. } | Progress::Stuck(_) => &[],
+            Self::Runnable { dispatch } => dispatch,
+            Self::Complete | Self::Waiting { .. } | Self::Stuck(_) => &[],
         }
     }
 
@@ -115,15 +115,15 @@ impl Progress {
     #[must_use]
     pub const fn stuck(&self) -> Option<&Stuck> {
         match self {
-            Progress::Stuck(stuck) => Some(stuck),
-            Progress::Complete | Progress::Runnable { .. } | Progress::Waiting { .. } => None,
+            Self::Stuck(stuck) => Some(stuck),
+            Self::Complete | Self::Runnable { .. } | Self::Waiting { .. } => None,
         }
     }
 
     /// Whether the board is stuck.
     #[must_use]
     pub const fn is_stuck(&self) -> bool {
-        matches!(self, Progress::Stuck(_))
+        matches!(self, Self::Stuck(_))
     }
 }
 
@@ -194,14 +194,14 @@ impl Why {
     #[must_use]
     pub const fn code(&self) -> &'static str {
         match self {
-            Why::WaitingOn { .. } => "waiting-on",
-            Why::Withdrawn { .. } => "withdrawn",
-            Why::UnrecordedOutcome { .. } => "unrecorded-outcome",
-            Why::Declared { .. } => "declared",
-            Why::Cycle { .. } => "cycle",
-            Why::NoFreeLane => "no-free-lane",
-            Why::BudgetExhausted => "budget-exhausted",
-            Why::AttemptsExhausted { .. } => "attempts-exhausted",
+            Self::WaitingOn { .. } => "waiting-on",
+            Self::Withdrawn { .. } => "withdrawn",
+            Self::UnrecordedOutcome { .. } => "unrecorded-outcome",
+            Self::Declared { .. } => "declared",
+            Self::Cycle { .. } => "cycle",
+            Self::NoFreeLane => "no-free-lane",
+            Self::BudgetExhausted => "budget-exhausted",
+            Self::AttemptsExhausted { .. } => "attempts-exhausted",
         }
     }
 }
@@ -209,28 +209,28 @@ impl Why {
 impl core::fmt::Display for Why {
     fn fmt(&self, f: &mut core::fmt::Formatter<'_>) -> core::fmt::Result {
         match self {
-            Why::WaitingOn { dependency } => write!(f, "waiting on {dependency}"),
-            Why::Withdrawn {
+            Self::WaitingOn { dependency } => write!(f, "waiting on {dependency}"),
+            Self::Withdrawn {
                 dependency,
                 outcome,
             } => write!(
                 f,
                 "{dependency} closed as {outcome}, so the plan must be amended before this runs"
             ),
-            Why::UnrecordedOutcome { dependency } => write!(
+            Self::UnrecordedOutcome { dependency } => write!(
                 f,
                 "{dependency} is closed and does not say how, so it cannot be counted as done"
             ),
-            Why::Declared { reason } => f.write_str(reason),
-            Why::Cycle { path } => {
+            Self::Declared { reason } => f.write_str(reason),
+            Self::Cycle { path } => {
                 let walk: Vec<String> = path.iter().map(ToString::to_string).collect();
                 write!(f, "in a dependency cycle: {}", walk.join(" -> "))
             }
-            Why::NoFreeLane => f.write_str("ready, but no lane is free"),
-            Why::BudgetExhausted => {
+            Self::NoFreeLane => f.write_str("ready, but no lane is free"),
+            Self::BudgetExhausted => {
                 f.write_str("ready, but the budget does not admit another reservation")
             }
-            Why::AttemptsExhausted { attempts, max } => write!(
+            Self::AttemptsExhausted { attempts, max } => write!(
                 f,
                 "started {attempts} times against a ceiling of {max}: the ceiling is content, so \
                  only the plan agent may raise it"
@@ -267,13 +267,13 @@ impl Stuck {
 
     /// How many items are named.
     #[must_use]
-    pub fn len(&self) -> usize {
+    pub const fn len(&self) -> usize {
         self.reasons.len()
     }
 
     /// Whether nothing is named, which a stuck report never is.
     #[must_use]
-    pub fn is_empty(&self) -> bool {
+    pub const fn is_empty(&self) -> bool {
         self.reasons.is_empty()
     }
 }
@@ -297,6 +297,7 @@ impl core::fmt::Display for Stuck {
 /// The cycle walk is [`automata_plan::Plan::waves`], which is the plan's own
 /// topological order and already reports the path that closes a cycle. Doing it
 /// here would be a second cycle detector, and the two could disagree.
+#[must_use]
 pub fn assess(plan: &Plan, capacity: &Capacity) -> Progress {
     let cycle = match plan.waves() {
         Ok(_) => None,

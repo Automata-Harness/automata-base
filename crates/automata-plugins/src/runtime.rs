@@ -111,6 +111,7 @@ impl EventDispatch {
     }
 
     /// Wait for the bounded delivery to finish and return its result.
+    #[must_use]
     pub fn wait(mut self) -> EventDispatchResult {
         self.join.take().map_or_else(
             || EventDispatchResult {
@@ -438,7 +439,7 @@ impl PluginRuntime {
 
     /// Durable KV store shared by all plugins in this workspace.
     #[must_use]
-    pub fn kv(&self) -> &PluginKvStore {
+    pub const fn kv(&self) -> &PluginKvStore {
         &self.kv
     }
 
@@ -2199,7 +2200,7 @@ fn record_failure(
     }
 }
 
-fn error_label(error: &PluginError) -> &'static str {
+const fn error_label(error: &PluginError) -> &'static str {
     match error {
         PluginError::Io(_) => "io",
         PluginError::Manifest(_) => "manifest",

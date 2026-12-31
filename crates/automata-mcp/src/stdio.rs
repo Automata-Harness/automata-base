@@ -44,9 +44,9 @@ impl StdioTransport {
     ///
     /// Returns [`McpError::Spawn`] or [`McpError::Config`] from
     /// [`ChildSpec::spawn`].
-    pub fn spawn(spec: &ChildSpec) -> Result<StdioTransport, McpError> {
+    pub fn spawn(spec: &ChildSpec) -> Result<Self, McpError> {
         let child = spec.spawn()?;
-        Ok(StdioTransport {
+        Ok(Self {
             server: spec.server().to_owned(),
             child,
         })

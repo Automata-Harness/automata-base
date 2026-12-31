@@ -195,7 +195,7 @@ pub(crate) mod scope_language {
     /// The classic iterative matcher: one backtrack point for the last `*`, no
     /// recursion, no allocation. `*` crosses `/` because Python's
     /// `fnmatchcase`, which the board uses, does the same.
-    fn wildcard(pattern: &[u8], text: &[u8]) -> bool {
+    const fn wildcard(pattern: &[u8], text: &[u8]) -> bool {
         let (mut p, mut t) = (0, 0);
         let mut star: Option<usize> = None;
         let mut resume = 0;

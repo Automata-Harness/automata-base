@@ -207,14 +207,14 @@ impl IndexerJob {
 
     /// Use a different deadline.
     #[must_use]
-    pub fn with_timeout(mut self, timeout: Duration) -> Self {
+    pub const fn with_timeout(mut self, timeout: Duration) -> Self {
         self.timeout = timeout;
         self
     }
 
     /// Which indexer this is.
     #[must_use]
-    pub fn indexer(&self) -> Indexer {
+    pub const fn indexer(&self) -> Indexer {
         self.indexer
     }
 
@@ -244,7 +244,7 @@ impl IndexerJob {
 
     /// The deadline.
     #[must_use]
-    pub fn timeout(&self) -> Duration {
+    pub const fn timeout(&self) -> Duration {
         self.timeout
     }
 

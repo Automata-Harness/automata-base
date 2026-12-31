@@ -15,6 +15,7 @@ use crate::stream::EventStream;
 use crate::transport::Transport;
 
 /// A capability record for a Gemini generateContent model.
+#[must_use]
 pub const fn capability() -> Capability {
     Capability {
         tools: ToolSupport {
@@ -55,12 +56,12 @@ impl<T> GeminiProvider<T> {
     }
 
     /// The capability records it holds.
-    pub fn table(&self) -> &CapabilityTable {
+    pub const fn table(&self) -> &CapabilityTable {
         self.inner.table()
     }
 
     /// The transport underneath.
-    pub fn transport(&self) -> &T {
+    pub const fn transport(&self) -> &T {
         self.inner.transport()
     }
 

@@ -25,6 +25,7 @@ use crate::script::{
 };
 
 /// Parse `source`. See [`Script::parse`].
+#[must_use]
 pub fn parse(source: &str) -> Script {
     Builder::new(source).run()
 }
@@ -47,7 +48,7 @@ struct Builder<'a> {
 }
 
 impl<'a> Builder<'a> {
-    fn new(source: &'a str) -> Self {
+    const fn new(source: &'a str) -> Self {
         Self {
             source,
             commands: Vec::new(),

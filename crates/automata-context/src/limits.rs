@@ -135,6 +135,7 @@ impl SectionKind {
     ];
 
     /// The name a header line and a report use.
+    #[must_use]
     pub const fn label(self) -> &'static str {
         match self {
             Self::System => "system",
@@ -152,6 +153,7 @@ impl SectionKind {
     }
 
     /// Where this section sits in [`SectionKind::ALL`].
+    #[must_use]
     pub const fn index(self) -> usize {
         match self {
             Self::System => 0,
@@ -177,6 +179,7 @@ impl SectionKind {
     /// An activated body is a skill's instructions, but it arrives through the
     /// volatile tail and is fenced with the rest of that tail: one fence, one
     /// rule, so the tail is uniform and no section can open a header.
+    #[must_use]
     pub const fn is_data(self) -> bool {
         matches!(
             self,
@@ -215,6 +218,7 @@ pub enum OverflowPolicy {
 
 impl OverflowPolicy {
     /// The word a report uses for it.
+    #[must_use]
     pub const fn label(self) -> &'static str {
         match self {
             Self::Truncate => "truncate",
@@ -243,6 +247,7 @@ pub struct SectionLimit {
 
 impl SectionLimit {
     /// A bounded, optional section.
+    #[must_use]
     pub const fn new(share: u64, policy: OverflowPolicy) -> Self {
         Self {
             share: Tokens::new(share),
@@ -324,6 +329,7 @@ impl Default for Limits {
 
 impl Limits {
     /// The default shares under a different total.
+    #[must_use]
     pub fn with_total(total: Tokens) -> Self {
         Self {
             total,
@@ -332,29 +338,33 @@ impl Limits {
     }
 
     /// A budget with every section named explicitly.
+    #[must_use]
     pub const fn explicit(total: Tokens, sections: [SectionLimit; SectionKind::COUNT]) -> Self {
         Self { total, sections }
     }
 
     /// The same budget with one section replaced.
     #[must_use]
-    pub fn with_section(mut self, kind: SectionKind, limit: SectionLimit) -> Self {
+    pub const fn with_section(mut self, kind: SectionKind, limit: SectionLimit) -> Self {
         self.sections[kind.index()] = limit;
         self
     }
 
     /// The whole request's budget.
+    #[must_use]
     pub const fn total(&self) -> Tokens {
         self.total
     }
 
     /// One section's limit.
-    pub fn section(&self, kind: SectionKind) -> SectionLimit {
+    #[must_use]
+    pub const fn section(&self, kind: SectionKind) -> SectionLimit {
         self.sections[kind.index()]
     }
 
     /// The shares, in [`SectionKind::ALL`] order.
-    pub fn sections(&self) -> &[SectionLimit; SectionKind::COUNT] {
+    #[must_use]
+    pub const fn sections(&self) -> &[SectionLimit; SectionKind::COUNT] {
         &self.sections
     }
 

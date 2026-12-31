@@ -137,7 +137,7 @@ pub const fn rank(status: Status) -> u8 {
 }
 
 /// The worse of two statuses.
-fn worse(left: Status, right: Status) -> Status {
+const fn worse(left: Status, right: Status) -> Status {
     if rank(right) < rank(left) {
         right
     } else {
@@ -212,7 +212,7 @@ impl Counts {
     }
 
     /// Count one claim.
-    fn count(&mut self, status: Status) {
+    const fn count(&mut self, status: Status) {
         match status {
             Status::Fresh => self.fresh += 1,
             Status::Stale(_) => self.stale += 1,
@@ -421,7 +421,7 @@ impl Cards {
     /// properties every card carries, so a module that appears or disappears
     /// changes the table without changing this file.
     #[must_use]
-    pub fn base(&self) -> &'static str {
+    pub const fn base(&self) -> &'static str {
         BASE
     }
 

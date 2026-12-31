@@ -189,7 +189,7 @@ pub struct Node {
 impl Node {
     /// A text node.
     #[must_use]
-    pub fn text(id: String, x: i64, y: i64, width: i64, height: i64, text: String) -> Self {
+    pub const fn text(id: String, x: i64, y: i64, width: i64, height: i64, text: String) -> Self {
         Self {
             id,
             kind: NodeType::Text,
@@ -210,7 +210,7 @@ impl Node {
 
     /// A file node.
     #[must_use]
-    pub fn file(id: String, x: i64, y: i64, width: i64, height: i64, path: String) -> Self {
+    pub const fn file(id: String, x: i64, y: i64, width: i64, height: i64, path: String) -> Self {
         Self {
             id,
             kind: NodeType::File,
@@ -231,7 +231,7 @@ impl Node {
 
     /// A group node.
     #[must_use]
-    pub fn group(id: String, x: i64, y: i64, width: i64, height: i64, label: String) -> Self {
+    pub const fn group(id: String, x: i64, y: i64, width: i64, height: i64, label: String) -> Self {
         Self {
             id,
             kind: NodeType::Group,
@@ -259,7 +259,7 @@ impl Node {
 
     /// Whether the node is inside `group`, geometry being how a group works.
     #[must_use]
-    pub fn inside(&self, group: &Node) -> bool {
+    pub fn inside(&self, group: &Self) -> bool {
         group.kind == NodeType::Group
             && self.x >= group.x
             && self.y >= group.y
@@ -338,7 +338,7 @@ pub struct Edge {
 impl Edge {
     /// An edge from one node to another, left to right, with an arrowhead.
     #[must_use]
-    pub fn new(id: String, from: String, to: String, label: String) -> Self {
+    pub const fn new(id: String, from: String, to: String, label: String) -> Self {
         Self {
             id,
             from_node: from,
@@ -650,7 +650,7 @@ fn layout_groups(groups: &mut [Group], aggregate: bool) {
 }
 
 /// The smallest integer whose square is at least `count`.
-fn ceil_sqrt(count: usize) -> usize {
+const fn ceil_sqrt(count: usize) -> usize {
     let floor = count.isqrt();
     if floor * floor == count {
         floor

@@ -274,7 +274,7 @@ impl Stage {
     }
 
     /// The next state on the linear path, when there is one.
-    fn follows(self) -> Option<Self> {
+    const fn follows(self) -> Option<Self> {
         match self {
             Self::Observed => Some(Self::Candidate),
             Self::Candidate => Some(Self::Distilling),
@@ -352,7 +352,7 @@ pub enum Approval {
 impl Approval {
     /// A reviewer approval.
     #[must_use]
-    pub fn reviewer(by: Actor) -> Self {
+    pub const fn reviewer(by: Actor) -> Self {
         Self::Reviewer { by }
     }
 
@@ -411,7 +411,7 @@ pub struct PromotionRequest {
 impl PromotionRequest {
     /// A request for one target, with no approval and no test evidence yet.
     #[must_use]
-    pub fn new(target: Target) -> Self {
+    pub const fn new(target: Target) -> Self {
         Self {
             target,
             approval: None,
@@ -428,32 +428,32 @@ impl PromotionRequest {
 
     /// Record whether the suite passed, for a patch update.
     #[must_use]
-    pub fn tests_passed(mut self, passed: bool) -> Self {
+    pub const fn tests_passed(mut self, passed: bool) -> Self {
         self.tests_passed = passed;
         self
     }
 
     /// The target.
     #[must_use]
-    pub fn target(&self) -> Target {
+    pub const fn target(&self) -> Target {
         self.target
     }
 
     /// The approval, when one was given.
     #[must_use]
-    pub fn approval(&self) -> Option<&Approval> {
+    pub const fn approval(&self) -> Option<&Approval> {
         self.approval.as_ref()
     }
 
     /// Whether the request carries the human decision.
     #[must_use]
-    pub fn user_approved(&self) -> bool {
+    pub const fn user_approved(&self) -> bool {
         matches!(self.approval, Some(Approval::User))
     }
 
     /// The reviewer, when the approval came from one.
     #[must_use]
-    pub fn reviewer(&self) -> Option<&Actor> {
+    pub const fn reviewer(&self) -> Option<&Actor> {
         match &self.approval {
             Some(Approval::Reviewer { by }) => Some(by),
             Some(Approval::User) | None => None,
@@ -462,7 +462,7 @@ impl PromotionRequest {
 
     /// Whether the request says the suite passed.
     #[must_use]
-    pub fn passed_tests(&self) -> bool {
+    pub const fn passed_tests(&self) -> bool {
         self.tests_passed
     }
 }
@@ -494,25 +494,25 @@ impl Export {
 
     /// Whether the declaration says it may be published.
     #[must_use]
-    pub fn public(&self) -> bool {
+    pub const fn public(&self) -> bool {
         self.public
     }
 
     /// Whether the clean room passed.
     #[must_use]
-    pub fn clean_room(&self) -> bool {
+    pub const fn clean_room(&self) -> bool {
         self.clean_room
     }
 
     /// Whether the trust record is signed.
     #[must_use]
-    pub fn signed(&self) -> bool {
+    pub const fn signed(&self) -> bool {
         self.signed
     }
 
     /// Whether every check passed.
     #[must_use]
-    pub fn is_clean(&self) -> bool {
+    pub const fn is_clean(&self) -> bool {
         self.public && self.clean_room && self.signed
     }
 
@@ -660,31 +660,31 @@ pub struct Transition {
 impl Transition {
     /// When it happened, as supplied by the caller.
     #[must_use]
-    pub fn at(&self) -> Timestamp {
+    pub const fn at(&self) -> Timestamp {
         self.at
     }
 
     /// The skill it is about.
     #[must_use]
-    pub fn name(&self) -> &SkillName {
+    pub const fn name(&self) -> &SkillName {
         &self.name
     }
 
     /// The state it came from. `None` is the first observation.
     #[must_use]
-    pub fn from(&self) -> Option<Stage> {
+    pub const fn from(&self) -> Option<Stage> {
         self.from
     }
 
     /// The state it went to.
     #[must_use]
-    pub fn to(&self) -> Stage {
+    pub const fn to(&self) -> Stage {
         self.to
     }
 
     /// Who did it.
     #[must_use]
-    pub fn actor(&self) -> &Actor {
+    pub const fn actor(&self) -> &Actor {
         &self.actor
     }
 
@@ -702,7 +702,7 @@ impl Transition {
 
     /// Why it happened.
     #[must_use]
-    pub fn cause(&self) -> &Cause {
+    pub const fn cause(&self) -> &Cause {
         &self.cause
     }
 }
@@ -719,7 +719,7 @@ pub struct History {
 impl History {
     /// The current stage.
     #[must_use]
-    pub fn stage(&self) -> Stage {
+    pub const fn stage(&self) -> Stage {
         self.stage
     }
 
@@ -794,7 +794,7 @@ pub enum Verdict {
 impl Verdict {
     /// Whether the skill may run.
     #[must_use]
-    pub fn is_trusted(&self) -> bool {
+    pub const fn is_trusted(&self) -> bool {
         matches!(self, Self::Trusted)
     }
 }
@@ -842,7 +842,7 @@ impl Lifecycle {
 
     /// Use `policy` for later promotions.
     #[must_use]
-    pub fn with_policy(mut self, policy: PromotionPolicy) -> Self {
+    pub const fn with_policy(mut self, policy: PromotionPolicy) -> Self {
         self.policy = policy;
         self
     }
@@ -2147,7 +2147,7 @@ pub enum LifecycleError {
 impl LifecycleError {
     /// The stable, machine-readable code, from the set in `docs/errors.md`.
     #[must_use]
-    pub fn code(&self) -> &'static str {
+    pub const fn code(&self) -> &'static str {
         match self {
             Self::Name { .. }
             | Self::Corrupt { .. }
@@ -2181,7 +2181,7 @@ impl LifecycleError {
 
     /// The error class, as `docs/errors.md` defines it.
     #[must_use]
-    pub fn class(&self) -> &'static str {
+    pub const fn class(&self) -> &'static str {
         match self {
             Self::MaterialStale { .. }
             | Self::NoMaterial { .. }

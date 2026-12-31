@@ -204,7 +204,7 @@ impl Session {
 
     /// The session this is.
     #[must_use]
-    pub fn id(&self) -> SessionId {
+    pub const fn id(&self) -> SessionId {
         self.id
     }
 
@@ -216,7 +216,7 @@ impl Session {
 
     /// The last position folded, which is also the next append's cause.
     #[must_use]
-    pub fn cursor(&self) -> Seq {
+    pub const fn cursor(&self) -> Seq {
         self.cursor
     }
 
@@ -225,7 +225,7 @@ impl Session {
     /// The same value `Store::replay` produces for the same log: a resumed
     /// session and a replay are one fold, not two implementations of one.
     #[must_use]
-    pub fn projections(&self) -> &Projections {
+    pub const fn projections(&self) -> &Projections {
         &self.projections
     }
 
@@ -237,7 +237,7 @@ impl Session {
 
     /// The plan the log describes.
     #[must_use]
-    pub fn plan(&self) -> &PlanProjection {
+    pub const fn plan(&self) -> &PlanProjection {
         &self.projections.plan
     }
 
@@ -255,7 +255,7 @@ impl Session {
 
     /// The kernel namespace, or the reason there is none.
     #[must_use]
-    pub fn namespace(&self) -> &Namespace {
+    pub const fn namespace(&self) -> &Namespace {
         &self.namespace
     }
 

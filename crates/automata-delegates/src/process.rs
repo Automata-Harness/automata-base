@@ -129,7 +129,7 @@ impl ChildSpec {
 
     /// The kernel spec this delegate starts.
     #[must_use]
-    pub fn spawn_spec(&self) -> &SpawnSpec {
+    pub const fn spawn_spec(&self) -> &SpawnSpec {
         &self.spawn
     }
 
@@ -254,7 +254,7 @@ pub struct ChildProcess {
 impl ChildProcess {
     /// The child's process id, which is also its process group id.
     #[must_use]
-    pub fn pid(&self) -> u32 {
+    pub const fn pid(&self) -> u32 {
         self.pid
     }
 

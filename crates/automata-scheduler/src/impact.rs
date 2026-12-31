@@ -57,7 +57,7 @@ pub struct ImpactSet {
 impl ImpactSet {
     /// The empty, complete set: the graph says nothing depends on this scope.
     #[must_use]
-    pub fn empty() -> Self {
+    pub const fn empty() -> Self {
         Self {
             nodes: BTreeSet::new(),
             complete: true,
@@ -67,7 +67,7 @@ impl ImpactSet {
     /// A set whose graph was cut, and which therefore conflicts with any other
     /// set.
     #[must_use]
-    pub fn unknown() -> Self {
+    pub const fn unknown() -> Self {
         Self {
             nodes: BTreeSet::new(),
             complete: false,
@@ -102,7 +102,7 @@ impl ImpactSet {
 
     /// Whether the graph that produced this set was complete.
     #[must_use]
-    pub fn is_complete(&self) -> bool {
+    pub const fn is_complete(&self) -> bool {
         self.complete
     }
 
@@ -146,7 +146,7 @@ impl Default for ImpactIndex {
 impl ImpactIndex {
     /// An index over no graph. Every impact set is empty and complete.
     #[must_use]
-    pub fn empty() -> Self {
+    pub const fn empty() -> Self {
         Self {
             paths: BTreeMap::new(),
             incoming: BTreeMap::new(),
@@ -184,7 +184,7 @@ impl ImpactIndex {
 
     /// Whether the indexed graph was complete.
     #[must_use]
-    pub fn is_complete(&self) -> bool {
+    pub const fn is_complete(&self) -> bool {
         self.complete
     }
 

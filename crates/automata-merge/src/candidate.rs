@@ -105,7 +105,7 @@ impl Candidate {
 
     /// The item.
     #[must_use]
-    pub fn item(&self) -> &LaneName {
+    pub const fn item(&self) -> &LaneName {
         &self.item
     }
 

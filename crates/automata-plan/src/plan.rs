@@ -82,7 +82,7 @@ impl Plan {
     /// says its items may collectively reserve. Enforcing it at dispatch time
     /// is the scheduler's job (A6.8).
     #[must_use]
-    pub fn new(id: PlanId, name: PlanName, budget_ceiling: i64) -> Self {
+    pub const fn new(id: PlanId, name: PlanName, budget_ceiling: i64) -> Self {
         Self {
             id,
             name,
@@ -93,7 +93,7 @@ impl Plan {
 
     /// Rebuild a plan from its parts. The export uses this; nothing else should.
     #[must_use]
-    pub(crate) fn from_parts(
+    pub(crate) const fn from_parts(
         id: PlanId,
         name: PlanName,
         budget_ceiling: i64,
@@ -609,7 +609,7 @@ fn position_difference(before: &WorkItem, after: &WorkItem) -> Option<&'static s
 /// Exposed because a tool layer (A6.3) refuses a call before building a command
 /// and should refuse it with the same answer the store would give.
 #[must_use]
-pub fn authority(role: Role, operation: Operation) -> bool {
+pub const fn authority(role: Role, operation: Operation) -> bool {
     match operation {
         Operation::MutateContent => role.may_mutate_content(),
         Operation::DriveTransition => role.may_drive_transition(),

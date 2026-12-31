@@ -927,7 +927,7 @@ impl Draft {
 
     /// The draft's name.
     #[must_use]
-    pub fn name(&self) -> &SkillName {
+    pub const fn name(&self) -> &SkillName {
         &self.name
     }
 
@@ -955,7 +955,7 @@ pub struct Promotion {
 impl Promotion {
     /// The skill's name.
     #[must_use]
-    pub fn name(&self) -> &SkillName {
+    pub const fn name(&self) -> &SkillName {
         &self.name
     }
 
@@ -999,7 +999,7 @@ impl Attestation {
 
     /// How many clean-room tests passed.
     #[must_use]
-    pub fn tests(&self) -> usize {
+    pub const fn tests(&self) -> usize {
         self.tests
     }
 }
@@ -1015,7 +1015,7 @@ pub struct Rejection {
 impl Rejection {
     /// The draft's name.
     #[must_use]
-    pub fn name(&self) -> &SkillName {
+    pub const fn name(&self) -> &SkillName {
         &self.name
     }
 
@@ -1046,7 +1046,7 @@ pub enum DraftState {
 impl DraftState {
     /// The word the ledger stores.
     #[must_use]
-    pub fn as_str(self) -> &'static str {
+    pub const fn as_str(self) -> &'static str {
         match self {
             Self::Draft => "draft",
             Self::Rejected => "rejected",
@@ -1076,7 +1076,7 @@ pub struct Record {
 impl Record {
     /// The recorded state.
     #[must_use]
-    pub fn state(&self) -> DraftState {
+    pub const fn state(&self) -> DraftState {
         self.state
     }
 
@@ -1123,7 +1123,7 @@ pub enum Rule {
 impl Rule {
     /// The word the report uses.
     #[must_use]
-    pub fn as_str(self) -> &'static str {
+    pub const fn as_str(self) -> &'static str {
         match self {
             Self::Manifest => "manifest",
             Self::Required => "required",
@@ -1164,13 +1164,13 @@ impl Finding {
 
     /// The 1-based line, or the enclosing table's line when the key is absent.
     #[must_use]
-    pub fn line(&self) -> usize {
+    pub const fn line(&self) -> usize {
         self.line
     }
 
     /// What the finding is about.
     #[must_use]
-    pub fn rule(&self) -> Rule {
+    pub const fn rule(&self) -> Rule {
         self.rule
     }
 
@@ -1197,7 +1197,7 @@ pub struct Report {
 impl Report {
     /// The draft's name.
     #[must_use]
-    pub fn name(&self) -> &SkillName {
+    pub const fn name(&self) -> &SkillName {
         &self.name
     }
 
@@ -1209,7 +1209,7 @@ impl Report {
 
     /// Whether the draft may be promoted.
     #[must_use]
-    pub fn is_clean(&self) -> bool {
+    pub const fn is_clean(&self) -> bool {
         self.findings.is_empty()
     }
 }
@@ -1410,7 +1410,7 @@ pub enum AuthorError {
 impl AuthorError {
     /// The stable, machine-readable code, from the set in `docs/errors.md`.
     #[must_use]
-    pub fn code(&self) -> &'static str {
+    pub const fn code(&self) -> &'static str {
         match self {
             Self::NoDraft { .. } => "path.not_found",
             Self::Rejected { .. }
@@ -1448,7 +1448,7 @@ impl AuthorError {
 
     /// The error class, as `docs/errors.md` defines it.
     #[must_use]
-    pub fn class(&self) -> &'static str {
+    pub const fn class(&self) -> &'static str {
         match self {
             Self::Read { .. }
             | Self::Write { .. }
@@ -1647,7 +1647,7 @@ impl<'a> Source<'a> {
         }
     }
 
-    fn path(&self) -> &Path {
+    const fn path(&self) -> &Path {
         self.path
     }
 
@@ -2186,7 +2186,7 @@ fn sort_findings(findings: &mut [Finding]) {
 }
 
 /// The name of a TOML value, for a type refusal.
-fn describe(value: &Value) -> &'static str {
+const fn describe(value: &Value) -> &'static str {
     match value {
         Value::String(_) => "a string",
         Value::Integer(_) => "an integer",
@@ -2271,7 +2271,7 @@ struct Signature {
 
 impl Signature {
     /// Whether the function accepts one positional `arguments` object.
-    fn accepts_object(&self) -> bool {
+    const fn accepts_object(&self) -> bool {
         (self.varargs || (self.positional >= 1 && self.required <= 1)) && self.keyword_required == 0
     }
 }

@@ -290,7 +290,7 @@ impl Lsp {
 
     /// Replace the session bounds.
     #[must_use]
-    pub fn with_config(mut self, config: SessionConfig) -> Self {
+    pub const fn with_config(mut self, config: SessionConfig) -> Self {
         self.config = config;
         self
     }
@@ -1350,6 +1350,6 @@ pub fn workspace_artifact(root: &Path, name: &str) -> Result<Artifact, LspError>
 /// Whether an entry came from the workspace layer; a small convenience for a
 /// caller that has only a name.
 #[must_use]
-pub fn layer_name(layer: Layer) -> &'static str {
+pub const fn layer_name(layer: Layer) -> &'static str {
     layer.as_str()
 }

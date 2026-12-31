@@ -273,7 +273,7 @@ impl Language {
 
     /// The word this language is written as in a diagnostic.
     #[must_use]
-    pub fn name(self) -> &'static str {
+    pub const fn name(self) -> &'static str {
         match self {
             Self::Rust => "rust",
             Self::Python => "python",
@@ -291,7 +291,7 @@ impl Language {
     }
 
     /// Whether `//` and `/* */` are comments.
-    fn slash_comments(self) -> bool {
+    const fn slash_comments(self) -> bool {
         !matches!(self, Self::Python | Self::Json)
     }
 }
@@ -322,31 +322,31 @@ impl Fingerprint {
     /// The declaration's hash: name, parameters, return type, generics,
     /// visibility and doc.
     #[must_use]
-    pub fn signature(&self) -> &Hash {
+    pub const fn signature(&self) -> &Hash {
         &self.signature
     }
 
     /// The body's hash.
     #[must_use]
-    pub fn body(&self) -> &Hash {
+    pub const fn body(&self) -> &Hash {
         &self.body
     }
 
     /// The hash of the signatures this symbol directly references.
     #[must_use]
-    pub fn deps(&self) -> &Hash {
+    pub const fn deps(&self) -> &Hash {
         &self.deps
     }
 
     /// The public-API hash, on the manifest's symbols only.
     #[must_use]
-    pub fn api(&self) -> Option<&Hash> {
+    pub const fn api(&self) -> Option<&Hash> {
         self.api.as_ref()
     }
 
     /// The fence's own hash, on a snippet claim only.
     #[must_use]
-    pub fn snippet(&self) -> Option<&Hash> {
+    pub const fn snippet(&self) -> Option<&Hash> {
         self.snippet.as_ref()
     }
 
@@ -359,7 +359,7 @@ impl Fingerprint {
 
     /// A fingerprint read back from the lockfile.
     #[must_use]
-    pub fn from_parts(
+    pub const fn from_parts(
         signature: Hash,
         body: Hash,
         deps: Hash,
@@ -419,13 +419,13 @@ impl ClaimFingerprint {
 
     /// The claim's aggregate hash.
     #[must_use]
-    pub fn hash(&self) -> &Hash {
+    pub const fn hash(&self) -> &Hash {
         &self.hash
     }
 
     /// The nodes, in symbol-identity order.
     #[must_use]
-    pub fn nodes(&self) -> &BTreeMap<SymbolRef, Fingerprint> {
+    pub const fn nodes(&self) -> &BTreeMap<SymbolRef, Fingerprint> {
         &self.nodes
     }
 
@@ -450,7 +450,7 @@ impl ClaimFingerprint {
     ///
     /// [`Lockfile`]: crate::lock::Lockfile
     #[must_use]
-    pub fn from_parts(hash: Hash, nodes: BTreeMap<SymbolRef, Fingerprint>) -> Self {
+    pub const fn from_parts(hash: Hash, nodes: BTreeMap<SymbolRef, Fingerprint>) -> Self {
         Self { hash, nodes }
     }
 }
@@ -505,7 +505,7 @@ impl SourceFile {
 
     /// The language the path named.
     #[must_use]
-    pub fn language(&self) -> Language {
+    pub const fn language(&self) -> Language {
         self.language
     }
 
@@ -517,7 +517,7 @@ impl SourceFile {
 
     /// Whether a generated-code marker was found near the top of the file.
     #[must_use]
-    pub fn generated(&self) -> bool {
+    pub const fn generated(&self) -> bool {
         self.generated
     }
 
@@ -764,7 +764,7 @@ enum Kind {
 }
 
 impl Kind {
-    fn tag(self) -> char {
+    const fn tag(self) -> char {
         match self {
             Self::Word => 'w',
             Self::Number => 'n',
@@ -1065,7 +1065,7 @@ fn scan(language: Language, text: &str, rename: Rename) -> Result<Vec<Token>, Ha
 }
 
 /// The end of the line that starts at `from`.
-fn end_of_line(bytes: &[u8], from: usize) -> usize {
+const fn end_of_line(bytes: &[u8], from: usize) -> usize {
     let mut index = from;
     while index < bytes.len() && bytes[index] != b'\n' {
         index += 1;
@@ -1074,7 +1074,7 @@ fn end_of_line(bytes: &[u8], from: usize) -> usize {
 }
 
 /// The byte length of a Rust block comment, honouring nesting.
-fn nested_block_end(rest: &str) -> Option<usize> {
+const fn nested_block_end(rest: &str) -> Option<usize> {
     let bytes = rest.as_bytes();
     let mut depth = 0usize;
     let mut index = 0usize;
@@ -1129,7 +1129,7 @@ fn ident_len(rest: &str) -> usize {
 }
 
 /// The byte length of the number at the start of `rest`.
-fn number_len(rest: &str) -> usize {
+const fn number_len(rest: &str) -> usize {
     let bytes = rest.as_bytes();
     let mut len = 0;
     while len < bytes.len() {

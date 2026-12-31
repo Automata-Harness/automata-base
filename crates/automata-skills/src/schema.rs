@@ -64,7 +64,7 @@ pub enum Layer {
 impl Layer {
     /// The layer's name, as a refusal spells it.
     #[must_use]
-    pub fn as_str(self) -> &'static str {
+    pub const fn as_str(self) -> &'static str {
         match self {
             Self::Project => "project",
             Self::Workspace => "workspace",
@@ -184,7 +184,7 @@ pub enum Visibility {
 impl Visibility {
     /// The word the declaration uses.
     #[must_use]
-    pub fn as_str(self) -> &'static str {
+    pub const fn as_str(self) -> &'static str {
         match self {
             Self::Internal => "internal",
             Self::Public => "public",
@@ -204,7 +204,7 @@ pub enum Activation {
 impl Activation {
     /// The word the declaration uses.
     #[must_use]
-    pub fn as_str(self) -> &'static str {
+    pub const fn as_str(self) -> &'static str {
         match self {
             Self::Auto => "auto",
             Self::Manual => "manual",
@@ -224,7 +224,7 @@ pub enum Transport {
 impl Transport {
     /// The word the declaration uses.
     #[must_use]
-    pub fn as_str(self) -> &'static str {
+    pub const fn as_str(self) -> &'static str {
         match self {
             Self::Stdio => "stdio",
             Self::Http => "http",
@@ -244,7 +244,7 @@ pub enum Access {
 impl Access {
     /// The prefix the declaration uses.
     #[must_use]
-    pub fn as_str(self) -> &'static str {
+    pub const fn as_str(self) -> &'static str {
         match self {
             Self::Read => "read",
             Self::Write => "write",
@@ -300,7 +300,7 @@ impl Grant {
 
     /// What the grant allows.
     #[must_use]
-    pub fn access(&self) -> Access {
+    pub const fn access(&self) -> Access {
         self.access
     }
 
@@ -400,7 +400,7 @@ impl CassetteProof {
         &self.cassette
     }
 
-    pub(crate) fn new(cassette: PathBuf) -> Self {
+    pub(crate) const fn new(cassette: PathBuf) -> Self {
         Self { cassette }
     }
 }
@@ -441,13 +441,13 @@ impl Permissions {
 
     /// Whether the skill declares network access.
     #[must_use]
-    pub fn network(&self) -> bool {
+    pub const fn network(&self) -> bool {
         self.network
     }
 
     /// Whether the skill declares that it spawns processes.
     #[must_use]
-    pub fn subprocess(&self) -> bool {
+    pub const fn subprocess(&self) -> bool {
         self.subprocess
     }
 
@@ -459,7 +459,7 @@ impl Permissions {
 
     /// Whether the skill declares nothing at all.
     #[must_use]
-    pub fn is_empty(&self) -> bool {
+    pub const fn is_empty(&self) -> bool {
         self.filesystem.is_empty() && !self.network && !self.subprocess && self.ui.is_empty()
     }
 }
@@ -484,7 +484,7 @@ impl Python {
     /// A pure module reads no file, opens no socket and spawns no process, so
     /// it runs in a worker with no capabilities at all.
     #[must_use]
-    pub fn pure(&self) -> bool {
+    pub const fn pure(&self) -> bool {
         self.pure
     }
 
@@ -569,7 +569,7 @@ impl Tool {
 
     /// The callable behind the tool.
     #[must_use]
-    pub fn entry(&self) -> &Entry {
+    pub const fn entry(&self) -> &Entry {
         &self.entry
     }
 
@@ -607,7 +607,7 @@ pub struct Skill {
 impl Skill {
     /// The identity.
     #[must_use]
-    pub fn name(&self) -> &SkillName {
+    pub const fn name(&self) -> &SkillName {
         &self.name
     }
 
@@ -631,13 +631,13 @@ impl Skill {
 
     /// Who may see it.
     #[must_use]
-    pub fn visibility(&self) -> Visibility {
+    pub const fn visibility(&self) -> Visibility {
         self.visibility
     }
 
     /// How it is activated.
     #[must_use]
-    pub fn activation(&self) -> Activation {
+    pub const fn activation(&self) -> Activation {
         self.activation
     }
 
@@ -673,19 +673,19 @@ impl Skill {
 
     /// Whether this declaration shadows a lower layer's skill of the same name.
     #[must_use]
-    pub fn overrides(&self) -> bool {
+    pub const fn overrides(&self) -> bool {
         self.overrides
     }
 
     /// The `[python]` table, when the skill has one.
     #[must_use]
-    pub fn python(&self) -> Option<&Python> {
+    pub const fn python(&self) -> Option<&Python> {
         self.python.as_ref()
     }
 
     /// The tools the skill registers, by name.
     #[must_use]
-    pub fn tools(&self) -> &BTreeMap<String, Tool> {
+    pub const fn tools(&self) -> &BTreeMap<String, Tool> {
         &self.tools
     }
 
@@ -697,19 +697,19 @@ impl Skill {
 
     /// The cassette the skill's clean-room proof replays, when it declares one.
     #[must_use]
-    pub fn cleanroom(&self) -> Option<&CassetteProof> {
+    pub const fn cleanroom(&self) -> Option<&CassetteProof> {
         self.cleanroom.as_ref()
     }
 
     /// The capabilities the skill declares it needs.
     #[must_use]
-    pub fn permissions(&self) -> &Permissions {
+    pub const fn permissions(&self) -> &Permissions {
         &self.permissions
     }
 
     /// The layer it was read from.
     #[must_use]
-    pub fn layer(&self) -> Layer {
+    pub const fn layer(&self) -> Layer {
         self.layer
     }
 
@@ -789,7 +789,7 @@ impl Skill {
 
 /// Constructors the reader uses to build the declared parts.
 impl Python {
-    pub(crate) fn new(module: String, pure: bool, requirements: Vec<String>) -> Self {
+    pub(crate) const fn new(module: String, pure: bool, requirements: Vec<String>) -> Self {
         Self {
             module,
             pure,
@@ -799,7 +799,7 @@ impl Python {
 }
 
 impl Tool {
-    pub(crate) fn new(name: String, entry: Entry, description: String) -> Self {
+    pub(crate) const fn new(name: String, entry: Entry, description: String) -> Self {
         Self {
             name,
             entry,
@@ -809,7 +809,7 @@ impl Tool {
 }
 
 impl Permissions {
-    pub(crate) fn new(
+    pub(crate) const fn new(
         filesystem: Vec<Grant>,
         network: bool,
         subprocess: bool,

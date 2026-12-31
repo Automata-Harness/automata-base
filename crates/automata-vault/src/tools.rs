@@ -184,7 +184,7 @@ impl Snapshot {
 
     /// The note's path.
     #[must_use]
-    pub fn path(&self) -> &NotePath {
+    pub const fn path(&self) -> &NotePath {
         &self.path
     }
 
@@ -326,7 +326,7 @@ pub struct StaleState {
 impl StaleState {
     /// The two states and the draft that was refused.
     #[must_use]
-    pub fn new(
+    pub const fn new(
         path: NotePath,
         expected: Precondition,
         current: Option<Snapshot>,
@@ -342,19 +342,19 @@ impl StaleState {
 
     /// The note the write named.
     #[must_use]
-    pub fn path(&self) -> &NotePath {
+    pub const fn path(&self) -> &NotePath {
         &self.path
     }
 
     /// What the caller expected.
     #[must_use]
-    pub fn expected(&self) -> &Precondition {
+    pub const fn expected(&self) -> &Precondition {
         &self.expected
     }
 
     /// What is there now; `None` when the note was deleted underneath.
     #[must_use]
-    pub fn current(&self) -> Option<&Snapshot> {
+    pub const fn current(&self) -> Option<&Snapshot> {
         self.current.as_ref()
     }
 
@@ -366,7 +366,7 @@ impl StaleState {
 
     /// What the caller was about to write, kept so the work is not lost.
     #[must_use]
-    pub fn draft(&self) -> &Draft {
+    pub const fn draft(&self) -> &Draft {
         &self.draft
     }
 }
@@ -451,7 +451,7 @@ pub enum Refusal {
 impl Refusal {
     /// The stable code a caller branches on.
     #[must_use]
-    pub fn code(&self) -> &'static str {
+    pub const fn code(&self) -> &'static str {
         match self {
             Self::Stale(_) => STALE_STATE,
             Self::Denied { .. } => PERMISSION_DENIED,

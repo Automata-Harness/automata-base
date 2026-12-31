@@ -147,7 +147,7 @@ impl Serialize for Stop {
 impl<'de> Deserialize<'de> for Stop {
     fn deserialize<D: Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> {
         let text = String::deserialize(deserializer)?;
-        Ok(Stop::parse(&text))
+        Ok(Self::parse(&text))
     }
 }
 

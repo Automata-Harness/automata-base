@@ -118,7 +118,7 @@ impl Resolution {
     /// An ambiguity is not a weak edge, it is the absence of one, so it answers
     /// `unresolved` here. The candidates are in [`Resolution::candidates`].
     #[must_use]
-    pub fn confidence(&self) -> ApproximateConfidence {
+    pub const fn confidence(&self) -> ApproximateConfidence {
         match self {
             Self::Resolved { confidence, .. } => *confidence,
             Self::Ambiguous { .. } | Self::Unresolved { .. } => ApproximateConfidence::Unresolved,
@@ -127,7 +127,7 @@ impl Resolution {
 
     /// The definition the name resolved to, when it resolved.
     #[must_use]
-    pub fn target(&self) -> Option<&SymbolRef> {
+    pub const fn target(&self) -> Option<&SymbolRef> {
         match self {
             Self::Resolved { target, .. } => Some(target),
             Self::Ambiguous { .. } | Self::Unresolved { .. } => None,
@@ -136,7 +136,7 @@ impl Resolution {
 
     /// The scope that decided, when one did.
     #[must_use]
-    pub fn scope(&self) -> Option<Scope> {
+    pub const fn scope(&self) -> Option<Scope> {
         match self {
             Self::Resolved { scope, .. } | Self::Ambiguous { scope, .. } => Some(*scope),
             Self::Unresolved { .. } => None,
@@ -154,7 +154,7 @@ impl Resolution {
 
     /// Whether this resolution produced an edge.
     #[must_use]
-    pub fn is_resolved(&self) -> bool {
+    pub const fn is_resolved(&self) -> bool {
         matches!(self, Self::Resolved { .. })
     }
 }
@@ -309,7 +309,8 @@ pub struct Resolver<'a> {
 impl<'a> Resolver<'a> {
     /// A resolver over these definitions, this declaration and this import
     /// graph.
-    pub fn new(symbols: &'a Table, declared: &'a Declared, imports: &'a Imports) -> Self {
+    #[must_use]
+    pub const fn new(symbols: &'a Table, declared: &'a Declared, imports: &'a Imports) -> Self {
         Self {
             symbols,
             declared,
@@ -546,7 +547,10 @@ fn sort_candidates(candidates: &mut [&Definition]) {
 /// The only place this crate builds an [`EdgeSource`], and it cannot build a
 /// precise one: [`ApproximateConfidence`] has no `exact` variant, so
 /// [`EdgeSource::precise`] is not reachable from here.
-fn edge_source(confidence: ApproximateConfidence, provenance: Provenance) -> Option<EdgeSource> {
+const fn edge_source(
+    confidence: ApproximateConfidence,
+    provenance: Provenance,
+) -> Option<EdgeSource> {
     match confidence {
         ApproximateConfidence::Resolved => Some(EdgeSource::resolved(provenance)),
         ApproximateConfidence::Heuristic => Some(EdgeSource::heuristic(provenance)),

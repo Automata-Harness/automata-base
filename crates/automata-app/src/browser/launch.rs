@@ -51,13 +51,11 @@ pub enum LaunchError {
 impl std::fmt::Display for LaunchError {
     fn fmt(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         match self {
-            LaunchError::Spawn { reason } => {
+            Self::Spawn { reason } => {
                 write!(formatter, "cannot start the browser: {reason}")
             }
-            LaunchError::NoEndpoint => {
-                formatter.write_str("the browser printed no WebSocket endpoint")
-            }
-            LaunchError::Timeout => write!(
+            Self::NoEndpoint => formatter.write_str("the browser printed no WebSocket endpoint"),
+            Self::Timeout => write!(
                 formatter,
                 "the browser printed no WebSocket endpoint within {} seconds",
                 ENDPOINT_TIMEOUT.as_secs()
@@ -92,7 +90,7 @@ impl Launch {
     /// It is off by default because a headless browser has no window for the
     /// desktop fallback; a caller with no display states the limit here.
     #[must_use]
-    pub fn with_headless(mut self, headless: bool) -> Self {
+    pub const fn with_headless(mut self, headless: bool) -> Self {
         self.headless = headless;
         self
     }

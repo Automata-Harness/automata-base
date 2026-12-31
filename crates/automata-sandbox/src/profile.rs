@@ -116,7 +116,7 @@ pub enum Verdict {
 impl Verdict {
     /// Whether the profile allows it.
     #[must_use]
-    pub fn is_allowed(&self) -> bool {
+    pub const fn is_allowed(&self) -> bool {
         matches!(self, Self::Allowed { .. })
     }
 
@@ -557,7 +557,7 @@ impl Profile {
 
     /// The network mode.
     #[must_use]
-    pub fn network_mode(&self) -> &NetworkMode {
+    pub const fn network_mode(&self) -> &NetworkMode {
         &self.network
     }
 

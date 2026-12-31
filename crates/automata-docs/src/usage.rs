@@ -151,7 +151,7 @@ impl GraphUsage {
     /// what enforces the schema version; this constructor exists so a test can
     /// hand in the reader for its own fixture.
     #[must_use]
-    pub fn from_connection(connection: Connection) -> Self {
+    pub const fn from_connection(connection: Connection) -> Self {
         Self { connection }
     }
 }

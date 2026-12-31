@@ -28,7 +28,7 @@ use automata_events::{
 use automata_store::Store;
 
 /// A fixed timestamp, so a fixture log is identical on every machine.
-pub fn ts(n: i64) -> Timestamp {
+pub const fn ts(n: i64) -> Timestamp {
     Timestamp::from_millis(1_700_000_000_000 + n)
 }
 

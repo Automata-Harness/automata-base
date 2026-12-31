@@ -41,7 +41,7 @@ impl FeatureSet {
 
     /// An empty set.
     #[must_use]
-    pub fn new() -> Self {
+    pub const fn new() -> Self {
         Self(BTreeSet::new())
     }
 
@@ -140,14 +140,14 @@ impl ClientInfo {
 
     /// Build a client identity announcing its surface.
     #[must_use]
-    pub fn with_surface(mut self, surface: Surface) -> Self {
+    pub const fn with_surface(mut self, surface: Surface) -> Self {
         self.surface = Some(surface);
         self
     }
 
     /// The announced surface, if any.
     #[must_use]
-    pub fn surface(&self) -> Option<Surface> {
+    pub const fn surface(&self) -> Option<Surface> {
         self.surface
     }
 }
@@ -199,7 +199,7 @@ impl Hello {
 
     /// Build a hello without a bearer token.
     #[must_use]
-    pub fn new(protocol: Version, client: ClientInfo, features: FeatureSet) -> Self {
+    pub const fn new(protocol: Version, client: ClientInfo, features: FeatureSet) -> Self {
         Self {
             protocol,
             client,
@@ -237,7 +237,7 @@ impl Welcome {
 
     /// Build a welcome.
     #[must_use]
-    pub fn new(protocol: Version, server: ServerIdentity, features: FeatureSet) -> Self {
+    pub const fn new(protocol: Version, server: ServerIdentity, features: FeatureSet) -> Self {
         Self {
             protocol,
             server,

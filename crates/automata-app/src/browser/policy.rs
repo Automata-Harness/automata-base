@@ -179,8 +179,8 @@ pub enum PolicyError {
 impl fmt::Display for PolicyError {
     fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
-            PolicyError::Empty => formatter.write_str("an allowlist entry cannot be empty"),
-            PolicyError::BadRule { rule, reason } => {
+            Self::Empty => formatter.write_str("an allowlist entry cannot be empty"),
+            Self::BadRule { rule, reason } => {
                 write!(formatter, "`{rule}` is not a browser.net entry: {reason}")
             }
         }

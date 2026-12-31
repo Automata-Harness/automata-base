@@ -57,19 +57,19 @@ pub enum ExtractError {
 impl fmt::Display for ExtractError {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
-            ExtractError::Unsupported { path } => {
+            Self::Unsupported { path } => {
                 write!(f, "`{path}` has an extension no extractor claims")
             }
-            ExtractError::Language { language, detail } => {
+            Self::Language { language, detail } => {
                 write!(f, "the {language} grammar could not be loaded: {detail}")
             }
-            ExtractError::Query { language, detail } => {
+            Self::Query { language, detail } => {
                 write!(f, "the {language} query does not compile: {detail}")
             }
-            ExtractError::NoTree { path } => {
+            Self::NoTree { path } => {
                 write!(f, "`{path}` produced no syntax tree")
             }
-            ExtractError::Graph(error) => write!(f, "the graph refused a row: {error}"),
+            Self::Graph(error) => write!(f, "the graph refused a row: {error}"),
         }
     }
 }
@@ -77,7 +77,7 @@ impl fmt::Display for ExtractError {
 impl std::error::Error for ExtractError {
     fn source(&self) -> Option<&(dyn std::error::Error + 'static)> {
         match self {
-            ExtractError::Graph(error) => Some(error),
+            Self::Graph(error) => Some(error),
             _ => None,
         }
     }
@@ -85,6 +85,6 @@ impl std::error::Error for ExtractError {
 
 impl From<GraphError> for ExtractError {
     fn from(error: GraphError) -> Self {
-        ExtractError::Graph(error)
+        Self::Graph(error)
     }
 }

@@ -72,6 +72,7 @@ pub struct BreakpointShape {
 /// rather than a loop over a matrix because a reader has to be able to name
 /// each shape, and because a shape added to one implementation has to be added
 /// here for either side to see it.
+#[must_use]
 pub fn breakpoint_shapes() -> Vec<BreakpointShape> {
     let image = || Part::Image {
         url: String::from("data:image/png;base64,AA=="),
@@ -207,7 +208,8 @@ impl Scripted {
     }
 
     /// A refusal the transport produces instead of a response.
-    pub fn refuse(error: Error) -> Self {
+    #[must_use]
+    pub const fn refuse(error: Error) -> Self {
         Self::Refuse(error)
     }
 }
@@ -221,6 +223,7 @@ pub struct ScriptedTransport {
 
 impl ScriptedTransport {
     /// A transport that will give `script`, in order.
+    #[must_use]
     pub fn new(script: Vec<Scripted>) -> Self {
         Self {
             script: Mutex::new(script.into()),

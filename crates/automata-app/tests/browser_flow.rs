@@ -1072,7 +1072,7 @@ struct NoTreeExtras {
 }
 
 impl NoTreeExtras {
-    fn new(answer: TreeAnswer) -> Self {
+    const fn new(answer: TreeAnswer) -> Self {
         Self {
             answer,
             guarded: Mutex::new(None),

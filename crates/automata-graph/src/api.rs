@@ -610,19 +610,19 @@ pub enum Closure {
 impl Closure {
     /// Whether the closure covered every node that reaches a seed.
     #[must_use]
-    pub fn is_complete(self) -> bool {
+    pub const fn is_complete(self) -> bool {
         matches!(self, Self::Complete)
     }
 
     /// Whether the walk stopped at its budget.
     #[must_use]
-    pub fn is_truncated(self) -> bool {
+    pub const fn is_truncated(self) -> bool {
         matches!(self, Self::Truncated)
     }
 
     /// The wire word.
     #[must_use]
-    pub fn as_str(self) -> &'static str {
+    pub const fn as_str(self) -> &'static str {
         match self {
             Self::NotAsked => "not_asked",
             Self::Complete => "complete",
@@ -1060,7 +1060,7 @@ fn enrich(
     candidate.category = category_of(candidate.path.as_deref(), &candidate.labels);
 }
 
-fn raw_key(raw: RawId) -> i64 {
+const fn raw_key(raw: RawId) -> i64 {
     match raw {
         RawId::Symbol(id) | RawId::File(id) | RawId::Note(id) => id,
     }
@@ -1194,7 +1194,7 @@ const NOTE_LINKS: &str =
 
 /// Read the target's rows, with the hard scan cap applied per table.
 /// Whether a query can push its row cap into SQL.
-fn unbounded_workspace(query: &GraphQuery) -> bool {
+const fn unbounded_workspace(query: &GraphQuery) -> bool {
     !query.expand
         && matches!(query.target, Target::Workspace)
         && query.kinds.is_empty()
@@ -2347,13 +2347,13 @@ fn document_edge(from: &NodeId, to: &NodeId) -> EdgeRow {
 
 /// The symbol kinds a query can name, for a surface that offers a menu.
 #[must_use]
-pub fn symbol_kinds() -> &'static [SymbolKind] {
+pub const fn symbol_kinds() -> &'static [SymbolKind] {
     SymbolKind::ALL
 }
 
 /// The edge kinds the graph stores, for a surface that offers a menu.
 #[must_use]
-pub fn edge_kinds() -> &'static [EdgeKind] {
+pub const fn edge_kinds() -> &'static [EdgeKind] {
     EdgeKind::ALL
 }
 

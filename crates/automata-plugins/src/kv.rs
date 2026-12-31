@@ -32,7 +32,7 @@ pub struct PluginKvStore {
 impl PluginKvStore {
     /// Create a store rooted at one ignored state directory.
     #[must_use]
-    pub fn new(root: PathBuf) -> Self {
+    pub const fn new(root: PathBuf) -> Self {
         Self {
             root,
             guard: Mutex::new(()),

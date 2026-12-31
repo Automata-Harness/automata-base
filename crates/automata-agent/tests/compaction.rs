@@ -52,7 +52,7 @@ struct Recorder<'a> {
 }
 
 impl<'a> Recorder<'a> {
-    fn new(inner: &'a CompatibleProvider<ScriptedTransport>) -> Self {
+    const fn new(inner: &'a CompatibleProvider<ScriptedTransport>) -> Self {
         Self {
             inner,
             seen: RefCell::new(Vec::new()),

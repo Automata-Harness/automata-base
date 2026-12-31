@@ -95,7 +95,7 @@ impl Surfaces {
     /// that will never resume, and the failure should be loud when the
     /// configuration is built rather than silent when the first question is
     /// asked.
-    pub fn new(owner: bool, acp: bool) -> Result<Self, QuestionError> {
+    pub const fn new(owner: bool, acp: bool) -> Result<Self, QuestionError> {
         if !owner && !acp {
             return Err(QuestionError::NoSurface);
         }

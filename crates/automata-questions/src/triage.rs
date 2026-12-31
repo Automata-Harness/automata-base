@@ -142,7 +142,7 @@ impl Policy {
 
     /// A policy that answers nothing, so every question reaches a person.
     #[must_use]
-    pub fn empty() -> Self {
+    pub const fn empty() -> Self {
         Self { rules: Vec::new() }
     }
 
@@ -298,13 +298,13 @@ pub struct Triage {
 impl Triage {
     /// A router that applies this policy.
     #[must_use]
-    pub fn new(policy: Policy) -> Self {
+    pub const fn new(policy: Policy) -> Self {
         Self { policy }
     }
 
     /// A router that answers nothing by rule.
     #[must_use]
-    pub fn without_policy() -> Self {
+    pub const fn without_policy() -> Self {
         Self::new(Policy::empty())
     }
 

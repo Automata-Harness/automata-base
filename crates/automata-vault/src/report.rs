@@ -84,7 +84,7 @@ impl VaultReport {
 
     /// How many notes the vault holds.
     #[must_use]
-    pub fn note_count(&self) -> usize {
+    pub const fn note_count(&self) -> usize {
         self.note_count
     }
 
@@ -102,7 +102,7 @@ impl VaultReport {
 
     /// Whether there is nothing to fix.
     #[must_use]
-    pub fn is_clean(&self) -> bool {
+    pub const fn is_clean(&self) -> bool {
         self.broken_links.is_empty() && self.visibility_mismatches.is_empty()
     }
 

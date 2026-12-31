@@ -111,8 +111,8 @@ pub enum Mode {
 impl Mode {
     /// Whether this is a replay.
     #[must_use]
-    pub fn is_replay(self) -> bool {
-        matches!(self, Mode::Replay)
+    pub const fn is_replay(self) -> bool {
+        matches!(self, Self::Replay)
     }
 }
 
@@ -139,7 +139,7 @@ pub enum RetryBudgetError {
 impl core::fmt::Display for RetryBudgetError {
     fn fmt(&self, f: &mut core::fmt::Formatter<'_>) -> core::fmt::Result {
         match self {
-            RetryBudgetError::TooMany { requested, max } => write!(
+            Self::TooMany { requested, max } => write!(
                 f,
                 "a retry budget of {requested} is above the maximum of {max}"
             ),
@@ -232,9 +232,7 @@ impl DecisionError {
     #[must_use]
     pub fn events(&self) -> &[DecisionEvent] {
         match self {
-            DecisionError::NotRecorded { events, .. } | DecisionError::Undecided { events, .. } => {
-                events
-            }
+            Self::NotRecorded { events, .. } | Self::Undecided { events, .. } => events,
         }
     }
 }
@@ -242,13 +240,13 @@ impl DecisionError {
 impl core::fmt::Display for DecisionError {
     fn fmt(&self, f: &mut core::fmt::Formatter<'_>) -> core::fmt::Result {
         match self {
-            DecisionError::NotRecorded {
+            Self::NotRecorded {
                 request, attempt, ..
             } => write!(
                 f,
                 "the recording has no proposal for request `{request}` attempt {attempt}"
             ),
-            DecisionError::Undecided { event, .. } => write!(
+            Self::Undecided { event, .. } => write!(
                 f,
                 "no rung answered `{event}` and the ladder offered no request"
             ),
@@ -267,7 +265,7 @@ pub struct Decision {
 }
 
 impl Decision {
-    fn new(outcome: Outcome, events: Vec<DecisionEvent>, attempts: u32) -> Self {
+    const fn new(outcome: Outcome, events: Vec<DecisionEvent>, attempts: u32) -> Self {
         Self {
             outcome,
             events,
@@ -277,7 +275,7 @@ impl Decision {
 
     /// How the decision ended.
     #[must_use]
-    pub fn outcome(&self) -> &Outcome {
+    pub const fn outcome(&self) -> &Outcome {
         &self.outcome
     }
 
@@ -289,13 +287,13 @@ impl Decision {
 
     /// The action to apply, when there is one.
     #[must_use]
-    pub fn action(&self) -> Option<&Action> {
+    pub const fn action(&self) -> Option<&Action> {
         self.outcome.action()
     }
 
     /// How many model attempts were made. Zero for a deterministic decision.
     #[must_use]
-    pub fn attempts(&self) -> u32 {
+    pub const fn attempts(&self) -> u32 {
         self.attempts
     }
 
@@ -363,13 +361,13 @@ impl<'a> Engine<'a> {
 
     /// Whether this engine may ask a model.
     #[must_use]
-    pub fn mode(&self) -> Mode {
+    pub const fn mode(&self) -> Mode {
         self.mode
     }
 
     /// The retry budget in force.
     #[must_use]
-    pub fn retry(&self) -> RetryBudget {
+    pub const fn retry(&self) -> RetryBudget {
         self.retry
     }
 

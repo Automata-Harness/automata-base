@@ -115,6 +115,7 @@ impl Expected {
     pub const ALL: &'static [Self] = &[Self::Notice, Self::Resume, Self::Retry, Self::Stop];
 
     /// The outcome's name, as a fixture spells it.
+    #[must_use]
     pub const fn label(self) -> &'static str {
         match self {
             Self::Notice => "notice",
@@ -175,6 +176,7 @@ impl Fault {
     ];
 
     /// The fault's fixture directory, which is also its name.
+    #[must_use]
     pub const fn label(self) -> &'static str {
         match self {
             Self::DaemonKilledMidTurn => "daemon-killed-mid-turn",
@@ -192,6 +194,7 @@ impl Fault {
     }
 
     /// The outcome the recovery path owes this fault.
+    #[must_use]
     pub const fn expected(self) -> Expected {
         match self {
             Self::DaemonKilledMidTurn | Self::KernelKilledMidCell => Expected::Resume,
@@ -215,6 +218,7 @@ impl Fault {
     /// The three kills share one injector on purpose: the mechanism is one
     /// barrier child, `Child::spawn` then `wait_for_line` then `kill`, and the
     /// fixture's `kill_point` says where in the child's life the signal lands.
+    #[must_use]
     pub const fn injector(self) -> &'static str {
         match self {
             Self::DaemonKilledMidTurn
@@ -568,7 +572,7 @@ impl Child {
     /// the handle. The accessor exists so the field is read, and so a test that
     /// wants to release a child politely can.
     #[must_use]
-    pub fn stdin(&self) -> Option<&std::process::ChildStdin> {
+    pub const fn stdin(&self) -> Option<&std::process::ChildStdin> {
         self.stdin.as_ref()
     }
 
@@ -705,7 +709,7 @@ pub enum ChildOutcome {
 impl ChildOutcome {
     /// The signal that ended it, when one did.
     #[must_use]
-    pub fn signal(self) -> Option<i32> {
+    pub const fn signal(self) -> Option<i32> {
         match self {
             Self::Signalled(signal) => Some(signal),
             Self::Exited(_) => None,
@@ -714,7 +718,7 @@ impl ChildOutcome {
 
     /// The exit code, when it exited.
     #[must_use]
-    pub fn code(self) -> Option<i32> {
+    pub const fn code(self) -> Option<i32> {
         match self {
             Self::Exited(code) => Some(code),
             Self::Signalled(_) => None,
@@ -827,7 +831,7 @@ impl Exclusive {
 
     /// The descriptor that holds the claim.
     #[must_use]
-    pub fn file(&self) -> &File {
+    pub const fn file(&self) -> &File {
         &self.file
     }
 }
@@ -884,7 +888,7 @@ impl Shared {
 
     /// The descriptor that holds the claim.
     #[must_use]
-    pub fn file(&self) -> &File {
+    pub const fn file(&self) -> &File {
         &self.file
     }
 }

@@ -230,7 +230,7 @@ impl ToolName {
 
     /// The skill half.
     #[must_use]
-    pub fn skill(&self) -> &SkillName {
+    pub const fn skill(&self) -> &SkillName {
         &self.skill
     }
 

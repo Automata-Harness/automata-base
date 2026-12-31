@@ -81,7 +81,7 @@ struct PlanUsage {
 }
 
 impl PlanUsage {
-    fn new(ceiling: u64) -> Self {
+    const fn new(ceiling: u64) -> Self {
         Self {
             ceiling,
             reserved_credits: 0,
@@ -89,7 +89,7 @@ impl PlanUsage {
         }
     }
 
-    fn committed(self) -> u64 {
+    const fn committed(self) -> u64 {
         self.spent_credits.saturating_add(self.reserved_credits)
     }
 }
@@ -156,13 +156,13 @@ impl Scheduler {
 
     /// Arm the next ledger failure, for the unit tests of the error exits.
     #[cfg(test)]
-    fn fail_next(&mut self, failure: Failure) {
+    const fn fail_next(&mut self, failure: Failure) {
         self.fail_next = Some(failure);
     }
 
     /// The limits this scheduler enforces.
     #[must_use]
-    pub fn limits(&self) -> &Limits {
+    pub const fn limits(&self) -> &Limits {
         &self.limits
     }
 
@@ -174,12 +174,12 @@ impl Scheduler {
 
     /// The rate table.
     #[must_use]
-    pub fn rate(&self) -> &RateTable {
+    pub const fn rate(&self) -> &RateTable {
         &self.rate
     }
 
     /// The rate table, for configuration before the first dispatch.
-    pub fn rate_mut(&mut self) -> &mut RateTable {
+    pub const fn rate_mut(&mut self) -> &mut RateTable {
         &mut self.rate
     }
 
@@ -198,7 +198,7 @@ impl Scheduler {
 
     /// How many jobs are queued.
     #[must_use]
-    pub fn pending_len(&self) -> usize {
+    pub const fn pending_len(&self) -> usize {
         self.queue.len()
     }
 
@@ -574,7 +574,11 @@ impl Scheduler {
             .saturating_sub(self.running.len())
     }
 
-    fn order_key(&self, entry: &Entry, now: u64) -> (Reverse<Priority>, u64, Effort, u8, ItemId) {
+    const fn order_key(
+        &self,
+        entry: &Entry,
+        now: u64,
+    ) -> (Reverse<Priority>, u64, Effort, u8, ItemId) {
         let waited = now.saturating_sub(entry.submitted_at);
         let priority = if waited >= self.limits.starvation_after {
             entry.job.priority.promote()

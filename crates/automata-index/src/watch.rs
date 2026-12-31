@@ -176,7 +176,7 @@ impl Coalescer {
 
     /// How many units have been dropped because the queue was full.
     #[must_use]
-    pub fn dropped(&self) -> usize {
+    pub const fn dropped(&self) -> usize {
         self.dropped
     }
 
@@ -292,6 +292,7 @@ impl Watcher {
     /// nothing to deliver; a timeout means there is nothing to index now.
     /// Nothing on this path can fail, so there is no `Result` around the
     /// answer.
+    #[must_use]
     pub fn next_batch(&self, deadline: Duration) -> Option<WorkBatch> {
         match self.batches.recv_timeout(deadline) {
             Ok(batch) if batch.is_empty() => None,

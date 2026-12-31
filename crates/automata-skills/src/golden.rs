@@ -145,7 +145,7 @@ impl SuiteTest {
 
     /// Where the test came from.
     #[must_use]
-    pub fn provenance(&self) -> Provenance {
+    pub const fn provenance(&self) -> Provenance {
         self.provenance
     }
 }
@@ -260,7 +260,7 @@ pub struct Labelled<'a> {
 impl Labelled<'_> {
     /// Where the test came from.
     #[must_use]
-    pub fn provenance(&self) -> Provenance {
+    pub const fn provenance(&self) -> Provenance {
         self.provenance
     }
 
@@ -291,7 +291,7 @@ pub struct Manifest {
 impl Manifest {
     /// The suite's provenance.
     #[must_use]
-    pub fn provenance(&self) -> Provenance {
+    pub const fn provenance(&self) -> Provenance {
         self.provenance
     }
 
@@ -542,7 +542,7 @@ pub enum GoldenError {
 impl GoldenError {
     /// The stable code from `docs/errors.md`.
     #[must_use]
-    pub fn code(&self) -> &'static str {
+    pub const fn code(&self) -> &'static str {
         match self {
             Self::Uncertifiable { .. } | Self::Call { .. } => "schema.invalid",
             Self::Write { .. } => "internal.unexpected",
@@ -551,7 +551,7 @@ impl GoldenError {
 
     /// The error class, as `docs/errors.md` defines it.
     #[must_use]
-    pub fn class(&self) -> &'static str {
+    pub const fn class(&self) -> &'static str {
         match self {
             Self::Uncertifiable { .. } | Self::Call { .. } => "terminal",
             Self::Write { .. } => "needs-human",

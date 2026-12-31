@@ -259,12 +259,12 @@ pub(crate) struct Ctx<'a> {
 }
 
 impl<'a> Ctx<'a> {
-    pub(crate) fn new(path: &'a Path, scope: &'a str) -> Self {
+    pub(crate) const fn new(path: &'a Path, scope: &'a str) -> Self {
         Self { path, scope }
     }
 
     /// The file the keys belong to.
-    pub(crate) fn path(&self) -> &'a Path {
+    pub(crate) const fn path(&self) -> &'a Path {
         self.path
     }
 
@@ -302,7 +302,7 @@ pub(crate) fn refuse_unknown(ctx: &Ctx, table: &Table, allowed: &[&str]) -> Resu
 }
 
 /// The name a value has, for a type refusal that says what was found.
-pub(crate) fn describe(value: &Value) -> &'static str {
+pub(crate) const fn describe(value: &Value) -> &'static str {
     match value {
         Value::String(_) => "a string",
         Value::Integer(_) => "an integer",

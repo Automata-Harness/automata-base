@@ -620,7 +620,7 @@ fn escape_js(text: &str) -> String {
 /// implementation of six lines.
 #[must_use]
 pub fn base64_decode(text: &str) -> Option<Vec<u8>> {
-    fn value(byte: u8) -> Option<u8> {
+    const fn value(byte: u8) -> Option<u8> {
         match byte {
             b'A'..=b'Z' => Some(byte - b'A'),
             b'a'..=b'z' => Some(byte - b'a' + 26),

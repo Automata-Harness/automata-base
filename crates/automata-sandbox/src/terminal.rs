@@ -162,7 +162,7 @@ pub enum TerminalSandboxError {
 impl TerminalSandboxError {
     /// Stable error code.
     #[must_use]
-    pub fn code(&self) -> &'static str {
+    pub const fn code(&self) -> &'static str {
         match self {
             Self::Unavailable { .. } => TERMINAL_UNAVAILABLE,
             Self::InvalidProfile(_) => "terminal.invalid_argument",
@@ -361,7 +361,7 @@ impl TerminalSandboxProfile {
 
     /// The underlying Landlock/network profile.
     #[must_use]
-    pub fn profile(&self) -> &Profile {
+    pub const fn profile(&self) -> &Profile {
         &self.profile
     }
 

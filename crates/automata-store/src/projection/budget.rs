@@ -42,13 +42,13 @@ impl BudgetSummary {
     /// A settled reservation that overspent does not make this negative: the
     /// overrun shows up in [`BudgetSummary::overrun`] instead.
     #[must_use]
-    pub fn outstanding(&self) -> u64 {
+    pub const fn outstanding(&self) -> u64 {
         self.reserved.saturating_sub(self.settled_reserved)
     }
 
     /// How much was spent beyond what was reserved and settled.
     #[must_use]
-    pub fn overrun(&self) -> u64 {
+    pub const fn overrun(&self) -> u64 {
         self.settled_actual.saturating_sub(self.settled_reserved)
     }
 }
@@ -65,7 +65,7 @@ pub struct RunBudget {
 impl RunBudget {
     /// What is still reserved and not yet settled.
     #[must_use]
-    pub fn outstanding(&self) -> u64 {
+    pub const fn outstanding(&self) -> u64 {
         self.reserved.saturating_sub(self.settled)
     }
 }

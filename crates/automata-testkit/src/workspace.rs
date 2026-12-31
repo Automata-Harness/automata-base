@@ -169,26 +169,31 @@ impl TempWorkspace {
     }
 
     /// The workspace root.
+    #[must_use]
     pub fn root(&self) -> &Path {
         &self.root
     }
 
     /// The marker directory, the harness's own.
+    #[must_use]
     pub fn ai(&self) -> PathBuf {
         self.root.join(WORKSPACE_MARKER)
     }
 
     /// The marker directory's `vault/`.
+    #[must_use]
     pub fn vault(&self) -> PathBuf {
         self.ai().join("vault")
     }
 
     /// The marker directory's `skills/`.
+    #[must_use]
     pub fn skills(&self) -> PathBuf {
         self.ai().join("skills")
     }
 
     /// `repo/`, the fixture source tree.
+    #[must_use]
     pub fn repo(&self) -> PathBuf {
         self.root.join("repo")
     }
@@ -267,6 +272,7 @@ impl TempWorkspace {
     }
 
     /// Whether `relative` exists.
+    #[must_use]
     pub fn exists(&self, relative: &str) -> bool {
         self.path(relative).is_ok_and(|path| path.exists())
     }
@@ -275,6 +281,7 @@ impl TempWorkspace {
     ///
     /// For a failure a human has to look at. It is explicit, because a fixture
     /// that leaked by default would fill `/tmp` one lane at a time.
+    #[must_use]
     pub fn keep(mut self) -> PathBuf {
         self.keep = true;
         self.root.clone()

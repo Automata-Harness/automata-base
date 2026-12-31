@@ -62,7 +62,7 @@ impl Zone {
         ]
     }
 
-    fn rule(self) -> (i32, i32, DstRule) {
+    const fn rule(self) -> (i32, i32, DstRule) {
         match self {
             Self::Utc => (0, 0, DstRule::None),
             Self::EuropeBerlin | Self::EuropeParis => (60, 120, DstRule::Eu),
@@ -104,7 +104,7 @@ fn weekday_from_days(days: i64) -> u32 {
     u32::try_from((days + 4).rem_euclid(7)).unwrap_or(0)
 }
 
-fn month_length(year: i32, month: u32) -> u32 {
+const fn month_length(year: i32, month: u32) -> u32 {
     match month {
         1 | 3 | 5 | 7 | 8 | 10 | 12 => 31,
         4 | 6 | 9 | 11 => 30,

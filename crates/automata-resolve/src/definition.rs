@@ -122,13 +122,13 @@ impl Definition {
 
     /// The identity: the project and the project-local key.
     #[must_use]
-    pub fn symbol_ref(&self) -> &SymbolRef {
+    pub const fn symbol_ref(&self) -> &SymbolRef {
         &self.identity
     }
 
     /// The project.
     #[must_use]
-    pub fn project(&self) -> &ProjectKey {
+    pub const fn project(&self) -> &ProjectKey {
         self.identity.project()
     }
 
@@ -152,7 +152,7 @@ impl Definition {
 
     /// What it is.
     #[must_use]
-    pub fn kind(&self) -> SymbolKind {
+    pub const fn kind(&self) -> SymbolKind {
         self.kind
     }
 
@@ -164,7 +164,7 @@ impl Definition {
 
     /// Where in the file.
     #[must_use]
-    pub fn range(&self) -> Range {
+    pub const fn range(&self) -> Range {
         self.range
     }
 
@@ -176,7 +176,7 @@ impl Definition {
 
     /// Whether the precise tier saw this definition.
     #[must_use]
-    pub fn is_precise(&self) -> bool {
+    pub const fn is_precise(&self) -> bool {
         self.scip_id.is_some()
     }
 
@@ -307,13 +307,13 @@ impl Table {
 
     /// How many definitions the table holds.
     #[must_use]
-    pub fn len(&self) -> usize {
+    pub const fn len(&self) -> usize {
         self.definitions.len()
     }
 
     /// Whether the table holds nothing.
     #[must_use]
-    pub fn is_empty(&self) -> bool {
+    pub const fn is_empty(&self) -> bool {
         self.definitions.is_empty()
     }
 }

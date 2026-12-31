@@ -75,7 +75,7 @@ impl Limits {
     /// # Errors
     ///
     /// [`SetupError`] for a zero lane, a zero core count or a zero queue.
-    pub fn validate(&self) -> Result<(), SetupError> {
+    pub const fn validate(&self) -> Result<(), SetupError> {
         if self.max_subagents == 0 {
             return Err(SetupError::NoSubagents);
         }

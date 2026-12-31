@@ -241,14 +241,14 @@ impl Pair {
 
     /// How many tasks were measured.
     #[must_use]
-    pub fn len(&self) -> usize {
+    pub const fn len(&self) -> usize {
         self.tasks.len()
     }
 
     /// Whether no task was measured, which [`Tester::measure`] cannot return
     /// for a loaded frozen set.
     #[must_use]
-    pub fn is_empty(&self) -> bool {
+    pub const fn is_empty(&self) -> bool {
         self.tasks.is_empty()
     }
 

@@ -90,7 +90,8 @@ impl Usage {
     ///
     /// Applies rule 1: reasoning is a subset of output, unless the provider's
     /// own arithmetic says it is not.
-    pub fn from_reported(reported: Reported) -> Self {
+    #[must_use]
+    pub const fn from_reported(reported: Reported) -> Self {
         let output = if reported.reasoning > reported.output {
             reported.output.saturating_add(reported.reasoning)
         } else {
@@ -146,6 +147,7 @@ impl Usage {
     ///
     /// Saturating, because a provider that reports a cache read larger than its
     /// own prompt count is wrong, and being wrong is not a reason to wrap.
+    #[must_use]
     pub const fn billed_input(&self) -> u64 {
         self.input
             .saturating_sub(self.cache_read)
@@ -153,6 +155,7 @@ impl Usage {
     }
 
     /// Whether the provider reported anything at all.
+    #[must_use]
     pub const fn is_empty(&self) -> bool {
         self.input == 0 && self.output == 0
     }

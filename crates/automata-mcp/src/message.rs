@@ -115,8 +115,8 @@ pub enum Message {
 impl Message {
     /// A request with a fresh id.
     #[must_use]
-    pub fn request(id: Id, method: impl Into<String>, params: Value) -> Message {
-        Message::Request {
+    pub fn request(id: Id, method: impl Into<String>, params: Value) -> Self {
+        Self::Request {
             id,
             method: method.into(),
             params,
@@ -125,8 +125,8 @@ impl Message {
 
     /// A notification: the same shape without an id.
     #[must_use]
-    pub fn notification(method: impl Into<String>, params: Value) -> Message {
-        Message::Notification {
+    pub fn notification(method: impl Into<String>, params: Value) -> Self {
+        Self::Notification {
             method: method.into(),
             params,
         }
@@ -143,7 +143,7 @@ impl Message {
 
     /// The id, for a request or a response.
     #[must_use]
-    pub fn id(&self) -> Option<&Id> {
+    pub const fn id(&self) -> Option<&Id> {
         match self {
             Self::Request { id, .. } | Self::Response { id, .. } => Some(id),
             Self::Notification { .. } => None,
@@ -175,7 +175,7 @@ impl Message {
     /// [`ParseError::Malformed`] when the JSON is not a message: a missing or
     /// wrong `jsonrpc` member, a response with neither `result` nor `error`, or
     /// an id that is neither a number nor a string.
-    pub fn parse(text: &str) -> Result<Message, ParseError> {
+    pub fn parse(text: &str) -> Result<Self, ParseError> {
         let value: Value = serde_json::from_str(text).map_err(ParseError::Json)?;
         let object = value
             .as_object()
@@ -217,13 +217,13 @@ impl Message {
 }
 
 impl Id {
-    fn parse(value: &Value) -> Result<Id, ParseError> {
+    fn parse(value: &Value) -> Result<Self, ParseError> {
         match value {
             Value::Number(number) => number
                 .as_u64()
                 .map(Id::Number)
                 .ok_or(ParseError::Malformed("the id is not an unsigned integer")),
-            Value::String(text) => Ok(Id::Text(text.clone())),
+            Value::String(text) => Ok(Self::Text(text.clone())),
             _ => Err(ParseError::Malformed(
                 "the id is neither a number nor a string",
             )),

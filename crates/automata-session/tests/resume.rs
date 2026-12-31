@@ -37,7 +37,7 @@ fn run() -> Result<RunId, Box<dyn std::error::Error>> {
     Ok(RunId::parse("run_0000000000000000000000000a")?)
 }
 
-fn ts() -> Timestamp {
+const fn ts() -> Timestamp {
     Timestamp::from_millis(1_700_000_000_000)
 }
 

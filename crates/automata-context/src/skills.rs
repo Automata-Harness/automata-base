@@ -174,13 +174,13 @@ impl SkillCatalog {
 
     /// How many entries the catalog holds.
     #[must_use]
-    pub fn len(&self) -> usize {
+    pub const fn len(&self) -> usize {
         self.entries.len()
     }
 
     /// Whether the catalog is empty.
     #[must_use]
-    pub fn is_empty(&self) -> bool {
+    pub const fn is_empty(&self) -> bool {
         self.entries.is_empty()
     }
 
@@ -279,19 +279,19 @@ impl<'a> Selection<'a> {
 
     /// How many entries were kept.
     #[must_use]
-    pub fn kept(&self) -> usize {
+    pub const fn kept(&self) -> usize {
         self.entries.len()
     }
 
     /// How many entries were elided.
     #[must_use]
-    pub fn elided(&self) -> usize {
+    pub const fn elided(&self) -> usize {
         self.elided
     }
 
     /// What the selection costs, including the marker when it was placed.
     #[must_use]
-    pub fn used(&self) -> Tokens {
+    pub const fn used(&self) -> Tokens {
         self.used
     }
 

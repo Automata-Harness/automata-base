@@ -83,7 +83,7 @@ pub enum IpClass {
 impl IpClass {
     /// The name this class is refused by.
     #[must_use]
-    pub fn label(self) -> &'static str {
+    pub const fn label(self) -> &'static str {
         match self {
             Self::Loopback => "loopback",
             Self::Private => "private",
@@ -114,7 +114,7 @@ pub struct IpPolicy {
 impl IpPolicy {
     /// Deny everything in the table above, loopback included.
     #[must_use]
-    pub fn strict() -> Self {
+    pub const fn strict() -> Self {
         Self { loopback: false }
     }
 
@@ -123,13 +123,13 @@ impl IpPolicy {
     /// For a listener on this machine and a local service the daemon owns.
     /// Nothing else in the table moves.
     #[must_use]
-    pub fn with_loopback() -> Self {
+    pub const fn with_loopback() -> Self {
         Self { loopback: true }
     }
 
     /// Whether loopback is admitted.
     #[must_use]
-    pub fn allows_loopback(self) -> bool {
+    pub const fn allows_loopback(self) -> bool {
         self.loopback
     }
 
@@ -272,7 +272,7 @@ fn embedded_v4(address: Ipv6Addr) -> Option<Ipv4Addr> {
 }
 
 /// The IPv4 address two 16-bit segments spell.
-fn from_high_low(high: u16, low: u16) -> Ipv4Addr {
+const fn from_high_low(high: u16, low: u16) -> Ipv4Addr {
     let [high_high, high_low] = high.to_be_bytes();
     let [low_high, low_low] = low.to_be_bytes();
     Ipv4Addr::new(high_high, high_low, low_high, low_low)

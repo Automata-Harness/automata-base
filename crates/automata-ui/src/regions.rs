@@ -345,7 +345,7 @@ pub struct RegionMerge {
 impl RegionMerge {
     /// Whether the overlay changed the default document.
     #[must_use]
-    pub fn changed(&self) -> bool {
+    pub const fn changed(&self) -> bool {
         !self.replaced.is_empty() || !self.appended.is_empty()
     }
 

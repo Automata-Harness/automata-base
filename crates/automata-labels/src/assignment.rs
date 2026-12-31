@@ -237,7 +237,7 @@ impl Confidence {
     /// # Errors
     ///
     /// [`LabelError::Confidence`] when `permille` is above 1000.
-    pub fn permille(permille: u16) -> Result<Self, LabelError> {
+    pub const fn permille(permille: u16) -> Result<Self, LabelError> {
         if permille > 1000 {
             return Err(LabelError::Confidence { permille });
         }

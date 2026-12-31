@@ -20,7 +20,7 @@ pub struct Rect {
 
 impl Rect {
     #[must_use]
-    pub fn new(x: i32, y: i32, width: i32, height: i32) -> Self {
+    pub const fn new(x: i32, y: i32, width: i32, height: i32) -> Self {
         Self {
             x,
             y,
@@ -30,17 +30,17 @@ impl Rect {
     }
 
     #[must_use]
-    pub fn right(&self) -> i32 {
+    pub const fn right(&self) -> i32 {
         self.x + self.width
     }
 
     #[must_use]
-    pub fn bottom(&self) -> i32 {
+    pub const fn bottom(&self) -> i32 {
         self.y + self.height
     }
 
     #[must_use]
-    pub fn contains_rect(&self, other: Rect) -> bool {
+    pub const fn contains_rect(&self, other: Self) -> bool {
         other.x >= self.x
             && other.y >= self.y
             && other.right() <= self.right()
@@ -59,7 +59,7 @@ pub struct Edges {
 
 impl Edges {
     #[must_use]
-    pub fn all(value: i32) -> Self {
+    pub const fn all(value: i32) -> Self {
         Self {
             top: value,
             right: value,
@@ -69,12 +69,12 @@ impl Edges {
     }
 
     #[must_use]
-    pub fn horizontal(&self) -> i32 {
+    pub const fn horizontal(&self) -> i32 {
         self.left + self.right
     }
 
     #[must_use]
-    pub fn vertical(&self) -> i32 {
+    pub const fn vertical(&self) -> i32 {
         self.top + self.bottom
     }
 }

@@ -253,7 +253,7 @@ impl Backends {
 }
 
 /// Build a refusal that knows its line.
-fn bad(line: usize, message: String) -> ToolError {
+const fn bad(line: usize, message: String) -> ToolError {
     ToolError::Config {
         line: Some(line),
         message,

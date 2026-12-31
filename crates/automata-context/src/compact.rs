@@ -278,17 +278,20 @@ impl Boundary {
     ///
     /// The `dropped` of `automata-tui`'s `Entry::Compaction`, and the count the
     /// summary stands in for.
-    pub fn dropped(&self) -> usize {
+    #[must_use]
+    pub const fn dropped(&self) -> usize {
         self.dropped
     }
 
     /// How many tool results were replaced by a marker.
-    pub fn elided(&self) -> usize {
+    #[must_use]
+    pub const fn elided(&self) -> usize {
         self.elided
     }
 
     /// How many bytes of tool output the elision withheld.
-    pub fn bytes_withheld(&self) -> usize {
+    #[must_use]
+    pub const fn bytes_withheld(&self) -> usize {
         self.bytes_withheld
     }
 
@@ -297,11 +300,13 @@ impl Boundary {
     /// Every path, symbol and item id that was at risk, after the retention
     /// check: so this is what the model can still find, and the `kept` of
     /// `automata-tui`'s `Entry::Compaction`.
+    #[must_use]
     pub fn kept(&self) -> &[String] {
         &self.kept
     }
 
     /// The identifiers the summary had dropped and the check put back.
+    #[must_use]
     pub fn restored(&self) -> &[String] {
         &self.restored
     }
@@ -312,22 +317,26 @@ impl Boundary {
     /// identifiers of elided and trimmed material survive, so with one in hand
     /// nothing is lost; without one, this is the record of what the clearing
     /// cost.
+    #[must_use]
     pub fn lost(&self) -> &[String] {
         &self.lost
     }
 
     /// How many identifiers the cap withheld, in the appendix or in [`Self::lost`].
-    pub fn identifiers_withheld(&self) -> usize {
+    #[must_use]
+    pub const fn identifiers_withheld(&self) -> usize {
         self.identifiers_withheld
     }
 
     /// How many lines of the summary the history share could not hold.
-    pub fn summary_lines_withheld(&self) -> usize {
+    #[must_use]
+    pub const fn summary_lines_withheld(&self) -> usize {
         self.summary_lines_withheld
     }
 
     /// Whether nothing happened.
-    pub fn is_empty(&self) -> bool {
+    #[must_use]
+    pub const fn is_empty(&self) -> bool {
         self.dropped == 0
             && self.elided == 0
             && self.kept.is_empty()
@@ -402,32 +411,38 @@ impl Plan {
     /// It compiles and nothing in it is cut. When [`Self::needs_summary`] the
     /// summary still has to be put in front of its transcript, which
     /// [`Compactor::finish`] does.
-    pub fn input(&self) -> &Input {
+    #[must_use]
+    pub const fn input(&self) -> &Input {
         &self.input
     }
 
     /// The repairs that ran, in order.
+    #[must_use]
     pub fn steps(&self) -> &[Step] {
         &self.steps
     }
 
     /// The cached prefix of the request, before and after the repairs.
+    #[must_use]
     pub fn prefix(&self) -> &str {
         &self.prefix
     }
 
     /// Whether the trimmed span needs a summary before the request is whole.
-    pub fn needs_summary(&self) -> bool {
+    #[must_use]
+    pub const fn needs_summary(&self) -> bool {
         self.needs_summary
     }
 
     /// The messages the summary stands in for, oldest first.
+    #[must_use]
     pub fn trimmed(&self) -> &[Message] {
         &self.trimmed
     }
 
     /// What the repairs forgot so far, before any summary exists.
-    pub fn boundary(&self) -> &Boundary {
+    #[must_use]
+    pub const fn boundary(&self) -> &Boundary {
         &self.boundary
     }
 
@@ -480,21 +495,25 @@ pub struct Compaction {
 
 impl Compaction {
     /// The input the next request is compiled from.
-    pub fn input(&self) -> &Input {
+    #[must_use]
+    pub const fn input(&self) -> &Input {
         &self.input
     }
 
     /// The input, taken.
+    #[must_use]
     pub fn into_input(self) -> Input {
         self.input
     }
 
     /// What was forgotten, and what was kept.
-    pub fn boundary(&self) -> &Boundary {
+    #[must_use]
+    pub const fn boundary(&self) -> &Boundary {
         &self.boundary
     }
 
     /// The repairs that ran, in order.
+    #[must_use]
     pub fn steps(&self) -> &[Step] {
         &self.steps
     }
@@ -503,7 +522,8 @@ impl Compaction {
     ///
     /// A caller records a boundary event only when this is false: a compaction
     /// that changed nothing is not a fact about the conversation.
-    pub fn is_noop(&self) -> bool {
+    #[must_use]
+    pub const fn is_noop(&self) -> bool {
         self.steps.is_empty()
     }
 }
@@ -546,6 +566,7 @@ pub enum CompactionError {
 
 impl CompactionError {
     /// A stable code, for a log line and for a test that must not match prose.
+    #[must_use]
     pub const fn code(&self) -> &'static str {
         match self {
             Self::CannotMakeRoom { .. } => "context.cannot_make_room",
@@ -634,7 +655,7 @@ impl<M: Meter + Clone> Compactor<M> {
     }
 
     /// The budget in force.
-    pub fn limits(&self) -> &Limits {
+    pub const fn limits(&self) -> &Limits {
         self.compiler.limits()
     }
 
@@ -989,7 +1010,7 @@ impl<M: Meter + Clone> Compactor<M> {
 }
 
 /// A compile failure, as a compaction refusal where that is what it is.
-fn cannot_make_room(error: ContextError) -> CompactionError {
+const fn cannot_make_room(error: ContextError) -> CompactionError {
     match error {
         ContextError::DoesNotFit {
             kind,
@@ -1225,7 +1246,7 @@ fn identifiers_in(text: &str) -> Vec<String> {
 }
 
 /// Whether a character may appear inside an identifier.
-fn is_identifier_char(character: char) -> bool {
+const fn is_identifier_char(character: char) -> bool {
     character.is_ascii_alphanumeric() || matches!(character, '_' | '/' | '.' | ':' | '-')
 }
 

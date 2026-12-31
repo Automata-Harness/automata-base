@@ -75,7 +75,7 @@ impl KnownSkills {
 
     /// A catalog that resolves nothing.
     #[must_use]
-    pub fn empty() -> Self {
+    pub const fn empty() -> Self {
         Self(BTreeSet::new())
     }
 
@@ -127,39 +127,39 @@ pub enum Check {
 
 impl Check {
     /// Every check, in the order a reader expects them.
-    pub const ALL: &'static [Check] = &[
-        Check::Identity,
-        Check::Dependencies,
-        Check::Acceptance,
-        Check::Scope,
-        Check::Roles,
-        Check::Estimate,
-        Check::Skills,
-        Check::Routing,
-        Check::Exclusive,
-        Check::Budget,
-        Check::Attempts,
-        Check::Coherence,
-        Check::Supersession,
+    pub const ALL: &'static [Self] = &[
+        Self::Identity,
+        Self::Dependencies,
+        Self::Acceptance,
+        Self::Scope,
+        Self::Roles,
+        Self::Estimate,
+        Self::Skills,
+        Self::Routing,
+        Self::Exclusive,
+        Self::Budget,
+        Self::Attempts,
+        Self::Coherence,
+        Self::Supersession,
     ];
 
     /// The one-line name, as a plan report prints it.
     #[must_use]
     pub const fn as_str(self) -> &'static str {
         match self {
-            Check::Identity => "identity",
-            Check::Dependencies => "dependencies",
-            Check::Acceptance => "acceptance",
-            Check::Scope => "scope",
-            Check::Roles => "roles",
-            Check::Estimate => "estimate",
-            Check::Skills => "skills",
-            Check::Routing => "routing",
-            Check::Exclusive => "exclusive",
-            Check::Budget => "budget",
-            Check::Attempts => "attempts",
-            Check::Coherence => "coherence",
-            Check::Supersession => "supersession",
+            Self::Identity => "identity",
+            Self::Dependencies => "dependencies",
+            Self::Acceptance => "acceptance",
+            Self::Scope => "scope",
+            Self::Roles => "roles",
+            Self::Estimate => "estimate",
+            Self::Skills => "skills",
+            Self::Routing => "routing",
+            Self::Exclusive => "exclusive",
+            Self::Budget => "budget",
+            Self::Attempts => "attempts",
+            Self::Coherence => "coherence",
+            Self::Supersession => "supersession",
         }
     }
 }
@@ -184,7 +184,7 @@ pub struct Violation {
 }
 
 impl Violation {
-    fn for_item(check: Check, item: &WorkItem, code: &'static str, detail: String) -> Self {
+    const fn for_item(check: Check, item: &WorkItem, code: &'static str, detail: String) -> Self {
         Self {
             check,
             item: Some(item.id),
@@ -193,7 +193,7 @@ impl Violation {
         }
     }
 
-    fn for_plan(check: Check, code: &'static str, detail: String) -> Self {
+    const fn for_plan(check: Check, code: &'static str, detail: String) -> Self {
         Self {
             check,
             item: None,
@@ -244,13 +244,13 @@ pub struct Violations(Vec<Violation>);
 impl Violations {
     /// Whether the plan is well formed.
     #[must_use]
-    pub fn is_empty(&self) -> bool {
+    pub const fn is_empty(&self) -> bool {
         self.0.is_empty()
     }
 
     /// How many rules are broken.
     #[must_use]
-    pub fn len(&self) -> usize {
+    pub const fn len(&self) -> usize {
         self.0.len()
     }
 

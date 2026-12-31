@@ -112,7 +112,7 @@ pub enum DocKind {
 impl DocKind {
     /// The stable machine-readable name, as the declaration spells it.
     #[must_use]
-    pub fn as_str(self) -> &'static str {
+    pub const fn as_str(self) -> &'static str {
         match self {
             Self::Adr => "adr",
             Self::Wiki => "wiki",
@@ -242,7 +242,7 @@ pub struct CorpusDeclaration {
     pub roots: Vec<CorpusRoot>,
 }
 
-fn first_version() -> u32 {
+const fn first_version() -> u32 {
     DECLARATION_VERSION
 }
 
@@ -684,7 +684,7 @@ impl Corpus {
 
     /// The declaration in force.
     #[must_use]
-    pub fn declaration(&self) -> &CorpusDeclaration {
+    pub const fn declaration(&self) -> &CorpusDeclaration {
         &self.declaration
     }
 
@@ -930,7 +930,7 @@ impl CorpusDefect {
     /// The codes are borrowed, not invented: a code that exists only in a
     /// `match` arm is the defect that document exists to prevent.
     #[must_use]
-    pub fn code(&self) -> &'static str {
+    pub const fn code(&self) -> &'static str {
         match self {
             Self::Empty { .. }
             | Self::DuplicateDocument { .. }

@@ -51,7 +51,7 @@ impl Word {
 
     /// Whether the value is known.
     #[must_use]
-    pub fn is_literal(&self) -> bool {
+    pub const fn is_literal(&self) -> bool {
         self.value.is_some()
     }
 }
@@ -83,7 +83,7 @@ pub enum RedirectOp {
 impl RedirectOp {
     /// The operator as it was written.
     #[must_use]
-    pub fn as_str(self) -> &'static str {
+    pub const fn as_str(self) -> &'static str {
         match self {
             Self::Write => ">",
             Self::Append => ">>",
@@ -100,13 +100,13 @@ impl RedirectOp {
     /// the two heredoc forms, whose target is a delimiter or a word rather than
     /// a path. A caller checks a path only when this is true.
     #[must_use]
-    pub fn names_a_path(self) -> bool {
+    pub const fn names_a_path(self) -> bool {
         matches!(self, Self::Write | Self::Append | Self::Read)
     }
 
     /// Whether the shell creates or truncates the target.
     #[must_use]
-    pub fn writes(self) -> bool {
+    pub const fn writes(self) -> bool {
         matches!(self, Self::Write | Self::Append)
     }
 }
@@ -148,7 +148,7 @@ pub struct Command {
 
 impl Command {
     /// The builder the parser uses. Not public: see the module documentation.
-    pub(crate) fn new(
+    pub(crate) const fn new(
         argv: Vec<Word>,
         assignments: Vec<Word>,
         redirects: Vec<Redirect>,
@@ -204,19 +204,19 @@ impl Command {
 
     /// How deep in a command substitution this command sits; 0 at the top level.
     #[must_use]
-    pub fn depth(&self) -> usize {
+    pub const fn depth(&self) -> usize {
         self.depth
     }
 
     /// The 1-based line the command starts on.
     #[must_use]
-    pub fn line(&self) -> u32 {
+    pub const fn line(&self) -> u32 {
         self.line
     }
 
     /// The 1-based column the command starts at.
     #[must_use]
-    pub fn column(&self) -> u32 {
+    pub const fn column(&self) -> u32 {
         self.column
     }
 
@@ -286,7 +286,7 @@ pub enum Connector {
 impl Connector {
     /// The operator as it was written.
     #[must_use]
-    pub fn as_str(self) -> &'static str {
+    pub const fn as_str(self) -> &'static str {
         match self {
             Self::Always => ";",
             Self::And => "&&",
@@ -341,7 +341,7 @@ pub enum HazardKind {
 impl HazardKind {
     /// The word a refusal uses.
     #[must_use]
-    pub fn as_str(self) -> &'static str {
+    pub const fn as_str(self) -> &'static str {
         match self {
             Self::Unparseable => "unparseable",
             Self::Nesting => "nesting",
@@ -382,19 +382,19 @@ impl Hazard {
 
     /// What kind of hazard it is.
     #[must_use]
-    pub fn kind(&self) -> HazardKind {
+    pub const fn kind(&self) -> HazardKind {
         self.kind
     }
 
     /// The 1-based line it was found on.
     #[must_use]
-    pub fn line(&self) -> u32 {
+    pub const fn line(&self) -> u32 {
         self.line
     }
 
     /// The 1-based column it was found at.
     #[must_use]
-    pub fn column(&self) -> u32 {
+    pub const fn column(&self) -> u32 {
         self.column
     }
 
@@ -432,7 +432,11 @@ pub struct Script {
 
 impl Script {
     /// The builder the parser uses.
-    pub(crate) fn build(commands: Vec<Command>, steps: Vec<Step>, hazards: Vec<Hazard>) -> Self {
+    pub(crate) const fn build(
+        commands: Vec<Command>,
+        steps: Vec<Step>,
+        hazards: Vec<Hazard>,
+    ) -> Self {
         Self {
             commands,
             steps,
@@ -469,7 +473,7 @@ impl Script {
 
     /// Whether every command and every redirect target is determined.
     #[must_use]
-    pub fn is_determined(&self) -> bool {
+    pub const fn is_determined(&self) -> bool {
         self.hazards.is_empty()
     }
 

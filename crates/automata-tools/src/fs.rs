@@ -229,32 +229,32 @@ pub enum Containment {
 impl Containment {
     /// Whether containment is proven.
     #[must_use]
-    pub fn is_yes(&self) -> bool {
-        matches!(self, Containment::Yes { .. })
+    pub const fn is_yes(&self) -> bool {
+        matches!(self, Self::Yes { .. })
     }
 
     /// Whether the path is proven to be outside.
     #[must_use]
-    pub fn is_no(&self) -> bool {
-        matches!(self, Containment::No { .. })
+    pub const fn is_no(&self) -> bool {
+        matches!(self, Self::No { .. })
     }
 
     /// The path that disproves containment, when there is one.
     #[must_use]
     pub fn witness(&self) -> Option<&str> {
         match self {
-            Containment::No { witness } => Some(witness),
-            Containment::Yes { .. } | Containment::Unknown { .. } => None,
+            Self::No { witness } => Some(witness),
+            Self::Yes { .. } | Self::Unknown { .. } => None,
         }
     }
 
     /// The word a refusal uses.
     #[must_use]
-    pub fn as_str(&self) -> &'static str {
+    pub const fn as_str(&self) -> &'static str {
         match self {
-            Containment::Yes { .. } => "yes",
-            Containment::No { .. } => "no",
-            Containment::Unknown { .. } => "unknown",
+            Self::Yes { .. } => "yes",
+            Self::No { .. } => "no",
+            Self::Unknown { .. } => "unknown",
         }
     }
 }
@@ -262,9 +262,9 @@ impl Containment {
 impl std::fmt::Display for Containment {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         match self {
-            Containment::No { witness } => write!(f, "no (witness `{witness}`)"),
-            Containment::Unknown { reason } => write!(f, "unknown ({reason})"),
-            Containment::Yes { .. } => f.write_str("yes"),
+            Self::No { witness } => write!(f, "no (witness `{witness}`)"),
+            Self::Unknown { reason } => write!(f, "unknown ({reason})"),
+            Self::Yes { .. } => f.write_str("yes"),
         }
     }
 }
@@ -520,13 +520,13 @@ impl Refusal {
 
     /// The stable code from `docs/errors.md`.
     #[must_use]
-    pub fn code(&self) -> ErrorCode {
+    pub const fn code(&self) -> ErrorCode {
         self.code
     }
 
     /// The class the code carries.
     #[must_use]
-    pub fn class(&self) -> ErrorClass {
+    pub const fn class(&self) -> ErrorClass {
         self.code.class()
     }
 
@@ -538,7 +538,7 @@ impl Refusal {
 
     /// The structured detail.
     #[must_use]
-    pub fn details(&self) -> &Value {
+    pub const fn details(&self) -> &Value {
         &self.details
     }
 
@@ -616,7 +616,7 @@ impl LineEnding {
 
     /// The terminator itself.
     #[must_use]
-    pub fn as_str(self) -> &'static str {
+    pub const fn as_str(self) -> &'static str {
         match self {
             Self::Lf => "\n",
             Self::Crlf => "\r\n",
@@ -653,7 +653,7 @@ impl Encoding {
 
     /// The name a result reports.
     #[must_use]
-    pub fn as_str(self) -> &'static str {
+    pub const fn as_str(self) -> &'static str {
         match self {
             Self::Utf8 => "utf-8",
             Self::Utf8Lossy => "utf-8-lossy",
@@ -886,7 +886,7 @@ impl Workspace {
     /// one; it is deliberately a table and not a per-call hook, so no caller can
     /// pick a different program for one write.
     #[must_use]
-    pub fn with_formatters(mut self, formatters: &'static [Formatter]) -> Self {
+    pub const fn with_formatters(mut self, formatters: &'static [Formatter]) -> Self {
         self.formatters = formatters;
         self
     }
@@ -897,20 +897,20 @@ impl Workspace {
     /// the turn's critical path, so it gets the same default deadline
     /// `ai.proc.run` gives a command; a test lowers it rather than sleeping.
     #[must_use]
-    pub fn with_format_timeout(mut self, timeout: Duration) -> Self {
+    pub const fn with_format_timeout(mut self, timeout: Duration) -> Self {
         self.format_timeout = timeout;
         self
     }
 
     /// The formatter table in force for this workspace.
     #[must_use]
-    pub fn formatters(&self) -> &'static [Formatter] {
+    pub const fn formatters(&self) -> &'static [Formatter] {
         self.formatters
     }
 
     /// How long a formatter may run on the write path.
     #[must_use]
-    pub fn format_timeout(&self) -> Duration {
+    pub const fn format_timeout(&self) -> Duration {
         self.format_timeout
     }
 
@@ -1071,7 +1071,7 @@ impl Workspace {
 
     /// Say at which instant decisions are made.
     #[must_use]
-    pub fn with_instant(mut self, at_ms: u64) -> Self {
+    pub const fn with_instant(mut self, at_ms: u64) -> Self {
         self.at_ms = at_ms;
         self
     }
@@ -1084,7 +1084,7 @@ impl Workspace {
 
     /// The broker every call asks.
     #[must_use]
-    pub fn broker(&self) -> &Broker {
+    pub const fn broker(&self) -> &Broker {
         &self.broker
     }
 
@@ -1093,7 +1093,7 @@ impl Workspace {
     /// A surface built from this workspace passes it to its gate, so a grant
     /// with a lifetime is judged at this instant rather than at the epoch.
     #[must_use]
-    pub fn at_ms(&self) -> u64 {
+    pub const fn at_ms(&self) -> u64 {
         self.at_ms
     }
 
@@ -1998,7 +1998,7 @@ pub struct Budget {
 impl Budget {
     /// An empty budget at [`RESULT_BUDGET_CHARS`].
     #[must_use]
-    pub fn new() -> Self {
+    pub const fn new() -> Self {
         Self {
             used: 0,
             cap: RESULT_BUDGET_CHARS,
@@ -2007,7 +2007,7 @@ impl Budget {
 
     /// How many characters are already spent.
     #[must_use]
-    pub fn used(&self) -> usize {
+    pub const fn used(&self) -> usize {
         self.used
     }
 

@@ -80,7 +80,8 @@ pub struct ProbeReport {
 
 impl ProbeReport {
     /// An empty report for a model that could not be reached.
-    pub fn empty(observed_at: u64) -> Self {
+    #[must_use]
+    pub const fn empty(observed_at: u64) -> Self {
         Self {
             observed_at,
             probe_version: PROBE_VERSION,

@@ -52,7 +52,7 @@ impl Fixture {
     ///
     /// Returns the operating system's reason when the root or the directory
     /// cannot be created.
-    pub fn new(label: &str) -> Result<Fixture, Box<dyn std::error::Error>> {
+    pub fn new(label: &str) -> Result<Self, Box<dyn std::error::Error>> {
         let root = std::env::var_os("AUTOMATA_TEST_TMPDIR")
             .map_or_else(|| PathBuf::from("/tmp/opencode"), PathBuf::from);
         fs::create_dir_all(&root)?;
@@ -65,7 +65,7 @@ impl Fixture {
             std::process::id()
         ));
         fs::create_dir(&path)?;
-        Ok(Fixture { path })
+        Ok(Self { path })
     }
 
     /// The directory.
@@ -273,9 +273,9 @@ pub struct RecorderGate {
 
 impl RecorderGate {
     /// A recording gate.
-    pub fn pair(verdict: Verdict) -> (Arc<RecorderGate>, Arc<Mutex<Vec<Call>>>) {
+    pub fn pair(verdict: Verdict) -> (Arc<Self>, Arc<Mutex<Vec<Call>>>) {
         let seen = Arc::new(Mutex::new(Vec::new()));
-        let gate = Arc::new(RecorderGate {
+        let gate = Arc::new(Self {
             verdict,
             seen: Arc::clone(&seen),
         });
@@ -300,7 +300,7 @@ pub struct StaticBroker {
 impl StaticBroker {
     /// A broker holding `value` under every key.
     pub fn holding(value: &str) -> Box<dyn SecretBroker> {
-        Box::new(StaticBroker {
+        Box::new(Self {
             value: value.to_owned(),
         })
     }
@@ -329,7 +329,7 @@ where
     pub fn pair(respond: F) -> (Box<dyn Exchange>, Seen) {
         let seen: Seen = Arc::new(Mutex::new(Vec::new()));
         (
-            Box::new(FakeExchange {
+            Box::new(Self {
                 respond,
                 seen: Arc::clone(&seen),
             }),
@@ -497,7 +497,7 @@ impl ScriptedTransport {
             });
         }
         (
-            Box::new(ScriptedTransport {
+            Box::new(Self {
                 server: server.to_owned(),
                 replies,
                 sent: Arc::clone(&sent),

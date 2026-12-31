@@ -1062,7 +1062,7 @@ fn assert_confined(workspace: &Path, out: &str) -> Result<(), Box<dyn Error>> {
 /// although the environment rule was unchanged (H8.31). The assignment bounds
 /// one command; the kernel still inherits the host `PATH` it needs to resolve
 /// `python3` at the spawn.
-fn environment_names_cell() -> &'static str {
+const fn environment_names_cell() -> &'static str {
     "handle = bash('PATH=/usr/local/bin:/usr/bin:/bin /usr/bin/env -0')\n\
      handle.wait()\n\
      ','.join(sorted(entry.split('=', 1)[0] \

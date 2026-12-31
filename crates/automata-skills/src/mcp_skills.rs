@@ -170,7 +170,7 @@ pub enum Content {
 impl Content {
     /// The document, when the URI named `SKILL.md`.
     #[must_use]
-    pub fn document(&self) -> Option<&Document> {
+    pub const fn document(&self) -> Option<&Document> {
         match self {
             Self::Rendered(document) => Some(document),
             Self::Stored(_) => None,
@@ -179,7 +179,7 @@ impl Content {
 
     /// The stored file, when the URI named one.
     #[must_use]
-    pub fn resource(&self) -> Option<&Resource> {
+    pub const fn resource(&self) -> Option<&Resource> {
         match self {
             Self::Rendered(_) => None,
             Self::Stored(resource) => Some(resource),
@@ -188,7 +188,7 @@ impl Content {
 
     /// Whether the answer was rendered rather than read.
     #[must_use]
-    pub fn is_rendered(&self) -> bool {
+    pub const fn is_rendered(&self) -> bool {
         matches!(self, Self::Rendered(_))
     }
 }
@@ -214,7 +214,7 @@ impl SkillFile {
 
     /// What the URI reads as.
     #[must_use]
-    pub fn content(&self) -> &Content {
+    pub const fn content(&self) -> &Content {
         &self.content
     }
 }
@@ -373,7 +373,7 @@ impl<'a> Adapter<'a> {
 
     /// The same surface with the optional methods `capabilities` names.
     #[must_use]
-    pub fn with_capabilities(catalog: &'a Catalog, capabilities: Capabilities) -> Self {
+    pub const fn with_capabilities(catalog: &'a Catalog, capabilities: Capabilities) -> Self {
         Self {
             catalog,
             capabilities,
@@ -382,7 +382,7 @@ impl<'a> Adapter<'a> {
 
     /// The capability set this surface advertises.
     #[must_use]
-    pub fn capabilities(&self) -> Capabilities {
+    pub const fn capabilities(&self) -> Capabilities {
         self.capabilities
     }
 

@@ -63,7 +63,7 @@ fn evidence() -> Result<Evidence, LabelError> {
     Evidence::new("the note names the retrieval pipeline")
 }
 
-fn at() -> Timestamp {
+const fn at() -> Timestamp {
     Timestamp::unix(1_763_000_000)
 }
 

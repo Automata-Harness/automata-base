@@ -58,7 +58,7 @@ const IMPLEMENTER: &str = include_str!("../../../prompts/implementer.md");
 /// The path is relative to the repository root, so a run record and a diff read
 /// the same spelling.
 #[must_use]
-pub fn source(role: RoleId) -> (&'static str, &'static str) {
+pub const fn source(role: RoleId) -> (&'static str, &'static str) {
     match role {
         RoleId::Plan => ("prompts/plan.md", PLAN),
         RoleId::Implementer => ("prompts/implementer.md", IMPLEMENTER),

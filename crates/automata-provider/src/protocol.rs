@@ -38,6 +38,7 @@ pub enum Protocol {
 
 impl Protocol {
     /// The path, appended to the provider's base URL.
+    #[must_use]
     pub const fn path(self) -> &'static str {
         match self {
             Self::ChatCompletions => "/chat/completions",
@@ -48,6 +49,7 @@ impl Protocol {
     }
 
     /// The name a log line or an error uses.
+    #[must_use]
     pub const fn label(self) -> &'static str {
         match self {
             Self::ChatCompletions => "chat-completions",

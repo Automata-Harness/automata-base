@@ -86,10 +86,10 @@ impl FieldValue {
     #[must_use]
     pub fn render(&self) -> String {
         match self {
-            FieldValue::Int(value) => value.to_string(),
-            FieldValue::Bool(value) => value.to_string(),
-            FieldValue::Text(value) => value.clone(),
-            FieldValue::Redacted => REDACTED.to_owned(),
+            Self::Int(value) => value.to_string(),
+            Self::Bool(value) => value.to_string(),
+            Self::Text(value) => value.clone(),
+            Self::Redacted => REDACTED.to_owned(),
         }
     }
 
@@ -97,10 +97,10 @@ impl FieldValue {
     #[must_use]
     pub const fn type_word(&self) -> &'static str {
         match self {
-            FieldValue::Int(_) => "int",
-            FieldValue::Bool(_) => "bool",
-            FieldValue::Text(_) => "text",
-            FieldValue::Redacted => "redacted",
+            Self::Int(_) => "int",
+            Self::Bool(_) => "bool",
+            Self::Text(_) => "text",
+            Self::Redacted => "redacted",
         }
     }
 
@@ -111,10 +111,10 @@ impl FieldValue {
     #[must_use]
     pub const fn field_type(&self) -> Option<FieldType> {
         match self {
-            FieldValue::Int(_) => Some(FieldType::Int),
-            FieldValue::Bool(_) => Some(FieldType::Bool),
-            FieldValue::Text(_) => Some(FieldType::Text),
-            FieldValue::Redacted => None,
+            Self::Int(_) => Some(FieldType::Int),
+            Self::Bool(_) => Some(FieldType::Bool),
+            Self::Text(_) => Some(FieldType::Text),
+            Self::Redacted => None,
         }
     }
 }
@@ -142,9 +142,9 @@ impl FieldType {
     pub const fn accepts(self, value: &FieldValue) -> bool {
         matches!(
             (self, value),
-            (FieldType::Int, FieldValue::Int(_))
-                | (FieldType::Bool, FieldValue::Bool(_))
-                | (FieldType::Text, FieldValue::Text(_))
+            (Self::Int, FieldValue::Int(_))
+                | (Self::Bool, FieldValue::Bool(_))
+                | (Self::Text, FieldValue::Text(_))
         )
     }
 
@@ -152,9 +152,9 @@ impl FieldType {
     #[must_use]
     pub const fn as_str(self) -> &'static str {
         match self {
-            FieldType::Int => "int",
-            FieldType::Bool => "bool",
-            FieldType::Text => "text",
+            Self::Int => "int",
+            Self::Bool => "bool",
+            Self::Text => "text",
         }
     }
 }

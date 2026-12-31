@@ -163,143 +163,143 @@ pub enum Method {
 
 impl Method {
     /// Every method, in the order `docs/protocol.md` lists them.
-    pub const ALL: &'static [Method] = &[
-        Method::Hello,
-        Method::SessionCreate,
-        Method::SessionEnsure,
-        Method::SessionPrompt,
-        Method::SessionRepl,
-        Method::SessionQueue,
-        Method::SessionRewind,
-        Method::SessionAttachment,
-        Method::KernelStatus,
-        Method::SessionCancel,
-        Method::Effort,
-        Method::SessionModel,
-        Method::SessionAgent,
-        Method::SessionGoal,
-        Method::SessionPause,
-        Method::SessionList,
-        Method::SessionResume,
-        Method::PlanGet,
-        Method::BoardStatus,
-        Method::RunList,
-        Method::RunGet,
-        Method::BudgetGet,
-        Method::AgentCard,
-        Method::WorkflowGraph,
-        Method::GraphOverview,
-        Method::GraphView,
-        Method::GraphNode,
-        Method::GraphRebuild,
-        Method::Tests,
-        Method::Symbols,
-        Method::Replay,
-        Method::Improve,
-        Method::Finish,
-        Method::VaultReport,
-        Method::PlanEdit,
-        Method::ConfigExplain,
-        Method::ConfigSet,
-        Method::ConfigCheck,
-        Method::DiagnosticsDoctor,
-        Method::DiagnosticsRecords,
-        Method::ModelsExplain,
-        Method::CredentialList,
-        Method::CredentialSet,
-        Method::CredentialRemove,
-        Method::SkillsValidate,
-        Method::SkillsInstall,
-        Method::SkillsRemove,
-        Method::AddonsList,
-        Method::AddonsInstall,
-        Method::AddonsRemove,
-        Method::AddonsDoctor,
-        Method::PermissionsExplain,
-        Method::WorkspaceTrustRequest,
-        Method::SessionWorkflow,
-        Method::SessionQuestion,
-        Method::AskAnswer,
-        Method::AppList,
-        Method::AppDescribe,
-        Method::AppInspect,
-        Method::AppAct,
-        Method::AppObserve,
-        Method::AppStep,
-        Method::AppSnapshot,
-        Method::AppWaitFor,
-        Method::Subscribe,
+    pub const ALL: &'static [Self] = &[
+        Self::Hello,
+        Self::SessionCreate,
+        Self::SessionEnsure,
+        Self::SessionPrompt,
+        Self::SessionRepl,
+        Self::SessionQueue,
+        Self::SessionRewind,
+        Self::SessionAttachment,
+        Self::KernelStatus,
+        Self::SessionCancel,
+        Self::Effort,
+        Self::SessionModel,
+        Self::SessionAgent,
+        Self::SessionGoal,
+        Self::SessionPause,
+        Self::SessionList,
+        Self::SessionResume,
+        Self::PlanGet,
+        Self::BoardStatus,
+        Self::RunList,
+        Self::RunGet,
+        Self::BudgetGet,
+        Self::AgentCard,
+        Self::WorkflowGraph,
+        Self::GraphOverview,
+        Self::GraphView,
+        Self::GraphNode,
+        Self::GraphRebuild,
+        Self::Tests,
+        Self::Symbols,
+        Self::Replay,
+        Self::Improve,
+        Self::Finish,
+        Self::VaultReport,
+        Self::PlanEdit,
+        Self::ConfigExplain,
+        Self::ConfigSet,
+        Self::ConfigCheck,
+        Self::DiagnosticsDoctor,
+        Self::DiagnosticsRecords,
+        Self::ModelsExplain,
+        Self::CredentialList,
+        Self::CredentialSet,
+        Self::CredentialRemove,
+        Self::SkillsValidate,
+        Self::SkillsInstall,
+        Self::SkillsRemove,
+        Self::AddonsList,
+        Self::AddonsInstall,
+        Self::AddonsRemove,
+        Self::AddonsDoctor,
+        Self::PermissionsExplain,
+        Self::WorkspaceTrustRequest,
+        Self::SessionWorkflow,
+        Self::SessionQuestion,
+        Self::AskAnswer,
+        Self::AppList,
+        Self::AppDescribe,
+        Self::AppInspect,
+        Self::AppAct,
+        Self::AppObserve,
+        Self::AppStep,
+        Self::AppSnapshot,
+        Self::AppWaitFor,
+        Self::Subscribe,
     ];
 
     /// The wire name.
     #[must_use]
     pub const fn name(self) -> &'static str {
         match self {
-            Method::Hello => "hello",
-            Method::SessionCreate => "session.create",
-            Method::SessionEnsure => "session.ensure",
-            Method::SessionPrompt => "session.prompt",
-            Method::SessionRepl => "session.repl",
-            Method::SessionQueue => "session.queue",
-            Method::SessionRewind => "session.rewind",
-            Method::SessionAttachment => "session.attachment",
-            Method::KernelStatus => "kernel.status",
-            Method::SessionCancel => "session.cancel",
-            Method::Effort => "effort",
-            Method::SessionModel => "session.model",
-            Method::SessionAgent => "session.agent",
-            Method::SessionGoal => "session.goal",
-            Method::SessionPause => "session.pause",
-            Method::SessionList => "session.list",
-            Method::SessionResume => "session.resume",
-            Method::PlanGet => "plan.get",
-            Method::BoardStatus => "board.status",
-            Method::RunList => "run.list",
-            Method::RunGet => "run.get",
-            Method::BudgetGet => "budget.get",
-            Method::AgentCard => "agent.card",
-            Method::WorkflowGraph => "workflow.graph",
-            Method::GraphOverview => "graph.overview",
-            Method::GraphView => "graph.view",
-            Method::GraphNode => "graph.node",
-            Method::GraphRebuild => "graph.rebuild",
-            Method::Tests => "tests",
-            Method::Symbols => "symbols",
-            Method::Replay => "replay",
-            Method::Improve => "improve",
-            Method::Finish => "finish",
-            Method::VaultReport => "vault.report",
-            Method::PlanEdit => "plan.edit",
-            Method::ConfigExplain => "config.explain",
-            Method::ConfigSet => "config.set",
-            Method::ConfigCheck => "config.check",
-            Method::DiagnosticsDoctor => "diagnostics.doctor",
-            Method::DiagnosticsRecords => "diagnostics.records",
-            Method::ModelsExplain => "models.explain",
-            Method::CredentialList => "credential.list",
-            Method::CredentialSet => "credential.set",
-            Method::CredentialRemove => "credential.remove",
-            Method::SkillsValidate => "skills.validate",
-            Method::SkillsInstall => "skills.install",
-            Method::SkillsRemove => "skills.remove",
-            Method::AddonsList => "addons.list",
-            Method::AddonsInstall => "addons.install",
-            Method::AddonsRemove => "addons.remove",
-            Method::AddonsDoctor => "addons.doctor",
-            Method::PermissionsExplain => "permissions.explain",
-            Method::WorkspaceTrustRequest => "workspace.trust.request",
-            Method::SessionWorkflow => "session.workflow",
-            Method::SessionQuestion => "session.question",
-            Method::AskAnswer => "ask.answer",
-            Method::AppList => "app.list",
-            Method::AppDescribe => "app.describe",
-            Method::AppInspect => "app.inspect",
-            Method::AppAct => "app.act",
-            Method::AppObserve => "app.observe",
-            Method::AppStep => "app.step",
-            Method::AppSnapshot => "app.snapshot",
-            Method::AppWaitFor => "app.wait_for",
-            Method::Subscribe => "subscribe",
+            Self::Hello => "hello",
+            Self::SessionCreate => "session.create",
+            Self::SessionEnsure => "session.ensure",
+            Self::SessionPrompt => "session.prompt",
+            Self::SessionRepl => "session.repl",
+            Self::SessionQueue => "session.queue",
+            Self::SessionRewind => "session.rewind",
+            Self::SessionAttachment => "session.attachment",
+            Self::KernelStatus => "kernel.status",
+            Self::SessionCancel => "session.cancel",
+            Self::Effort => "effort",
+            Self::SessionModel => "session.model",
+            Self::SessionAgent => "session.agent",
+            Self::SessionGoal => "session.goal",
+            Self::SessionPause => "session.pause",
+            Self::SessionList => "session.list",
+            Self::SessionResume => "session.resume",
+            Self::PlanGet => "plan.get",
+            Self::BoardStatus => "board.status",
+            Self::RunList => "run.list",
+            Self::RunGet => "run.get",
+            Self::BudgetGet => "budget.get",
+            Self::AgentCard => "agent.card",
+            Self::WorkflowGraph => "workflow.graph",
+            Self::GraphOverview => "graph.overview",
+            Self::GraphView => "graph.view",
+            Self::GraphNode => "graph.node",
+            Self::GraphRebuild => "graph.rebuild",
+            Self::Tests => "tests",
+            Self::Symbols => "symbols",
+            Self::Replay => "replay",
+            Self::Improve => "improve",
+            Self::Finish => "finish",
+            Self::VaultReport => "vault.report",
+            Self::PlanEdit => "plan.edit",
+            Self::ConfigExplain => "config.explain",
+            Self::ConfigSet => "config.set",
+            Self::ConfigCheck => "config.check",
+            Self::DiagnosticsDoctor => "diagnostics.doctor",
+            Self::DiagnosticsRecords => "diagnostics.records",
+            Self::ModelsExplain => "models.explain",
+            Self::CredentialList => "credential.list",
+            Self::CredentialSet => "credential.set",
+            Self::CredentialRemove => "credential.remove",
+            Self::SkillsValidate => "skills.validate",
+            Self::SkillsInstall => "skills.install",
+            Self::SkillsRemove => "skills.remove",
+            Self::AddonsList => "addons.list",
+            Self::AddonsInstall => "addons.install",
+            Self::AddonsRemove => "addons.remove",
+            Self::AddonsDoctor => "addons.doctor",
+            Self::PermissionsExplain => "permissions.explain",
+            Self::WorkspaceTrustRequest => "workspace.trust.request",
+            Self::SessionWorkflow => "session.workflow",
+            Self::SessionQuestion => "session.question",
+            Self::AskAnswer => "ask.answer",
+            Self::AppList => "app.list",
+            Self::AppDescribe => "app.describe",
+            Self::AppInspect => "app.inspect",
+            Self::AppAct => "app.act",
+            Self::AppObserve => "app.observe",
+            Self::AppStep => "app.step",
+            Self::AppSnapshot => "app.snapshot",
+            Self::AppWaitFor => "app.wait_for",
+            Self::Subscribe => "subscribe",
         }
     }
 
@@ -307,24 +307,21 @@ impl Method {
     #[must_use]
     pub const fn allowed_fields(self) -> &'static [&'static str] {
         match self {
-            Method::Hello => Hello::FIELDS,
-            Method::SessionCreate => &["title", "agent"],
-            Method::SessionEnsure | Method::SessionList | Method::AppList | Method::BoardStatus => {
-                &[]
-            }
-            Method::SessionPrompt => &["session", "text"],
-            Method::SessionRepl => &["session", "code", "rerun_of"],
-            Method::SessionQueue => &[
+            Self::Hello => Hello::FIELDS,
+            Self::SessionCreate => &["title", "agent"],
+            Self::SessionPrompt => &["session", "text"],
+            Self::SessionRepl => &["session", "code", "rerun_of"],
+            Self::SessionQueue => &[
                 "session", "action", "text", "id", "reason", "finished", "mode",
             ],
-            Method::SessionRewind => &[
+            Self::SessionRewind => &[
                 "session",
                 "action",
                 "kept_id",
                 "hidden",
                 "expected_revision",
             ],
-            Method::SessionAttachment => &[
+            Self::SessionAttachment => &[
                 "session",
                 "action",
                 "name",
@@ -335,11 +332,11 @@ impl Method {
                 "expected_id",
                 "keep",
             ],
-            Method::SessionCancel => &["session", "run", "job"],
-            Method::Effort => &["session", "level"],
-            Method::SessionModel => &["session", "model"],
-            Method::SessionAgent => &["session", "agent"],
-            Method::SessionGoal => &[
+            Self::SessionCancel => &["session", "run", "job"],
+            Self::Effort => &["session", "level"],
+            Self::SessionModel => &["session", "model"],
+            Self::SessionAgent => &["session", "agent"],
+            Self::SessionGoal => &[
                 "session",
                 "action",
                 "objective",
@@ -347,52 +344,56 @@ impl Method {
                 "turns",
                 "evidence",
             ],
-            Method::SessionPause => &["session", "paused"],
-            Method::KernelStatus
-            | Method::SessionResume
-            | Method::PlanGet
-            | Method::RunList
-            | Method::BudgetGet
-            | Method::Replay
-            | Method::WorkflowGraph => &["session"],
-            Method::RunGet => &["run"],
-            Method::Finish => &["session", "promote"],
-            Method::AgentCard => &["session", "role"],
-            Method::GraphOverview => &["filters", "limit"],
-            Method::GraphView => &["cluster", "filters", "limit"],
-            Method::GraphNode => &["node", "filters", "path_to", "impact"],
-            Method::PlanEdit => &["item", "content"],
-            Method::ConfigExplain => &["key"],
-            Method::ConfigSet => &["key", "value", "layer", "hash"],
-            Method::Tests => &["paths"],
-            Method::Symbols => &["test", "depth"],
-            Method::GraphRebuild
-            | Method::VaultReport
-            | Method::ConfigCheck
-            | Method::DiagnosticsDoctor
-            | Method::DiagnosticsRecords
-            | Method::CredentialList
-            | Method::SkillsValidate
-            | Method::AddonsList
-            | Method::AddonsDoctor
-            | Method::Improve => &[],
-            Method::ModelsExplain => &["role", "size", "entry"],
-            Method::CredentialSet => &["provider", "value"],
-            Method::CredentialRemove => &["provider"],
-            Method::SkillsInstall | Method::AddonsInstall => &["path"],
-            Method::SkillsRemove => &["name"],
-            Method::AddonsRemove => &["id"],
-            Method::PermissionsExplain => &["action", "resource"],
-            Method::WorkspaceTrustRequest => &["answers"],
-            Method::SessionWorkflow => &["session", "item", "workflow"],
-            Method::SessionQuestion | Method::AskAnswer => &["session", "question", "answer"],
-            Method::AppDescribe | Method::AppSnapshot => &["target"],
-            Method::AppInspect => &["target", "path", "filter", "depth"],
-            Method::AppAct => &["target", "action", "args"],
-            Method::AppObserve => &["target", "what"],
-            Method::AppStep => &["target", "ticks"],
-            Method::AppWaitFor => &["target", "predicate", "deadline_ms"],
-            Method::Subscribe => &["from", "sessions"],
+            Self::SessionPause => &["session", "paused"],
+            Self::KernelStatus
+            | Self::SessionResume
+            | Self::PlanGet
+            | Self::RunList
+            | Self::BudgetGet
+            | Self::Replay
+            | Self::WorkflowGraph => &["session"],
+            Self::RunGet => &["run"],
+            Self::Finish => &["session", "promote"],
+            Self::AgentCard => &["session", "role"],
+            Self::GraphOverview => &["filters", "limit"],
+            Self::GraphView => &["cluster", "filters", "limit"],
+            Self::GraphNode => &["node", "filters", "path_to", "impact"],
+            Self::PlanEdit => &["item", "content"],
+            Self::ConfigExplain => &["key"],
+            Self::ConfigSet => &["key", "value", "layer", "hash"],
+            Self::Tests => &["paths"],
+            Self::Symbols => &["test", "depth"],
+            Self::SessionEnsure
+            | Self::SessionList
+            | Self::AppList
+            | Self::BoardStatus
+            | Self::GraphRebuild
+            | Self::VaultReport
+            | Self::ConfigCheck
+            | Self::DiagnosticsDoctor
+            | Self::DiagnosticsRecords
+            | Self::CredentialList
+            | Self::SkillsValidate
+            | Self::AddonsList
+            | Self::AddonsDoctor
+            | Self::Improve => &[],
+            Self::ModelsExplain => &["role", "size", "entry"],
+            Self::CredentialSet => &["provider", "value"],
+            Self::CredentialRemove => &["provider"],
+            Self::SkillsInstall | Self::AddonsInstall => &["path"],
+            Self::SkillsRemove => &["name"],
+            Self::AddonsRemove => &["id"],
+            Self::PermissionsExplain => &["action", "resource"],
+            Self::WorkspaceTrustRequest => &["answers"],
+            Self::SessionWorkflow => &["session", "item", "workflow"],
+            Self::SessionQuestion | Self::AskAnswer => &["session", "question", "answer"],
+            Self::AppDescribe | Self::AppSnapshot => &["target"],
+            Self::AppInspect => &["target", "path", "filter", "depth"],
+            Self::AppAct => &["target", "action", "args"],
+            Self::AppObserve => &["target", "what"],
+            Self::AppStep => &["target", "ticks"],
+            Self::AppWaitFor => &["target", "predicate", "deadline_ms"],
+            Self::Subscribe => &["from", "sessions"],
         }
     }
 
@@ -406,7 +407,7 @@ impl Method {
     /// Returns a [`Refusal`] with [`crate::error::Code::UnknownMethod`] when
     /// `name` is not in [`Method::ALL`].
     pub fn parse(name: &str) -> Result<Self, Refusal> {
-        Method::ALL
+        Self::ALL
             .iter()
             .copied()
             .find(|method| method.name() == name)
@@ -1131,9 +1132,9 @@ impl BoardProblem {
     #[must_use]
     pub const fn text(self) -> &'static str {
         match self {
-            BoardProblem::Absent => "absent",
-            BoardProblem::Unreadable => "unreadable",
-            BoardProblem::Malformed => "malformed",
+            Self::Absent => "absent",
+            Self::Unreadable => "unreadable",
+            Self::Malformed => "malformed",
         }
     }
 
@@ -1145,9 +1146,9 @@ impl BoardProblem {
     #[must_use]
     pub fn parse(text: &str) -> Option<Self> {
         match text {
-            "absent" => Some(BoardProblem::Absent),
-            "unreadable" => Some(BoardProblem::Unreadable),
-            "malformed" => Some(BoardProblem::Malformed),
+            "absent" => Some(Self::Absent),
+            "unreadable" => Some(Self::Unreadable),
+            "malformed" => Some(Self::Malformed),
             _ => None,
         }
     }
@@ -1173,8 +1174,8 @@ impl LaneLimit {
     #[must_use]
     pub const fn text(self) -> &'static str {
         match self {
-            LaneLimit::Memory => "memory",
-            LaneLimit::Cap => "cap",
+            Self::Memory => "memory",
+            Self::Cap => "cap",
         }
     }
 }
@@ -1478,9 +1479,9 @@ pub enum KeySource {
 impl core::fmt::Display for KeySource {
     fn fmt(&self, f: &mut core::fmt::Formatter<'_>) -> core::fmt::Result {
         match self {
-            KeySource::Keyring => f.write_str("keyring"),
-            KeySource::CredentialsFile => f.write_str("credentials.toml"),
-            KeySource::Environment { variable } => write!(f, "env:{variable}"),
+            Self::Keyring => f.write_str("keyring"),
+            Self::CredentialsFile => f.write_str("credentials.toml"),
+            Self::Environment { variable } => write!(f, "env:{variable}"),
         }
     }
 }

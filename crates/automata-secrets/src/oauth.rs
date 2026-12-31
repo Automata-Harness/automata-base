@@ -39,13 +39,11 @@ pub enum OAuthError {
 impl OAuthError {
     /// Stable code for CLI and audit output.
     #[must_use]
-    pub fn code(&self) -> &'static str {
+    pub const fn code(&self) -> &'static str {
         match self {
-            OAuthError::Random(_) | OAuthError::Protocol(_) | OAuthError::Transport(_) => {
-                "auth.failed"
-            }
-            OAuthError::StateMismatch => "auth.state_mismatch",
-            OAuthError::RateLimited { .. } => "auth.rate_limited",
+            Self::Random(_) | Self::Protocol(_) | Self::Transport(_) => "auth.failed",
+            Self::StateMismatch => "auth.state_mismatch",
+            Self::RateLimited { .. } => "auth.rate_limited",
         }
     }
 }
@@ -53,10 +51,10 @@ impl OAuthError {
 impl fmt::Display for OAuthError {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
-            OAuthError::Random(reason) => write!(f, "cannot generate OAuth randomness: {reason}"),
-            OAuthError::StateMismatch => f.write_str("OAuth state did not match the request"),
-            OAuthError::Protocol(reason) => write!(f, "OAuth protocol error: {reason}"),
-            OAuthError::RateLimited {
+            Self::Random(reason) => write!(f, "cannot generate OAuth randomness: {reason}"),
+            Self::StateMismatch => f.write_str("OAuth state did not match the request"),
+            Self::Protocol(reason) => write!(f, "OAuth protocol error: {reason}"),
+            Self::RateLimited {
                 retry_after_seconds,
             } => match retry_after_seconds {
                 Some(seconds) => write!(
@@ -65,7 +63,7 @@ impl fmt::Display for OAuthError {
                 ),
                 None => f.write_str("OAuth endpoint rate limited the request"),
             },
-            OAuthError::Transport(reason) => write!(f, "OAuth transport error: {reason}"),
+            Self::Transport(reason) => write!(f, "OAuth transport error: {reason}"),
         }
     }
 }
@@ -119,7 +117,7 @@ impl PkcePair {
 
     /// The PKCE method name.
     #[must_use]
-    pub fn method(&self) -> &'static str {
+    pub const fn method(&self) -> &'static str {
         "S256"
     }
 }
@@ -405,7 +403,7 @@ impl TokenSet {
 
     /// Refresh token value, when the provider issued one.
     #[must_use]
-    pub fn refresh_token(&self) -> Option<&Secret> {
+    pub const fn refresh_token(&self) -> Option<&Secret> {
         self.refresh_token.as_ref()
     }
 
@@ -423,7 +421,7 @@ impl TokenSet {
 
     /// Absolute expiry time in Unix seconds, when reported.
     #[must_use]
-    pub fn expires_at(&self) -> Option<u64> {
+    pub const fn expires_at(&self) -> Option<u64> {
         self.expires_at
     }
 
@@ -487,13 +485,13 @@ impl DeviceAuthorization {
 
     /// Lifetime of the device code in seconds.
     #[must_use]
-    pub fn expires_in(&self) -> u64 {
+    pub const fn expires_in(&self) -> u64 {
         self.expires_in
     }
 
     /// Polling interval in seconds.
     #[must_use]
-    pub fn interval(&self) -> u64 {
+    pub const fn interval(&self) -> u64 {
         self.interval
     }
 }
@@ -784,7 +782,7 @@ pub struct TokenManager {
 impl TokenManager {
     /// Wrap an initial token set.
     #[must_use]
-    pub fn new(tokens: TokenSet) -> Self {
+    pub const fn new(tokens: TokenSet) -> Self {
         Self {
             tokens: Mutex::new(tokens),
         }

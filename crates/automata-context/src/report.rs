@@ -42,6 +42,7 @@ pub enum DropReason {
 
 impl DropReason {
     /// The word a report uses for it.
+    #[must_use]
     pub const fn label(self) -> &'static str {
         match self {
             Self::NoShare => "no share",
@@ -96,6 +97,7 @@ pub enum Outcome {
 
 impl Outcome {
     /// Whether the section lost anything.
+    #[must_use]
     pub const fn lost(self) -> bool {
         matches!(
             self,
@@ -164,7 +166,8 @@ pub struct SectionReport {
 
 impl SectionReport {
     /// Whether this section lost content.
-    pub fn lost(&self) -> bool {
+    #[must_use]
+    pub const fn lost(&self) -> bool {
         self.outcome.lost()
     }
 }
@@ -223,12 +226,14 @@ impl CompileReport {
     /// Never in practice: a report carries one entry per section, in
     /// [`SectionKind::ALL`] order, because [`crate::Compiler`] builds it from
     /// that list. The index is a [`SectionKind`], so it is always in range.
+    #[must_use]
     pub fn section(&self, kind: SectionKind) -> &SectionReport {
         &self.sections[kind.index()]
     }
 
     /// What the budget has left.
-    pub fn remaining(&self) -> Tokens {
+    #[must_use]
+    pub const fn remaining(&self) -> Tokens {
         self.total.saturating_sub(self.used)
     }
 

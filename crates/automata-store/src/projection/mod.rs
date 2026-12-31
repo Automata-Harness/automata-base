@@ -83,7 +83,7 @@ impl Projections {
     /// [`ProjectionError::NonMonotonic`] event, or the sub-projection refusal
     /// described there.
     pub fn rebuild(events: &[Event]) -> Result<Self, ProjectionError> {
-        let mut projections = Projections::default();
+        let mut projections = Self::default();
         for event in events {
             projections.apply(event)?;
         }
@@ -138,7 +138,7 @@ impl Projections {
 
     /// The position of the last event applied, when any was.
     #[must_use]
-    pub fn head(&self) -> Option<Seq> {
+    pub const fn head(&self) -> Option<Seq> {
         self.last_seq
     }
 
@@ -148,7 +148,7 @@ impl Projections {
     /// written by a newer build, and the state below is missing whatever those
     /// rows meant.
     #[must_use]
-    pub fn unknown_kinds(&self) -> &BTreeMap<String, u64> {
+    pub const fn unknown_kinds(&self) -> &BTreeMap<String, u64> {
         &self.unknown
     }
 

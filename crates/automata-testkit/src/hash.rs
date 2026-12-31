@@ -15,6 +15,7 @@ const OFFSET_BASIS: u64 = 0xcbf2_9ce4_8422_2325;
 const PRIME: u64 = 0x0000_0100_0000_01b3;
 
 /// FNV-1a over `bytes`.
+#[must_use]
 pub fn fnv1a_64(bytes: &[u8]) -> u64 {
     let mut hash = OFFSET_BASIS;
     for byte in bytes {
@@ -28,6 +29,7 @@ pub fn fnv1a_64(bytes: &[u8]) -> u64 {
 ///
 /// Fixed width, so a cassette diff shows a changed key as one changed field
 /// rather than a changed field and a changed length.
+#[must_use]
 pub fn hex64(bytes: &[u8]) -> String {
     format!("{:016x}", fnv1a_64(bytes))
 }

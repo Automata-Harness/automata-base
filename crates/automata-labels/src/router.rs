@@ -279,11 +279,11 @@ pub trait Embedder {
 /// [`Router::suggest`] with [`RouterError::ModelMismatch`].
 impl Embedder for automata_embed::LocalEmbedder {
     fn model(&self) -> ModelIdentity {
-        ModelIdentity::from(automata_embed::LocalEmbedder::model(self).clone())
+        ModelIdentity::from(Self::model(self).clone())
     }
 
     fn embed(&self, text: &str) -> Result<Vec<f32>, RouterError> {
-        automata_embed::LocalEmbedder::embed(self, text)
+        Self::embed(self, text)
             .map(automata_embed::Embedding::into_vector)
             .map_err(|error| RouterError::Embedding {
                 model: Embedder::model(self),
@@ -761,7 +761,7 @@ impl Suggestions {
 
     /// Whether the prompt found nothing.
     #[must_use]
-    pub fn is_empty(&self) -> bool {
+    pub const fn is_empty(&self) -> bool {
         self.candidates.is_empty()
     }
 
@@ -1017,13 +1017,13 @@ impl Router {
 
     /// How many labels the index holds.
     #[must_use]
-    pub fn len(&self) -> usize {
+    pub const fn len(&self) -> usize {
         self.docs.len()
     }
 
     /// Whether the index holds no label.
     #[must_use]
-    pub fn is_empty(&self) -> bool {
+    pub const fn is_empty(&self) -> bool {
         self.docs.is_empty()
     }
 
@@ -1035,7 +1035,7 @@ impl Router {
 
     /// The model the index is embedded under, once built.
     #[must_use]
-    pub fn model(&self) -> Option<&ModelIdentity> {
+    pub const fn model(&self) -> Option<&ModelIdentity> {
         self.model.as_ref()
     }
 

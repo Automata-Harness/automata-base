@@ -335,7 +335,7 @@ pub fn format_rfc3339(seconds: u64) -> String {
 /// The casts are bounded by construction: the day is 1..=31 and the month
 /// 1..=12, so narrowing them to `u32` cannot truncate.
 #[allow(clippy::cast_possible_truncation, clippy::cast_sign_loss)]
-fn civil_from_days(days: i64) -> (i64, u32, u32) {
+const fn civil_from_days(days: i64) -> (i64, u32, u32) {
     let z = days + 719_468;
     let era = if z >= 0 { z } else { z - 146_096 } / 146_097;
     let day_of_era = z - era * 146_097;

@@ -57,7 +57,7 @@ pub enum Method {
 impl Method {
     /// The method as it is written on the wire.
     #[must_use]
-    pub fn as_str(self) -> &'static str {
+    pub const fn as_str(self) -> &'static str {
         match self {
             Self::Get => "GET",
             Self::Head => "HEAD",
@@ -101,7 +101,7 @@ pub enum Scheme {
 impl Scheme {
     /// The scheme's default port.
     #[must_use]
-    pub fn default_port(self) -> u16 {
+    pub const fn default_port(self) -> u16 {
         match self {
             Self::Http => 80,
             Self::Https => 443,
@@ -110,7 +110,7 @@ impl Scheme {
 
     /// The scheme as it is written in a URL.
     #[must_use]
-    pub fn as_str(self) -> &'static str {
+    pub const fn as_str(self) -> &'static str {
         match self {
             Self::Http => "http",
             Self::Https => "https",
@@ -218,7 +218,7 @@ impl AllowRule {
 
     /// Narrow the rule to one port. Without it the scheme's default applies.
     #[must_use]
-    pub fn port(mut self, port: u16) -> Self {
+    pub const fn port(mut self, port: u16) -> Self {
         self.port = Some(port);
         self
     }
@@ -238,13 +238,13 @@ impl AllowRule {
 
     /// The host pattern.
     #[must_use]
-    pub fn pattern(&self) -> &HostPattern {
+    pub const fn pattern(&self) -> &HostPattern {
         &self.host
     }
 
     /// The port this rule names, if any.
     #[must_use]
-    pub fn allowed_port(&self) -> Option<u16> {
+    pub const fn allowed_port(&self) -> Option<u16> {
         self.port
     }
 
@@ -351,21 +351,21 @@ impl Policy {
 
     /// How many redirects one exchange may follow.
     #[must_use]
-    pub fn with_max_redirects(mut self, limit: usize) -> Self {
+    pub const fn with_max_redirects(mut self, limit: usize) -> Self {
         self.max_redirects = limit;
         self
     }
 
     /// The request body cap, in bytes.
     #[must_use]
-    pub fn with_max_request_bytes(mut self, limit: u64) -> Self {
+    pub const fn with_max_request_bytes(mut self, limit: u64) -> Self {
         self.max_request_bytes = limit;
         self
     }
 
     /// The response body cap, in bytes.
     #[must_use]
-    pub fn with_max_response_bytes(mut self, limit: u64) -> Self {
+    pub const fn with_max_response_bytes(mut self, limit: u64) -> Self {
         self.max_response_bytes = limit;
         self
     }
@@ -373,7 +373,7 @@ impl Policy {
     /// The deadline for one exchange, measured from the first byte of the
     /// first request and covering every redirect.
     #[must_use]
-    pub fn with_deadline(mut self, deadline: Duration) -> Self {
+    pub const fn with_deadline(mut self, deadline: Duration) -> Self {
         self.deadline = deadline;
         self
     }
@@ -392,25 +392,25 @@ impl Policy {
 
     /// The redirect cap.
     #[must_use]
-    pub fn max_redirects(&self) -> usize {
+    pub const fn max_redirects(&self) -> usize {
         self.max_redirects
     }
 
     /// The request cap.
     #[must_use]
-    pub fn max_request_bytes(&self) -> u64 {
+    pub const fn max_request_bytes(&self) -> u64 {
         self.max_request_bytes
     }
 
     /// The response cap.
     #[must_use]
-    pub fn max_response_bytes(&self) -> u64 {
+    pub const fn max_response_bytes(&self) -> u64 {
         self.max_response_bytes
     }
 
     /// The deadline.
     #[must_use]
-    pub fn deadline(&self) -> Duration {
+    pub const fn deadline(&self) -> Duration {
         self.deadline
     }
 

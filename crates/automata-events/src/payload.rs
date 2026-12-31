@@ -140,10 +140,10 @@ impl ItemState {
     #[must_use]
     pub const fn as_wire(self) -> &'static str {
         match self {
-            ItemState::Open => "open",
-            ItemState::InProgress => "in-progress",
-            ItemState::InReview => "in-review",
-            ItemState::Closed => "closed",
+            Self::Open => "open",
+            Self::InProgress => "in-progress",
+            Self::InReview => "in-review",
+            Self::Closed => "closed",
         }
     }
 
@@ -155,10 +155,10 @@ impl ItemState {
     /// states.
     pub fn parse(text: &str) -> Result<Self, PayloadError> {
         match text {
-            "open" => Ok(ItemState::Open),
-            "in-progress" => Ok(ItemState::InProgress),
-            "in-review" => Ok(ItemState::InReview),
-            "closed" => Ok(ItemState::Closed),
+            "open" => Ok(Self::Open),
+            "in-progress" => Ok(Self::InProgress),
+            "in-review" => Ok(Self::InReview),
+            "closed" => Ok(Self::Closed),
             other => Err(PayloadError::State {
                 kind: String::from("plan_item.transitioned"),
                 value: other.to_owned(),
@@ -200,9 +200,9 @@ impl CredentialSource {
     #[must_use]
     pub const fn kind(&self) -> &'static str {
         match self {
-            CredentialSource::File { .. } => "file",
-            CredentialSource::Keyring => "keyring",
-            CredentialSource::Environment { .. } => "environment",
+            Self::File { .. } => "file",
+            Self::Keyring => "keyring",
+            Self::Environment { .. } => "environment",
         }
     }
 }
@@ -228,18 +228,18 @@ impl CredentialOutcome {
     #[must_use]
     pub const fn as_wire(self) -> &'static str {
         match self {
-            CredentialOutcome::Used => "used",
-            CredentialOutcome::Refused => "refused",
-            CredentialOutcome::Empty => "empty",
+            Self::Used => "used",
+            Self::Refused => "refused",
+            Self::Empty => "empty",
         }
     }
 
     /// Parse the wire form.
     fn parse(text: &str) -> Option<Self> {
         match text {
-            "used" => Some(CredentialOutcome::Used),
-            "refused" => Some(CredentialOutcome::Refused),
-            "empty" => Some(CredentialOutcome::Empty),
+            "used" => Some(Self::Used),
+            "refused" => Some(Self::Refused),
+            "empty" => Some(Self::Empty),
             _ => None,
         }
     }
@@ -274,20 +274,20 @@ impl SkillTestStatus {
     #[must_use]
     pub const fn as_wire(self) -> &'static str {
         match self {
-            SkillTestStatus::Pass => "pass",
-            SkillTestStatus::Fail => "fail",
-            SkillTestStatus::Error => "error",
-            SkillTestStatus::Skipped => "skipped",
+            Self::Pass => "pass",
+            Self::Fail => "fail",
+            Self::Error => "error",
+            Self::Skipped => "skipped",
         }
     }
 
     /// Parse the wire form.
     fn parse(text: &str) -> Option<Self> {
         match text {
-            "pass" => Some(SkillTestStatus::Pass),
-            "fail" => Some(SkillTestStatus::Fail),
-            "error" => Some(SkillTestStatus::Error),
-            "skipped" => Some(SkillTestStatus::Skipped),
+            "pass" => Some(Self::Pass),
+            "fail" => Some(Self::Fail),
+            "error" => Some(Self::Error),
+            "skipped" => Some(Self::Skipped),
             _ => None,
         }
     }
@@ -313,16 +313,16 @@ impl SkillTestSuite {
     #[must_use]
     pub const fn as_wire(self) -> &'static str {
         match self {
-            SkillTestSuite::Tests => "tests",
-            SkillTestSuite::Linters => "linters",
+            Self::Tests => "tests",
+            Self::Linters => "linters",
         }
     }
 
     /// Parse the wire form.
     fn parse(text: &str) -> Option<Self> {
         match text {
-            "tests" => Some(SkillTestSuite::Tests),
-            "linters" => Some(SkillTestSuite::Linters),
+            "tests" => Some(Self::Tests),
+            "linters" => Some(Self::Linters),
             _ => None,
         }
     }
@@ -776,38 +776,38 @@ impl Payload {
     #[must_use]
     pub fn kind(&self) -> &str {
         match self {
-            Payload::SessionCreated { .. } => kinds::SESSION_CREATED,
-            Payload::SessionResumed { .. } => kinds::SESSION_RESUMED,
-            Payload::PromptSubmitted { .. } => kinds::PROMPT_SUBMITTED,
-            Payload::ModelCallStarted { .. } => kinds::MODEL_CALL_STARTED,
-            Payload::ModelCallFinished { .. } => kinds::MODEL_CALL_FINISHED,
-            Payload::ToolCallStarted { .. } => kinds::TOOL_CALL_STARTED,
-            Payload::ToolCallFinished { .. } => kinds::TOOL_CALL_FINISHED,
-            Payload::NamespaceDelta { .. } => kinds::NAMESPACE_DELTA,
-            Payload::PlanItemCreated { .. } => kinds::PLAN_ITEM_CREATED,
-            Payload::PlanItemTransitioned { .. } => kinds::PLAN_ITEM_TRANSITIONED,
-            Payload::BudgetReserved { .. } => kinds::BUDGET_RESERVED,
-            Payload::BudgetSettled { .. } => kinds::BUDGET_SETTLED,
-            Payload::ContextCompacted { .. } => kinds::CONTEXT_COMPACTED,
-            Payload::PermissionAsked { .. } => kinds::PERMISSION_ASKED,
-            Payload::PermissionAnswered { .. } => kinds::PERMISSION_ANSWERED,
-            Payload::ErrorRecorded { .. } => kinds::ERROR_RECORDED,
-            Payload::CredentialUsed { .. } => kinds::CREDENTIAL_USED,
-            Payload::SkillTest { .. } => kinds::SKILL_TEST,
-            Payload::StatVerdict { .. } => kinds::STAT_VERDICT,
-            Payload::StatScore { .. } => kinds::STAT_SCORE,
-            Payload::StatPreference { .. } => kinds::STAT_PREFERENCE,
-            Payload::ConversationSaved { .. } => kinds::CONVERSATION_SAVED,
-            Payload::KernelSnapshot { .. } => kinds::KERNEL_SNAPSHOT,
-            Payload::ProtocolEvent { .. } => kinds::PROTOCOL_EVENT,
-            Payload::Unknown { kind, .. } => kind,
+            Self::SessionCreated { .. } => kinds::SESSION_CREATED,
+            Self::SessionResumed { .. } => kinds::SESSION_RESUMED,
+            Self::PromptSubmitted { .. } => kinds::PROMPT_SUBMITTED,
+            Self::ModelCallStarted { .. } => kinds::MODEL_CALL_STARTED,
+            Self::ModelCallFinished { .. } => kinds::MODEL_CALL_FINISHED,
+            Self::ToolCallStarted { .. } => kinds::TOOL_CALL_STARTED,
+            Self::ToolCallFinished { .. } => kinds::TOOL_CALL_FINISHED,
+            Self::NamespaceDelta { .. } => kinds::NAMESPACE_DELTA,
+            Self::PlanItemCreated { .. } => kinds::PLAN_ITEM_CREATED,
+            Self::PlanItemTransitioned { .. } => kinds::PLAN_ITEM_TRANSITIONED,
+            Self::BudgetReserved { .. } => kinds::BUDGET_RESERVED,
+            Self::BudgetSettled { .. } => kinds::BUDGET_SETTLED,
+            Self::ContextCompacted { .. } => kinds::CONTEXT_COMPACTED,
+            Self::PermissionAsked { .. } => kinds::PERMISSION_ASKED,
+            Self::PermissionAnswered { .. } => kinds::PERMISSION_ANSWERED,
+            Self::ErrorRecorded { .. } => kinds::ERROR_RECORDED,
+            Self::CredentialUsed { .. } => kinds::CREDENTIAL_USED,
+            Self::SkillTest { .. } => kinds::SKILL_TEST,
+            Self::StatVerdict { .. } => kinds::STAT_VERDICT,
+            Self::StatScore { .. } => kinds::STAT_SCORE,
+            Self::StatPreference { .. } => kinds::STAT_PREFERENCE,
+            Self::ConversationSaved { .. } => kinds::CONVERSATION_SAVED,
+            Self::KernelSnapshot { .. } => kinds::KERNEL_SNAPSHOT,
+            Self::ProtocolEvent { .. } => kinds::PROTOCOL_EVENT,
+            Self::Unknown { kind, .. } => kind,
         }
     }
 
     /// Whether this build understands the kind.
     #[must_use]
-    pub fn is_known(&self) -> bool {
-        !matches!(self, Payload::Unknown { .. })
+    pub const fn is_known(&self) -> bool {
+        !matches!(self, Self::Unknown { .. })
     }
 
     /// Whether this event may start a causation chain.
@@ -818,71 +818,71 @@ impl Payload {
     /// explain. An unknown kind is treated as caused: this build cannot know
     /// what a newer one meant, so it must not invent a root.
     #[must_use]
-    pub fn may_root(&self) -> bool {
-        matches!(self, Payload::SessionCreated { .. })
+    pub const fn may_root(&self) -> bool {
+        matches!(self, Self::SessionCreated { .. })
     }
 
     /// The session this fact is about, when it names one.
     #[must_use]
-    pub fn session(&self) -> Option<SessionId> {
+    pub const fn session(&self) -> Option<SessionId> {
         match self {
-            Payload::SessionCreated { session, .. }
-            | Payload::SessionResumed { session }
-            | Payload::PromptSubmitted { session, .. }
-            | Payload::BudgetReserved { session, .. }
-            | Payload::BudgetSettled { session, .. }
-            | Payload::ContextCompacted { session, .. }
-            | Payload::PermissionAsked { session, .. }
-            | Payload::PermissionAnswered { session, .. }
-            | Payload::ErrorRecorded { session, .. }
-            | Payload::NamespaceDelta { session, .. }
-            | Payload::SkillTest { session, .. }
-            | Payload::StatVerdict { session, .. }
-            | Payload::StatScore { session, .. }
-            | Payload::StatPreference { session, .. }
-            | Payload::ConversationSaved { session, .. }
-            | Payload::KernelSnapshot { session, .. }
-            | Payload::ProtocolEvent { session, .. } => Some(*session),
-            Payload::ModelCallStarted { .. }
-            | Payload::ModelCallFinished { .. }
-            | Payload::ToolCallStarted { .. }
-            | Payload::ToolCallFinished { .. }
-            | Payload::PlanItemCreated { .. }
-            | Payload::PlanItemTransitioned { .. }
-            | Payload::CredentialUsed { .. }
-            | Payload::Unknown { .. } => None,
+            Self::SessionCreated { session, .. }
+            | Self::SessionResumed { session }
+            | Self::PromptSubmitted { session, .. }
+            | Self::BudgetReserved { session, .. }
+            | Self::BudgetSettled { session, .. }
+            | Self::ContextCompacted { session, .. }
+            | Self::PermissionAsked { session, .. }
+            | Self::PermissionAnswered { session, .. }
+            | Self::ErrorRecorded { session, .. }
+            | Self::NamespaceDelta { session, .. }
+            | Self::SkillTest { session, .. }
+            | Self::StatVerdict { session, .. }
+            | Self::StatScore { session, .. }
+            | Self::StatPreference { session, .. }
+            | Self::ConversationSaved { session, .. }
+            | Self::KernelSnapshot { session, .. }
+            | Self::ProtocolEvent { session, .. } => Some(*session),
+            Self::ModelCallStarted { .. }
+            | Self::ModelCallFinished { .. }
+            | Self::ToolCallStarted { .. }
+            | Self::ToolCallFinished { .. }
+            | Self::PlanItemCreated { .. }
+            | Self::PlanItemTransitioned { .. }
+            | Self::CredentialUsed { .. }
+            | Self::Unknown { .. } => None,
         }
     }
 
     /// The run this fact is about, when it names one.
     #[must_use]
-    pub fn run(&self) -> Option<RunId> {
+    pub const fn run(&self) -> Option<RunId> {
         match self {
-            Payload::PromptSubmitted { run, .. }
-            | Payload::ModelCallStarted { run, .. }
-            | Payload::ModelCallFinished { run, .. }
-            | Payload::ToolCallStarted { run, .. }
-            | Payload::ToolCallFinished { run, .. }
-            | Payload::BudgetReserved { run, .. }
-            | Payload::BudgetSettled { run, .. }
-            | Payload::PermissionAsked { run, .. }
-            | Payload::PermissionAnswered { run, .. }
-            | Payload::NamespaceDelta { run, .. }
-            | Payload::CredentialUsed { run, .. }
-            | Payload::StatVerdict { run, .. }
-            | Payload::StatScore { run, .. }
-            | Payload::StatPreference { run, .. }
-            | Payload::ConversationSaved { run, .. }
-            | Payload::KernelSnapshot { run, .. } => Some(*run),
-            Payload::ErrorRecorded { run, .. } => *run,
-            Payload::SessionCreated { .. }
-            | Payload::SessionResumed { .. }
-            | Payload::ContextCompacted { .. }
-            | Payload::PlanItemCreated { .. }
-            | Payload::PlanItemTransitioned { .. }
-            | Payload::SkillTest { .. }
-            | Payload::ProtocolEvent { .. }
-            | Payload::Unknown { .. } => None,
+            Self::PromptSubmitted { run, .. }
+            | Self::ModelCallStarted { run, .. }
+            | Self::ModelCallFinished { run, .. }
+            | Self::ToolCallStarted { run, .. }
+            | Self::ToolCallFinished { run, .. }
+            | Self::BudgetReserved { run, .. }
+            | Self::BudgetSettled { run, .. }
+            | Self::PermissionAsked { run, .. }
+            | Self::PermissionAnswered { run, .. }
+            | Self::NamespaceDelta { run, .. }
+            | Self::CredentialUsed { run, .. }
+            | Self::StatVerdict { run, .. }
+            | Self::StatScore { run, .. }
+            | Self::StatPreference { run, .. }
+            | Self::ConversationSaved { run, .. }
+            | Self::KernelSnapshot { run, .. } => Some(*run),
+            Self::ErrorRecorded { run, .. } => *run,
+            Self::SessionCreated { .. }
+            | Self::SessionResumed { .. }
+            | Self::ContextCompacted { .. }
+            | Self::PlanItemCreated { .. }
+            | Self::PlanItemTransitioned { .. }
+            | Self::SkillTest { .. }
+            | Self::ProtocolEvent { .. }
+            | Self::Unknown { .. } => None,
         }
     }
 
@@ -894,10 +894,10 @@ impl Payload {
     #[must_use]
     pub fn body(&self) -> String {
         match self {
-            Payload::Unknown { body, .. } => body.clone(),
+            Self::Unknown { body, .. } => body.clone(),
             // The audit's source is a nested object, so its body is rendered
             // here rather than through the flat `to_json` table.
-            Payload::CredentialUsed {
+            Self::CredentialUsed {
                 run,
                 provider,
                 source,
@@ -909,17 +909,17 @@ impl Payload {
 
     fn to_json(&self) -> Json {
         match self {
-            Payload::SessionCreated { session, title } => session_created_json(*session, title),
-            Payload::SessionResumed { session } => session_resumed_json(*session),
-            Payload::PromptSubmitted { session, run, text } => {
+            Self::SessionCreated { session, title } => session_created_json(*session, title),
+            Self::SessionResumed { session } => session_resumed_json(*session),
+            Self::PromptSubmitted { session, run, text } => {
                 prompt_submitted_json(*session, *run, text)
             }
-            Payload::ModelCallStarted {
+            Self::ModelCallStarted {
                 run,
                 provider,
                 model,
             } => model_call_started_json(*run, provider, model),
-            Payload::ModelCallFinished {
+            Self::ModelCallFinished {
                 run,
                 provider,
                 model,
@@ -934,80 +934,80 @@ impl Payload {
                 *output_tokens,
                 stop_reason,
             ),
-            Payload::ToolCallStarted {
+            Self::ToolCallStarted {
                 run,
                 tool,
                 arguments,
             } => tool_call_started_json(*run, tool, arguments),
-            Payload::ToolCallFinished {
+            Self::ToolCallFinished {
                 run,
                 tool,
                 ok,
                 summary,
             } => tool_call_finished_json(*run, tool, *ok, summary),
-            Payload::NamespaceDelta { .. } => self.namespace_delta_body(),
-            Payload::PlanItemCreated { plan, node, title } => {
+            Self::NamespaceDelta { .. } => self.namespace_delta_body(),
+            Self::PlanItemCreated { plan, node, title } => {
                 plan_item_created_json(*plan, *node, title)
             }
-            Payload::PlanItemTransitioned {
+            Self::PlanItemTransitioned {
                 plan,
                 node,
                 from,
                 to,
             } => plan_item_transitioned_json(*plan, *node, *from, *to),
-            Payload::BudgetReserved {
+            Self::BudgetReserved {
                 session,
                 run,
                 amount,
             } => budget_reserved_json(*session, *run, *amount),
-            Payload::BudgetSettled {
+            Self::BudgetSettled {
                 session,
                 run,
                 reserved,
                 actual,
             } => budget_settled_json(*session, *run, *reserved, *actual),
-            Payload::ContextCompacted { .. } => self.context_compacted_body(),
-            Payload::PermissionAsked {
+            Self::ContextCompacted { .. } => self.context_compacted_body(),
+            Self::PermissionAsked {
                 session,
                 run,
                 tool,
                 reason,
             } => permission_asked_json(*session, *run, tool, reason),
-            Payload::PermissionAnswered {
+            Self::PermissionAnswered {
                 session,
                 run,
                 tool,
                 allowed,
             } => permission_answered_json(*session, *run, tool, *allowed),
-            Payload::ErrorRecorded {
+            Self::ErrorRecorded {
                 session,
                 run,
                 code,
                 message,
             } => error_recorded_json(*session, *run, code, message),
-            Payload::SkillTest { .. } => self.skill_test_body(),
-            Payload::StatVerdict { .. } => self.stat_verdict_body(),
-            Payload::StatScore { .. } => self.stat_score_body(),
-            Payload::StatPreference { .. } => self.stat_preference_body(),
-            Payload::ConversationSaved {
+            Self::SkillTest { .. } => self.skill_test_body(),
+            Self::StatVerdict { .. } => self.stat_verdict_body(),
+            Self::StatScore { .. } => self.stat_score_body(),
+            Self::StatPreference { .. } => self.stat_preference_body(),
+            Self::ConversationSaved {
                 session,
                 run,
                 messages,
             } => conversation_saved_json(*session, *run, messages),
-            Payload::KernelSnapshot {
+            Self::KernelSnapshot {
                 session,
                 run,
                 path,
                 identity,
             } => kernel_snapshot_json(*session, *run, path, identity),
-            Payload::ProtocolEvent {
+            Self::ProtocolEvent {
                 session,
                 seq,
                 kind,
                 data,
             } => protocol_event_json(*session, *seq, kind, data),
             // `body` renders the credential audit, whose source is nested.
-            Payload::CredentialUsed { .. } | Payload::Unknown { .. } => Json::Null,
+            Self::CredentialUsed { .. } | Self::Unknown { .. } => Json::Null,
         }
     }
 
@@ -1019,7 +1019,7 @@ impl Payload {
     /// [`Payload::SkillTest`], and the match is exhaustive here so a new field
     /// is a compile error rather than a dropped one.
     fn skill_test_body(&self) -> Json {
-        let Payload::SkillTest {
+        let Self::SkillTest {
             session,
             skill,
             suite,
@@ -1050,7 +1050,7 @@ impl Payload {
     /// [`Payload::ContextCompacted`]. The match here is exhaustive, so a new field
     /// is a compile error rather than a dropped one.
     fn context_compacted_body(&self) -> Json {
-        let Payload::ContextCompacted {
+        let Self::ContextCompacted {
             session,
             dropped,
             elided,
@@ -1079,7 +1079,7 @@ impl Payload {
 
     /// The `namespace.delta` body, from the one variant that carries it.
     fn namespace_delta_body(&self) -> Json {
-        let Payload::NamespaceDelta {
+        let Self::NamespaceDelta {
             session,
             run,
             cell,
@@ -1101,7 +1101,7 @@ impl Payload {
     /// [`Payload::StatVerdict`]. The match is exhaustive, so a new field is a
     /// compile error rather than a dropped one.
     fn stat_verdict_body(&self) -> Json {
-        let Payload::StatVerdict {
+        let Self::StatVerdict {
             session,
             run,
             label,
@@ -1117,7 +1117,7 @@ impl Payload {
 
     /// The `stat.score` body, from the one variant that carries it.
     fn stat_score_body(&self) -> Json {
-        let Payload::StatScore {
+        let Self::StatScore {
             session,
             run,
             value,
@@ -1131,7 +1131,7 @@ impl Payload {
 
     /// The `stat.preference` body, from the one variant that carries it.
     fn stat_preference_body(&self) -> Json {
-        let Payload::StatPreference {
+        let Self::StatPreference {
             session,
             run,
             left,
@@ -1157,9 +1157,9 @@ impl Payload {
     /// it: not canonical JSON, not an object, a required member absent or of
     /// the wrong shape, an identifier that does not parse, or a state outside
     /// the board.
-    pub fn decode(kind: &str, body: &str) -> Result<Payload, PayloadError> {
+    pub fn decode(kind: &str, body: &str) -> Result<Self, PayloadError> {
         if !KNOWN_KINDS.contains(&kind) {
-            return Ok(Payload::Unknown {
+            return Ok(Self::Unknown {
                 kind: kind.to_owned(),
                 body: body.to_owned(),
             });
@@ -1173,7 +1173,7 @@ impl Payload {
             // Unreachable: `KNOWN_KINDS` and `Fields::payload`'s arms are the
             // same list, and a test holds them together. Kept so a tag that
             // names one and not the other still keeps its bytes.
-            return Ok(Payload::Unknown {
+            return Ok(Self::Unknown {
                 kind: kind.to_owned(),
                 body: body.to_owned(),
             });
@@ -1568,26 +1568,26 @@ pub enum PayloadError {
 impl fmt::Display for PayloadError {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
-            PayloadError::Malformed { kind, detail } => {
+            Self::Malformed { kind, detail } => {
                 write!(f, "`{kind}` body is not canonical JSON: {detail}")
             }
-            PayloadError::NotAnObject { kind } => {
+            Self::NotAnObject { kind } => {
                 write!(f, "`{kind}` body is not a JSON object")
             }
-            PayloadError::Missing { kind, field } => {
+            Self::Missing { kind, field } => {
                 write!(f, "`{kind}` body has no `{field}`")
             }
-            PayloadError::WrongType {
+            Self::WrongType {
                 kind,
                 field,
                 expected,
             } => write!(f, "`{kind}` body `{field}` is not {expected}"),
-            PayloadError::Id {
+            Self::Id {
                 kind,
                 field,
                 detail,
             } => write!(f, "`{kind}` body `{field}` is not an identifier: {detail}"),
-            PayloadError::State { kind, value } => {
+            Self::State { kind, value } => {
                 write!(f, "`{kind}` body state `{value}` is not a board state")
             }
         }

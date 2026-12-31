@@ -1384,6 +1384,6 @@ fn a_clock_read_in_a_fixture_test_module_is_refused() {
 
 /// The exact import the fixture modules use, built once so the probe and the
 /// rule cannot disagree about it.
-fn clock_import() -> &'static str {
+const fn clock_import() -> &'static str {
     CLOCK_IMPORT
 }

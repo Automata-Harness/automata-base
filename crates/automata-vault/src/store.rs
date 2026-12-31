@@ -610,7 +610,7 @@ impl BrokerAuthority {
     /// rooted at the workspace would resolve `public/a.md` to a file that is
     /// not the note.
     #[must_use]
-    pub fn new(broker: Broker) -> Self {
+    pub const fn new(broker: Broker) -> Self {
         Self { broker }
     }
 
@@ -642,7 +642,7 @@ impl BrokerAuthority {
 
     /// The broker every call asks.
     #[must_use]
-    pub fn broker(&self) -> &Broker {
+    pub const fn broker(&self) -> &Broker {
         &self.broker
     }
 }

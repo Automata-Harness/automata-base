@@ -105,7 +105,7 @@ pub enum Scope {
 impl Scope {
     /// The short label listings use.
     #[must_use]
-    pub fn label(self) -> &'static str {
+    pub const fn label(self) -> &'static str {
         match self {
             Self::Project => "project",
             Self::Ancestor => "ancestor",
@@ -125,7 +125,7 @@ pub struct Source {
 impl Source {
     /// The scope.
     #[must_use]
-    pub fn scope(&self) -> Scope {
+    pub const fn scope(&self) -> Scope {
         self.scope
     }
 
@@ -154,7 +154,7 @@ pub enum Transport {
 impl Transport {
     /// The manifest spelling.
     #[must_use]
-    pub fn as_str(self) -> &'static str {
+    pub const fn as_str(self) -> &'static str {
         match self {
             Self::Stdio => "stdio",
             Self::Http => "http",
@@ -185,7 +185,7 @@ impl Server {
 
     /// The transport.
     #[must_use]
-    pub fn transport(&self) -> Transport {
+    pub const fn transport(&self) -> Transport {
         self.transport
     }
 
@@ -228,13 +228,13 @@ impl Server {
 
     /// The config file that declared the server.
     #[must_use]
-    pub fn source(&self) -> &Source {
+    pub const fn source(&self) -> &Source {
         &self.source
     }
 
     /// The capability a session needs to start this server.
     #[must_use]
-    pub fn capability(&self) -> &'static str {
+    pub const fn capability(&self) -> &'static str {
         match self.transport {
             Transport::Stdio => "subprocess",
             Transport::Http => "network",
@@ -575,7 +575,7 @@ pub struct Discovery {
 impl Discovery {
     /// No files.
     #[must_use]
-    pub fn new() -> Self {
+    pub const fn new() -> Self {
         Self { files: Vec::new() }
     }
 

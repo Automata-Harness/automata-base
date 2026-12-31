@@ -428,7 +428,7 @@ impl Finding {
 
     /// Whether any finding in a list blocks.
     #[must_use]
-    pub fn any_blocking(findings: &[Finding]) -> bool {
+    pub fn any_blocking(findings: &[Self]) -> bool {
         findings.iter().any(|finding| finding.blocking)
     }
 }
@@ -437,7 +437,7 @@ impl Finding {
 ///
 /// `pub(crate)` because the tool surface's [`crate::tools::Revision`] states the
 /// same default for a draft, and two places saying `3` is two places to forget.
-pub(crate) fn default_max_attempts() -> u32 {
+pub(crate) const fn default_max_attempts() -> u32 {
     3
 }
 
@@ -447,7 +447,7 @@ pub(crate) fn default_max_attempts() -> u32 {
 /// field existed. A required field would have made every lane unvalidatable
 /// between the schema change and the migration, and a default that guessed per
 /// item would be worse than one that states its own history.
-pub(crate) fn default_kind() -> Kind {
+pub(crate) const fn default_kind() -> Kind {
     Kind::Implement
 }
 
@@ -659,7 +659,7 @@ impl WorkItem {
     /// provenance is an item the human gates cannot read, and the only way to
     /// reach that state is a hand-edited document that validation refuses.
     #[must_use]
-    pub fn with_creator(mut self, creator: Creator) -> Self {
+    pub const fn with_creator(mut self, creator: Creator) -> Self {
         self.creator = Some(creator);
         self
     }
@@ -718,28 +718,28 @@ impl WorkItem {
 
     /// Set the size, which also moves the effort floor.
     #[must_use]
-    pub fn with_size(mut self, size: Size) -> Self {
+    pub const fn with_size(mut self, size: Size) -> Self {
         self.size = size;
         self
     }
 
     /// Set the effort.
     #[must_use]
-    pub fn with_effort(mut self, effort: Effort) -> Self {
+    pub const fn with_effort(mut self, effort: Effort) -> Self {
         self.effort = effort;
         self
     }
 
     /// Set what kind of work the item is.
     #[must_use]
-    pub fn with_kind(mut self, kind: Kind) -> Self {
+    pub const fn with_kind(mut self, kind: Kind) -> Self {
         self.kind = kind;
         self
     }
 
     /// Set the declared budget reserve.
     #[must_use]
-    pub fn with_reserve(mut self, reserve: i64) -> Self {
+    pub const fn with_reserve(mut self, reserve: i64) -> Self {
         self.budget_reserve = reserve;
         self
     }

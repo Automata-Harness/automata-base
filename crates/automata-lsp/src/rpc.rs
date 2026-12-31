@@ -461,7 +461,7 @@ impl Rpc {
     }
 
     /// The diagnostics store, for a session's settle window.
-    pub(crate) fn diagnostics(&self) -> &Arc<Diagnostics> {
+    pub(crate) const fn diagnostics(&self) -> &Arc<Diagnostics> {
         &self.diagnostics
     }
 

@@ -52,12 +52,12 @@ pub enum TargetError {
 impl fmt::Display for TargetError {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
-            TargetError::Empty => f.write_str("a target cannot be empty"),
-            TargetError::TooLong { len, max } => {
+            Self::Empty => f.write_str("a target cannot be empty"),
+            Self::TooLong { len, max } => {
                 write!(f, "a target is {len} bytes, the limit is {max}")
             }
-            TargetError::Untrimmed => f.write_str("a target cannot start or end with whitespace"),
-            TargetError::Control { found, index } => {
+            Self::Untrimmed => f.write_str("a target cannot start or end with whitespace"),
+            Self::Control { found, index } => {
                 write!(
                     f,
                     "a target contains the control character U+{:04X} at character {index}",
@@ -143,7 +143,7 @@ pub struct ActionSpec {
 impl ActionSpec {
     /// A spec that needs no capability and costs nothing.
     #[must_use]
-    pub fn new(name: ActionName) -> Self {
+    pub const fn new(name: ActionName) -> Self {
         Self {
             name,
             capability: None,
@@ -160,14 +160,14 @@ impl ActionSpec {
 
     /// Charge a cost, in the budget's unit.
     #[must_use]
-    pub fn costing(mut self, cost: u64) -> Self {
+    pub const fn costing(mut self, cost: u64) -> Self {
         self.cost = cost;
         self
     }
 
     /// The name.
     #[must_use]
-    pub fn name(&self) -> &ActionName {
+    pub const fn name(&self) -> &ActionName {
         &self.name
     }
 
@@ -179,7 +179,7 @@ impl ActionSpec {
 
     /// What this action costs.
     #[must_use]
-    pub fn cost(&self) -> u64 {
+    pub const fn cost(&self) -> u64 {
         self.cost
     }
 
@@ -210,13 +210,13 @@ pub struct Action {
 impl Action {
     /// The action's name.
     #[must_use]
-    pub fn name(&self) -> &ActionName {
+    pub const fn name(&self) -> &ActionName {
         &self.name
     }
 
     /// What it acts on.
     #[must_use]
-    pub fn target(&self) -> &Target {
+    pub const fn target(&self) -> &Target {
         &self.target
     }
 
@@ -228,7 +228,7 @@ impl Action {
 
     /// What it costs.
     #[must_use]
-    pub fn cost(&self) -> u64 {
+    pub const fn cost(&self) -> u64 {
         self.cost
     }
 }

@@ -140,21 +140,21 @@ impl Refusal {
     #[must_use]
     pub const fn code(&self) -> &'static str {
         match self {
-            Refusal::ActorNotPermitted { .. } => "actor-not-permitted",
-            Refusal::UnknownItem { .. } => "unknown-item",
-            Refusal::UnknownPlan { .. } => "unknown-plan",
-            Refusal::DuplicateItem { .. } => "duplicate-item",
-            Refusal::ItemMovedBetweenPlans { .. } => "item-moved-between-plans",
-            Refusal::ContentChangesState { .. } => "content-changes-state",
-            Refusal::CreatorRevised { .. } => "creator-revised",
-            Refusal::CreateWritesPosition { .. } => "create-writes-position",
-            Refusal::IllegalTransition { .. } => "illegal-transition",
-            Refusal::NotReady { .. } => "not-ready",
-            Refusal::GateNotGreen { .. } => "gate-not-green",
-            Refusal::NotPassed { .. } => "not-passed",
-            Refusal::NoBlockingFinding { .. } => "no-blocking-finding",
-            Refusal::BlankBlockReason { .. } => "blank-block-reason",
-            Refusal::Invalid { .. } => "invalid",
+            Self::ActorNotPermitted { .. } => "actor-not-permitted",
+            Self::UnknownItem { .. } => "unknown-item",
+            Self::UnknownPlan { .. } => "unknown-plan",
+            Self::DuplicateItem { .. } => "duplicate-item",
+            Self::ItemMovedBetweenPlans { .. } => "item-moved-between-plans",
+            Self::ContentChangesState { .. } => "content-changes-state",
+            Self::CreatorRevised { .. } => "creator-revised",
+            Self::CreateWritesPosition { .. } => "create-writes-position",
+            Self::IllegalTransition { .. } => "illegal-transition",
+            Self::NotReady { .. } => "not-ready",
+            Self::GateNotGreen { .. } => "gate-not-green",
+            Self::NotPassed { .. } => "not-passed",
+            Self::NoBlockingFinding { .. } => "no-blocking-finding",
+            Self::BlankBlockReason { .. } => "blank-block-reason",
+            Self::Invalid { .. } => "invalid",
         }
     }
 
@@ -162,20 +162,20 @@ impl Refusal {
     #[must_use]
     pub const fn item(&self) -> Option<ItemId> {
         match self {
-            Refusal::ActorNotPermitted { item, .. }
-            | Refusal::UnknownItem { item }
-            | Refusal::DuplicateItem { item }
-            | Refusal::ItemMovedBetweenPlans { item, .. }
-            | Refusal::ContentChangesState { item, .. }
-            | Refusal::CreatorRevised { item }
-            | Refusal::CreateWritesPosition { item, .. }
-            | Refusal::IllegalTransition { item, .. }
-            | Refusal::NotReady { item, .. }
-            | Refusal::GateNotGreen { item }
-            | Refusal::NotPassed { item }
-            | Refusal::NoBlockingFinding { item }
-            | Refusal::BlankBlockReason { item } => Some(*item),
-            Refusal::UnknownPlan { .. } | Refusal::Invalid { .. } => None,
+            Self::ActorNotPermitted { item, .. }
+            | Self::UnknownItem { item }
+            | Self::DuplicateItem { item }
+            | Self::ItemMovedBetweenPlans { item, .. }
+            | Self::ContentChangesState { item, .. }
+            | Self::CreatorRevised { item }
+            | Self::CreateWritesPosition { item, .. }
+            | Self::IllegalTransition { item, .. }
+            | Self::NotReady { item, .. }
+            | Self::GateNotGreen { item }
+            | Self::NotPassed { item }
+            | Self::NoBlockingFinding { item }
+            | Self::BlankBlockReason { item } => Some(*item),
+            Self::UnknownPlan { .. } | Self::Invalid { .. } => None,
         }
     }
 
@@ -183,7 +183,7 @@ impl Refusal {
     #[must_use]
     pub const fn violations(&self) -> Option<&Violations> {
         match self {
-            Refusal::Invalid { violations } => Some(violations),
+            Self::Invalid { violations } => Some(violations),
             _ => None,
         }
     }
@@ -192,7 +192,7 @@ impl Refusal {
 impl fmt::Display for Refusal {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
-            Refusal::ActorNotPermitted {
+            Self::ActorNotPermitted {
                 actor,
                 operation,
                 item,
@@ -202,41 +202,41 @@ impl fmt::Display for Refusal {
                  human change content, and only the Orchestrator, the coordinator and the \
                  human move an item between states"
             ),
-            Refusal::UnknownItem { item } => write!(f, "{item} is not in the plan"),
-            Refusal::UnknownPlan { plan } => write!(
+            Self::UnknownItem { item } => write!(f, "{item} is not in the plan"),
+            Self::UnknownPlan { plan } => write!(
                 f,
                 "{plan} is not one of the plans this surface holds: add it before writing to it"
             ),
-            Refusal::DuplicateItem { item } => {
+            Self::DuplicateItem { item } => {
                 write!(f, "the plan already contains {item}")
             }
-            Refusal::ItemMovedBetweenPlans { item, from, to } => write!(
+            Self::ItemMovedBetweenPlans { item, from, to } => write!(
                 f,
                 "{item} belongs to {from} and cannot be written into {to}"
             ),
-            Refusal::ContentChangesState { item, field } => write!(
+            Self::ContentChangesState { item, field } => write!(
                 f,
                 "this edit of {item} changes `{field}`, which only a transition may write: \
                  send the content and the transition as two commands"
             ),
-            Refusal::CreatorRevised { item } => write!(
+            Self::CreatorRevised { item } => write!(
                 f,
                 "this edit of {item} changes `creator`, which is written once when the item is \
                  created: the human gates read it, so a revision would rewrite who may withdraw \
                  the item"
             ),
-            Refusal::CreateWritesPosition { item, field } => write!(
+            Self::CreateWritesPosition { item, field } => write!(
                 f,
                 "this create of {item} sets `{field}`, which only a transition may write: a new \
                  item starts open, with no lane and no ledger, and the position it reaches is \
                  the orchestrator's to give it"
             ),
-            Refusal::NotReady { item, reason } => write!(
+            Self::NotReady { item, reason } => write!(
                 f,
                 "{item} cannot start: {reason}: a start takes the lane, and readiness is what \
                  says there is one to take"
             ),
-            Refusal::IllegalTransition {
+            Self::IllegalTransition {
                 item,
                 from,
                 trigger,
@@ -256,26 +256,26 @@ impl fmt::Display for Refusal {
                     }
                 )
             }
-            Refusal::GateNotGreen { item } => write!(
+            Self::GateNotGreen { item } => write!(
                 f,
                 "the gate was red, so {item} was not merged: a merge is not done until the \
                  tree is green"
             ),
-            Refusal::NotPassed { item } => write!(
+            Self::NotPassed { item } => write!(
                 f,
                 "{item} has no passing verdict, so there is nothing to merge"
             ),
-            Refusal::NoBlockingFinding { item } => write!(
+            Self::NoBlockingFinding { item } => write!(
                 f,
                 "the findings on {item} contain nothing blocking, so the review passed: \
                  record a merge instead of a rework"
             ),
-            Refusal::BlankBlockReason { item } => write!(
+            Self::BlankBlockReason { item } => write!(
                 f,
                 "the block report on {item} says nothing, and a block without a reason \
                  cannot be unblocked"
             ),
-            Refusal::Invalid { violations } => {
+            Self::Invalid { violations } => {
                 write!(f, "the command was refused: {violations}")
             }
         }
@@ -321,11 +321,11 @@ impl FormatError {
     #[must_use]
     pub const fn code(&self) -> &'static str {
         match self {
-            FormatError::Parse { .. } => "plan-parse",
-            FormatError::Version { .. } => "plan-version",
-            FormatError::DuplicateItem { .. } => "plan-duplicate-item",
-            FormatError::Write { .. } => "plan-write",
-            FormatError::Io { .. } => "plan-io",
+            Self::Parse { .. } => "plan-parse",
+            Self::Version { .. } => "plan-version",
+            Self::DuplicateItem { .. } => "plan-duplicate-item",
+            Self::Write { .. } => "plan-write",
+            Self::Io { .. } => "plan-io",
         }
     }
 }
@@ -333,17 +333,17 @@ impl FormatError {
 impl fmt::Display for FormatError {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
-            FormatError::Parse { message } => {
+            Self::Parse { message } => {
                 write!(f, "the plan document is not valid: {message}")
             }
-            FormatError::Version { message } => {
+            Self::Version { message } => {
                 write!(f, "the plan document is not readable: {message}")
             }
-            FormatError::DuplicateItem { item } => {
+            Self::DuplicateItem { item } => {
                 write!(f, "the plan document lists {item} twice")
             }
-            FormatError::Write { message } => write!(f, "the plan could not be written: {message}"),
-            FormatError::Io { path, message } => {
+            Self::Write { message } => write!(f, "the plan could not be written: {message}"),
+            Self::Io { path, message } => {
                 write!(f, "the export `{path}` could not be written: {message}")
             }
         }
@@ -354,7 +354,7 @@ impl std::error::Error for FormatError {}
 
 impl From<crate::item::ShapeError> for FormatError {
     fn from(error: crate::item::ShapeError) -> Self {
-        FormatError::Parse {
+        Self::Parse {
             message: error.to_string(),
         }
     }
@@ -362,7 +362,7 @@ impl From<crate::item::ShapeError> for FormatError {
 
 impl From<crate::state::VocabularyError> for FormatError {
     fn from(error: crate::state::VocabularyError) -> Self {
-        FormatError::Parse {
+        Self::Parse {
             message: error.to_string(),
         }
     }

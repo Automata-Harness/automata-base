@@ -54,6 +54,7 @@ pub(crate) const OPEN_MAPS: [&str; 7] = [
 /// is validated by the entry type rather than by the known-path walk. This is
 /// what lets the writer accept `providers.catalog.<name>.kind` without the
 /// schema enumerating every provider.
+#[must_use]
 pub fn open_map_prefix(key: &str) -> Option<&'static str> {
     OPEN_MAPS.iter().copied().find(|open| {
         key.strip_prefix(open)
@@ -64,6 +65,7 @@ pub fn open_map_prefix(key: &str) -> Option<&'static str> {
 /// The schema paths the built-in defaults describe.
 ///
 /// Built from the defaults' own text, so it cannot drift from the structs.
+#[must_use]
 pub fn known_paths(defaults: &Table) -> BTreeSet<String> {
     let mut paths = BTreeSet::new();
     flatten(&Value::Table(defaults.clone()), "", &mut paths);

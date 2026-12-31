@@ -164,7 +164,7 @@ impl SymbolClaim {
 
     /// The line the claim is written on, 1-based.
     #[must_use]
-    pub fn line(&self) -> usize {
+    pub const fn line(&self) -> usize {
         self.line
     }
 }
@@ -179,7 +179,7 @@ pub struct SymbolNote {
 impl SymbolNote {
     /// A note with no claims yet.
     #[must_use]
-    pub fn new(path: NotePath) -> Self {
+    pub const fn new(path: NotePath) -> Self {
         Self {
             path,
             claims: Vec::new(),
@@ -205,7 +205,7 @@ impl SymbolNote {
 
     /// The note's path.
     #[must_use]
-    pub fn path(&self) -> &NotePath {
+    pub const fn path(&self) -> &NotePath {
         &self.path
     }
 
@@ -333,7 +333,7 @@ impl CodeSymbol {
 
     /// The graph identity.
     #[must_use]
-    pub fn id(&self) -> &SymbolRef {
+    pub const fn id(&self) -> &SymbolRef {
         &self.id
     }
 
@@ -363,7 +363,7 @@ impl CodeSymbol {
 
     /// The definition's range in the file.
     #[must_use]
-    pub fn range(&self) -> Range {
+    pub const fn range(&self) -> Range {
         self.range
     }
 }
@@ -390,7 +390,7 @@ pub enum ResolutionMethod {
 impl ResolutionMethod {
     /// The word the method prints and a report records.
     #[must_use]
-    pub fn as_str(self) -> &'static str {
+    pub const fn as_str(self) -> &'static str {
         match self {
             Self::Scip => "scip",
             Self::Qualified => "qualified",
@@ -407,7 +407,7 @@ impl ResolutionMethod {
     /// the same symbol twice: a direct symbol resolution wins over a file
     /// claim that happens to cover the same symbol, because the note said the
     /// symbol's name, not just its file's.
-    fn rank(self) -> u8 {
+    const fn rank(self) -> u8 {
         match self {
             Self::Scip => 6,
             Self::Qualified => 5,
@@ -436,7 +436,7 @@ pub struct IdentityChange {
 impl IdentityChange {
     /// The identity the anchor recorded.
     #[must_use]
-    pub fn previous(&self) -> &SymbolRef {
+    pub const fn previous(&self) -> &SymbolRef {
         &self.previous
     }
 
@@ -449,7 +449,7 @@ impl IdentityChange {
     /// The identity the link records now. Its precise half is on the
     /// [`SymbolLink`].
     #[must_use]
-    pub fn current(&self) -> &SymbolRef {
+    pub const fn current(&self) -> &SymbolRef {
         &self.current
     }
 }
@@ -473,7 +473,7 @@ pub struct SymbolLink {
 impl SymbolLink {
     /// The note the link is written in.
     #[must_use]
-    pub fn note(&self) -> &NotePath {
+    pub const fn note(&self) -> &NotePath {
         &self.note
     }
 
@@ -485,13 +485,13 @@ impl SymbolLink {
 
     /// The line in the note, 1-based.
     #[must_use]
-    pub fn line(&self) -> usize {
+    pub const fn line(&self) -> usize {
         self.line
     }
 
     /// The symbol's graph identity.
     #[must_use]
-    pub fn symbol(&self) -> &SymbolRef {
+    pub const fn symbol(&self) -> &SymbolRef {
         &self.symbol
     }
 
@@ -515,25 +515,25 @@ impl SymbolLink {
 
     /// How the link was resolved.
     #[must_use]
-    pub fn method(&self) -> ResolutionMethod {
+    pub const fn method(&self) -> ResolutionMethod {
         self.method
     }
 
     /// How far the resolution can be trusted.
     #[must_use]
-    pub fn confidence(&self) -> Confidence {
+    pub const fn confidence(&self) -> Confidence {
         self.confidence
     }
 
     /// The identity the link moved from, when it moved.
     #[must_use]
-    pub fn identity_changed(&self) -> Option<&IdentityChange> {
+    pub const fn identity_changed(&self) -> Option<&IdentityChange> {
         self.identity_changed.as_ref()
     }
 
     /// The symbol's current range.
     #[must_use]
-    pub fn range(&self) -> Range {
+    pub const fn range(&self) -> Range {
         self.range
     }
 }
@@ -593,7 +593,7 @@ impl SymbolAnchor {
 
     /// The note the anchor belongs to.
     #[must_use]
-    pub fn note(&self) -> &NotePath {
+    pub const fn note(&self) -> &NotePath {
         &self.note
     }
 
@@ -605,7 +605,7 @@ impl SymbolAnchor {
 
     /// The symbol's graph identity.
     #[must_use]
-    pub fn symbol(&self) -> &SymbolRef {
+    pub const fn symbol(&self) -> &SymbolRef {
         &self.symbol
     }
 
@@ -629,7 +629,7 @@ impl SymbolAnchor {
 
     /// The symbol's range at the time of the link.
     #[must_use]
-    pub fn range(&self) -> Range {
+    pub const fn range(&self) -> Range {
         self.range
     }
 }
@@ -666,7 +666,7 @@ pub enum SymbolProblem {
 impl SymbolProblem {
     /// Whether this problem is an anchor the map could not reconcile.
     #[must_use]
-    pub fn is_orphaned(&self) -> bool {
+    pub const fn is_orphaned(&self) -> bool {
         matches!(self, Self::Orphaned { .. })
     }
 }
@@ -711,13 +711,13 @@ pub struct DanglingClaim {
 impl DanglingClaim {
     /// The note the claim is written in.
     #[must_use]
-    pub fn note(&self) -> &NotePath {
+    pub const fn note(&self) -> &NotePath {
         &self.note
     }
 
     /// The line in the note, 1-based.
     #[must_use]
-    pub fn line(&self) -> usize {
+    pub const fn line(&self) -> usize {
         self.line
     }
 
@@ -729,7 +729,7 @@ impl DanglingClaim {
 
     /// Why it did not resolve.
     #[must_use]
-    pub fn problem(&self) -> &SymbolProblem {
+    pub const fn problem(&self) -> &SymbolProblem {
         &self.problem
     }
 }
@@ -756,7 +756,7 @@ pub enum UnmappedReason {
 impl UnmappedReason {
     /// The word the reason prints.
     #[must_use]
-    pub fn as_str(self) -> &'static str {
+    pub const fn as_str(self) -> &'static str {
         match self {
             Self::UnknownSymbol => "unknown-symbol",
             Self::NoClaim => "no-claim",
@@ -782,7 +782,7 @@ pub enum SymbolNotes<'a> {
 impl<'a> SymbolNotes<'a> {
     /// Whether at least one note describes the symbol.
     #[must_use]
-    pub fn is_mapped(&self) -> bool {
+    pub const fn is_mapped(&self) -> bool {
         matches!(self, Self::Mapped(_))
     }
 
@@ -797,7 +797,7 @@ impl<'a> SymbolNotes<'a> {
 
     /// The reason, when the symbol is unmapped.
     #[must_use]
-    pub fn reason(&self) -> Option<UnmappedReason> {
+    pub const fn reason(&self) -> Option<UnmappedReason> {
         match self {
             Self::Mapped(_) => None,
             Self::Unmapped(reason) => Some(*reason),
@@ -831,13 +831,13 @@ impl<'a> NoteSymbols<'a> {
     /// made a claim, and it is reported as dangling rather than erased into an
     /// orphan.
     #[must_use]
-    pub fn is_orphan(&self) -> bool {
+    pub const fn is_orphan(&self) -> bool {
         self.links.is_empty() && self.dangling.is_empty()
     }
 
     /// Whether at least one claim resolved.
     #[must_use]
-    pub fn is_resolved(&self) -> bool {
+    pub const fn is_resolved(&self) -> bool {
         !self.links.is_empty()
     }
 }

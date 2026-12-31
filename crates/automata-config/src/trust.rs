@@ -151,14 +151,14 @@ impl ArtifactKind {
     #[must_use]
     pub const fn as_str(self) -> &'static str {
         match self {
-            ArtifactKind::Workflow => "workflow",
-            ArtifactKind::Skill => "skill",
-            ArtifactKind::Prompt => "prompt",
-            ArtifactKind::Lsp => "lsp",
-            ArtifactKind::ReplTool => "repl-tool",
-            ArtifactKind::Plugin => "plugin",
-            ArtifactKind::Provider => "provider",
-            ArtifactKind::Route => "route",
+            Self::Workflow => "workflow",
+            Self::Skill => "skill",
+            Self::Prompt => "prompt",
+            Self::Lsp => "lsp",
+            Self::ReplTool => "repl-tool",
+            Self::Plugin => "plugin",
+            Self::Provider => "provider",
+            Self::Route => "route",
         }
     }
 
@@ -170,14 +170,14 @@ impl ArtifactKind {
     /// `skill`, `prompt` or `lsp`.
     pub fn parse(text: &str) -> Result<Self, TrustError> {
         match text {
-            "workflow" => Ok(ArtifactKind::Workflow),
-            "skill" => Ok(ArtifactKind::Skill),
-            "prompt" => Ok(ArtifactKind::Prompt),
-            "lsp" => Ok(ArtifactKind::Lsp),
-            "repl-tool" => Ok(ArtifactKind::ReplTool),
-            "plugin" => Ok(ArtifactKind::Plugin),
-            "provider" => Ok(ArtifactKind::Provider),
-            "route" => Ok(ArtifactKind::Route),
+            "workflow" => Ok(Self::Workflow),
+            "skill" => Ok(Self::Skill),
+            "prompt" => Ok(Self::Prompt),
+            "lsp" => Ok(Self::Lsp),
+            "repl-tool" => Ok(Self::ReplTool),
+            "plugin" => Ok(Self::Plugin),
+            "provider" => Ok(Self::Provider),
+            "route" => Ok(Self::Route),
             other => Err(TrustError::UnknownKind {
                 text: other.to_owned(),
             }),
@@ -826,7 +826,7 @@ fn skill_tool_count(bytes: &[u8]) -> Option<usize> {
     Some(tools.len())
 }
 
-fn plural<'a>(count: usize, one: &'a str, many: &'a str) -> &'a str {
+const fn plural<'a>(count: usize, one: &'a str, many: &'a str) -> &'a str {
     if count == 1 { one } else { many }
 }
 
@@ -872,9 +872,9 @@ impl Verdict {
     #[must_use]
     pub const fn as_str(self) -> &'static str {
         match self {
-            Verdict::Accepted => "accepted",
-            Verdict::Declined => "declined",
-            Verdict::Pending => "pending",
+            Self::Accepted => "accepted",
+            Self::Declined => "declined",
+            Self::Pending => "pending",
         }
     }
 }
@@ -941,15 +941,15 @@ impl TrustError {
     #[must_use]
     pub const fn code(&self) -> &'static str {
         match self {
-            TrustError::NoGlobal => "trust-no-global-directory",
-            TrustError::Read { .. } => "trust-read",
-            TrustError::Malformed { .. } => "trust-malformed",
-            TrustError::Write { .. } => "trust-write",
-            TrustError::Workspace { .. } => "trust-workspace",
-            TrustError::InsideWorkspace { .. } => "trust-inside-workspace",
-            TrustError::UnknownArtifact { .. } => "trust-unknown-artifact",
-            TrustError::UnknownKind { .. } => "trust-unknown-kind",
-            TrustError::Invalid { .. } => "trust-invalid",
+            Self::NoGlobal => "trust-no-global-directory",
+            Self::Read { .. } => "trust-read",
+            Self::Malformed { .. } => "trust-malformed",
+            Self::Write { .. } => "trust-write",
+            Self::Workspace { .. } => "trust-workspace",
+            Self::InsideWorkspace { .. } => "trust-inside-workspace",
+            Self::UnknownArtifact { .. } => "trust-unknown-artifact",
+            Self::UnknownKind { .. } => "trust-unknown-kind",
+            Self::Invalid { .. } => "trust-invalid",
         }
     }
 }
@@ -957,53 +957,53 @@ impl TrustError {
 impl fmt::Display for TrustError {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
-            TrustError::NoGlobal => f.write_str(
+            Self::NoGlobal => f.write_str(
                 "no global configuration directory is known: set HOME or AUTOMATA_HOME, or \
                  accept the artifact from a shell that has one",
             ),
-            TrustError::Read { path, message } => {
+            Self::Read { path, message } => {
                 write!(
                     f,
                     "cannot read the trust record {}: {message}",
                     path.display()
                 )
             }
-            TrustError::Malformed { path, message } => {
+            Self::Malformed { path, message } => {
                 write!(
                     f,
                     "the trust record {} is not valid: {message}",
                     path.display()
                 )
             }
-            TrustError::Write { path, message } => {
+            Self::Write { path, message } => {
                 write!(
                     f,
                     "cannot write the trust record {}: {message}",
                     path.display()
                 )
             }
-            TrustError::Workspace { path, message } => write!(
+            Self::Workspace { path, message } => write!(
                 f,
                 "cannot resolve the workspace {}: {message}",
                 path.display()
             ),
-            TrustError::InsideWorkspace { path, workspace } => write!(
+            Self::InsideWorkspace { path, workspace } => write!(
                 f,
                 "the trust record {} is inside the workspace {}; a checkout never owns the \
                  decision about itself",
                 path.display(),
                 workspace.display()
             ),
-            TrustError::UnknownArtifact { text } => write!(
+            Self::UnknownArtifact { text } => write!(
                 f,
                 "`{text}` is not an artifact; expected `workflow:<name>`, `skill:<name>`, \
                  `prompt:<name>` or `lsp:<name>`"
             ),
-            TrustError::UnknownKind { text } => write!(
+            Self::UnknownKind { text } => write!(
                 f,
                 "`{text}` is not an artifact kind; expected workflow, skill, prompt or lsp"
             ),
-            TrustError::Invalid { message } => f.write_str(message),
+            Self::Invalid { message } => f.write_str(message),
         }
     }
 }
@@ -1361,7 +1361,7 @@ impl TrustRefusal {
 
     /// Whether accepting it can unlock it.
     #[must_use]
-    pub fn is_answerable(&self) -> bool {
+    pub const fn is_answerable(&self) -> bool {
         self.command.is_some()
     }
 
@@ -1492,7 +1492,7 @@ impl TrustGate {
     }
 
     /// The store, for a caller that records a decision.
-    pub fn store_mut(&mut self) -> &mut TrustStore {
+    pub const fn store_mut(&mut self) -> &mut TrustStore {
         &mut self.store
     }
 

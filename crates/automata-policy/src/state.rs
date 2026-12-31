@@ -178,7 +178,7 @@ pub struct Context {
 impl Context {
     /// Assemble a context.
     #[must_use]
-    pub fn new(state: State, permissions: Permissions, budget: Budget) -> Self {
+    pub const fn new(state: State, permissions: Permissions, budget: Budget) -> Self {
         Self {
             state,
             permissions,
@@ -188,19 +188,19 @@ impl Context {
 
     /// The facts.
     #[must_use]
-    pub fn state(&self) -> &State {
+    pub const fn state(&self) -> &State {
         &self.state
     }
 
     /// The caller's authority.
     #[must_use]
-    pub fn permissions(&self) -> &Permissions {
+    pub const fn permissions(&self) -> &Permissions {
         &self.permissions
     }
 
     /// The budget in force.
     #[must_use]
-    pub fn budget(&self) -> Budget {
+    pub const fn budget(&self) -> Budget {
         self.budget
     }
 }

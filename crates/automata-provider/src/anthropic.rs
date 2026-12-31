@@ -70,6 +70,7 @@ pub const API_VERSION: &str = "2023-06-01";
 /// have, a strict tool schema and a JSON-object mode. `P1.3`'s catalog replaces
 /// this with a measured record per model; until then, a test and a caller both
 /// need one place that says what the messages protocol can do.
+#[must_use]
 pub const fn capability() -> Capability {
     Capability {
         tools: ToolSupport {
@@ -126,7 +127,7 @@ impl<T> AnthropicProvider<T> {
     }
 
     /// The capability records it holds.
-    pub fn table(&self) -> &CapabilityTable {
+    pub const fn table(&self) -> &CapabilityTable {
         self.inner.table()
     }
 
@@ -134,7 +135,7 @@ impl<T> AnthropicProvider<T> {
     ///
     /// Exposed so a test can assert that a refusal sent nothing, and so the
     /// daemon can reach a transport it handed over.
-    pub fn transport(&self) -> &T {
+    pub const fn transport(&self) -> &T {
         self.inner.transport()
     }
 

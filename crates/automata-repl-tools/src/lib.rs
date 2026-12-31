@@ -124,7 +124,7 @@ pub enum Scope {
 impl Scope {
     /// The short label listings use.
     #[must_use]
-    pub fn label(self) -> &'static str {
+    pub const fn label(self) -> &'static str {
         match self {
             Self::Project => "project",
             Self::Ancestor => "ancestor",
@@ -145,7 +145,7 @@ pub struct Source {
 impl Source {
     /// The scope.
     #[must_use]
-    pub fn scope(&self) -> Scope {
+    pub const fn scope(&self) -> Scope {
         self.scope
     }
 
@@ -186,7 +186,7 @@ pub enum Access {
 impl Access {
     /// The manifest spelling.
     #[must_use]
-    pub fn as_str(self) -> &'static str {
+    pub const fn as_str(self) -> &'static str {
         match self {
             Self::Read => "read",
             Self::Write => "write",
@@ -197,7 +197,7 @@ impl Access {
 impl FilesystemGrant {
     /// The access half.
     #[must_use]
-    pub fn access(&self) -> Access {
+    pub const fn access(&self) -> Access {
         self.access
     }
 
@@ -231,19 +231,19 @@ impl Permissions {
 
     /// Whether network access is declared.
     #[must_use]
-    pub fn network(&self) -> bool {
+    pub const fn network(&self) -> bool {
         self.network
     }
 
     /// Whether subprocess execution is declared.
     #[must_use]
-    pub fn subprocess(&self) -> bool {
+    pub const fn subprocess(&self) -> bool {
         self.subprocess
     }
 
     /// Whether nothing is declared.
     #[must_use]
-    pub fn is_empty(&self) -> bool {
+    pub const fn is_empty(&self) -> bool {
         self.filesystem.is_empty() && !self.network && !self.subprocess
     }
 }
@@ -349,7 +349,7 @@ impl Tool {
 
     /// The callable entry.
     #[must_use]
-    pub fn entry(&self) -> &Entry {
+    pub const fn entry(&self) -> &Entry {
         &self.entry
     }
 
@@ -450,7 +450,7 @@ impl Package {
 
     /// The declared permission needs.
     #[must_use]
-    pub fn permissions(&self) -> &Permissions {
+    pub const fn permissions(&self) -> &Permissions {
         &self.permissions
     }
 
@@ -468,7 +468,7 @@ impl Package {
 
     /// The discovery source.
     #[must_use]
-    pub fn source(&self) -> &Source {
+    pub const fn source(&self) -> &Source {
         &self.source
     }
 
@@ -889,7 +889,7 @@ pub struct Discovery {
 impl Discovery {
     /// An empty discovery.
     #[must_use]
-    pub fn new() -> Self {
+    pub const fn new() -> Self {
         Self { roots: Vec::new() }
     }
 

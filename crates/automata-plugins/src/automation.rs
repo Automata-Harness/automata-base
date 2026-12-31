@@ -59,15 +59,15 @@ pub enum AutomationError {
     Io(#[from] std::io::Error),
 }
 
-fn default_enabled() -> bool {
+const fn default_enabled() -> bool {
     true
 }
 
-fn default_max_concurrency() -> u32 {
+const fn default_max_concurrency() -> u32 {
     1
 }
 
-fn default_timeout_ms() -> u64 {
+const fn default_timeout_ms() -> u64 {
     30_000
 }
 
@@ -843,7 +843,7 @@ impl AutomationEngine {
 
     /// Whether the global engine is paused.
     #[must_use]
-    pub fn is_paused(&self) -> bool {
+    pub const fn is_paused(&self) -> bool {
         self.state.paused
     }
 

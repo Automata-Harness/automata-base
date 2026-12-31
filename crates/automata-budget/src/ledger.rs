@@ -143,7 +143,7 @@ impl Totals {
     }
 
     /// Merge another total into this one, preserving money exactness.
-    fn merge(&mut self, other: &Self) {
+    const fn merge(&mut self, other: &Self) {
         let old_turns = self.turns;
         self.turns = self.turns.saturating_add(other.turns);
         self.input = self.input.saturating_add(other.input);
@@ -163,7 +163,7 @@ impl Totals {
 
     /// Whether nothing has settled into this total.
     #[must_use]
-    pub fn is_empty(&self) -> bool {
+    pub const fn is_empty(&self) -> bool {
         self.turns == 0
     }
 }
@@ -630,19 +630,19 @@ impl PoolConfig {
 
     /// How many credits the pool holds.
     #[must_use]
-    pub fn credits(&self) -> u64 {
+    pub const fn credits(&self) -> u64 {
         self.credits
     }
 
     /// What one credit is worth, in weighted tokens.
     #[must_use]
-    pub fn tokens_per_credit(&self) -> u64 {
+    pub const fn tokens_per_credit(&self) -> u64 {
         self.tokens_per_credit
     }
 
     /// The weights this pool counts at.
     #[must_use]
-    pub fn weights(&self) -> Weights {
+    pub const fn weights(&self) -> Weights {
         self.weights
     }
 
@@ -650,7 +650,7 @@ impl PoolConfig {
     ///
     /// Cannot overflow: [`PoolConfig::new`] checked the product.
     #[must_use]
-    pub fn capacity(&self) -> u64 {
+    pub const fn capacity(&self) -> u64 {
         self.credits.saturating_mul(self.tokens_per_credit)
     }
 }
@@ -679,13 +679,13 @@ pub struct Reservation {
 impl Reservation {
     /// The identifier a record or a log line names it by.
     #[must_use]
-    pub fn id(&self) -> ReservationId {
+    pub const fn id(&self) -> ReservationId {
         self.id
     }
 
     /// Who the reservation belongs to.
     #[must_use]
-    pub fn attribution(&self) -> &Attribution {
+    pub const fn attribution(&self) -> &Attribution {
         &self.attribution
     }
 }
@@ -752,7 +752,7 @@ pub struct Snapshot {
 impl Snapshot {
     /// `spent + reserved`: everything the pool has promised or paid.
     #[must_use]
-    pub fn committed(&self) -> u64 {
+    pub const fn committed(&self) -> u64 {
         self.spent.saturating_add(self.reserved)
     }
 
@@ -770,7 +770,7 @@ impl Snapshot {
 
     /// Whether the pool is in deficit, and therefore lends nothing further.
     #[must_use]
-    pub fn is_in_deficit(&self) -> bool {
+    pub const fn is_in_deficit(&self) -> bool {
         self.deficit > 0
     }
 }
@@ -827,19 +827,19 @@ impl Pool {
         }
     }
 
-    fn capacity(&self) -> u64 {
+    const fn capacity(&self) -> u64 {
         self.config.capacity()
     }
 
-    fn committed(&self) -> u64 {
+    const fn committed(&self) -> u64 {
         self.spent.saturating_add(self.live)
     }
 
-    fn available(&self) -> u64 {
+    const fn available(&self) -> u64 {
         self.capacity().saturating_sub(self.committed())
     }
 
-    fn deficit(&self) -> u64 {
+    const fn deficit(&self) -> u64 {
         self.committed().saturating_sub(self.capacity())
     }
 
@@ -893,7 +893,7 @@ impl Pool {
     }
 
     /// The next identifier, and the only place `next` moves.
-    fn mint(&mut self) -> ReservationId {
+    const fn mint(&mut self) -> ReservationId {
         let id = ReservationId(self.next);
         self.next = self.next.saturating_add(1);
         id

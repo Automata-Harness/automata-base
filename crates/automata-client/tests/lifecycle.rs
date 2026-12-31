@@ -93,7 +93,7 @@ struct Registry {
 
 impl Registry {
     /// A registry holding `session` when one is named.
-    fn new(first: Option<SessionId>) -> Registry {
+    fn new(first: Option<SessionId>) -> Self {
         let mut sessions = BTreeMap::new();
         if let Some(session) = first {
             sessions.insert(
@@ -104,7 +104,7 @@ impl Registry {
                 },
             );
         }
-        Registry {
+        Self {
             sessions: Mutex::new(sessions),
         }
     }
@@ -241,9 +241,9 @@ struct Fixture {
 }
 
 impl Fixture {
-    fn new(label: &str) -> Result<Fixture, Box<dyn Error>> {
+    fn new(label: &str) -> Result<Self, Box<dyn Error>> {
         let directory = SocketDir::new(label)?;
-        Ok(Fixture {
+        Ok(Self {
             socket: directory.socket(),
             log: directory.join("daemon.log"),
             starts: directory.join("starts"),

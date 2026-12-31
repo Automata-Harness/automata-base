@@ -94,19 +94,19 @@ pub struct ManifestError {
 
 impl ManifestError {
     /// An error about `language`'s manifest.
-    fn new(language: Language, kind: ManifestErrorKind) -> Self {
+    const fn new(language: Language, kind: ManifestErrorKind) -> Self {
         Self { language, kind }
     }
 
     /// The language whose manifest was requested.
     #[must_use]
-    pub fn language(&self) -> Language {
+    pub const fn language(&self) -> Language {
         self.language
     }
 
     /// What went wrong.
     #[must_use]
-    pub fn kind(&self) -> &ManifestErrorKind {
+    pub const fn kind(&self) -> &ManifestErrorKind {
         &self.kind
     }
 
@@ -117,7 +117,7 @@ impl ManifestError {
     /// manifest from being produced at all - an unsupported language, a missing
     /// tool, a tool that failed - is `2`, the harness's cannot-run shape.
     #[must_use]
-    pub fn exit_code(&self) -> u8 {
+    pub const fn exit_code(&self) -> u8 {
         match &self.kind {
             ManifestErrorKind::Malformed { .. } => 1,
             ManifestErrorKind::Unsupported { .. }
@@ -128,7 +128,7 @@ impl ManifestError {
 
     /// Whether the manifest could not be produced at all.
     #[must_use]
-    pub fn is_cannot_run(&self) -> bool {
+    pub const fn is_cannot_run(&self) -> bool {
         self.exit_code() == 2
     }
 }
@@ -353,7 +353,7 @@ impl RustApi {
 
     /// The project the manifest describes.
     #[must_use]
-    pub fn project(&self) -> &ProjectKey {
+    pub const fn project(&self) -> &ProjectKey {
         &self.project
     }
 
@@ -501,13 +501,13 @@ impl Manifest {
 
     /// The project the manifest describes.
     #[must_use]
-    pub fn project(&self) -> &ProjectKey {
+    pub const fn project(&self) -> &ProjectKey {
         &self.project
     }
 
     /// The language the manifest was written in.
     #[must_use]
-    pub fn language(&self) -> Language {
+    pub const fn language(&self) -> Language {
         self.language
     }
 

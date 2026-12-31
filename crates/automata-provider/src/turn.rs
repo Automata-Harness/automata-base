@@ -256,12 +256,12 @@ impl TurnBuilder {
     }
 
     /// Mark the turn as cut off, for a failure the stream reported.
-    pub(crate) fn mark_truncated(&mut self) {
+    pub(crate) const fn mark_truncated(&mut self) {
         self.truncated = true;
     }
 
     /// How the turn ended, from what was assembled rather than from the wire.
-    fn end(&self) -> TurnEnd {
+    const fn end(&self) -> TurnEnd {
         if !self.calls.is_empty() {
             return TurnEnd::ToolCalls;
         }

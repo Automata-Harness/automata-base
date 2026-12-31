@@ -130,7 +130,7 @@ pub enum Action {
 impl Action {
     /// Whether this action applies to an interactive control.
     #[must_use]
-    pub fn is_pointer(&self) -> bool {
+    pub const fn is_pointer(&self) -> bool {
         matches!(
             self,
             Self::Click
@@ -194,7 +194,7 @@ pub struct Node {
     #[serde(default)]
     pub state: NodeState,
     #[serde(default)]
-    pub children: Vec<Node>,
+    pub children: Vec<Self>,
 }
 
 impl Node {
@@ -238,7 +238,7 @@ impl Node {
     }
 
     #[must_use]
-    pub fn child(mut self, child: Node) -> Self {
+    pub fn child(mut self, child: Self) -> Self {
         self.children.push(child);
         self
     }
@@ -268,7 +268,7 @@ impl Node {
 
     /// Find one node by its semantic id.
     #[must_use]
-    pub fn find(&self, id: &str) -> Option<&Node> {
+    pub fn find(&self, id: &str) -> Option<&Self> {
         if self.id == id {
             return Some(self);
         }

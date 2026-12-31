@@ -63,6 +63,7 @@ pub struct CacheBreakpoint {
 
 impl CacheBreakpoint {
     /// A boundary after the message at `index`.
+    #[must_use]
     pub const fn after(index: usize) -> Self {
         Self { message: index }
     }
@@ -84,6 +85,7 @@ impl CacheBreakpoint {
 /// adapter. The compiler's cache plan and the messages adapter's `check` call
 /// this one function, so the plan and the emission cannot disagree about which
 /// message can carry a marker.
+#[must_use]
 pub fn cache_breakpoint_placeable(message: &Message) -> bool {
     crate::wire::anthropic::placeable(message)
 }
@@ -129,6 +131,7 @@ impl Capability {
     /// that reports its cache automatically has no marker to place, and a
     /// protocol that reports explicitly places one per boundary. This is a
     /// consequence of the record, not a preference of the code that asks.
+    #[must_use]
     pub const fn cache_control(&self) -> CacheControl {
         match self.cache {
             CacheReporting::None => CacheControl::None,
@@ -176,7 +179,7 @@ impl ToolDefinition {
 
     /// The same tool, asking for its schema to be honoured exactly.
     #[must_use]
-    pub fn strict(mut self) -> Self {
+    pub const fn strict(mut self) -> Self {
         self.strict = true;
         self
     }
@@ -232,6 +235,7 @@ impl ReasoningEffort {
     ];
 
     /// The word a `OI`-compatible request uses.
+    #[must_use]
     pub const fn label(self) -> &'static str {
         match self {
             Self::Off => "off",
@@ -346,7 +350,7 @@ impl CompletionRequest {
 
     /// The same request, asking for at most `tokens` of output.
     #[must_use]
-    pub fn with_max_output(mut self, tokens: u32) -> Self {
+    pub const fn with_max_output(mut self, tokens: u32) -> Self {
         self.max_output = Some(tokens);
         self
     }

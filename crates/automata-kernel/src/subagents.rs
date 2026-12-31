@@ -88,15 +88,15 @@ pub const MACHINE: [State; 5] = [
 
 impl State {
     /// Every state, in the order [`State`] declares them.
-    pub const ALL: [State; 8] = [
-        State::Queued,
-        State::Planning,
-        State::Acting,
-        State::Reviewing,
-        State::Done,
-        State::Idle,
-        State::Waiting,
-        State::Failed,
+    pub const ALL: [Self; 8] = [
+        Self::Queued,
+        Self::Planning,
+        Self::Acting,
+        Self::Reviewing,
+        Self::Done,
+        Self::Idle,
+        Self::Waiting,
+        Self::Failed,
     ];
 
     /// The frame spelling, which is the client's word.
@@ -372,13 +372,13 @@ impl SubagentTable {
 
     /// How many rows the table holds.
     #[must_use]
-    pub fn len(&self) -> usize {
+    pub const fn len(&self) -> usize {
         self.rows.len()
     }
 
     /// Whether the table holds no row.
     #[must_use]
-    pub fn is_empty(&self) -> bool {
+    pub const fn is_empty(&self) -> bool {
         self.rows.is_empty()
     }
 

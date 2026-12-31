@@ -187,7 +187,7 @@ impl VerifiedLog {
     }
 
     /// The identity of the pinned log.
-    pub(crate) fn identity(&self) -> LogIdentity {
+    pub(crate) const fn identity(&self) -> LogIdentity {
         self.identity
     }
 

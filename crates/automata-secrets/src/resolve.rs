@@ -46,13 +46,13 @@ impl Resolved {
 
     /// Where it came from.
     #[must_use]
-    pub fn source(&self) -> &Source {
+    pub const fn source(&self) -> &Source {
         &self.source
     }
 
     /// The value, by reference.
     #[must_use]
-    pub fn secret(&self) -> &Secret {
+    pub const fn secret(&self) -> &Secret {
         &self.secret
     }
 
@@ -131,7 +131,7 @@ impl Broker {
 
     /// The credentials file this broker reads.
     #[must_use]
-    pub fn file(&self) -> &CredentialsFile {
+    pub const fn file(&self) -> &CredentialsFile {
         &self.file
     }
 

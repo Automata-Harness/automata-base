@@ -94,7 +94,7 @@ struct Memory {
 }
 
 impl Memory {
-    fn new() -> Self {
+    const fn new() -> Self {
         Self {
             commands: VecDeque::new(),
             gates: VecDeque::new(),
@@ -108,7 +108,7 @@ impl Memory {
     }
 
     /// A host whose human action is declined.
-    fn declines(mut self) -> Self {
+    const fn declines(mut self) -> Self {
         self.decline = true;
         self
     }

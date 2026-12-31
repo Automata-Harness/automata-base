@@ -81,13 +81,13 @@ pub enum Purity {
 impl Purity {
     /// Whether this skill may be imported directly into the cell.
     #[must_use]
-    pub fn is_pure(&self) -> bool {
+    pub const fn is_pure(&self) -> bool {
         matches!(self, Self::Pure)
     }
 
     /// Whether this skill runs in a worker.
     #[must_use]
-    pub fn is_worker(&self) -> bool {
+    pub const fn is_worker(&self) -> bool {
         matches!(self, Self::Worker)
     }
 
@@ -119,19 +119,19 @@ impl BlockedImport {
 
     /// The policy category, as `docs/skills.md` and the runtime spell it.
     #[must_use]
-    pub fn category(&self) -> &'static str {
+    pub const fn category(&self) -> &'static str {
         self.category.as_str()
     }
 
     /// Why the category is blocked, in one clause.
     #[must_use]
-    pub fn why(&self) -> &'static str {
+    pub const fn why(&self) -> &'static str {
         self.category.why()
     }
 
     /// What the skill should do instead.
     #[must_use]
-    pub fn alternative(&self) -> &'static str {
+    pub const fn alternative(&self) -> &'static str {
         self.category.alternative()
     }
 
@@ -143,7 +143,7 @@ impl BlockedImport {
 
     /// The one-based line the import starts on.
     #[must_use]
-    pub fn line(&self) -> usize {
+    pub const fn line(&self) -> usize {
         self.line
     }
 }
@@ -403,7 +403,7 @@ enum Category {
 }
 
 impl Category {
-    fn as_str(self) -> &'static str {
+    const fn as_str(self) -> &'static str {
         match self {
             Self::Process => "process",
             Self::Network => "network",
@@ -417,7 +417,7 @@ impl Category {
         }
     }
 
-    fn why(self) -> &'static str {
+    const fn why(self) -> &'static str {
         match self {
             Self::Process => "it starts or signals a process, and the host owns the process group",
             Self::Network => {
@@ -437,7 +437,7 @@ impl Category {
         }
     }
 
-    fn alternative(self) -> &'static str {
+    const fn alternative(self) -> &'static str {
         let _ = self;
         "declare `pure = false` and the permissions the module needs, so it runs in a worker"
     }
@@ -542,7 +542,7 @@ impl Permission {
 
     /// Whether the grant allows reading or writing.
     #[must_use]
-    pub fn access(&self) -> Access {
+    pub const fn access(&self) -> Access {
         self.access
     }
 }
@@ -595,14 +595,14 @@ impl PermissionSet {
 
     /// Set whether the set allows a socket.
     #[must_use]
-    pub fn with_network(mut self, allowed: bool) -> Self {
+    pub const fn with_network(mut self, allowed: bool) -> Self {
         self.network = allowed;
         self
     }
 
     /// Set whether the set allows executing a program the skill names.
     #[must_use]
-    pub fn with_subprocess(mut self, allowed: bool) -> Self {
+    pub const fn with_subprocess(mut self, allowed: bool) -> Self {
         self.subprocess = allowed;
         self
     }
@@ -626,13 +626,13 @@ impl PermissionSet {
 
     /// Whether the set allows a socket.
     #[must_use]
-    pub fn network(&self) -> bool {
+    pub const fn network(&self) -> bool {
         self.network
     }
 
     /// Whether the set allows executing a program.
     #[must_use]
-    pub fn subprocess(&self) -> bool {
+    pub const fn subprocess(&self) -> bool {
         self.subprocess
     }
 
@@ -650,7 +650,7 @@ impl PermissionSet {
 
     /// Whether the set allows nothing at all.
     #[must_use]
-    pub fn is_empty(&self) -> bool {
+    pub const fn is_empty(&self) -> bool {
         self.filesystem.is_empty() && !self.network && !self.subprocess && self.ui.is_empty()
     }
 
@@ -889,7 +889,7 @@ pub struct EffectivePermissions {
 impl EffectivePermissions {
     /// What the worker is actually allowed.
     #[must_use]
-    pub fn granted(&self) -> &PermissionSet {
+    pub const fn granted(&self) -> &PermissionSet {
         &self.granted
     }
 
@@ -1057,7 +1057,7 @@ fn narrower(declared: Access, allowed: Access) -> Access {
 }
 
 /// Whether `allowed` is at least as strong as `needed`.
-fn covers(allowed: Access, needed: Access) -> bool {
+const fn covers(allowed: Access, needed: Access) -> bool {
     matches!(
         (allowed, needed),
         (Access::Write, _) | (Access::Read, Access::Read)

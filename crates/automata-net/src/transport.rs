@@ -458,7 +458,7 @@ impl Transport for ReqwestTransport {
 }
 
 /// The `reqwest` method for one of ours.
-fn to_reqwest(method: Method) -> reqwest::Method {
+const fn to_reqwest(method: Method) -> reqwest::Method {
     match method {
         Method::Get => reqwest::Method::GET,
         Method::Head => reqwest::Method::HEAD,

@@ -105,7 +105,7 @@ pub struct Mechanical {
 impl Mechanical {
     /// A rule: when a conflicted path matches `pattern`, run `command`.
     #[must_use]
-    pub fn new(pattern: Pattern, command: Gate) -> Self {
+    pub const fn new(pattern: Pattern, command: Gate) -> Self {
         Self { pattern, command }
     }
 
@@ -135,7 +135,7 @@ impl Mechanical {
 
     /// The gate that regenerates the path.
     #[must_use]
-    pub fn command(&self) -> &Gate {
+    pub const fn command(&self) -> &Gate {
         &self.command
     }
 }
@@ -167,7 +167,7 @@ impl Default for Policy {
 impl Policy {
     /// The only policy that keeps history append-only.
     #[must_use]
-    pub fn merge() -> Self {
+    pub const fn merge() -> Self {
         Self {
             bring: Bring::Merge,
             mechanical: Vec::new(),
@@ -177,7 +177,7 @@ impl Policy {
     /// A policy that would rebase. Constructed so the refusal has a value to
     /// refuse rather than a rule nobody can reach.
     #[must_use]
-    pub fn rebase() -> Self {
+    pub const fn rebase() -> Self {
         Self {
             bring: Bring::Rebase,
             mechanical: Vec::new(),
@@ -282,7 +282,7 @@ pub enum Escalation {
 impl Escalation {
     /// The item the conflict belongs to.
     #[must_use]
-    pub fn item(&self) -> &LaneName {
+    pub const fn item(&self) -> &LaneName {
         match self {
             Self::ToImplementer { item, .. } | Self::ConflictItem { item, .. } => item,
         }

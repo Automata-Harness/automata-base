@@ -76,8 +76,8 @@ pub struct Credential {
 impl Credential {
     /// A credential named by its broker key, for example `mcp.obsidian`.
     #[must_use]
-    pub fn new(key: impl Into<String>) -> Credential {
-        Credential { key: key.into() }
+    pub fn new(key: impl Into<String>) -> Self {
+        Self { key: key.into() }
     }
 
     /// The broker key.
@@ -115,8 +115,8 @@ impl Secret {
     /// into it, so the allocation the caller already had is the one that is
     /// overwritten later rather than a second one beside it.
     #[must_use]
-    pub fn new(value: impl Into<String>) -> Secret {
-        Secret(Zeroizing::new(value.into()))
+    pub fn new(value: impl Into<String>) -> Self {
+        Self(Zeroizing::new(value.into()))
     }
 
     /// The value, for the one place that writes it into a header.
@@ -252,15 +252,15 @@ pub struct SecretStore {
 impl SecretStore {
     /// A store over an `automata-secrets` resolver.
     #[must_use]
-    pub fn new(resolver: automata_secrets::Broker) -> SecretStore {
-        SecretStore { resolver }
+    pub const fn new(resolver: automata_secrets::Broker) -> Self {
+        Self { resolver }
     }
 
     /// A store over the production wiring: the OS keyring, the `0600` credentials
     /// file, and no environment variable.
     #[must_use]
-    pub fn production() -> SecretStore {
-        SecretStore::new(automata_secrets::Broker::new())
+    pub fn production() -> Self {
+        Self::new(automata_secrets::Broker::new())
     }
 }
 

@@ -304,7 +304,7 @@ impl Client {
     /// The only relaxation available is loopback, for a listener on this
     /// machine. See [`IpPolicy`] for why nothing else moves.
     #[must_use]
-    pub fn with_ip_policy(mut self, ip: IpPolicy) -> Self {
+    pub const fn with_ip_policy(mut self, ip: IpPolicy) -> Self {
         self.ip = ip;
         self
     }
@@ -322,13 +322,13 @@ impl Client {
 
     /// The mode this client was built for.
     #[must_use]
-    pub fn mode(&self) -> &NetworkMode {
+    pub const fn mode(&self) -> &NetworkMode {
         &self.mode
     }
 
     /// The policy this client was built with.
     #[must_use]
-    pub fn policy(&self) -> &Policy {
+    pub const fn policy(&self) -> &Policy {
         &self.policy
     }
 
@@ -791,7 +791,7 @@ struct StreamBody {
 }
 
 impl StreamBody {
-    fn safe_end(&self) -> usize {
+    const fn safe_end(&self) -> usize {
         if self.finished {
             self.collected.len()
         } else {

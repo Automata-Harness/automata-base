@@ -97,7 +97,7 @@ impl CoordinatorLander {
 
     /// The repository this lander was discovered from.
     #[must_use]
-    pub fn repository(&self) -> &Repository {
+    pub const fn repository(&self) -> &Repository {
         &self.repository
     }
 

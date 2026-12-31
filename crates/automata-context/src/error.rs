@@ -35,6 +35,7 @@ pub enum Bound {
 
 impl Bound {
     /// The word a report uses for it.
+    #[must_use]
     pub const fn label(self) -> &'static str {
         match self {
             Self::Share => "its share",
@@ -78,6 +79,7 @@ impl ContextError {
     /// Which bound refused, for [`ContextError::DoesNotFit`].
     ///
     /// `None` for every other variant, because no other variant is a bound.
+    #[must_use]
     pub fn bound(&self) -> Option<Bound> {
         match self {
             Self::DoesNotFit { need, share, .. } if need > share => Some(Bound::Share),
@@ -87,6 +89,7 @@ impl ContextError {
     }
 
     /// A stable code, for a log line and for a test that must not match prose.
+    #[must_use]
     pub const fn code(&self) -> &'static str {
         match self {
             Self::ZeroBudget => "context.zero_budget",

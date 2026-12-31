@@ -993,7 +993,7 @@ pub enum Declined {
 impl Declined {
     /// The dotted name a caller branches on.
     #[must_use]
-    pub fn code(&self) -> &'static str {
+    pub const fn code(&self) -> &'static str {
         match self {
             Self::StepsReached { .. } => "implementer.steps",
             Self::TimeReached => "implementer.time",
@@ -1147,7 +1147,7 @@ pub enum LoopError {
 impl LoopError {
     /// The dotted name a caller branches on.
     #[must_use]
-    pub fn code(&self) -> &'static str {
+    pub const fn code(&self) -> &'static str {
         match self {
             Self::WrongRole { .. } => "implementer.wrong_role",
             Self::Empty { .. } => "implementer.empty",
@@ -1632,7 +1632,7 @@ pub struct Report {
 impl Report {
     /// The report as the JSON value the schema checked.
     #[must_use]
-    pub fn value(&self) -> &Value {
+    pub const fn value(&self) -> &Value {
         self.proof.value()
     }
 

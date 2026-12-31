@@ -139,7 +139,7 @@ pub struct LinkSite {
 impl LinkSite {
     /// Whether the link names a heading or a block in its own note.
     #[must_use]
-    pub fn is_local(&self) -> bool {
+    pub const fn is_local(&self) -> bool {
         self.target.is_empty()
     }
 }
@@ -158,7 +158,7 @@ pub struct Outgoing {
 impl Outgoing {
     /// Whether this link lands.
     #[must_use]
-    pub fn lands(&self) -> bool {
+    pub const fn lands(&self) -> bool {
         self.to.is_some()
     }
 }

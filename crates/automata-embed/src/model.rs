@@ -273,7 +273,7 @@ impl LocalEmbedder {
     /// The same algorithm under another identity, for a test that has to
     /// simulate a model change without editing the pinned constants.
     #[must_use]
-    pub fn with_model(model: ModelIdentity) -> Self {
+    pub const fn with_model(model: ModelIdentity) -> Self {
         Self { model }
     }
 

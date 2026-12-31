@@ -56,13 +56,13 @@ impl CredentialSummary {
 
     /// The last four characters, or the mask when the value is too short.
     #[must_use]
-    pub fn tail(&self) -> &LastFour {
+    pub const fn tail(&self) -> &LastFour {
         &self.tail
     }
 
     /// Where the credential came from.
     #[must_use]
-    pub fn source(&self) -> &Source {
+    pub const fn source(&self) -> &Source {
         &self.source
     }
 }

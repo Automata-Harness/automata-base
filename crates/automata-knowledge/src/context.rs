@@ -209,13 +209,13 @@ pub struct Budget {
 impl Budget {
     /// A budget of `tokens` estimated tokens.
     #[must_use]
-    pub fn new(tokens: usize) -> Self {
+    pub const fn new(tokens: usize) -> Self {
         Self { tokens }
     }
 
     /// The budget the answer was selected against.
     #[must_use]
-    pub fn tokens(&self) -> usize {
+    pub const fn tokens(&self) -> usize {
         self.tokens
     }
 }
@@ -268,7 +268,7 @@ impl Filters {
 
     /// The audience the answer is for.
     #[must_use]
-    pub fn audience(mut self, audience: Audience) -> Self {
+    pub const fn audience(mut self, audience: Audience) -> Self {
         self.audience = audience;
         self
     }

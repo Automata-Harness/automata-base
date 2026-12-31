@@ -33,6 +33,7 @@ pub enum FactSource {
 
 impl FactSource {
     /// The word a report prints.
+    #[must_use]
     pub const fn label(self) -> &'static str {
         match self {
             Self::Unknown => "unknown",
@@ -63,6 +64,7 @@ pub enum FactKind {
 
 impl FactKind {
     /// The word a report prints.
+    #[must_use]
     pub const fn label(self) -> &'static str {
         match self {
             Self::Unknown => "unknown",
@@ -94,6 +96,7 @@ pub struct Fact<T> {
 
 impl<T> Fact<T> {
     /// A fact nobody measured.
+    #[must_use]
     pub const fn unknown() -> Self {
         Self {
             value: None,
@@ -268,6 +271,7 @@ pub enum ProfileProtocol {
 
 impl ProfileProtocol {
     /// The label stored in the profile.
+    #[must_use]
     pub const fn label(self) -> &'static str {
         match self {
             Self::ChatCompletions => "chat-completions",
@@ -379,11 +383,13 @@ impl ModelProfile {
     }
 
     /// Whether this record is for the same provider, endpoint and model.
+    #[must_use]
     pub fn same_key(&self, provider: &str, base_url: &str, model: &str) -> bool {
         self.provider == provider && self.base_url == base_url && self.model == model
     }
 
     /// Whether the stored schema and probe version are usable.
+    #[must_use]
     pub const fn is_current(&self) -> bool {
         self.schema == PROFILE_SCHEMA
             && match self.probe_version {
@@ -393,16 +399,19 @@ impl ModelProfile {
     }
 
     /// The context window, when known.
+    #[must_use]
     pub const fn context_window(&self) -> Option<u32> {
         self.context.value
     }
 
     /// The offered efforts, empty when unknown.
+    #[must_use]
     pub fn efforts_offered(&self) -> &[String] {
         self.efforts.value.as_deref().unwrap_or(&[])
     }
 
     /// The default effort, when stated.
+    #[must_use]
     pub fn default_effort_value(&self) -> Option<&str> {
         self.default_effort.value.as_deref()
     }
@@ -497,11 +506,13 @@ impl ModelProfile {
     /// replace them. This is an answer about the model, not a configuration
     /// default: a context or output ceiling known only here still bounds a
     /// request.
+    #[must_use]
     pub fn capability(&self) -> Capability {
         self.capability_over(Capability::unproven())
     }
 
     /// The capability record with this profile's measured facts over `base`.
+    #[must_use]
     pub fn capability_over(&self, base: Capability) -> Capability {
         let tools_enabled = self.tools.value.unwrap_or(base.tools.enabled);
         let reasoning = if self.reasoning.value == Some(true)

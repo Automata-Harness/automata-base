@@ -123,7 +123,7 @@ impl ReloadTracker {
 
     /// The last accepted effective configuration.
     #[must_use]
-    pub fn current(&self) -> Option<&Resolved> {
+    pub const fn current(&self) -> Option<&Resolved> {
         self.last_good.as_ref()
     }
 
@@ -135,7 +135,7 @@ impl ReloadTracker {
 
     /// The latest rejection diagnostic, if the last reload failed.
     #[must_use]
-    pub fn diagnostic(&self) -> Option<&ReloadDiagnostic> {
+    pub const fn diagnostic(&self) -> Option<&ReloadDiagnostic> {
         self.diagnostic.as_ref()
     }
 

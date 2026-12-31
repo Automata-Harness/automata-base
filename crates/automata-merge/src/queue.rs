@@ -310,7 +310,7 @@ impl Run {
     /// queue working, not the queue failing. A reopened item is different - the
     /// change already landed and the tree is not green - so it is not green.
     #[must_use]
-    pub fn tree_is_green(&self) -> bool {
+    pub const fn tree_is_green(&self) -> bool {
         self.blocked.is_none() && self.reopenings.is_empty()
     }
 }
@@ -431,7 +431,7 @@ impl Queue {
 
     /// The policy.
     #[must_use]
-    pub fn policy(&self) -> &Policy {
+    pub const fn policy(&self) -> &Policy {
         &self.policy
     }
 
@@ -711,7 +711,7 @@ enum Preparation {
 
 impl Response {
     /// The preparation answer for the same decision.
-    fn into_preparation(self) -> Preparation {
+    const fn into_preparation(self) -> Preparation {
         match self {
             Self::Dropped => Preparation::Dropped,
             Self::Blocked => Preparation::Blocked,
@@ -719,7 +719,7 @@ impl Response {
     }
 
     /// The landing answer for the same decision.
-    fn into_landed(self) -> Landed {
+    const fn into_landed(self) -> Landed {
         match self {
             Self::Dropped => Landed::Dropped,
             Self::Blocked => Landed::Blocked,
@@ -751,7 +751,7 @@ enum Landed {
 /// that item, not in the host; returning it lets independent candidates land.
 /// A process or git failure is the host's, and the queue stops because the next
 /// tree it read would be a guess.
-fn is_a_lane_refusal(error: &MergeError) -> bool {
+const fn is_a_lane_refusal(error: &MergeError) -> bool {
     matches!(
         error,
         MergeError::UnreviewedCommit { .. }

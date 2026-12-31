@@ -37,15 +37,15 @@ pub const MAX_ACTIONS: usize = 8;
 /// Maximum message bytes accepted through the action bridge.
 pub const MAX_MESSAGE_BYTES: usize = 512;
 
-fn default_rate() -> u16 {
+const fn default_rate() -> u16 {
     5
 }
 
-fn default_width() -> u16 {
+const fn default_width() -> u16 {
     40
 }
 
-fn default_height() -> u16 {
+const fn default_height() -> u16 {
     12
 }
 

@@ -204,7 +204,7 @@ impl Report {
 
     /// Whether anything changed on disk.
     #[must_use]
-    pub fn changed(&self) -> bool {
+    pub const fn changed(&self) -> bool {
         !(self.created.is_empty() && self.migrated.is_empty())
     }
 }

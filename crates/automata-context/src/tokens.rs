@@ -55,16 +55,19 @@ impl Tokens {
     pub const ZERO: Self = Self(0);
 
     /// A count.
+    #[must_use]
     pub const fn new(count: u64) -> Self {
         Self(count)
     }
 
     /// The number.
+    #[must_use]
     pub const fn get(self) -> u64 {
         self.0
     }
 
     /// Whether this is zero.
+    #[must_use]
     pub const fn is_zero(self) -> bool {
         self.0 == 0
     }

@@ -31,12 +31,12 @@ use automata_net::{
 };
 
 /// A socket address from four octets and a port.
-pub fn sa(a: u8, b: u8, c: u8, d: u8, port: u16) -> SocketAddr {
+pub const fn sa(a: u8, b: u8, c: u8, d: u8, port: u16) -> SocketAddr {
     SocketAddr::new(IpAddr::V4(Ipv4Addr::new(a, b, c, d)), port)
 }
 
 /// A socket address from an IPv6 address and a port.
-pub fn sa6(address: Ipv6Addr, port: u16) -> SocketAddr {
+pub const fn sa6(address: Ipv6Addr, port: u16) -> SocketAddr {
     SocketAddr::new(IpAddr::V6(address), port)
 }
 
@@ -457,7 +457,7 @@ pub fn http_for(host: &str, ports: &[u16]) -> Policy {
 
 /// The loopback address policy, for the same test.
 #[must_use]
-pub fn loopback_ip_policy() -> IpPolicy {
+pub const fn loopback_ip_policy() -> IpPolicy {
     IpPolicy::with_loopback()
 }
 

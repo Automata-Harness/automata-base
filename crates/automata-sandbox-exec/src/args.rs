@@ -76,7 +76,7 @@ impl Access {
 
     /// The short form a report shows.
     #[must_use]
-    pub fn short(self) -> &'static str {
+    pub const fn short(self) -> &'static str {
         match self {
             Self::Read => "ro",
             Self::ReadExecute => "rx",
@@ -117,7 +117,7 @@ pub enum Network {
 impl Network {
     /// Whether the mode needs a network namespace of its own.
     #[must_use]
-    pub fn needs_namespace(&self) -> bool {
+    pub const fn needs_namespace(&self) -> bool {
         matches!(self, Self::Off)
     }
 
@@ -126,7 +126,7 @@ impl Network {
     /// `off` can, because the namespace is what removes the route; `proxy`
     /// cannot, because a port rule is the only thing that narrows it.
     #[must_use]
-    pub fn needs_landlock_net(&self) -> bool {
+    pub const fn needs_landlock_net(&self) -> bool {
         matches!(self, Self::Proxy { .. })
     }
 
@@ -259,7 +259,7 @@ pub enum Op {
 impl Op {
     /// The op as a noun a sentence can carry.
     #[must_use]
-    pub fn noun(self) -> &'static str {
+    pub const fn noun(self) -> &'static str {
         match self {
             Self::Read => "read",
             Self::List => "listing",

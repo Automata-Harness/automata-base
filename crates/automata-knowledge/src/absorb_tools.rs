@@ -201,7 +201,7 @@ impl Capability {
 
     /// The stable machine-readable name.
     #[must_use]
-    pub fn as_str(self) -> &'static str {
+    pub const fn as_str(self) -> &'static str {
         match self {
             Self::Recall => "recall",
             Self::Related => "related",
@@ -227,7 +227,7 @@ impl Capability {
     /// `budget_tokens` the neighbour cap replaces. The table and that paragraph
     /// are one decision.
     #[must_use]
-    pub fn parameters(self) -> &'static [&'static str] {
+    pub const fn parameters(self) -> &'static [&'static str] {
         match self {
             Self::Recall => &["query", "budget_tokens"],
             Self::Related => &["id", "depth"],
@@ -299,7 +299,7 @@ impl DocumentTools {
     /// memory: the capabilities are the same functions either way, because they
     /// read only what is held.
     #[must_use]
-    pub fn of(corpus: Corpus, index: CorpusIndex, graph: DocumentGraph) -> Self {
+    pub const fn of(corpus: Corpus, index: CorpusIndex, graph: DocumentGraph) -> Self {
         Self {
             corpus,
             index,
@@ -309,19 +309,19 @@ impl DocumentTools {
 
     /// The corpus the questions are asked of.
     #[must_use]
-    pub fn corpus(&self) -> &Corpus {
+    pub const fn corpus(&self) -> &Corpus {
         &self.corpus
     }
 
     /// The store the answers are ranked against.
     #[must_use]
-    pub fn index(&self) -> &CorpusIndex {
+    pub const fn index(&self) -> &CorpusIndex {
         &self.index
     }
 
     /// The document graph the answers are walked in.
     #[must_use]
-    pub fn graph(&self) -> &DocumentGraph {
+    pub const fn graph(&self) -> &DocumentGraph {
         &self.graph
     }
 
@@ -558,7 +558,7 @@ impl ToolDefect {
     /// surface cannot invent a code of its own for a condition that already has
     /// one.
     #[must_use]
-    pub fn code(&self) -> &'static str {
+    pub const fn code(&self) -> &'static str {
         match self {
             Self::UnknownCapability { .. } => "tool.unknown",
             Self::MissingArgument { .. }

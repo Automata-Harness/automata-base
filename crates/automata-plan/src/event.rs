@@ -71,15 +71,15 @@ impl Trigger {
     #[must_use]
     pub const fn as_str(self) -> &'static str {
         match self {
-            Trigger::Create => "create",
-            Trigger::Revise => "revise",
-            Trigger::Start => "start",
-            Trigger::Report => "report",
-            Trigger::Verdict => "verdict",
-            Trigger::Block => "block",
-            Trigger::Fail => "fail",
-            Trigger::Merge => "merge",
-            Trigger::Close => "close",
+            Self::Create => "create",
+            Self::Revise => "revise",
+            Self::Start => "start",
+            Self::Report => "report",
+            Self::Verdict => "verdict",
+            Self::Block => "block",
+            Self::Fail => "fail",
+            Self::Merge => "merge",
+            Self::Close => "close",
         }
     }
 
@@ -88,11 +88,11 @@ impl Trigger {
     #[must_use]
     pub const fn allowed_from(self) -> &'static [ItemState] {
         match self {
-            Trigger::Create | Trigger::Revise => &[],
-            Trigger::Start => &[ItemState::Open],
-            Trigger::Report | Trigger::Block => &[ItemState::InProgress],
-            Trigger::Verdict | Trigger::Fail | Trigger::Merge => &[ItemState::InReview],
-            Trigger::Close => &[ItemState::Open, ItemState::InProgress, ItemState::InReview],
+            Self::Create | Self::Revise => &[],
+            Self::Start => &[ItemState::Open],
+            Self::Report | Self::Block => &[ItemState::InProgress],
+            Self::Verdict | Self::Fail | Self::Merge => &[ItemState::InReview],
+            Self::Close => &[ItemState::Open, ItemState::InProgress, ItemState::InReview],
         }
     }
 
@@ -104,11 +104,11 @@ impl Trigger {
     #[must_use]
     pub const fn target(self) -> Option<ItemState> {
         match self {
-            Trigger::Create | Trigger::Revise => None,
-            Trigger::Start | Trigger::Fail => Some(ItemState::InProgress),
-            Trigger::Report | Trigger::Verdict => Some(ItemState::InReview),
-            Trigger::Block => Some(ItemState::Open),
-            Trigger::Merge | Trigger::Close => Some(ItemState::Closed),
+            Self::Create | Self::Revise => None,
+            Self::Start | Self::Fail => Some(ItemState::InProgress),
+            Self::Report | Self::Verdict => Some(ItemState::InReview),
+            Self::Block => Some(ItemState::Open),
+            Self::Merge | Self::Close => Some(ItemState::Closed),
         }
     }
 
@@ -137,8 +137,8 @@ impl Operation {
     #[must_use]
     pub const fn as_str(self) -> &'static str {
         match self {
-            Operation::MutateContent => "change plan content",
-            Operation::DriveTransition => "drive an item transition",
+            Self::MutateContent => "change plan content",
+            Self::DriveTransition => "drive an item transition",
         }
     }
 }
@@ -187,8 +187,8 @@ impl Close {
     #[must_use]
     pub const fn outcome(self) -> Outcome {
         match self {
-            Close::Cancelled => Outcome::Cancelled,
-            Close::Superseded { .. } => Outcome::Superseded,
+            Self::Cancelled => Outcome::Cancelled,
+            Self::Superseded { .. } => Outcome::Superseded,
         }
     }
 
@@ -196,8 +196,8 @@ impl Close {
     #[must_use]
     pub const fn superseded_by(self) -> Option<ItemId> {
         match self {
-            Close::Cancelled => None,
-            Close::Superseded { by } => Some(by),
+            Self::Cancelled => None,
+            Self::Superseded { by } => Some(by),
         }
     }
 }
@@ -325,30 +325,30 @@ impl Command {
     #[must_use]
     pub const fn actor(&self) -> Role {
         match self {
-            Command::Create { actor, .. }
-            | Command::Revise { actor, .. }
-            | Command::Start { actor, .. }
-            | Command::Report { actor, .. }
-            | Command::Verdict { actor, .. }
-            | Command::Block { actor, .. }
-            | Command::Fail { actor, .. }
-            | Command::Merge { actor, .. }
-            | Command::Close { actor, .. } => *actor,
+            Self::Create { actor, .. }
+            | Self::Revise { actor, .. }
+            | Self::Start { actor, .. }
+            | Self::Report { actor, .. }
+            | Self::Verdict { actor, .. }
+            | Self::Block { actor, .. }
+            | Self::Fail { actor, .. }
+            | Self::Merge { actor, .. }
+            | Self::Close { actor, .. } => *actor,
         }
     }
 
     /// The item the command is about.
     #[must_use]
-    pub fn item(&self) -> ItemId {
+    pub const fn item(&self) -> ItemId {
         match self {
-            Command::Create { item, .. } | Command::Revise { item, .. } => item.id,
-            Command::Start { item, .. }
-            | Command::Report { item, .. }
-            | Command::Verdict { item, .. }
-            | Command::Block { item, .. }
-            | Command::Fail { item, .. }
-            | Command::Merge { item, .. }
-            | Command::Close { item, .. } => *item,
+            Self::Create { item, .. } | Self::Revise { item, .. } => item.id,
+            Self::Start { item, .. }
+            | Self::Report { item, .. }
+            | Self::Verdict { item, .. }
+            | Self::Block { item, .. }
+            | Self::Fail { item, .. }
+            | Self::Merge { item, .. }
+            | Self::Close { item, .. } => *item,
         }
     }
 
@@ -356,15 +356,15 @@ impl Command {
     #[must_use]
     pub const fn trigger(&self) -> Trigger {
         match self {
-            Command::Create { .. } => Trigger::Create,
-            Command::Revise { .. } => Trigger::Revise,
-            Command::Start { .. } => Trigger::Start,
-            Command::Report { .. } => Trigger::Report,
-            Command::Verdict { .. } => Trigger::Verdict,
-            Command::Block { .. } => Trigger::Block,
-            Command::Fail { .. } => Trigger::Fail,
-            Command::Merge { .. } => Trigger::Merge,
-            Command::Close { .. } => Trigger::Close,
+            Self::Create { .. } => Trigger::Create,
+            Self::Revise { .. } => Trigger::Revise,
+            Self::Start { .. } => Trigger::Start,
+            Self::Report { .. } => Trigger::Report,
+            Self::Verdict { .. } => Trigger::Verdict,
+            Self::Block { .. } => Trigger::Block,
+            Self::Fail { .. } => Trigger::Fail,
+            Self::Merge { .. } => Trigger::Merge,
+            Self::Close { .. } => Trigger::Close,
         }
     }
 
@@ -422,7 +422,7 @@ impl ItemChange {
 
     /// The state the item is in now.
     #[must_use]
-    pub fn to_state(&self) -> ItemState {
+    pub const fn to_state(&self) -> ItemState {
         self.after.state
     }
 

@@ -226,13 +226,13 @@ impl SkillTarget {
 
     /// The skill's directory name.
     #[must_use]
-    pub fn id(&self) -> &SkillId {
+    pub const fn id(&self) -> &SkillId {
         &self.id
     }
 
     /// The file inside the skill.
     #[must_use]
-    pub fn file(&self) -> &SkillFile {
+    pub const fn file(&self) -> &SkillFile {
         &self.file
     }
 
@@ -934,7 +934,7 @@ impl AgentDeclaration {
 
     /// The new role's id.
     #[must_use]
-    pub fn id(&self) -> &RoleName {
+    pub const fn id(&self) -> &RoleName {
         &self.id
     }
 
@@ -957,7 +957,7 @@ impl AgentDeclaration {
     /// here so the "a candidate cannot name a protected path" test can include
     /// the declaration's reach.
     #[must_use]
-    pub fn declaration_path(&self) -> &'static str {
+    pub const fn declaration_path(&self) -> &'static str {
         "crates/automata-roles/src/role.rs"
     }
 

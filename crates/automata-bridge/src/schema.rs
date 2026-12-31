@@ -88,7 +88,7 @@ pub enum ValueKind {
 impl ValueKind {
     /// The Python annotation a stub carries.
     #[must_use]
-    pub fn annotation(self) -> &'static str {
+    pub const fn annotation(self) -> &'static str {
         match self {
             Self::Any => "object",
             Self::String => "str",
@@ -106,7 +106,7 @@ impl ValueKind {
 
     /// The spelling the generated manifest uses.
     #[must_use]
-    pub fn as_str(self) -> &'static str {
+    pub const fn as_str(self) -> &'static str {
         match self {
             Self::Any => "any",
             Self::String => "string",
@@ -217,7 +217,7 @@ impl CapabilitySchema {
     /// the determinism declaration, so a deterministic capability cannot claim
     /// one.
     #[must_use]
-    pub fn deferring(mut self, deferral: Deferral) -> Self {
+    pub const fn deferring(mut self, deferral: Deferral) -> Self {
         self.deferral = deferral;
         self
     }
@@ -229,7 +229,7 @@ impl CapabilitySchema {
     /// cancel. The flag is what a later cell and the TUI read before offering a
     /// kill.
     #[must_use]
-    pub fn cancellable(mut self, cancellable: bool) -> Self {
+    pub const fn cancellable(mut self, cancellable: bool) -> Self {
         self.cancellable = cancellable;
         self
     }

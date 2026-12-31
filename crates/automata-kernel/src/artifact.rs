@@ -493,7 +493,7 @@ impl Digest {
     /// The result value is the frame's, not a file's, so a caller accounting for
     /// a cell's whole output adds it to this number.
     #[must_use]
-    pub fn produced(&self) -> u64 {
+    pub const fn produced(&self) -> u64 {
         self.stdout.bytes.saturating_add(self.stderr.bytes)
     }
 
@@ -1257,7 +1257,7 @@ impl SessionFile {
 
     /// The pinned inode.
     #[must_use]
-    pub fn file(&self) -> &File {
+    pub const fn file(&self) -> &File {
         &self.file
     }
 

@@ -72,7 +72,7 @@ pub struct Report {
 impl Report {
     /// A report over `results`.
     #[must_use]
-    pub fn new(results: Vec<EvalResult>) -> Self {
+    pub const fn new(results: Vec<EvalResult>) -> Self {
         Self { results }
     }
 
@@ -84,13 +84,13 @@ impl Report {
 
     /// How many evals ran.
     #[must_use]
-    pub fn len(&self) -> usize {
+    pub const fn len(&self) -> usize {
         self.results.len()
     }
 
     /// Whether no eval ran.
     #[must_use]
-    pub fn is_empty(&self) -> bool {
+    pub const fn is_empty(&self) -> bool {
         self.results.is_empty()
     }
 

@@ -315,7 +315,7 @@ pub struct Occurrence {
 impl Occurrence {
     /// Whether this site defines the symbol, rather than naming it.
     #[must_use]
-    pub fn defines(&self) -> bool {
+    pub const fn defines(&self) -> bool {
         self.roles.definition() && !self.roles.forward()
     }
 }
@@ -503,7 +503,7 @@ impl ScipIndex {
 
     /// The indexer that produced this index, when it recorded itself.
     #[must_use]
-    pub fn tool(&self) -> Option<&ToolVersion> {
+    pub const fn tool(&self) -> Option<&ToolVersion> {
         self.tool.as_ref()
     }
 

@@ -111,20 +111,20 @@ pub enum BusError {
 impl fmt::Display for BusError {
     fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
-            BusError::NoTree { app, reason } => {
+            Self::NoTree { app, reason } => {
                 write!(formatter, "`{app}` publishes no tree: {reason}")
             }
-            BusError::UnknownApplication { app } => {
+            Self::UnknownApplication { app } => {
                 write!(formatter, "`{app}` is not on this session bus")
             }
-            BusError::UnknownNode { app, path } => {
+            Self::UnknownNode { app, path } => {
                 write!(formatter, "`{app}` has no node `{path}`")
             }
-            BusError::NoAction { app, path, action } => write!(
+            Self::NoAction { app, path, action } => write!(
                 formatter,
                 "`{path}` in `{app}` does not carry `{action}`: it offers no such action"
             ),
-            BusError::Failed { doing, reason } => write!(formatter, "{doing}: {reason}"),
+            Self::Failed { doing, reason } => write!(formatter, "{doing}: {reason}"),
         }
     }
 }
@@ -166,7 +166,7 @@ pub struct BusNode {
     pub text: Option<String>,
     /// The children.
     #[serde(default)]
-    pub children: Vec<BusNode>,
+    pub children: Vec<Self>,
 }
 
 /// The AT-SPI client, as an adapter needs it.
@@ -699,7 +699,7 @@ impl DesktopAdapter {
         after: Option<&BusNode>,
         before_digest: Option<&str>,
     ) -> Result<AppPostcondition, AppError> {
-        let node = path.and_then(|path| after.and_then(|root| DesktopAdapter::find(root, path)));
+        let node = path.and_then(|path| after.and_then(|root| Self::find(root, path)));
         match params.action.as_str() {
             "set_text" => {
                 let expect = params

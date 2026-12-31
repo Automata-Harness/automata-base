@@ -55,7 +55,7 @@ impl<'a> Truncated<'a> {
 
     /// Where the stream ends.
     #[must_use]
-    pub fn cut_at(&self) -> usize {
+    pub const fn cut_at(&self) -> usize {
         self.cut_at
     }
 }
@@ -205,7 +205,7 @@ pub struct Scripted {
 impl Scripted {
     /// A script that serves `replies` in order.
     #[must_use]
-    pub fn new(replies: Vec<Reply>) -> Self {
+    pub const fn new(replies: Vec<Reply>) -> Self {
         Self { replies, served: 0 }
     }
 
@@ -223,7 +223,7 @@ impl Scripted {
 
     /// How many replies have been served.
     #[must_use]
-    pub fn served(&self) -> usize {
+    pub const fn served(&self) -> usize {
         self.served
     }
 }

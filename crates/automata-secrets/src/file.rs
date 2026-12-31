@@ -111,7 +111,7 @@ impl CredentialsFile {
     /// read the uid from the file they just wrote and pass it in. The
     /// production path leaves it unset and [`current_uid`] answers.
     #[must_use]
-    pub fn with_expected_owner(mut self, uid: u32) -> Self {
+    pub const fn with_expected_owner(mut self, uid: u32) -> Self {
         self.expected_owner = Some(uid);
         self
     }
@@ -295,7 +295,7 @@ pub struct Credentials(BTreeMap<String, Secret>);
 impl Credentials {
     /// An empty set.
     #[must_use]
-    pub fn new() -> Self {
+    pub const fn new() -> Self {
         Self(BTreeMap::new())
     }
 
@@ -369,7 +369,7 @@ impl fmt::Debug for Credentials {
 struct Scrubbed(String);
 
 impl Scrubbed {
-    fn new() -> Self {
+    const fn new() -> Self {
         Self(String::new())
     }
 

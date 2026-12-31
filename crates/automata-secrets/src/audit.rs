@@ -35,7 +35,7 @@ impl AuditRecord {
 
     /// Where the credential came from.
     #[must_use]
-    pub fn source(&self) -> &Source {
+    pub const fn source(&self) -> &Source {
         &self.source
     }
 }

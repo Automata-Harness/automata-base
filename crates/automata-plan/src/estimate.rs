@@ -235,7 +235,7 @@ pub fn baseline<'a>(item: &WorkItem, history: impl IntoIterator<Item = &'a WorkI
 }
 
 /// The size a number of scope globs implies.
-fn size_from_scope(globs: usize) -> Size {
+const fn size_from_scope(globs: usize) -> Size {
     match globs {
         0..=2 => Size::S,
         3..=4 => Size::M,

@@ -51,6 +51,7 @@ impl Status {
     }
 
     /// Read a tag back, refusing one this crate does not write.
+    #[must_use]
     pub fn parse(text: &str) -> Option<Self> {
         Self::ALL
             .iter()

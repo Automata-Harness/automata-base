@@ -45,29 +45,29 @@ pub enum FrameError {
 impl FrameError {
     /// The offset of the first invalid byte, when that is why it failed.
     #[must_use]
-    pub fn offset(&self) -> Option<usize> {
+    pub const fn offset(&self) -> Option<usize> {
         match self {
-            FrameError::NotUtf8 { offset } => Some(*offset),
+            Self::NotUtf8 { offset } => Some(*offset),
             _ => None,
         }
     }
 
     /// Whether the transport itself failed, as opposed to the bytes.
     #[must_use]
-    pub fn is_io(&self) -> bool {
-        matches!(self, FrameError::Io(_))
+    pub const fn is_io(&self) -> bool {
+        matches!(self, Self::Io(_))
     }
 }
 
 impl core::fmt::Display for FrameError {
     fn fmt(&self, f: &mut core::fmt::Formatter<'_>) -> core::fmt::Result {
         match self {
-            FrameError::TooLong { limit } => write!(f, "frame longer than {limit} bytes"),
-            FrameError::NotUtf8 { offset } => {
+            Self::TooLong { limit } => write!(f, "frame longer than {limit} bytes"),
+            Self::NotUtf8 { offset } => {
                 write!(f, "frame is not UTF-8: invalid byte at offset {offset}")
             }
-            FrameError::Encode(error) => write!(f, "frame could not be encoded: {error}"),
-            FrameError::Io(error) => write!(f, "transport failed: {error}"),
+            Self::Encode(error) => write!(f, "frame could not be encoded: {error}"),
+            Self::Io(error) => write!(f, "transport failed: {error}"),
         }
     }
 }
@@ -75,16 +75,16 @@ impl core::fmt::Display for FrameError {
 impl std::error::Error for FrameError {
     fn source(&self) -> Option<&(dyn std::error::Error + 'static)> {
         match self {
-            FrameError::Encode(error) => Some(error),
-            FrameError::Io(error) => Some(error),
-            FrameError::TooLong { .. } | FrameError::NotUtf8 { .. } => None,
+            Self::Encode(error) => Some(error),
+            Self::Io(error) => Some(error),
+            Self::TooLong { .. } | Self::NotUtf8 { .. } => None,
         }
     }
 }
 
 impl From<io::Error> for FrameError {
     fn from(error: io::Error) -> Self {
-        FrameError::Io(error)
+        Self::Io(error)
     }
 }
 

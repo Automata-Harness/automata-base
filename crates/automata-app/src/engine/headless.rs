@@ -80,7 +80,7 @@ impl HeadlessEngine {
     /// ticks: a trace that claimed them would be a record of something the engine
     /// was not present for.
     #[must_use]
-    pub fn from_world(world: World) -> Self {
+    pub const fn from_world(world: World) -> Self {
         Self {
             state: Mutex::new(State {
                 world,

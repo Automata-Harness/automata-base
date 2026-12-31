@@ -78,6 +78,7 @@ pub enum Verdict {
 
 impl Verdict {
     /// The word `automata models explain --provider` prints.
+    #[must_use]
     pub const fn label(self) -> &'static str {
         match self {
             Self::Proven => "proven",

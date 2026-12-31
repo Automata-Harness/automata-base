@@ -417,7 +417,7 @@ struct Emitted {
 
 impl Emitted {
     /// A message with one origin per block.
-    fn new(role: &'static str, blocks: Vec<Value>, origins: Vec<usize>) -> Self {
+    const fn new(role: &'static str, blocks: Vec<Value>, origins: Vec<usize>) -> Self {
         Self {
             role,
             blocks,

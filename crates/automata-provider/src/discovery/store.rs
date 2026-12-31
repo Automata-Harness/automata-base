@@ -24,6 +24,7 @@ const LOCK_FILE: &str = "profiles.lock";
 /// Precedence: `AUTOMATA_STATE_DIR`, then `$XDG_STATE_HOME/automata`, then
 /// `$HOME/.local/state/automata`. Relative values are ignored, as the XDG
 /// rules require.
+#[must_use]
 pub fn machine_state_root() -> Option<PathBuf> {
     machine_state_root_in(
         std::env::var_os("AUTOMATA_STATE_DIR").as_deref(),
@@ -33,6 +34,7 @@ pub fn machine_state_root() -> Option<PathBuf> {
 }
 
 /// The same rule with its environment passed in, so it is testable.
+#[must_use]
 pub fn machine_state_root_in(
     automata_state_dir: Option<&std::ffi::OsStr>,
     xdg_state_home: Option<&std::ffi::OsStr>,
@@ -54,6 +56,7 @@ pub fn machine_state_root_in(
 }
 
 /// The machine-scoped model profile directory.
+#[must_use]
 pub fn machine_model_dir() -> Option<PathBuf> {
     machine_state_root().map(|root| root.join("models"))
 }
@@ -83,6 +86,7 @@ impl ModelStore {
     }
 
     /// The directory the store owns.
+    #[must_use]
     pub fn dir(&self) -> &Path {
         &self.dir
     }

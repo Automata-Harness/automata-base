@@ -161,7 +161,7 @@ impl Ceiling {
     /// [`Refusal::Ceiling`] when `max_rounds` is zero: a loop allowed no rounds
     /// is a loop that cannot be asked a question, and accepting it would make
     /// the first round fail for a reason the caller did not write down.
-    pub fn new(max_rounds: u32) -> Result<Self, Refusal> {
+    pub const fn new(max_rounds: u32) -> Result<Self, Refusal> {
         if max_rounds == 0 {
             return Err(Refusal::Ceiling { max_rounds });
         }
@@ -212,7 +212,7 @@ pub struct RoundRecord {
 }
 
 impl RoundRecord {
-    fn new(round: u32, stage: Stage, ledger: String) -> Self {
+    const fn new(round: u32, stage: Stage, ledger: String) -> Self {
         Self {
             round,
             stage,
@@ -345,7 +345,7 @@ pub struct Board {
 impl Board {
     /// A board with `ceiling` and no rounds.
     #[must_use]
-    pub fn new(ceiling: Ceiling) -> Self {
+    pub const fn new(ceiling: Ceiling) -> Self {
         Self {
             ceiling,
             rounds: Vec::new(),
@@ -827,13 +827,13 @@ impl<Kind> Round<Kind> {
 
     /// The candidate, once a stage has one.
     #[must_use]
-    pub fn candidate(&self) -> Option<&Candidate> {
+    pub const fn candidate(&self) -> Option<&Candidate> {
         self.candidate.as_ref()
     }
 
     /// The verifier's answer, once the round has one.
     #[must_use]
-    pub fn comparison(&self) -> Option<Comparison> {
+    pub const fn comparison(&self) -> Option<Comparison> {
         self.comparison
     }
 
@@ -996,7 +996,7 @@ impl Round<Tested> {
 impl Round<Verified> {
     /// The measured pair.
     #[must_use]
-    pub fn pair(&self) -> Option<&Pair> {
+    pub const fn pair(&self) -> Option<&Pair> {
         self.pair.as_ref()
     }
 

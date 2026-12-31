@@ -38,10 +38,10 @@ impl SetupError {
     #[must_use]
     pub const fn code(self) -> &'static str {
         match self {
-            SetupError::NoSubagents => "no-subagents",
-            SetupError::NoCores => "no-cores",
-            SetupError::EmptyQueue => "empty-queue",
-            SetupError::BucketZero { .. } => "bucket-zero",
+            Self::NoSubagents => "no-subagents",
+            Self::NoCores => "no-cores",
+            Self::EmptyQueue => "empty-queue",
+            Self::BucketZero { .. } => "bucket-zero",
         }
     }
 }
@@ -49,16 +49,16 @@ impl SetupError {
 impl fmt::Display for SetupError {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
-            SetupError::NoSubagents => {
+            Self::NoSubagents => {
                 f.write_str("max_subagents is zero: a scheduler with no lane admits nothing")
             }
-            SetupError::NoCores => {
+            Self::NoCores => {
                 f.write_str("cores is zero: every lane would be wider than the machine")
             }
-            SetupError::EmptyQueue => {
+            Self::EmptyQueue => {
                 f.write_str("queue_capacity is zero: every job would be deferred forever")
             }
-            SetupError::BucketZero { field } => write!(
+            Self::BucketZero { field } => write!(
                 f,
                 "a token bucket's `{field}` is zero, which can never refill or admit"
             ),
@@ -156,17 +156,17 @@ impl Refusal {
     #[must_use]
     pub const fn code(&self) -> &'static str {
         match self {
-            Refusal::UnknownItem { .. } => "unknown-item",
-            Refusal::NotReady { .. } => "not-ready",
-            Refusal::AttemptsExhausted { .. } => "attempts-exhausted",
-            Refusal::NegativeReserve { .. } => "negative-reserve",
-            Refusal::NegativeCeiling { .. } => "negative-ceiling",
-            Refusal::ZeroReserve { .. } => "zero-reserve",
-            Refusal::ReserveOverflow { .. } => "reserve-overflow",
-            Refusal::TooDeep { .. } => "too-deep",
-            Refusal::Duplicate { .. } => "duplicate",
-            Refusal::PlanCeilingMismatch { .. } => "plan-ceiling-mismatch",
-            Refusal::Attribution { .. } => "attribution",
+            Self::UnknownItem { .. } => "unknown-item",
+            Self::NotReady { .. } => "not-ready",
+            Self::AttemptsExhausted { .. } => "attempts-exhausted",
+            Self::NegativeReserve { .. } => "negative-reserve",
+            Self::NegativeCeiling { .. } => "negative-ceiling",
+            Self::ZeroReserve { .. } => "zero-reserve",
+            Self::ReserveOverflow { .. } => "reserve-overflow",
+            Self::TooDeep { .. } => "too-deep",
+            Self::Duplicate { .. } => "duplicate",
+            Self::PlanCeilingMismatch { .. } => "plan-ceiling-mismatch",
+            Self::Attribution { .. } => "attribution",
         }
     }
 }
@@ -174,11 +174,11 @@ impl Refusal {
 impl fmt::Display for Refusal {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
-            Refusal::UnknownItem { item } => write!(f, "{item} is not in the plan"),
-            Refusal::NotReady { item, readiness } => {
+            Self::UnknownItem { item } => write!(f, "{item} is not in the plan"),
+            Self::NotReady { item, readiness } => {
                 write!(f, "{item} is not ready: {readiness}")
             }
-            Refusal::AttemptsExhausted {
+            Self::AttemptsExhausted {
                 item,
                 attempts,
                 max,
@@ -187,23 +187,23 @@ impl fmt::Display for Refusal {
                 "{item} has used {attempts} of {max} attempts; raise the ceiling before \
                  dispatching it again"
             ),
-            Refusal::NegativeReserve { item, declared } => write!(
+            Self::NegativeReserve { item, declared } => write!(
                 f,
                 "{item} declares a budget reserve of {declared}; a reserve is a cost, never \
                  a refund"
             ),
-            Refusal::NegativeCeiling { plan, ceiling } => {
+            Self::NegativeCeiling { plan, ceiling } => {
                 write!(
                     f,
                     "{plan} declares a budget ceiling of {ceiling}, below zero"
                 )
             }
-            Refusal::ZeroReserve { item } => write!(
+            Self::ZeroReserve { item } => write!(
                 f,
                 "{item} asks for a reservation of zero credits; a dispatch without a \
                  reservation spends without a ceiling"
             ),
-            Refusal::ReserveOverflow {
+            Self::ReserveOverflow {
                 item,
                 credits,
                 tokens_per_credit,
@@ -212,14 +212,14 @@ impl fmt::Display for Refusal {
                 "{item} reserves {credits} credits of {tokens_per_credit} weighted tokens \
                  each, which does not fit in a u64"
             ),
-            Refusal::TooDeep { item, depth, max } => write!(
+            Self::TooDeep { item, depth, max } => write!(
                 f,
                 "{item} asks for depth {depth}; the configured maximum is {max}"
             ),
-            Refusal::Duplicate { item } => {
+            Self::Duplicate { item } => {
                 write!(f, "{item} is already queued or running")
             }
-            Refusal::PlanCeilingMismatch {
+            Self::PlanCeilingMismatch {
                 plan,
                 existing,
                 offered,
@@ -227,7 +227,7 @@ impl fmt::Display for Refusal {
                 f,
                 "{plan} was registered with a ceiling of {existing}; this job says {offered}"
             ),
-            Refusal::Attribution { error } => write!(f, "the run is not attributable: {error}"),
+            Self::Attribution { error } => write!(f, "the run is not attributable: {error}"),
         }
     }
 }
@@ -258,8 +258,8 @@ impl SchedulerError {
     #[must_use]
     pub const fn code(&self) -> &'static str {
         match self {
-            SchedulerError::NotRunning { .. } => "not-running",
-            SchedulerError::Budget { .. } => "budget",
+            Self::NotRunning { .. } => "not-running",
+            Self::Budget { .. } => "budget",
         }
     }
 }
@@ -267,8 +267,8 @@ impl SchedulerError {
 impl fmt::Display for SchedulerError {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
-            SchedulerError::NotRunning { item } => write!(f, "{item} is not running"),
-            SchedulerError::Budget { error } => write!(f, "the ledger refused: {error}"),
+            Self::NotRunning { item } => write!(f, "{item} is not running"),
+            Self::Budget { error } => write!(f, "the ledger refused: {error}"),
         }
     }
 }

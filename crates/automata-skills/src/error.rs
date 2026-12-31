@@ -101,7 +101,7 @@ impl SkillError {
     ///
     /// The model branches on this and never on [`Display`](fmt::Display).
     #[must_use]
-    pub fn code(&self) -> &'static str {
+    pub const fn code(&self) -> &'static str {
         CODE
     }
 
@@ -110,7 +110,7 @@ impl SkillError {
     /// A skill that is malformed cannot start working by being read twice, so
     /// every variant is terminal.
     #[must_use]
-    pub fn class(&self) -> &'static str {
+    pub const fn class(&self) -> &'static str {
         "terminal"
     }
 

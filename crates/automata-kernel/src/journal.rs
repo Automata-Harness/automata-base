@@ -160,7 +160,7 @@ pub enum ReapOutcome {
 impl ReapOutcome {
     /// Whether the entry is finished with, and may leave the journal.
     #[must_use]
-    pub fn is_terminal(&self) -> bool {
+    pub const fn is_terminal(&self) -> bool {
         match self {
             Self::Signalled | Self::Gone | Self::Reused { .. } | Self::SelfProcess => true,
             Self::UnknownIdentity | Self::Failed(_) => false,
@@ -169,7 +169,7 @@ impl ReapOutcome {
 
     /// The word a log line uses.
     #[must_use]
-    pub fn as_str(&self) -> &'static str {
+    pub const fn as_str(&self) -> &'static str {
         match self {
             Self::Signalled => "signalled",
             Self::Gone => "gone",

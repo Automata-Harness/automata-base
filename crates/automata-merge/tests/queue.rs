@@ -94,7 +94,7 @@ struct RecordingRunner {
 }
 
 impl RecordingRunner {
-    fn new() -> Self {
+    const fn new() -> Self {
         Self {
             calls: Vec::new(),
             fail_shared: false,

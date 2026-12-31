@@ -94,22 +94,22 @@ pub enum CassetteError {
 impl fmt::Display for CassetteError {
     fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
-            CassetteError::Parse { reason } => {
+            Self::Parse { reason } => {
                 write!(formatter, "the browser cassette is not readable: {reason}")
             }
-            CassetteError::Version { found, supported } => write!(
+            Self::Version { found, supported } => write!(
                 formatter,
                 "browser cassette version {found} is not readable here: this build speaks {supported}"
             ),
-            CassetteError::Missing { action, subject } => write!(
+            Self::Missing { action, subject } => write!(
                 formatter,
                 "the cassette holds no `{action}` for `{subject}`: the recording has drifted"
             ),
-            CassetteError::Unconsumed { action, subject } => write!(
+            Self::Unconsumed { action, subject } => write!(
                 formatter,
                 "the cassette holds `{action}` for `{subject}`, which the run never asked for"
             ),
-            CassetteError::BadBytes { reason } => {
+            Self::BadBytes { reason } => {
                 write!(formatter, "`{reason}` is not a hex string")
             }
         }

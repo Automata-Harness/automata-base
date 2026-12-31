@@ -366,7 +366,7 @@ impl TermSpec {
     /// Its cardinality is not declared: it inherits the one its key already has,
     /// and is single-valued only if it is the first term of a new key.
     #[must_use]
-    pub fn new(name: Name) -> Self {
+    pub const fn new(name: Name) -> Self {
         Self {
             name,
             definition: None,
@@ -383,7 +383,7 @@ impl TermSpec {
 
     /// The term's full name.
     #[must_use]
-    pub fn name(&self) -> &Name {
+    pub const fn name(&self) -> &Name {
         &self.name
     }
 
@@ -417,20 +417,20 @@ impl TermSpec {
 
     /// The lifecycle status to register the term with.
     #[must_use]
-    pub fn with_status(mut self, status: Status) -> Self {
+    pub const fn with_status(mut self, status: Status) -> Self {
         self.status = status;
         self
     }
 
     /// Make the term canonical, which the registry validates.
     #[must_use]
-    pub fn canonical(self) -> Self {
+    pub const fn canonical(self) -> Self {
         self.with_status(Status::Canonical)
     }
 
     /// How far the term reaches.
     #[must_use]
-    pub fn in_scope(mut self, scope: Scope) -> Self {
+    pub const fn in_scope(mut self, scope: Scope) -> Self {
         self.scope = scope;
         self
     }
@@ -447,7 +447,7 @@ impl TermSpec {
     /// A declaration, not a default: a term that leaves this unset inherits its
     /// key's cardinality from the terms already registered.
     #[must_use]
-    pub fn with_cardinality(mut self, cardinality: Cardinality) -> Self {
+    pub const fn with_cardinality(mut self, cardinality: Cardinality) -> Self {
         self.cardinality = Some(cardinality);
         self
     }
@@ -517,7 +517,7 @@ impl Entry {
 
     /// The term's full name.
     #[must_use]
-    pub fn name(&self) -> &Name {
+    pub const fn name(&self) -> &Name {
         &self.name
     }
 
@@ -663,7 +663,7 @@ impl Entry {
     }
 
     /// Point the parent edge at `parent`.
-    pub(crate) fn adopt(&mut self, parent: Option<TermId>) {
+    pub(crate) const fn adopt(&mut self, parent: Option<TermId>) {
         self.parent = parent;
     }
 

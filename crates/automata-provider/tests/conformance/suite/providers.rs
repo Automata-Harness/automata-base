@@ -400,7 +400,7 @@ pub const PROVIDERS: &[Provider] = &[
 impl Provider {
     /// Whether this build has an adapter that can speak this provider's
     /// protocol.
-    pub fn has_adapter(&self) -> bool {
+    pub const fn has_adapter(&self) -> bool {
         matches!(
             self.protocol,
             Protocol::ChatCompletions | Protocol::Responses | Protocol::Messages | Protocol::Gemini
@@ -529,7 +529,7 @@ fn one_call(id: &str, name: &str, arguments: &str, end: TurnEnd) -> Completion {
 }
 
 /// The usage a fixture's body reported, in the harness's shape.
-fn usage(input: u64, output: u64, reasoning: u64, cache_read: u64) -> Usage {
+const fn usage(input: u64, output: u64, reasoning: u64, cache_read: u64) -> Usage {
     Usage {
         input,
         output,
@@ -658,7 +658,7 @@ fn chat_body(lines: &[String]) -> String {
 }
 
 /// The cache members a chat provider puts in its usage object.
-fn chat_cache_fields(provider: &Provider) -> &'static str {
+const fn chat_cache_fields(provider: &Provider) -> &'static str {
     match provider.cache {
         // The messages protocol is the only explicit one, and it never reaches
         // this function; the `None` arm shares the empty answer.

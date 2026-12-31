@@ -143,7 +143,7 @@ impl Weights {
     /// saturates too, so a provider that reports more cached tokens than input
     /// tokens yields a fresh count of zero rather than a huge one.
     #[must_use]
-    pub fn weighted(&self, usage: Usage) -> u64 {
+    pub const fn weighted(&self, usage: Usage) -> u64 {
         let cached = usage.cache_read.saturating_add(usage.cache_write);
         usage
             .input
@@ -189,14 +189,14 @@ impl Usage {
     /// The part of the prompt that was neither read from nor written to a
     /// cache, saturating at zero when a provider reports an impossible split.
     #[must_use]
-    pub fn fresh_input(self) -> u64 {
+    pub const fn fresh_input(self) -> u64 {
         self.input
             .saturating_sub(self.cache_read.saturating_add(self.cache_write))
     }
 
     /// The weighted total of this report, at the given weights.
     #[must_use]
-    pub fn weighted(self, weights: Weights) -> u64 {
+    pub const fn weighted(self, weights: Weights) -> u64 {
         weights.weighted(self)
     }
 }

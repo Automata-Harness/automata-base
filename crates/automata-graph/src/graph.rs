@@ -459,7 +459,7 @@ impl Graph {
     /// [`Graph::write`] and [`Graph::rebuild`]. The query API is the one reader,
     /// and it prepares `SELECT`s.
     #[must_use]
-    pub(crate) fn connection(&self) -> &Connection {
+    pub(crate) const fn connection(&self) -> &Connection {
         &self.conn
     }
 

@@ -152,19 +152,19 @@ pub struct ReviewEvent {
 impl ReviewEvent {
     /// A review of `note` at `reviewed_at`, in Unix seconds.
     #[must_use]
-    pub fn new(note: NotePath, reviewed_at: u64) -> Self {
+    pub const fn new(note: NotePath, reviewed_at: u64) -> Self {
         Self { note, reviewed_at }
     }
 
     /// The note the human reviewed.
     #[must_use]
-    pub fn note(&self) -> &NotePath {
+    pub const fn note(&self) -> &NotePath {
         &self.note
     }
 
     /// When the review happened, in Unix seconds.
     #[must_use]
-    pub fn reviewed_at(&self) -> u64 {
+    pub const fn reviewed_at(&self) -> u64 {
         self.reviewed_at
     }
 }
@@ -260,19 +260,19 @@ pub struct ReviewFacts<'a> {
 impl<'a> ReviewFacts<'a> {
     /// Bundle the review events and commit times.
     #[must_use]
-    pub fn new(reviews: &'a ReviewLog, commits: &'a CommitTimes) -> Self {
+    pub const fn new(reviews: &'a ReviewLog, commits: &'a CommitTimes) -> Self {
         Self { reviews, commits }
     }
 
     /// The review events.
     #[must_use]
-    pub fn reviews(&self) -> &ReviewLog {
+    pub const fn reviews(&self) -> &ReviewLog {
         self.reviews
     }
 
     /// The commit times.
     #[must_use]
-    pub fn commits(&self) -> &CommitTimes {
+    pub const fn commits(&self) -> &CommitTimes {
         self.commits
     }
 }
@@ -388,13 +388,13 @@ pub enum MetricValue {
 impl MetricValue {
     /// Whether the value is an unknown rather than a number.
     #[must_use]
-    pub fn is_unknown(&self) -> bool {
+    pub const fn is_unknown(&self) -> bool {
         matches!(self, Self::Unknown(_))
     }
 
     /// The typed reason, when the value is unknown.
     #[must_use]
-    pub fn unknown(&self) -> Option<&MetricUnknown> {
+    pub const fn unknown(&self) -> Option<&MetricUnknown> {
         match self {
             Self::Ratio { .. } | Self::Count(_) | Self::Mean { .. } => None,
             Self::Unknown(reason) => Some(reason),
@@ -447,7 +447,7 @@ impl MetricReport {
 
     /// The value of `metric`.
     #[must_use]
-    pub fn get(&self, metric: Metric) -> &MetricValue {
+    pub const fn get(&self, metric: Metric) -> &MetricValue {
         match metric {
             Metric::PublicApi => &self.public_api,
             Metric::Critical => &self.critical,
@@ -761,12 +761,12 @@ fn review_latency(
 }
 
 /// The unknown answer for a metric whose policy switch is off.
-fn disabled() -> MetricValue {
+const fn disabled() -> MetricValue {
     MetricValue::Unknown(MetricUnknown::Disabled)
 }
 
 /// A ratio, or `NoTargets` when there is nothing to divide by.
-fn ratio(numerator: u64, denominator: u64) -> MetricValue {
+const fn ratio(numerator: u64, denominator: u64) -> MetricValue {
     if denominator == 0 {
         MetricValue::Unknown(MetricUnknown::NoTargets)
     } else {
@@ -798,7 +798,7 @@ fn module_unit(path: &str, rule: OverviewRule) -> Option<&str> {
 }
 
 /// The target shape a claim kind names.
-fn shape_of(kind: ClaimKind) -> TargetShape {
+const fn shape_of(kind: ClaimKind) -> TargetShape {
     match kind {
         ClaimKind::Symbol => TargetShape::Symbol,
         ClaimKind::File => TargetShape::File,

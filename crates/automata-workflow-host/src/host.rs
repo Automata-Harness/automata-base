@@ -243,6 +243,7 @@ fn remaining_note(pid: Pid) -> String {
 /// owns the one fact the executor cannot know - whether a deadline left a
 /// process outside its effect's group alive. The shape lives beside that fact
 /// so the event and the measurement are tested together.
+#[must_use]
 pub fn finished_event(run: RunId, state: &str, steps: usize, item: &str, detached: bool) -> Value {
     automata_proto::serde_json::json!({
         "run": run.to_string(),
@@ -270,7 +271,7 @@ struct ProcStat {
 
 impl ProcStat {
     /// Whether the row describes a process that cannot run again.
-    fn dead(self) -> bool {
+    const fn dead(self) -> bool {
         matches!(self.state, 'Z' | 'X' | 'x')
     }
 }
@@ -636,7 +637,7 @@ impl WorkflowHost {
     /// The same host with a process deadline.
     #[allow(dead_code)]
     #[must_use]
-    pub fn with_timeout(mut self, timeout: Duration) -> Self {
+    pub const fn with_timeout(mut self, timeout: Duration) -> Self {
         self.timeout = timeout;
         self
     }
@@ -650,7 +651,7 @@ impl WorkflowHost {
 
     /// The same host running the agent and human effects for one session.
     #[must_use]
-    pub fn with_run(mut self, session: SessionId, run: RunId) -> Self {
+    pub const fn with_run(mut self, session: SessionId, run: RunId) -> Self {
         self.session = Some(session);
         self.run = Some(run);
         self
@@ -716,7 +717,7 @@ impl WorkflowHost {
     /// The item's fields as the host last read them.
     #[allow(dead_code)]
     #[must_use]
-    pub fn facts(&self) -> &BTreeMap<String, String> {
+    pub const fn facts(&self) -> &BTreeMap<String, String> {
         &self.facts
     }
 
@@ -1560,7 +1561,7 @@ pub struct Opened {
 impl Questions {
     /// An empty question log and no waiters.
     #[must_use]
-    pub fn new() -> Self {
+    pub const fn new() -> Self {
         Self {
             state: Mutex::new(QuestionState {
                 inbox: Inbox::empty(),

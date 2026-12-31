@@ -537,7 +537,7 @@ impl Subagent {
 ///
 /// The plan row is the user's ask made structural: the plan agent is one way to
 /// start a session, not the way.
-fn invocation_of(id: RoleId) -> Invocation {
+const fn invocation_of(id: RoleId) -> Invocation {
     match id {
         RoleId::Plan => Invocation::Main,
         RoleId::Implementer => Invocation::Both,

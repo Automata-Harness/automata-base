@@ -111,7 +111,7 @@ impl Document {
 
     /// The frontmatter, when the note has one.
     #[must_use]
-    pub fn frontmatter(&self) -> Option<&Frontmatter> {
+    pub const fn frontmatter(&self) -> Option<&Frontmatter> {
         self.frontmatter.as_ref()
     }
 

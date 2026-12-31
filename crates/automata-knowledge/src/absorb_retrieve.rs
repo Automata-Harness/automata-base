@@ -264,7 +264,7 @@ pub struct Answer {
 impl Answer {
     /// Whether the budget cut the ranking.
     #[must_use]
-    pub fn truncated(&self) -> bool {
+    pub const fn truncated(&self) -> bool {
         !self.dropped.is_empty()
     }
 
@@ -307,7 +307,7 @@ impl RetrievalDefect {
     /// Borrowed from the layer that refused, so a retrieval cannot invent a
     /// code of its own for a condition that already has one.
     #[must_use]
-    pub fn code(&self) -> &'static str {
+    pub const fn code(&self) -> &'static str {
         match self {
             Self::Index(defect) => defect.code(),
             Self::Corpus(defect) => defect.code(),

@@ -610,7 +610,7 @@ impl Catalog {
 
     /// How many codes the catalogue covers.
     #[must_use]
-    pub fn len() -> usize {
+    pub const fn len() -> usize {
         Self::ENTRIES.len()
     }
 }

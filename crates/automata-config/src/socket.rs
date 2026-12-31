@@ -166,10 +166,10 @@ pub enum WorkspaceSocketError {
 impl fmt::Display for WorkspaceSocketError {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
-            WorkspaceSocketError::Config { source } => {
+            Self::Config { source } => {
                 write!(f, "cannot resolve the configuration: {source}")
             }
-            WorkspaceSocketError::Socket { source } => write!(f, "{source}"),
+            Self::Socket { source } => write!(f, "{source}"),
         }
     }
 }
@@ -177,8 +177,8 @@ impl fmt::Display for WorkspaceSocketError {
 impl Error for WorkspaceSocketError {
     fn source(&self) -> Option<&(dyn Error + 'static)> {
         match self {
-            WorkspaceSocketError::Config { source } => Some(source),
-            WorkspaceSocketError::Socket { source } => Some(source),
+            Self::Config { source } => Some(source),
+            Self::Socket { source } => Some(source),
         }
     }
 }
@@ -325,24 +325,24 @@ pub enum RunDirError {
 impl fmt::Display for RunDirError {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
-            RunDirError::Symlink { path } => write!(
+            Self::Symlink { path } => write!(
                 f,
                 "{} is a symbolic link: the socket's directory must be a real directory",
                 path.display(),
             ),
-            RunDirError::NotADirectory { path } => {
+            Self::NotADirectory { path } => {
                 write!(f, "{} exists and is not a directory", path.display())
             }
-            RunDirError::SharedDirectory { path, found } => write!(
+            Self::SharedDirectory { path, found } => write!(
                 f,
                 "{} is {found:04o} and world-writable, so it is not the daemon's to tighten: \
                  point --socket at a directory of its own",
                 path.display(),
             ),
-            RunDirError::Create { path, source } => {
+            Self::Create { path, source } => {
                 write!(f, "cannot create {}: {source}", path.display())
             }
-            RunDirError::Mode { path, source } => {
+            Self::Mode { path, source } => {
                 write!(f, "cannot set the mode of {}: {source}", path.display())
             }
         }
@@ -352,10 +352,10 @@ impl fmt::Display for RunDirError {
 impl Error for RunDirError {
     fn source(&self) -> Option<&(dyn Error + 'static)> {
         match self {
-            RunDirError::Create { source, .. } | RunDirError::Mode { source, .. } => Some(source),
-            RunDirError::Symlink { .. }
-            | RunDirError::NotADirectory { .. }
-            | RunDirError::SharedDirectory { .. } => None,
+            Self::Create { source, .. } | Self::Mode { source, .. } => Some(source),
+            Self::Symlink { .. } | Self::NotADirectory { .. } | Self::SharedDirectory { .. } => {
+                None
+            }
         }
     }
 }

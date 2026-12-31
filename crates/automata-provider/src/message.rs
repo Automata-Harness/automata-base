@@ -41,6 +41,7 @@ pub enum Role {
 
 impl Role {
     /// The name a `OI`-compatible request uses.
+    #[must_use]
     pub const fn label(self) -> &'static str {
         match self {
             Self::System => "system",
@@ -74,6 +75,7 @@ pub enum Content {
 
 impl Content {
     /// The text of the message, with parts concatenated and images omitted.
+    #[must_use]
     pub fn text(&self) -> String {
         match self {
             Self::Text(text) => text.clone(),
@@ -89,6 +91,7 @@ impl Content {
     }
 
     /// Whether the message carries an image.
+    #[must_use]
     pub fn has_image(&self) -> bool {
         match self {
             Self::Text(_) => false,
@@ -178,6 +181,7 @@ impl Message {
     }
 
     /// An assistant message that asks for tools.
+    #[must_use]
     pub fn assistant(completion: &Completion) -> Self {
         Self {
             role: Role::Assistant,
@@ -217,6 +221,7 @@ impl Message {
     }
 
     /// Whether the message carries an image.
+    #[must_use]
     pub fn has_image(&self) -> bool {
         self.content.has_image()
     }
@@ -268,6 +273,7 @@ pub struct Conversation {
 
 impl Conversation {
     /// An empty conversation.
+    #[must_use]
     pub fn new() -> Self {
         Self::default()
     }
@@ -419,11 +425,13 @@ impl Conversation {
     }
 
     /// The messages, in order.
+    #[must_use]
     pub fn messages(&self) -> &[Message] {
         &self.messages
     }
 
     /// The calls that are still unanswered.
+    #[must_use]
     pub fn pending(&self) -> &[ToolCall] {
         &self.pending
     }

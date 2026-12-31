@@ -46,7 +46,7 @@ pub struct DiskFull {
 impl DiskFull {
     /// Whether the refusal is the one this fault is about.
     #[must_use]
-    pub fn is_enospc(self) -> bool {
+    pub const fn is_enospc(self) -> bool {
         self.errno == ENOSPC
     }
 
@@ -235,7 +235,7 @@ pub struct Storm {
 impl Storm {
     /// The number of distinct paths the burst landed on.
     #[must_use]
-    pub fn paths(&self) -> usize {
+    pub const fn paths(&self) -> usize {
         self.landed.len()
     }
 }

@@ -476,7 +476,7 @@ impl BindingSource {
 }
 
 /// A format token or filter field allowed for a binding source.
-fn allowed_fields(source: BindingSource) -> &'static [&'static str] {
+const fn allowed_fields(source: BindingSource) -> &'static [&'static str] {
     match source {
         BindingSource::Sessions | BindingSource::OpenSessions => &[
             "id",
@@ -589,7 +589,7 @@ pub struct UiNode {
     #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
     pub props: BTreeMap<String, Scalar>,
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
-    pub children: Vec<UiNode>,
+    pub children: Vec<Self>,
 }
 
 /// One versioned UI document.
@@ -1871,7 +1871,7 @@ pub enum ResolvedNode {
         #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
         props: BTreeMap<String, Scalar>,
         #[serde(default, skip_serializing_if = "Vec::is_empty")]
-        children: Vec<ResolvedNode>,
+        children: Vec<Self>,
         #[serde(default, skip_serializing_if = "Vec::is_empty")]
         items: Vec<ResolvedItem>,
     },
@@ -1919,7 +1919,7 @@ pub struct ResolvedItem {
     clippy::trivially_copy_pass_by_ref,
     reason = "serde skip_serializing_if passes the field by reference"
 )]
-fn is_false(value: &bool) -> bool {
+const fn is_false(value: &bool) -> bool {
     !*value
 }
 
@@ -1961,13 +1961,13 @@ pub struct ResolvedDocument {
 impl ResolvedDocument {
     /// Number of fallback nodes emitted during resolution.
     #[must_use]
-    pub fn fallback_count(&self) -> usize {
+    pub const fn fallback_count(&self) -> usize {
         self.diagnostics.len()
     }
 
     /// Whether any node fell back.
     #[must_use]
-    pub fn has_fallback(&self) -> bool {
+    pub const fn has_fallback(&self) -> bool {
         !self.diagnostics.is_empty()
     }
 }

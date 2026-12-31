@@ -222,7 +222,7 @@ fn every_edge_of_the_battery_is_one_of_two_provenances() -> Result<(), Box<dyn E
 }
 
 /// The rank of a graph confidence, which is not the rank of an approximate one.
-fn rank_confidence(confidence: Confidence) -> u8 {
+const fn rank_confidence(confidence: Confidence) -> u8 {
     match confidence {
         Confidence::Exact => 3,
         Confidence::Resolved => 2,

@@ -53,13 +53,13 @@ pub struct Verdict {
 impl Verdict {
     /// Whether the claim and the harness's check say the same thing.
     #[must_use]
-    pub fn agreed(&self) -> bool {
+    pub const fn agreed(&self) -> bool {
         self.claim == self.check
     }
 
     /// Whether the model claimed one outcome and the harness found another.
     #[must_use]
-    pub fn disagreed(&self) -> bool {
+    pub const fn disagreed(&self) -> bool {
         !self.agreed()
     }
 }
@@ -227,7 +227,7 @@ impl Prediction {
     /// `Some(false)` when it is not, and `None` when either bucket is empty. The
     /// comparison is cross-multiplied, so no float and no division by zero.
     #[must_use]
-    pub fn predicts(&self) -> Option<bool> {
+    pub const fn predicts(&self) -> Option<bool> {
         if self.low == 0 || self.high == 0 {
             return None;
         }
@@ -246,7 +246,7 @@ impl Prediction {
 }
 
 /// Whether one event is a repair signal.
-fn is_repair(event: &Event) -> bool {
+const fn is_repair(event: &Event) -> bool {
     matches!(
         &event.payload,
         Payload::ErrorRecorded { .. } | Payload::ToolCallFinished { ok: false, .. }

@@ -55,7 +55,7 @@ pub enum Health {
 impl Health {
     /// Whether a capability may use this backend.
     #[must_use]
-    pub fn is_available(&self) -> bool {
+    pub const fn is_available(&self) -> bool {
         !matches!(self, Self::Missing { .. })
     }
 }

@@ -58,20 +58,20 @@ pub enum ClientError {
 impl std::fmt::Display for ClientError {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         match self {
-            ClientError::Refusal(refusal) => write!(f, "refused: {refusal}"),
-            ClientError::Frame(error) => write!(f, "frame: {error}"),
-            ClientError::Timeout => f.write_str("the daemon did not answer before the deadline"),
-            ClientError::Closed => f.write_str("the daemon closed the connection"),
-            ClientError::UnexpectedResponse { id } => match id {
+            Self::Refusal(refusal) => write!(f, "refused: {refusal}"),
+            Self::Frame(error) => write!(f, "frame: {error}"),
+            Self::Timeout => f.write_str("the daemon did not answer before the deadline"),
+            Self::Closed => f.write_str("the daemon closed the connection"),
+            Self::UnexpectedResponse { id } => match id {
                 Some(id) => write!(f, "a response arrived for request {id}"),
                 None => f.write_str("an unattributed response arrived"),
             },
-            ClientError::UnexpectedMessage => f.write_str("a server never sends a request"),
-            ClientError::Decode(reason) => {
+            Self::UnexpectedMessage => f.write_str("a server never sends a request"),
+            Self::Decode(reason) => {
                 write!(f, "the result does not match the schema: {reason}")
             }
-            ClientError::Encode(reason) => write!(f, "the request could not be encoded: {reason}"),
-            ClientError::VersionMismatch(mismatch) => {
+            Self::Encode(reason) => write!(f, "the request could not be encoded: {reason}"),
+            Self::VersionMismatch(mismatch) => {
                 write!(f, "the daemon's welcome cannot be read: {mismatch}")
             }
         }
@@ -83,9 +83,9 @@ impl std::error::Error for ClientError {}
 impl ClientError {
     /// The refusal code, when the daemon refused.
     #[must_use]
-    pub fn code(&self) -> Option<Code> {
+    pub const fn code(&self) -> Option<Code> {
         match self {
-            ClientError::Refusal(refusal) => Some(refusal.code),
+            Self::Refusal(refusal) => Some(refusal.code),
             _ => None,
         }
     }
@@ -99,9 +99,9 @@ impl From<FrameError> for ClientError {
                 std::io::ErrorKind::WouldBlock | std::io::ErrorKind::TimedOut
             )
         {
-            return ClientError::Timeout;
+            return Self::Timeout;
         }
-        ClientError::Frame(error)
+        Self::Frame(error)
     }
 }
 
@@ -118,7 +118,7 @@ pub struct Client<R, W> {
 impl<R: BufRead, W: Write> Client<R, W> {
     /// Wrap a transport.
     #[must_use]
-    pub fn new(reader: R, writer: W) -> Self {
+    pub const fn new(reader: R, writer: W) -> Self {
         Self {
             reader,
             writer,
@@ -130,7 +130,7 @@ impl<R: BufRead, W: Write> Client<R, W> {
 
     /// The handshake result, once the handshake has happened.
     #[must_use]
-    pub fn welcome(&self) -> Option<&Welcome> {
+    pub const fn welcome(&self) -> Option<&Welcome> {
         self.welcome.as_ref()
     }
 

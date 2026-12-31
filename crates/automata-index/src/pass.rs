@@ -117,7 +117,7 @@ pub struct Cost {
 impl Cost {
     /// Every row the pass wrote.
     #[must_use]
-    pub fn rows(&self) -> usize {
+    pub const fn rows(&self) -> usize {
         self.symbols + self.edges
     }
 }
@@ -337,11 +337,11 @@ pub trait GraphSink {
 
 impl GraphSink for Graph {
     fn write(&mut self, batch: &Snapshot) -> Result<Counts, IndexError> {
-        Ok(Graph::write(self, batch)?)
+        Ok(Self::write(self, batch)?)
     }
 
     fn prune_file(&mut self, project: &ProjectKey, path: &str) -> Result<Pruned, IndexError> {
-        Ok(Graph::prune_file(self, project, path)?)
+        Ok(Self::prune_file(self, project, path)?)
     }
 
     fn record_unresolved(
@@ -354,11 +354,11 @@ impl GraphSink for Graph {
             .iter()
             .map(|row| (row.name.clone(), row.from.clone()))
             .collect();
-        Ok(Graph::record_unresolved(self, project, path, &pairs)?)
+        Ok(Self::record_unresolved(self, project, path, &pairs)?)
     }
 
     fn record_commit(&mut self, commit: &str, at_ms: u64) -> Result<(), IndexError> {
-        Ok(Graph::record_commit(self, commit, at_ms)?)
+        Ok(Self::record_commit(self, commit, at_ms)?)
     }
 }
 
@@ -471,24 +471,24 @@ impl<'a, S: GraphSink> Indexer<'a, S> {
 
     /// The indexer's memory.
     #[must_use]
-    pub fn state(&self) -> &IndexState {
+    pub const fn state(&self) -> &IndexState {
         &self.state
     }
 
     /// The sink, for a caller that wants to read what was written.
     #[must_use]
-    pub fn sink(&self) -> &S {
+    pub const fn sink(&self) -> &S {
         &self.sink
     }
 
     /// The sink, mutably.
-    pub fn sink_mut(&mut self) -> &mut S {
+    pub const fn sink_mut(&mut self) -> &mut S {
         &mut self.sink
     }
 
     /// The settings this indexer runs with.
     #[must_use]
-    pub fn settings(&self) -> &IndexSettings {
+    pub const fn settings(&self) -> &IndexSettings {
         &self.settings
     }
 

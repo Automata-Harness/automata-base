@@ -241,7 +241,7 @@ fn a_failed_signal_keeps_the_entry_for_the_next_attempt() -> Result<(), Box<dyn 
 const FORGED: &[u8] = b"999999 999999 1\n";
 
 /// An identity the journal tests can record without a process to match.
-fn recorded_identity() -> KernelIdentity {
+const fn recorded_identity() -> KernelIdentity {
     KernelIdentity {
         pid: 4211,
         pgid: 4211,

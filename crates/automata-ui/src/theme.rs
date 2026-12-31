@@ -300,6 +300,7 @@ fn mix_hex(left: &str, right: &str, amount: f64) -> String {
     clippy::too_many_lines,
     reason = "one role table for every AST symbol style"
 )]
+#[must_use]
 pub fn derived_syntax_style(tokens: &Tokens, syntax: &SyntaxTokens, role: &str) -> SyntaxStyle {
     let normal = role.replace('_', "-");
     let style = |fg: &str,

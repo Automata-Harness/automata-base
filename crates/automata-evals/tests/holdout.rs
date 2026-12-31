@@ -17,7 +17,7 @@ fn row(task: &str, baseline: Measures, candidate: Measures) -> Row {
 }
 
 /// A passing measurement with the four measures.
-fn measures(outcome: bool, calls: u32, failures: u32, bytes: u64) -> Measures {
+const fn measures(outcome: bool, calls: u32, failures: u32, bytes: u64) -> Measures {
     Measures {
         outcome,
         calls,

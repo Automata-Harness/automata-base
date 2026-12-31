@@ -119,7 +119,7 @@ pub struct FakeClock {
 impl FakeClock {
     /// A clock showing `millis`.
     #[must_use]
-    pub fn at(millis: u64) -> Self {
+    pub const fn at(millis: u64) -> Self {
         Self {
             now: Cell::new(Millis::from_millis(millis)),
             reads: Cell::new(0),
@@ -128,7 +128,7 @@ impl FakeClock {
 
     /// A clock showing zero.
     #[must_use]
-    pub fn zero() -> Self {
+    pub const fn zero() -> Self {
         Self::at(0)
     }
 
@@ -141,7 +141,7 @@ impl FakeClock {
 
     /// How often the clock has been read.
     #[must_use]
-    pub fn reads(&self) -> u64 {
+    pub const fn reads(&self) -> u64 {
         self.reads.get()
     }
 }

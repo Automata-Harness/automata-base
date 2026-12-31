@@ -334,7 +334,7 @@ pub fn apply(rules: &[Rule], network: &Network, abi: i32) -> Result<Applied, Ref
 /// documentation, and the short form is: `off` means nothing outside the
 /// namespace is reachable, and a pathname unix socket is a route to a process on
 /// this machine outside it.
-fn handled_fs(network: &Network, abi: i32) -> u64 {
+const fn handled_fs(network: &Network, abi: i32) -> u64 {
     let mut mask = fs_rights(abi);
     if matches!(network, Network::Off) && abi >= ABI_RESOLVE_UNIX {
         mask |= FS_RESOLVE_UNIX;
@@ -343,7 +343,7 @@ fn handled_fs(network: &Network, abi: i32) -> u64 {
 }
 
 /// Every filesystem right this ABI knows.
-fn fs_rights(abi: i32) -> u64 {
+const fn fs_rights(abi: i32) -> u64 {
     let mut mask = FS_EXECUTE
         | FS_WRITE_FILE
         | FS_READ_FILE
@@ -378,7 +378,7 @@ fn fs_rights(abi: i32) -> u64 {
 /// device *files* it needs are granted individually. A socket created inside the
 /// grant is a local endpoint, not a route out; the pathname-socket right is
 /// handled separately in `off` mode.
-fn allowed_rights(access: Access, abi: i32) -> u64 {
+const fn allowed_rights(access: Access, abi: i32) -> u64 {
     let mask = match access {
         Access::Read => FS_READ_FILE | FS_READ_DIR,
         Access::ReadExecute => FS_READ_FILE | FS_READ_DIR | FS_EXECUTE,
@@ -413,7 +413,7 @@ fn allowed_rights(access: Access, abi: i32) -> u64 {
 const FILE_RIGHTS: u64 = FS_EXECUTE | FS_WRITE_FILE | FS_READ_FILE | FS_TRUNCATE | FS_IOCTL_DEV;
 
 /// The size of `struct landlock_ruleset_attr` the running ABI understands.
-fn attr_size(abi: i32) -> usize {
+const fn attr_size(abi: i32) -> usize {
     if abi >= ABI_SCOPE {
         std::mem::size_of::<RulesetAttr>()
     } else if abi >= ABI_NETWORK {

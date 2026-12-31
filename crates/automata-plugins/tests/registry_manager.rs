@@ -184,7 +184,7 @@ fn two_version_fixture() -> Fixture {
     fixture
 }
 
-fn options(version: Option<&str>) -> RegistryOptions<'_> {
+const fn options(version: Option<&str>) -> RegistryOptions<'_> {
     RegistryOptions {
         version,
         host_version: "0.5.0",

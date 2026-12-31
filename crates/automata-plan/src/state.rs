@@ -162,13 +162,13 @@ impl ItemState {
     /// is why nothing here deletes anything.
     #[must_use]
     pub const fn is_terminal(self) -> bool {
-        matches!(self, ItemState::Closed)
+        matches!(self, Self::Closed)
     }
 
     /// Whether the item holds a lane, and therefore needs a worktree.
     #[must_use]
     pub const fn holds_a_lane(self) -> bool {
-        matches!(self, ItemState::InProgress)
+        matches!(self, Self::InProgress)
     }
 }
 
@@ -211,7 +211,7 @@ impl Outcome {
     /// silently unblocking them would ship work whose premise is gone.
     #[must_use]
     pub const fn satisfies_dependents(self) -> bool {
-        matches!(self, Outcome::Done)
+        matches!(self, Self::Done)
     }
 }
 
@@ -241,10 +241,10 @@ impl Size {
     #[must_use]
     pub const fn weight(self) -> u8 {
         match self {
-            Size::S => 1,
-            Size::M => 2,
-            Size::L => 4,
-            Size::Xl => 6,
+            Self::S => 1,
+            Self::M => 2,
+            Self::L => 4,
+            Self::Xl => 6,
         }
     }
 
@@ -257,7 +257,7 @@ impl Size {
     /// reproducible.
     #[must_use]
     pub fn shift(self, steps: i8) -> Self {
-        shift(Size::ALL, self, steps)
+        shift(Self::ALL, self, steps)
     }
 }
 
@@ -307,10 +307,10 @@ impl Effort {
     #[must_use]
     pub const fn floor(size: Size) -> Self {
         match size {
-            Size::S => Effort::Low,
-            Size::M => Effort::Medium,
-            Size::L => Effort::High,
-            Size::Xl => Effort::Max,
+            Size::S => Self::Low,
+            Size::M => Self::Medium,
+            Size::L => Self::High,
+            Size::Xl => Self::Max,
         }
     }
 
@@ -323,7 +323,7 @@ impl Effort {
     /// under-briefed.
     #[must_use]
     pub fn shift(self, steps: i8) -> Self {
-        shift(Effort::ALL, self, steps)
+        shift(Self::ALL, self, steps)
     }
 }
 
@@ -377,7 +377,7 @@ impl Kind {
     /// dispatching a lane whose only allowed change is none.
     #[must_use]
     pub const fn may_write(self) -> bool {
-        !matches!(self, Kind::Audit)
+        !matches!(self, Self::Audit)
     }
 }
 
@@ -423,7 +423,7 @@ impl Role {
     /// mutation when it comes from them.
     #[must_use]
     pub const fn may_mutate_content(self) -> bool {
-        matches!(self, Role::Plan | Role::Human)
+        matches!(self, Self::Plan | Self::Human)
     }
 
     /// Whether this role may move an item between states.
@@ -434,7 +434,7 @@ impl Role {
     /// would be scheduling itself.
     #[must_use]
     pub const fn may_drive_transition(self) -> bool {
-        matches!(self, Role::Orchestrator | Role::Coordinator | Role::Human)
+        matches!(self, Self::Orchestrator | Self::Coordinator | Self::Human)
     }
 }
 
@@ -473,7 +473,7 @@ impl Creator {
     /// that somebody else's work is over.
     #[must_use]
     pub const fn needs_owner_to_cancel(self) -> bool {
-        !matches!(self, Creator::Plan)
+        !matches!(self, Self::Plan)
     }
 }
 
@@ -502,15 +502,15 @@ impl Readiness {
     /// Whether the item may be dispatched now.
     #[must_use]
     pub const fn is_ready(&self) -> bool {
-        matches!(self, Readiness::Ready)
+        matches!(self, Self::Ready)
     }
 
     /// The block, when there is one.
     #[must_use]
     pub const fn block(&self) -> Option<&Block> {
         match self {
-            Readiness::Blocked { reason } => Some(reason),
-            Readiness::Ready | Readiness::NotOpen { .. } => None,
+            Self::Blocked { reason } => Some(reason),
+            Self::Ready | Self::NotOpen { .. } => None,
         }
     }
 }
@@ -518,9 +518,9 @@ impl Readiness {
 impl fmt::Display for Readiness {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
-            Readiness::Ready => f.write_str("ready"),
-            Readiness::NotOpen { state } => write!(f, "not open ({state})"),
-            Readiness::Blocked { reason } => write!(f, "blocked: {reason}"),
+            Self::Ready => f.write_str("ready"),
+            Self::NotOpen { state } => write!(f, "not open ({state})"),
+            Self::Blocked { reason } => write!(f, "blocked: {reason}"),
         }
     }
 }
@@ -559,13 +559,13 @@ pub enum Block {
 impl fmt::Display for Block {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
-            Block::OpenDependency { item } => write!(f, "waiting on {item}"),
-            Block::WithdrawnDependency { item, outcome } => write!(
+            Self::OpenDependency { item } => write!(f, "waiting on {item}"),
+            Self::WithdrawnDependency { item, outcome } => write!(
                 f,
                 "{item} closed as {outcome}: the plan must be amended before this runs"
             ),
-            Block::Declared { reason } => write!(f, "{reason}"),
-            Block::UnrecordedOutcome { item } => write!(
+            Self::Declared { reason } => write!(f, "{reason}"),
+            Self::UnrecordedOutcome { item } => write!(
                 f,
                 "{item} is closed and does not say how, so it cannot be counted as done"
             ),
@@ -593,21 +593,21 @@ pub enum BlockKind {
 
 impl BlockKind {
     /// Every kind, in the order the block types are declared.
-    pub const ALL: &'static [BlockKind] = &[
-        BlockKind::OpenDependency,
-        BlockKind::WithdrawnDependency,
-        BlockKind::Declared,
-        BlockKind::UnrecordedOutcome,
+    pub const ALL: &'static [Self] = &[
+        Self::OpenDependency,
+        Self::WithdrawnDependency,
+        Self::Declared,
+        Self::UnrecordedOutcome,
     ];
 
     /// The one-line name, as a filter spells it.
     #[must_use]
     pub const fn as_str(self) -> &'static str {
         match self {
-            BlockKind::OpenDependency => "open-dependency",
-            BlockKind::WithdrawnDependency => "withdrawn-dependency",
-            BlockKind::Declared => "declared",
-            BlockKind::UnrecordedOutcome => "unrecorded-outcome",
+            Self::OpenDependency => "open-dependency",
+            Self::WithdrawnDependency => "withdrawn-dependency",
+            Self::Declared => "declared",
+            Self::UnrecordedOutcome => "unrecorded-outcome",
         }
     }
 }
@@ -623,10 +623,10 @@ impl Block {
     #[must_use]
     pub const fn kind(&self) -> BlockKind {
         match self {
-            Block::OpenDependency { .. } => BlockKind::OpenDependency,
-            Block::WithdrawnDependency { .. } => BlockKind::WithdrawnDependency,
-            Block::Declared { .. } => BlockKind::Declared,
-            Block::UnrecordedOutcome { .. } => BlockKind::UnrecordedOutcome,
+            Self::OpenDependency { .. } => BlockKind::OpenDependency,
+            Self::WithdrawnDependency { .. } => BlockKind::WithdrawnDependency,
+            Self::Declared { .. } => BlockKind::Declared,
+            Self::UnrecordedOutcome { .. } => BlockKind::UnrecordedOutcome,
         }
     }
 }

@@ -21,7 +21,7 @@ use automata_lsp::{DocumentRequest, Lsp, PositionRequest, SessionConfig, Tidy};
 
 type TestResult = Result<(), Box<dyn std::error::Error>>;
 
-fn config() -> SessionConfig {
+const fn config() -> SessionConfig {
     SessionConfig {
         request_timeout: Duration::from_secs(120),
         startup_timeout: Duration::from_secs(120),

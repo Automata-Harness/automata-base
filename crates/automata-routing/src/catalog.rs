@@ -132,13 +132,13 @@ impl Entry {
 
     /// How many tokens of context the model accepts.
     #[must_use]
-    pub fn context(&self) -> u32 {
+    pub const fn context(&self) -> u32 {
         self.context
     }
 
     /// The tier an operator assigned.
     #[must_use]
-    pub fn cost(&self) -> CostTier {
+    pub const fn cost(&self) -> CostTier {
         self.cost
     }
 
@@ -154,13 +154,13 @@ impl Entry {
 
     /// Whether the model accepts images.
     #[must_use]
-    pub fn vision(&self) -> bool {
+    pub const fn vision(&self) -> bool {
         self.vision
     }
 
     /// The largest item weight the model is trusted with.
     #[must_use]
-    pub fn max_size(&self) -> u8 {
+    pub const fn max_size(&self) -> u8 {
         self.max_size
     }
 
@@ -235,13 +235,13 @@ impl Route {
 
     /// Where it sits in the chain, counting from one.
     #[must_use]
-    pub fn rank(&self) -> usize {
+    pub const fn rank(&self) -> usize {
         self.rank
     }
 
     /// Where its provider sits in the approved list, counting from one.
     #[must_use]
-    pub fn provider_rank(&self) -> usize {
+    pub const fn provider_rank(&self) -> usize {
         self.provider_rank
     }
 

@@ -200,7 +200,7 @@ pub enum Selector {
 impl Selector {
     /// The kind word, as the canonical spelling uses it.
     #[must_use]
-    pub fn kind(&self) -> &'static str {
+    pub const fn kind(&self) -> &'static str {
         match self {
             Self::Symbol(_) => "symbol",
             Self::File { .. } => "file",
@@ -375,26 +375,26 @@ pub struct Claim {
 impl Claim {
     /// The note that declares the claim.
     #[must_use]
-    pub fn note(&self) -> &NotePath {
+    pub const fn note(&self) -> &NotePath {
         &self.note
     }
 
     /// The line the claim is written on, 1-based, counted from the note's first
     /// line.
     #[must_use]
-    pub fn line(&self) -> usize {
+    pub const fn line(&self) -> usize {
         self.line
     }
 
     /// What the claim names.
     #[must_use]
-    pub fn selector(&self) -> &Selector {
+    pub const fn selector(&self) -> &Selector {
         &self.selector
     }
 
     /// Where the note declared it.
     #[must_use]
-    pub fn origin(&self) -> Origin {
+    pub const fn origin(&self) -> Origin {
         self.origin
     }
 }
@@ -452,13 +452,13 @@ impl ClaimError {
 
     /// The note the claim is in.
     #[must_use]
-    pub fn note(&self) -> &NotePath {
+    pub const fn note(&self) -> &NotePath {
         &self.note
     }
 
     /// The line the error is on, 1-based.
     #[must_use]
-    pub fn line(&self) -> usize {
+    pub const fn line(&self) -> usize {
         self.line
     }
 
@@ -470,7 +470,7 @@ impl ClaimError {
 
     /// What is wrong.
     #[must_use]
-    pub fn kind(&self) -> &ClaimErrorKind {
+    pub const fn kind(&self) -> &ClaimErrorKind {
         &self.kind
     }
 }
@@ -1320,7 +1320,7 @@ fn backticked(text: &str) -> Option<Vec<&str>> {
 ///
 /// A run longer than `length` does not close a span of that length: a code span
 /// closes only on a run of its own size.
-fn closing_run(text: &str, length: usize) -> Option<usize> {
+const fn closing_run(text: &str, length: usize) -> Option<usize> {
     let bytes = text.as_bytes();
     let mut index = 0;
     while index < bytes.len() {

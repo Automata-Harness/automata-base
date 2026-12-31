@@ -198,7 +198,7 @@ impl Scope {
 
     /// The audience the answer is for.
     #[must_use]
-    pub fn audience(mut self, audience: Audience) -> Self {
+    pub const fn audience(mut self, audience: Audience) -> Self {
         self.audience = audience;
         self
     }
@@ -297,7 +297,7 @@ impl Freshness {
     }
 
     /// The multiplier coverage applies to the RRF sum.
-    fn weight(self) -> f64 {
+    const fn weight(self) -> f64 {
         if self.is_stale() { STALE_WEIGHT } else { 1.0 }
     }
 
@@ -340,7 +340,7 @@ pub enum StaleReason {
 
 impl StaleReason {
     /// The status a stale reason names, or `None` for a fresh claim.
-    fn of(status: CoverageStatus) -> Option<Self> {
+    const fn of(status: CoverageStatus) -> Option<Self> {
         match status {
             CoverageStatus::Fresh => None,
             CoverageStatus::Stale => Some(Self::CodeMoved),

@@ -101,7 +101,7 @@ fn index(package: RegistryPackage) -> RegistryIndex {
     }
 }
 
-fn request<'a>(version: Option<&'a str>, artifact: Option<&'a [u8]>) -> RegistryRequest<'a> {
+const fn request<'a>(version: Option<&'a str>, artifact: Option<&'a [u8]>) -> RegistryRequest<'a> {
     RegistryRequest {
         package: "acme/demo",
         version,

@@ -112,10 +112,10 @@ impl WorkflowLayer {
     #[must_use]
     pub const fn as_str(self) -> &'static str {
         match self {
-            WorkflowLayer::Builtin => "built-in",
-            WorkflowLayer::Global => "global",
-            WorkflowLayer::Workspace => "workspace",
-            WorkflowLayer::Project => "project",
+            Self::Builtin => "built-in",
+            Self::Global => "global",
+            Self::Workspace => "workspace",
+            Self::Project => "project",
         }
     }
 }
@@ -493,8 +493,8 @@ pub enum WorkflowGateError {
 impl fmt::Display for WorkflowGateError {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
-            WorkflowGateError::Config(error) => write!(f, "{error}"),
-            WorkflowGateError::Trust(error) => write!(f, "{error}"),
+            Self::Config(error) => write!(f, "{error}"),
+            Self::Trust(error) => write!(f, "{error}"),
         }
     }
 }
@@ -503,13 +503,13 @@ impl std::error::Error for WorkflowGateError {}
 
 impl From<ConfigError> for WorkflowGateError {
     fn from(error: ConfigError) -> Self {
-        WorkflowGateError::Config(error)
+        Self::Config(error)
     }
 }
 
 impl From<TrustError> for WorkflowGateError {
     fn from(error: TrustError) -> Self {
-        WorkflowGateError::Trust(error)
+        Self::Trust(error)
     }
 }
 

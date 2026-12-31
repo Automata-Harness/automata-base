@@ -94,7 +94,7 @@ impl Price {
 
     /// Attach context-size tiers (threshold, rate card), keeping up to four.
     #[must_use]
-    pub fn with_tiers(mut self, tiers: &[(u64, Price)]) -> Self {
+    pub fn with_tiers(mut self, tiers: &[(u64, Self)]) -> Self {
         for (slot, (min_input, price)) in self.tiers.iter_mut().zip(tiers.iter()) {
             *slot = Some(Tier {
                 min_input: *min_input,

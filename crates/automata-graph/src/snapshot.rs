@@ -54,7 +54,7 @@ pub struct Counts {
 impl Counts {
     /// Every row in the batch.
     #[must_use]
-    pub fn total(&self) -> usize {
+    pub const fn total(&self) -> usize {
         self.projects
             + self.files
             + self.symbols
@@ -278,7 +278,7 @@ impl Snapshot {
 
     /// How many rows of each kind the batch holds.
     #[must_use]
-    pub fn counts(&self) -> Counts {
+    pub const fn counts(&self) -> Counts {
         Counts {
             projects: self.projects.len(),
             files: self.files.len(),
@@ -296,7 +296,7 @@ impl Snapshot {
 
     /// Whether the batch holds nothing.
     #[must_use]
-    pub fn is_empty(&self) -> bool {
+    pub const fn is_empty(&self) -> bool {
         self.counts().total() == 0
     }
 }

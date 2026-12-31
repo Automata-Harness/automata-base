@@ -277,7 +277,7 @@ fn parse_blocks(
     blocks
 }
 
-fn heading_level(level: HeadingLevel) -> u8 {
+const fn heading_level(level: HeadingLevel) -> u8 {
     match level {
         HeadingLevel::H1 => 1,
         HeadingLevel::H2 => 2,
@@ -322,7 +322,7 @@ fn span_kind(
     }
 }
 
-fn is_block_event(event: &Event<'_>) -> bool {
+const fn is_block_event(event: &Event<'_>) -> bool {
     matches!(
         event,
         Event::Start(

@@ -222,7 +222,7 @@ impl Range {
 
     /// A one-character range at `line:col`.
     #[must_use]
-    pub fn point(line: u32, col: u32) -> Self {
+    pub const fn point(line: u32, col: u32) -> Self {
         Self {
             start_line: line,
             start_col: col,
@@ -487,7 +487,7 @@ impl SymbolRef {
 
     /// The project.
     #[must_use]
-    pub fn project(&self) -> &ProjectKey {
+    pub const fn project(&self) -> &ProjectKey {
         &self.project
     }
 
@@ -598,7 +598,7 @@ impl ScipOccurrence {
 
     /// Where in the document.
     #[must_use]
-    pub fn range(&self) -> Range {
+    pub const fn range(&self) -> Range {
         self.range
     }
 }
@@ -687,7 +687,7 @@ impl SymbolDraft {
 
     /// How widely the symbol can be named.
     #[must_use]
-    pub fn with_visibility(mut self, visibility: Visibility) -> Self {
+    pub const fn with_visibility(mut self, visibility: Visibility) -> Self {
         self.visibility = visibility;
         self
     }
@@ -729,7 +729,7 @@ impl EdgeSource {
 
     /// A reference whose target resolution found exactly one candidate.
     #[must_use]
-    pub fn resolved(provenance: Provenance) -> Self {
+    pub const fn resolved(provenance: Provenance) -> Self {
         Self::Approximate {
             provenance,
             confidence: ApproximateConfidence::Resolved,
@@ -738,7 +738,7 @@ impl EdgeSource {
 
     /// A reference that matched by name and nothing confirmed it.
     #[must_use]
-    pub fn heuristic(provenance: Provenance) -> Self {
+    pub const fn heuristic(provenance: Provenance) -> Self {
         Self::Approximate {
             provenance,
             confidence: ApproximateConfidence::Heuristic,
@@ -747,7 +747,7 @@ impl EdgeSource {
 
     /// A reference with no target in the graph.
     #[must_use]
-    pub fn unresolved(provenance: Provenance) -> Self {
+    pub const fn unresolved(provenance: Provenance) -> Self {
         Self::Approximate {
             provenance,
             confidence: ApproximateConfidence::Unresolved,
@@ -780,7 +780,7 @@ pub struct Edge {
 impl Edge {
     /// An edge from `src` to `dst`.
     #[must_use]
-    pub fn new(src: SymbolRef, dst: SymbolRef, kind: EdgeKind, source: EdgeSource) -> Self {
+    pub const fn new(src: SymbolRef, dst: SymbolRef, kind: EdgeKind, source: EdgeSource) -> Self {
         Self {
             src,
             dst,
@@ -802,25 +802,25 @@ impl Edge {
 
     /// The source symbol.
     #[must_use]
-    pub fn src(&self) -> &SymbolRef {
+    pub const fn src(&self) -> &SymbolRef {
         &self.src
     }
 
     /// The destination symbol.
     #[must_use]
-    pub fn dst(&self) -> &SymbolRef {
+    pub const fn dst(&self) -> &SymbolRef {
         &self.dst
     }
 
     /// What the edge asserts.
     #[must_use]
-    pub fn kind(&self) -> EdgeKind {
+    pub const fn kind(&self) -> EdgeKind {
         self.kind
     }
 
     /// How much it can be trusted, derived from what produced it.
     #[must_use]
-    pub fn confidence(&self) -> Confidence {
+    pub const fn confidence(&self) -> Confidence {
         match &self.source {
             EdgeSource::Precise(_) => Confidence::Exact,
             EdgeSource::Approximate { confidence, .. } => confidence.confidence(),
@@ -829,7 +829,7 @@ impl Edge {
 
     /// Which tier produced it.
     #[must_use]
-    pub fn provenance(&self) -> Provenance {
+    pub const fn provenance(&self) -> Provenance {
         match &self.source {
             EdgeSource::Precise(_) => Provenance::Scip,
             EdgeSource::Approximate { provenance, .. } => *provenance,
@@ -838,7 +838,7 @@ impl Edge {
 
     /// Where it was observed, when the producer knew.
     #[must_use]
-    pub fn site(&self) -> Option<&Site> {
+    pub const fn site(&self) -> Option<&Site> {
         self.site.as_ref()
     }
 }

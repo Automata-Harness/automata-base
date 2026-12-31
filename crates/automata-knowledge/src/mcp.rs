@@ -188,7 +188,7 @@ fn property(parameter: &Parameter) -> Value {
 }
 
 /// The JSON Schema type of one parameter, or `None` for the any-value kind.
-fn json_type(kind: ValueKind) -> Option<&'static str> {
+const fn json_type(kind: ValueKind) -> Option<&'static str> {
     match kind {
         ValueKind::Any => None,
         ValueKind::String => Some("string"),

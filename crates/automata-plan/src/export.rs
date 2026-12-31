@@ -120,7 +120,7 @@ impl Plan {
                 return Err(FormatError::DuplicateItem { item: item.id });
             }
         }
-        Ok(Plan::from_parts(
+        Ok(Self::from_parts(
             document.id,
             document.name,
             document.budget_ceiling,

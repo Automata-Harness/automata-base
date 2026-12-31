@@ -86,35 +86,32 @@ pub enum Decision {
 
 impl Decision {
     /// Every decision, in the order the design lists them.
-    pub const ALL: &'static [Decision] = &[
-        Decision::Retry,
-        Decision::Reassign,
-        Decision::Split,
-        Decision::Escalate,
-        Decision::Cancel,
-        Decision::AcceptRisk,
+    pub const ALL: &'static [Self] = &[
+        Self::Retry,
+        Self::Reassign,
+        Self::Split,
+        Self::Escalate,
+        Self::Cancel,
+        Self::AcceptRisk,
     ];
 
     /// The on-wire spelling.
     #[must_use]
     pub const fn as_str(self) -> &'static str {
         match self {
-            Decision::Retry => "retry",
-            Decision::Reassign => "reassign",
-            Decision::Split => "split",
-            Decision::Escalate => "escalate",
-            Decision::Cancel => "cancel",
-            Decision::AcceptRisk => "accept_risk",
+            Self::Retry => "retry",
+            Self::Reassign => "reassign",
+            Self::Split => "split",
+            Self::Escalate => "escalate",
+            Self::Cancel => "cancel",
+            Self::AcceptRisk => "accept_risk",
         }
     }
 
     /// The spellings, comma separated, for a refusal that has to name the set.
     #[must_use]
     pub fn spellings() -> String {
-        let names: Vec<&str> = Decision::ALL
-            .iter()
-            .map(|decision| decision.as_str())
-            .collect();
+        let names: Vec<&str> = Self::ALL.iter().map(|decision| decision.as_str()).collect();
         names.join(", ")
     }
 
@@ -125,7 +122,7 @@ impl Decision {
     /// Returns [`Veto::UnknownDecision`] when `text` is not one of the six
     /// spellings.
     pub fn parse(text: &str) -> Result<Self, Veto> {
-        Decision::ALL
+        Self::ALL
             .iter()
             .copied()
             .find(|decision| decision.as_str() == text)
@@ -158,7 +155,7 @@ impl Decision {
             });
         }
         match self {
-            Decision::Retry => {
+            Self::Retry => {
                 if state != ItemState::InProgress {
                     return Err(Veto::NotApplicable {
                         decision: self,
@@ -177,7 +174,7 @@ impl Decision {
                 }
                 Ok(())
             }
-            Decision::Reassign => {
+            Self::Reassign => {
                 if state == ItemState::InReview {
                     return Err(Veto::NotApplicable {
                         decision: self,
@@ -189,7 +186,7 @@ impl Decision {
                 }
                 Ok(())
             }
-            Decision::Split => {
+            Self::Split => {
                 if state == ItemState::InReview {
                     return Err(Veto::NotApplicable {
                         decision: self,
@@ -201,8 +198,8 @@ impl Decision {
                 }
                 Ok(())
             }
-            Decision::Escalate | Decision::Cancel => Ok(()),
-            Decision::AcceptRisk => {
+            Self::Escalate | Self::Cancel => Ok(()),
+            Self::AcceptRisk => {
                 if state != ItemState::InReview {
                     return Err(Veto::NotApplicable {
                         decision: self,
@@ -246,7 +243,7 @@ impl Decision {
             });
         }
         self.fits(item, situation)?;
-        if self == Decision::Cancel && situation.creator == Creator::User {
+        if self == Self::Cancel && situation.creator == Creator::User {
             crate::gate::require(
                 &situation.approval,
                 HumanGate::CancelUserCreated { item: item.id },
@@ -266,16 +263,16 @@ impl Decision {
     pub fn apply(self, item: &WorkItem, situation: &Situation) -> Action {
         let id = item.id;
         match self {
-            Decision::Retry => Action::Retry { item: id },
-            Decision::Reassign => Action::Reassign { item: id },
-            Decision::Split => Action::Split { item: id },
-            Decision::Escalate => Action::Ask(HumanGate::Escalation { item: id }),
-            Decision::Cancel => Action::Apply(Box::new(Command::Close {
+            Self::Retry => Action::Retry { item: id },
+            Self::Reassign => Action::Reassign { item: id },
+            Self::Split => Action::Split { item: id },
+            Self::Escalate => Action::Ask(HumanGate::Escalation { item: id }),
+            Self::Cancel => Action::Apply(Box::new(Command::Close {
                 actor: situation.actor,
                 item: id,
                 close: Close::Cancelled,
             })),
-            Decision::AcceptRisk => Action::Ask(HumanGate::AcceptRisk { item: id }),
+            Self::AcceptRisk => Action::Ask(HumanGate::AcceptRisk { item: id }),
         }
     }
 }
@@ -323,11 +320,9 @@ impl Action {
     #[must_use]
     pub fn item(&self) -> Option<ItemId> {
         match self {
-            Action::Apply(command) => Some(command.item()),
-            Action::Retry { item } | Action::Reassign { item } | Action::Split { item } => {
-                Some(*item)
-            }
-            Action::Ask(gate) => gate.item(),
+            Self::Apply(command) => Some(command.item()),
+            Self::Retry { item } | Self::Reassign { item } | Self::Split { item } => Some(*item),
+            Self::Ask(gate) => gate.item(),
         }
     }
 
@@ -335,11 +330,8 @@ impl Action {
     #[must_use]
     pub fn command(&self) -> Option<&Command> {
         match self {
-            Action::Apply(command) => Some(command),
-            Action::Retry { .. }
-            | Action::Reassign { .. }
-            | Action::Split { .. }
-            | Action::Ask(_) => None,
+            Self::Apply(command) => Some(command),
+            Self::Retry { .. } | Self::Reassign { .. } | Self::Split { .. } | Self::Ask(_) => None,
         }
     }
 }
@@ -420,7 +412,7 @@ impl Request {
             .copied()
             .filter(|decision| decision.fits(item, situation).is_ok())
             .collect();
-        Request::new(item.id, allowed, Decision::Escalate, why)
+        Self::new(item.id, allowed, Decision::Escalate, why)
     }
 
     /// The item the request is about.
@@ -499,7 +491,7 @@ impl Answer {
     /// refusals [`Answer::read`] makes about the proposal it parsed.
     pub fn from_json(text: &str) -> Result<Self, Veto> {
         match automata_decide::Proposal::from_json(text) {
-            Ok(proposal) => Answer::read(&proposal),
+            Ok(proposal) => Self::read(&proposal),
             Err(error) => Err(Veto::Malformed {
                 detail: error.to_string(),
             }),
@@ -556,7 +548,7 @@ impl Ruling {
     /// # Errors
     ///
     /// Returns the [`Veto`] the decision was refused with, when it was.
-    pub fn outcome(&self) -> Result<&Action, &Veto> {
+    pub const fn outcome(&self) -> Result<&Action, &Veto> {
         self.outcome.as_ref()
     }
 
@@ -596,6 +588,7 @@ impl Ruling {
 /// 3. the decision applies to the item now ([`Decision::check`], which answers
 ///    [`Veto::NotApplicable`], [`Veto::AttemptsExhausted`],
 ///    [`Veto::NeedsHuman`] or [`Veto::ActorNotPermitted`]).
+#[must_use]
 pub fn decide(
     request: &Request,
     answer: Option<&Answer>,

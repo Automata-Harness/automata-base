@@ -119,7 +119,7 @@ pub struct Inbox {
 impl Inbox {
     /// An inbox with nothing in it.
     #[must_use]
-    pub fn empty() -> Self {
+    pub const fn empty() -> Self {
         Self { rows: Vec::new() }
     }
 
@@ -209,13 +209,13 @@ impl Inbox {
 
     /// How many questions the log holds, in every state.
     #[must_use]
-    pub fn len(&self) -> usize {
+    pub const fn len(&self) -> usize {
         self.rows.len()
     }
 
     /// Whether no question has ever been asked here.
     #[must_use]
-    pub fn is_empty(&self) -> bool {
+    pub const fn is_empty(&self) -> bool {
         self.rows.is_empty()
     }
 
@@ -394,13 +394,13 @@ pub struct InboxView<'a> {
 impl InboxView<'_> {
     /// Whether nothing is waiting for an answer.
     #[must_use]
-    pub fn is_empty(&self) -> bool {
+    pub const fn is_empty(&self) -> bool {
         self.blocking.is_empty() && self.waiting.is_empty()
     }
 
     /// How many questions the view holds.
     #[must_use]
-    pub fn len(&self) -> usize {
+    pub const fn len(&self) -> usize {
         self.blocking.len() + self.waiting.len()
     }
 }

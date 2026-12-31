@@ -102,7 +102,7 @@ struct Scripted {
 }
 
 impl Scripted {
-    fn new(script: Vec<Result<Proposal, ProposalError>>) -> Self {
+    const fn new(script: Vec<Result<Proposal, ProposalError>>) -> Self {
         Self {
             script,
             calls: Cell::new(0),
@@ -111,7 +111,7 @@ impl Scripted {
     }
 
     /// How many times the model was asked.
-    fn calls(&self) -> u32 {
+    const fn calls(&self) -> u32 {
         self.calls.get()
     }
 

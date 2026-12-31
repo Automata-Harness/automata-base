@@ -27,6 +27,7 @@ impl SeededRng {
     /// Two generators with the same seed produce the same sequence, always.
     /// That is the whole contract, and every seeded fixture in this tree leans
     /// on it.
+    #[must_use]
     pub const fn seeded(seed: u64) -> Self {
         Self {
             state: seed,
@@ -35,7 +36,7 @@ impl SeededRng {
     }
 
     /// The next 64 bits.
-    pub fn next_u64(&mut self) -> u64 {
+    pub const fn next_u64(&mut self) -> u64 {
         self.draws = self.draws.saturating_add(1);
         self.state = self.state.wrapping_add(GOLDEN_GAMMA);
         let mut mixed = self.state;
@@ -48,7 +49,7 @@ impl SeededRng {
     ///
     /// Rejection sampling, so the result is not biased by a modulo. `0` and `1`
     /// return `0`: an empty range has one answer and no draw is spent on it.
-    pub fn below(&mut self, bound: u64) -> u64 {
+    pub const fn below(&mut self, bound: u64) -> u64 {
         if bound <= 1 {
             return 0;
         }
@@ -88,7 +89,8 @@ impl SeededRng {
     }
 
     /// How many values have been drawn.
-    pub fn draws(&self) -> u64 {
+    #[must_use]
+    pub const fn draws(&self) -> u64 {
         self.draws
     }
 

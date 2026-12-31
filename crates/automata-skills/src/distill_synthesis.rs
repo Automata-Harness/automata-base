@@ -762,7 +762,7 @@ pub trait Verdict {
 
 impl Verdict for RoomReport {
     fn is_clean(&self) -> bool {
-        RoomReport::is_clean(self)
+        Self::is_clean(self)
     }
 }
 

@@ -117,7 +117,7 @@ impl Default for DocIndex {
 impl DocIndex {
     /// An empty index at the current schema.
     #[must_use]
-    pub fn new() -> Self {
+    pub const fn new() -> Self {
         Self {
             schema: SCHEMA,
             packages: Vec::new(),

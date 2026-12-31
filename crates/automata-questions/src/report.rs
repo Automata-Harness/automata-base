@@ -119,7 +119,7 @@ impl WorkerReport {
 
     /// Whether the worker filed nothing for the orchestrator.
     #[must_use]
-    pub fn is_empty(&self) -> bool {
+    pub const fn is_empty(&self) -> bool {
         self.suggestions.is_empty() && self.questions.is_empty()
     }
 

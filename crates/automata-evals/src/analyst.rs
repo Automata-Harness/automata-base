@@ -69,7 +69,7 @@ pub enum DefectClass {
 
 impl DefectClass {
     /// Every class, in the order the ledger prints them.
-    pub const ALL: [DefectClass; 7] = [
+    pub const ALL: [Self; 7] = [
         Self::ClaimWithoutTest,
         Self::ScopeCannotHoldWork,
         Self::DocContradictsCode,
@@ -264,13 +264,13 @@ impl Ledger {
 
     /// How many entries the ledger holds.
     #[must_use]
-    pub fn len(&self) -> usize {
+    pub const fn len(&self) -> usize {
         self.entries.len()
     }
 
     /// Whether the ledger is empty.
     #[must_use]
-    pub fn is_empty(&self) -> bool {
+    pub const fn is_empty(&self) -> bool {
         self.entries.is_empty()
     }
 
@@ -750,7 +750,7 @@ struct Builder {
 }
 
 impl Builder {
-    fn new(class: DefectClass, source: Source, evidence: Evidence, position: u64) -> Self {
+    const fn new(class: DefectClass, source: Source, evidence: Evidence, position: u64) -> Self {
         Self {
             class,
             source,
@@ -762,7 +762,7 @@ impl Builder {
         }
     }
 
-    fn add(&mut self, cost: u64, position: u64) {
+    const fn add(&mut self, cost: u64, position: u64) {
         self.count = self.count.saturating_add(1);
         self.cost = self.cost.saturating_add(cost);
         self.last_seen = position;

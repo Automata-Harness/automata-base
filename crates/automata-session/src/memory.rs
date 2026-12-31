@@ -318,6 +318,7 @@ impl MemoryStore {
     /// # Errors
     ///
     /// Returns schema/JSON errors only for malformed persisted state.
+    #[must_use]
     pub fn retrieve(
         &self,
         query: &str,

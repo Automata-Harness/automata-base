@@ -32,15 +32,15 @@ impl Principal {
     /// Whether this principal is a person.
     #[must_use]
     pub fn is_human(self) -> bool {
-        self == Principal::Human
+        self == Self::Human
     }
 
     /// The word an explanation and an event use.
     #[must_use]
-    pub fn as_str(self) -> &'static str {
+    pub const fn as_str(self) -> &'static str {
         match self {
-            Principal::Agent => "agent",
-            Principal::Human => "human",
+            Self::Agent => "agent",
+            Self::Human => "human",
         }
     }
 }

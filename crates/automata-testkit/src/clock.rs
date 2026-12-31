@@ -64,11 +64,13 @@ impl Millis {
     pub const EPOCH: Self = Self(1_700_000_000_000);
 
     /// Milliseconds since the Unix epoch.
+    #[must_use]
     pub const fn from_millis(millis: u64) -> Self {
         Self(millis)
     }
 
     /// The value.
+    #[must_use]
     pub const fn as_millis(self) -> u64 {
         self.0
     }
@@ -127,7 +129,8 @@ pub struct FakeClock {
 
 impl FakeClock {
     /// A clock showing `millis`.
-    pub fn at(millis: u64) -> Self {
+    #[must_use]
+    pub const fn at(millis: u64) -> Self {
         Self {
             now: Cell::new(Millis::from_millis(millis)),
             reads: Cell::new(0),
@@ -135,7 +138,8 @@ impl FakeClock {
     }
 
     /// A clock showing [`Millis::EPOCH`].
-    pub fn epoch() -> Self {
+    #[must_use]
+    pub const fn epoch() -> Self {
         Self::at(Millis::EPOCH.as_millis())
     }
 
@@ -157,7 +161,7 @@ impl FakeClock {
     }
 
     /// How often [`FakeClock::now`] has been called.
-    pub fn reads(&self) -> u64 {
+    pub const fn reads(&self) -> u64 {
         self.reads.get()
     }
 
@@ -169,7 +173,7 @@ impl FakeClock {
 
 impl Clock for FakeClock {
     fn now(&self) -> Millis {
-        FakeClock::now(self)
+        Self::now(self)
     }
 }
 
@@ -204,7 +208,7 @@ impl NoClock {
     }
 
     /// The clock to hand to the code under test.
-    pub fn clock(&self) -> &FakeClock {
+    pub const fn clock(&self) -> &FakeClock {
         &self.clock
     }
 

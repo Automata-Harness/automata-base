@@ -90,12 +90,12 @@ pub struct CoverageCounts {
 
 impl CoverageCounts {
     /// Add one status.
-    pub fn add(&mut self, status: CoverageStatus) {
+    pub const fn add(&mut self, status: CoverageStatus) {
         self.add_many(status, 1);
     }
 
     /// Add `count` nodes of one status.
-    pub fn add_many(&mut self, status: CoverageStatus, count: usize) {
+    pub const fn add_many(&mut self, status: CoverageStatus, count: usize) {
         match status {
             CoverageStatus::Fresh => self.fresh += count,
             CoverageStatus::Stale => self.stale += count,
@@ -105,7 +105,7 @@ impl CoverageCounts {
     }
 
     /// Add another distribution, field by field.
-    pub fn merge(&mut self, other: Self) {
+    pub const fn merge(&mut self, other: Self) {
         self.fresh += other.fresh;
         self.stale += other.stale;
         self.orphaned += other.orphaned;

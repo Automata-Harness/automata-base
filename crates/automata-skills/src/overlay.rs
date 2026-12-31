@@ -111,7 +111,7 @@ impl Trust {
     /// `Global` is the operator's own directory and is trusted. `Project` and
     /// `Workspace` are a clone and are not.
     #[must_use]
-    pub fn for_layer(layer: Layer) -> Self {
+    pub const fn for_layer(layer: Layer) -> Self {
         match layer {
             Layer::Global => Self::Trusted,
             Layer::Project | Layer::Workspace => Self::Untrusted { layer },
@@ -120,7 +120,7 @@ impl Trust {
 
     /// Whether the skill may be installed.
     #[must_use]
-    pub fn is_trusted(self) -> bool {
+    pub const fn is_trusted(self) -> bool {
         matches!(self, Self::Trusted)
     }
 }
@@ -330,8 +330,8 @@ impl Notice {
     /// second opinion: the sentence a session prints and the line `doctor` prints
     /// carry the same reason string.
     #[must_use]
-    pub fn degraded(degradation: &Degradation) -> Notice {
-        Notice {
+    pub fn degraded(degradation: &Degradation) -> Self {
+        Self {
             skill: degradation.skill_name().clone(),
             kind: NoticeKind::Degraded,
             detail: format!(
@@ -351,7 +351,7 @@ impl Notice {
     /// not installed, the rest of the start continues, and an operator can read
     /// the subject and the capability without parsing the sentence.
     #[must_use]
-    pub fn refused(skill: &SkillName, refusal: &Refusal) -> Notice {
+    pub fn refused(skill: &SkillName, refusal: &Refusal) -> Self {
         let detail = refusal.capability_needed().map_or_else(
             || format!("tool `{}`: {}", refusal.subject(), refusal.reason()),
             |capability| {
@@ -362,7 +362,7 @@ impl Notice {
                 )
             },
         );
-        Notice {
+        Self {
             skill: skill.clone(),
             kind: NoticeKind::Refused,
             detail,
@@ -372,13 +372,13 @@ impl Notice {
 
     /// The skill the notice is about.
     #[must_use]
-    pub fn skill(&self) -> &SkillName {
+    pub const fn skill(&self) -> &SkillName {
         &self.skill
     }
 
     /// What happened.
     #[must_use]
-    pub fn kind(&self) -> NoticeKind {
+    pub const fn kind(&self) -> NoticeKind {
         self.kind
     }
 
@@ -394,7 +394,7 @@ impl Notice {
     /// caller that needs the subject or the capability of a refusal gets the
     /// [`Refusal`] rather than a second reading of [`Notice::detail`].
     #[must_use]
-    pub fn refusal(&self) -> Option<&Refusal> {
+    pub const fn refusal(&self) -> Option<&Refusal> {
         self.refusal.as_ref()
     }
 }
@@ -462,7 +462,7 @@ pub enum NoticeKind {
 impl NoticeKind {
     /// The stable lowercase name, for a log line or a test.
     #[must_use]
-    pub fn as_str(self) -> &'static str {
+    pub const fn as_str(self) -> &'static str {
         match self {
             Self::Installed => "installed",
             Self::Updated => "updated",
@@ -495,13 +495,13 @@ pub struct BoundTool {
 impl BoundTool {
     /// The `skillname.tool` name.
     #[must_use]
-    pub fn name(&self) -> &ToolName {
+    pub const fn name(&self) -> &ToolName {
         &self.name
     }
 
     /// The `module:attribute` the manifest declared.
     #[must_use]
-    pub fn entry(&self) -> &Entry {
+    pub const fn entry(&self) -> &Entry {
         &self.entry
     }
 }
@@ -519,13 +519,13 @@ pub struct BoundSkill {
 impl BoundSkill {
     /// The skill's name.
     #[must_use]
-    pub fn name(&self) -> &SkillName {
+    pub const fn name(&self) -> &SkillName {
         &self.name
     }
 
     /// The fingerprint that decided this install was current.
     #[must_use]
-    pub fn fingerprint(&self) -> &Fingerprint {
+    pub const fn fingerprint(&self) -> &Fingerprint {
         &self.fingerprint
     }
 
@@ -569,13 +569,13 @@ impl State {
 
     /// Whether no skill is bound.
     #[must_use]
-    pub fn is_empty(&self) -> bool {
+    pub const fn is_empty(&self) -> bool {
         self.names.is_empty()
     }
 
     /// How many skills are bound.
     #[must_use]
-    pub fn len(&self) -> usize {
+    pub const fn len(&self) -> usize {
         self.names.len()
     }
 }
@@ -703,7 +703,7 @@ impl OverlaySpec {
 
     /// The session's permissions, when the caller named them.
     #[must_use]
-    pub fn caller(&self) -> Option<&PermissionSet> {
+    pub const fn caller(&self) -> Option<&PermissionSet> {
         self.caller.as_ref()
     }
 

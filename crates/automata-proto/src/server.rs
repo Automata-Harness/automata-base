@@ -123,7 +123,7 @@ impl Disconnect for std::os::unix::net::UnixStream {
     fn disconnect(&self) {
         // The reader is blocked on this socket; shutting it down is what makes
         // the read return instead of waiting for a peer that is not reading.
-        let _ = std::os::unix::net::UnixStream::shutdown(self, std::net::Shutdown::Both);
+        let _ = Self::shutdown(self, std::net::Shutdown::Both);
     }
 }
 
@@ -1415,7 +1415,7 @@ impl Hub {
 
     /// The bounds this hub runs under.
     #[must_use]
-    pub fn limits(&self) -> Limits {
+    pub const fn limits(&self) -> Limits {
         self.limits
     }
 
@@ -1577,7 +1577,7 @@ struct ConnectionState {
 }
 
 impl ConnectionState {
-    fn new(require_auth: bool) -> Self {
+    const fn new(require_auth: bool) -> Self {
         Self {
             client: None,
             features: FeatureSet::new(),
@@ -1588,7 +1588,7 @@ impl ConnectionState {
         }
     }
 
-    fn handshaked(&self) -> bool {
+    const fn handshaked(&self) -> bool {
         self.client.is_some()
     }
 }
@@ -2265,7 +2265,7 @@ impl Hub {
         params: Option<&Value>,
         client: Option<&ClientInfo>,
     ) -> Result<Value, Refusal> {
-        let hub: Arc<Hub> = Arc::clone(self);
+        let hub: Arc<Self> = Arc::clone(self);
         let events: Arc<dyn Publisher> = hub;
         let ctx = CallContext { events, client };
         let value = match method {

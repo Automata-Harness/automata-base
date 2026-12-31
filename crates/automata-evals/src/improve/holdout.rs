@@ -186,7 +186,7 @@ impl Measures {
     }
 
     /// Whether `self` is better than `other` on `measure`.
-    fn improves_on(self, other: Self, measure: Measure) -> bool {
+    const fn improves_on(self, other: Self, measure: Measure) -> bool {
         match measure {
             Measure::Outcome => self.outcome && !other.outcome,
             Measure::Calls => self.calls < other.calls,
@@ -200,7 +200,7 @@ impl Measures {
     }
 
     /// Whether `self` is worse than `other` on `measure`.
-    fn worsens_on(self, other: Self, measure: Measure) -> bool {
+    const fn worsens_on(self, other: Self, measure: Measure) -> bool {
         match measure {
             Measure::Outcome => !self.outcome && other.outcome,
             Measure::Calls => self.calls > other.calls,
@@ -388,13 +388,13 @@ impl Vector {
 
     /// How many tasks were measured.
     #[must_use]
-    pub fn len(&self) -> usize {
+    pub const fn len(&self) -> usize {
         self.rows.len()
     }
 
     /// Whether no task was measured, which a loaded frozen set cannot be.
     #[must_use]
-    pub fn is_empty(&self) -> bool {
+    pub const fn is_empty(&self) -> bool {
         self.rows.is_empty()
     }
 
@@ -535,7 +535,7 @@ pub enum Decision {
 impl Decision {
     /// The three-valued verdict this decision is.
     #[must_use]
-    pub fn verdict(&self) -> Verdict {
+    pub const fn verdict(&self) -> Verdict {
         match self {
             Self::Promote => Verdict::Better,
             Self::NoImprovement => Verdict::Equal,
@@ -899,7 +899,7 @@ impl Holdout {
 }
 
 /// The profile `side` names.
-fn profile_for<'a>(side: Side, baseline: &'a Profile, candidate: &'a Profile) -> &'a Profile {
+const fn profile_for<'a>(side: Side, baseline: &'a Profile, candidate: &'a Profile) -> &'a Profile {
     match side {
         Side::Baseline => baseline,
         Side::Candidate => candidate,

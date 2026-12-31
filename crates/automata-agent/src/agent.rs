@@ -202,7 +202,7 @@ struct Deadline {
 
 impl Deadline {
     /// A deadline `span` after `now`.
-    fn new(now: Millis, span: Millis) -> Self {
+    const fn new(now: Millis, span: Millis) -> Self {
         Self {
             start: now,
             end: now.saturating_add(span),
@@ -210,17 +210,17 @@ impl Deadline {
     }
 
     /// Whether `now` is at or past the deadline.
-    fn reached(&self, now: Millis) -> bool {
+    const fn reached(&self, now: Millis) -> bool {
         now.as_millis() >= self.end.as_millis()
     }
 
     /// How much of the span is left.
-    fn remaining(&self, now: Millis) -> Millis {
+    const fn remaining(&self, now: Millis) -> Millis {
         self.end.saturating_sub(now)
     }
 
     /// How much of the span has been used.
-    fn used(&self, now: Millis) -> Millis {
+    const fn used(&self, now: Millis) -> Millis {
         now.saturating_sub(self.start)
     }
 }
@@ -361,7 +361,7 @@ impl<'a> Agent<'a> {
     /// Bound the wait for the next content event (text, reasoning, tool call,
     /// usage or completion) independently of transport keepalive bytes.
     #[must_use]
-    pub fn with_content_timeout(mut self, timeout: Option<std::time::Duration>) -> Self {
+    pub const fn with_content_timeout(mut self, timeout: Option<std::time::Duration>) -> Self {
         self.content_timeout = timeout;
         self
     }
@@ -375,7 +375,7 @@ impl<'a> Agent<'a> {
     /// command line in the answer itself. Bounds, cancellation and the pause
     /// gate still apply to every turn, so this cannot outrun the run's limits.
     #[must_use]
-    pub fn with_keep_running(mut self, turns: u32) -> Self {
+    pub const fn with_keep_running(mut self, turns: u32) -> Self {
         self.keep_running_turns = turns;
         self
     }
@@ -386,7 +386,7 @@ impl<'a> Agent<'a> {
     /// briefly; it counts toward the run's turn and token limits like any other
     /// turn.
     #[must_use]
-    pub fn with_length_continuations(mut self, turns: u32) -> Self {
+    pub const fn with_length_continuations(mut self, turns: u32) -> Self {
         self.length_continuations = turns;
         self
     }
@@ -446,14 +446,14 @@ impl<'a> Agent<'a> {
 
     /// The same run, retrying under `retry`.
     #[must_use]
-    pub fn with_retry(mut self, retry: RetryPolicy) -> Self {
+    pub const fn with_retry(mut self, retry: RetryPolicy) -> Self {
         self.retry = retry;
         self
     }
 
     /// The same run, bounded by `limits`.
     #[must_use]
-    pub fn with_limits(mut self, limits: Limits) -> Self {
+    pub const fn with_limits(mut self, limits: Limits) -> Self {
         self.limits = limits;
         self
     }
@@ -467,21 +467,21 @@ impl<'a> Agent<'a> {
     /// specific, which is what a caller with no session choice passes: the
     /// provider's own default applies and no effort reaches the wire.
     #[must_use]
-    pub fn with_reasoning(mut self, reasoning: Option<ReasoningEffort>) -> Self {
+    pub const fn with_reasoning(mut self, reasoning: Option<ReasoningEffort>) -> Self {
         self.reasoning = reasoning;
         self
     }
 
     /// The same run, reserving `reserve` weighted tokens per model call.
     #[must_use]
-    pub fn with_reserve(mut self, reserve: u64) -> Self {
+    pub const fn with_reserve(mut self, reserve: u64) -> Self {
         self.reserve = reserve;
         self
     }
 
     /// The cancel token, so a caller can hand a clone to whoever cancels.
     #[must_use]
-    pub fn cancel(&self) -> &Cancel {
+    pub const fn cancel(&self) -> &Cancel {
         &self.cancel
     }
 
@@ -1298,7 +1298,7 @@ impl<'a> Agent<'a> {
 /// keep separate `Usage` types so that the arithmetic crate depends on nothing
 /// else, and the adapter between them is a copy rather than a second set of
 /// rules about what a cache read means.
-fn budget_usage(usage: Usage) -> automata_budget::Usage {
+const fn budget_usage(usage: Usage) -> automata_budget::Usage {
     automata_budget::Usage {
         input: usage.input,
         cache_read: usage.cache_read,
@@ -1334,7 +1334,7 @@ fn whole(compiled: &Compiled) -> bool {
 /// repair ran and the section still does not fit. Anything else is a budget that
 /// could never have produced a request, which is a configuration mistake and
 /// keeps its own code.
-fn cannot_make_room(error: ContextError) -> TurnError {
+const fn cannot_make_room(error: ContextError) -> TurnError {
     match error {
         ContextError::DoesNotFit {
             kind,

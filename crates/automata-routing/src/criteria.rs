@@ -94,21 +94,21 @@ impl Criteria {
 
     /// The same criteria, needing at least `tokens` of context.
     #[must_use]
-    pub fn with_context(mut self, tokens: u32) -> Self {
+    pub const fn with_context(mut self, tokens: u32) -> Self {
         self.context = Some(tokens);
         self
     }
 
     /// The same criteria, needing a model that reads images.
     #[must_use]
-    pub fn with_vision(mut self) -> Self {
+    pub const fn with_vision(mut self) -> Self {
         self.vision = true;
         self
     }
 
     /// The same criteria, refusing anything dearer than `ceiling`.
     #[must_use]
-    pub fn with_cost_ceiling(mut self, ceiling: CostTier) -> Self {
+    pub const fn with_cost_ceiling(mut self, ceiling: CostTier) -> Self {
         self.cost = Some(ceiling);
         self
     }
@@ -121,7 +121,7 @@ impl Criteria {
 
     /// The item weight the work carries.
     #[must_use]
-    pub fn size(&self) -> u8 {
+    pub const fn size(&self) -> u8 {
         self.size
     }
 
@@ -133,19 +133,19 @@ impl Criteria {
 
     /// The context the work needs, when it says.
     #[must_use]
-    pub fn context(&self) -> Option<u32> {
+    pub const fn context(&self) -> Option<u32> {
         self.context
     }
 
     /// Whether the work carries an image.
     #[must_use]
-    pub fn needs_vision(&self) -> bool {
+    pub const fn needs_vision(&self) -> bool {
         self.vision
     }
 
     /// The dearest tier this work is worth, when it says.
     #[must_use]
-    pub fn cost_ceiling(&self) -> Option<CostTier> {
+    pub const fn cost_ceiling(&self) -> Option<CostTier> {
         self.cost
     }
 }

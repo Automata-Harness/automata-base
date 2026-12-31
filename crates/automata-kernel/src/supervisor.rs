@@ -718,13 +718,13 @@ impl Kernel {
 
     /// What the runtime said it is.
     #[must_use]
-    pub fn ready(&self) -> &Ready {
+    pub const fn ready(&self) -> &Ready {
         &self.ready
     }
 
     /// The artifact tree this kernel writes into.
     #[must_use]
-    pub fn artifacts(&self) -> &ArtifactStore {
+    pub const fn artifacts(&self) -> &ArtifactStore {
         &self.out
     }
 
@@ -734,7 +734,7 @@ impl Kernel {
     /// the `/repl` overlay draw, and never a value. Empty until a cell binds a
     /// name, which is not the same fact as a session whose kernel has not run.
     #[must_use]
-    pub fn inventory(&self) -> &ReplInventory {
+    pub const fn inventory(&self) -> &ReplInventory {
         &self.inventory
     }
 
@@ -754,7 +754,7 @@ impl Kernel {
     /// that checks this is checking the documented behaviour rather than the
     /// absence of a bug.
     #[must_use]
-    pub fn is_closed(&self) -> bool {
+    pub const fn is_closed(&self) -> bool {
         self.closed
     }
 
@@ -814,7 +814,7 @@ impl Kernel {
 
     /// How many cells this kernel keeps artifacts for.
     #[must_use]
-    pub fn retention(&self) -> usize {
+    pub const fn retention(&self) -> usize {
         self.retention
     }
 
@@ -824,7 +824,7 @@ impl Kernel {
     /// session's cell numbering rather than reusing `cell-1` and overwriting
     /// the artifacts of the cells that already ran.
     #[must_use]
-    pub fn cell_count(&self) -> u64 {
+    pub const fn cell_count(&self) -> u64 {
         self.cells
     }
 
@@ -832,7 +832,7 @@ impl Kernel {
     ///
     /// Used only when a host restores a session's namespace into a fresh
     /// kernel after a timeout or crash; an ordinary kernel starts at zero.
-    pub fn set_cell_count(&mut self, cells: u64) {
+    pub const fn set_cell_count(&mut self, cells: u64) {
         self.cells = cells;
     }
 
@@ -842,7 +842,7 @@ impl Kernel {
     /// [`Kernel::execute`] collects, and collecting there means the cell that is
     /// about to run is never the one removed.
     #[must_use]
-    pub fn retain(mut self, keep: usize) -> Self {
+    pub const fn retain(mut self, keep: usize) -> Self {
         self.retention = keep;
         self
     }
@@ -1712,7 +1712,7 @@ impl Kernel {
 /// can ask the rule at a supported minor above zero: `KERNEL_PROTOCOL` is `2.2`
 /// today, where the two rules agree and a test against the constant alone could
 /// not tell them apart.
-fn check_ready_version(found: Version, supported: Version) -> Result<(), VersionMismatch> {
+const fn check_ready_version(found: Version, supported: Version) -> Result<(), VersionMismatch> {
     found.check_peer(supported)
 }
 

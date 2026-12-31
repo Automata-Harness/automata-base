@@ -166,7 +166,7 @@ impl Severity {
 
     /// The spelling a report uses.
     #[must_use]
-    pub fn as_str(self) -> &'static str {
+    pub const fn as_str(self) -> &'static str {
         match self {
             Self::Low => "low",
             Self::Medium => "medium",
@@ -184,7 +184,7 @@ impl Severity {
     /// resolver lists its symbol as uncovered and that row takes the tier's
     /// rank.
     #[must_use]
-    pub fn of_status(status: Status) -> Option<Self> {
+    pub const fn of_status(status: Status) -> Option<Self> {
         match status {
             Status::Stale(StaleReason::Signature) | Status::Orphaned => Some(Self::High),
             Status::Stale(StaleReason::Body | StaleReason::Snippet) => Some(Self::Medium),
@@ -199,7 +199,7 @@ impl Severity {
     /// because an exempt symbol never enters the gap list; it appears in
     /// [`GapReport::exemptions`] instead.
     #[must_use]
-    pub fn of_tier(tier: Tier) -> Option<Self> {
+    pub const fn of_tier(tier: Tier) -> Option<Self> {
         match tier {
             Tier::High => Some(Self::High),
             Tier::Medium => Some(Self::Medium),
@@ -239,7 +239,7 @@ pub enum GapReason {
 impl GapReason {
     /// The spelling a report uses.
     #[must_use]
-    pub fn as_str(self) -> &'static str {
+    pub const fn as_str(self) -> &'static str {
         match self {
             Self::SignatureMoved => "signature-moved",
             Self::BodyMoved => "body-moved",
@@ -253,7 +253,7 @@ impl GapReason {
     }
 
     /// The reason a stale status names.
-    fn of_stale(reason: StaleReason) -> Self {
+    const fn of_stale(reason: StaleReason) -> Self {
         match reason {
             StaleReason::Signature => Self::SignatureMoved,
             StaleReason::Body => Self::BodyMoved,
@@ -297,7 +297,7 @@ impl GapSymbol {
 
     /// The resolved identity, when the code still exists.
     #[must_use]
-    pub fn symbol(&self) -> Option<&SymbolRef> {
+    pub const fn symbol(&self) -> Option<&SymbolRef> {
         match self {
             Self::Resolved(symbol) => Some(symbol),
             Self::Named(_) => None,
@@ -331,7 +331,7 @@ pub struct Gap {
 impl Gap {
     /// The symbol the gap is about.
     #[must_use]
-    pub fn symbol(&self) -> &GapSymbol {
+    pub const fn symbol(&self) -> &GapSymbol {
         &self.symbol
     }
 
@@ -344,31 +344,31 @@ impl Gap {
 
     /// The note that declares the claim, when the gap comes from a claim.
     #[must_use]
-    pub fn note(&self) -> Option<&NotePath> {
+    pub const fn note(&self) -> Option<&NotePath> {
         self.note.as_ref()
     }
 
     /// The policy tier, when the target still resolves.
     #[must_use]
-    pub fn tier(&self) -> Option<Tier> {
+    pub const fn tier(&self) -> Option<Tier> {
         self.tier
     }
 
     /// The status the resolver produced.
     #[must_use]
-    pub fn status(&self) -> Status {
+    pub const fn status(&self) -> Status {
         self.status
     }
 
     /// The action rank the status and tier produce.
     #[must_use]
-    pub fn severity(&self) -> Severity {
+    pub const fn severity(&self) -> Severity {
         self.severity
     }
 
     /// Why the gap exists.
     #[must_use]
-    pub fn reason(&self) -> GapReason {
+    pub const fn reason(&self) -> GapReason {
         self.reason
     }
 }
@@ -386,7 +386,7 @@ pub struct ExemptSymbol {
 impl ExemptSymbol {
     /// The exempt symbol.
     #[must_use]
-    pub fn symbol(&self) -> &SymbolRef {
+    pub const fn symbol(&self) -> &SymbolRef {
         &self.symbol
     }
 
@@ -398,7 +398,7 @@ impl ExemptSymbol {
 
     /// Why the path is exempt.
     #[must_use]
-    pub fn kind(&self) -> ExemptionKind {
+    pub const fn kind(&self) -> ExemptionKind {
         self.kind
     }
 
@@ -410,7 +410,7 @@ impl ExemptSymbol {
 
     /// The day a human must review the exemption again.
     #[must_use]
-    pub fn review_date(&self) -> ReviewDate {
+    pub const fn review_date(&self) -> ReviewDate {
         self.review_date
     }
 }
@@ -542,13 +542,13 @@ impl GapReport {
 
     /// How many gaps the report holds.
     #[must_use]
-    pub fn len(&self) -> usize {
+    pub const fn len(&self) -> usize {
         self.gaps.len()
     }
 
     /// Whether the report holds no gap. An exemption is not a gap.
     #[must_use]
-    pub fn is_empty(&self) -> bool {
+    pub const fn is_empty(&self) -> bool {
         self.gaps.is_empty()
     }
 
@@ -570,18 +570,18 @@ pub struct GapError {
 
 impl GapError {
     /// An error of `kind`.
-    fn new(kind: GapErrorKind) -> Self {
+    const fn new(kind: GapErrorKind) -> Self {
         Self { kind }
     }
 
     /// The error for a policy refusal.
-    fn policy(error: PolicyError) -> Self {
+    const fn policy(error: PolicyError) -> Self {
         Self::new(GapErrorKind::Policy(error))
     }
 
     /// What went wrong.
     #[must_use]
-    pub fn kind(&self) -> &GapErrorKind {
+    pub const fn kind(&self) -> &GapErrorKind {
         &self.kind
     }
 
@@ -591,7 +591,7 @@ impl GapError {
     /// public API without it, and a missing manifest is not an empty one. A
     /// policy refusal is `1`: the policy file is the input a human fixes.
     #[must_use]
-    pub fn exit_code(&self) -> u8 {
+    pub const fn exit_code(&self) -> u8 {
         match &self.kind {
             GapErrorKind::UnsupportedLanguage { .. } | GapErrorKind::MissingManifest { .. } => 2,
             GapErrorKind::Policy(_) => 1,
@@ -600,7 +600,7 @@ impl GapError {
 
     /// Whether the report could not be produced at all.
     #[must_use]
-    pub fn is_cannot_run(&self) -> bool {
+    pub const fn is_cannot_run(&self) -> bool {
         self.exit_code() == 2
     }
 }

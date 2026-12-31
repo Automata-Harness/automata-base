@@ -235,7 +235,7 @@ impl ErrorCode {
 
     /// The stable spelling a model branches on.
     #[must_use]
-    pub fn as_str(self) -> &'static str {
+    pub const fn as_str(self) -> &'static str {
         match self {
             Self::PermissionDenied => "permission.denied",
             Self::PermissionAskTimeout => "permission.ask_timeout",
@@ -308,7 +308,7 @@ impl ErrorCode {
     /// One arm per variant, so a code cannot be in two classes at once and a new
     /// variant does not compile until somebody decides.
     #[must_use]
-    pub fn class(self) -> ErrorClass {
+    pub const fn class(self) -> ErrorClass {
         match self {
             Self::PermissionDenied
             | Self::PermissionAskTimeout
@@ -378,7 +378,7 @@ impl ErrorCode {
 
     /// The group of `docs/errors.md` this code sits under.
     #[must_use]
-    pub fn category(self) -> Category {
+    pub const fn category(self) -> Category {
         match self {
             Self::PermissionDenied | Self::PermissionAskTimeout | Self::PermissionGrantExpired => {
                 Category::Permission
@@ -440,7 +440,7 @@ impl ErrorCode {
 
     /// Whether the same call may succeed later, from the code's class.
     #[must_use]
-    pub fn retryable(self) -> bool {
+    pub const fn retryable(self) -> bool {
         self.class().retryable()
     }
 

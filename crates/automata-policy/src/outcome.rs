@@ -52,11 +52,11 @@ impl Rung {
     #[must_use]
     pub const fn as_wire(self) -> &'static str {
         match self {
-            Rung::Rule => "rule",
-            Rung::Algorithm => "algorithm",
-            Rung::Heuristic => "heuristic",
-            Rung::Model => "model",
-            Rung::Human => "human",
+            Self::Rule => "rule",
+            Self::Algorithm => "algorithm",
+            Self::Heuristic => "heuristic",
+            Self::Model => "model",
+            Self::Human => "human",
         }
     }
 
@@ -64,11 +64,11 @@ impl Rung {
     #[must_use]
     pub const fn position(self) -> u8 {
         match self {
-            Rung::Rule => 1,
-            Rung::Algorithm => 2,
-            Rung::Heuristic => 3,
-            Rung::Model => 4,
-            Rung::Human => 5,
+            Self::Rule => 1,
+            Self::Algorithm => 2,
+            Self::Heuristic => 3,
+            Self::Model => 4,
+            Self::Human => 5,
         }
     }
 
@@ -76,7 +76,7 @@ impl Rung {
     /// and the event alone, with no model and no person.
     #[must_use]
     pub const fn is_deterministic(self) -> bool {
-        matches!(self, Rung::Rule | Rung::Algorithm | Rung::Heuristic)
+        matches!(self, Self::Rule | Self::Algorithm | Self::Heuristic)
     }
 }
 
@@ -150,7 +150,7 @@ impl Question {
 
     /// Why the ladder could not settle it.
     #[must_use]
-    pub fn reason(&self) -> &Reason {
+    pub const fn reason(&self) -> &Reason {
         &self.reason
     }
 }
@@ -178,21 +178,21 @@ pub enum Outcome {
 impl Outcome {
     /// Whether the ladder has more rungs to try.
     #[must_use]
-    pub fn is_undecided(&self) -> bool {
-        matches!(self, Outcome::Undecided)
+    pub const fn is_undecided(&self) -> bool {
+        matches!(self, Self::Undecided)
     }
 
     /// Whether a model is being asked.
     #[must_use]
-    pub fn needs_llm(&self) -> bool {
-        matches!(self, Outcome::NeedsLlm(_))
+    pub const fn needs_llm(&self) -> bool {
+        matches!(self, Self::NeedsLlm(_))
     }
 
     /// The action, when the outcome is a determined one.
     #[must_use]
-    pub fn action(&self) -> Option<&Action> {
+    pub const fn action(&self) -> Option<&Action> {
         match self {
-            Outcome::Determined(action) => Some(action),
+            Self::Determined(action) => Some(action),
             _ => None,
         }
     }
@@ -213,7 +213,7 @@ pub struct Ruling {
 
 impl Ruling {
     /// A rung answered.
-    pub(crate) fn ruled(rung: Rung, policy: String, outcome: Outcome) -> Self {
+    pub(crate) const fn ruled(rung: Rung, policy: String, outcome: Outcome) -> Self {
         Self {
             rung: Some(rung),
             policy: Some(policy),
@@ -222,7 +222,7 @@ impl Ruling {
     }
 
     /// Every rung declined.
-    pub(crate) fn undecided() -> Self {
+    pub(crate) const fn undecided() -> Self {
         Self {
             rung: None,
             policy: None,
@@ -232,13 +232,13 @@ impl Ruling {
 
     /// What was decided, or [`Outcome::Undecided`].
     #[must_use]
-    pub fn outcome(&self) -> &Outcome {
+    pub const fn outcome(&self) -> &Outcome {
         &self.outcome
     }
 
     /// The rung that answered, if one did.
     #[must_use]
-    pub fn rung(&self) -> Option<Rung> {
+    pub const fn rung(&self) -> Option<Rung> {
         self.rung
     }
 
@@ -253,7 +253,7 @@ impl Ruling {
 
     /// Whether the ladder ran out.
     #[must_use]
-    pub fn is_undecided(&self) -> bool {
+    pub const fn is_undecided(&self) -> bool {
         self.rung.is_none()
     }
 }

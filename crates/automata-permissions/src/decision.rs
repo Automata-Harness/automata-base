@@ -21,14 +21,14 @@ pub enum Decision {
 
 impl Decision {
     /// The two decisions, widest first.
-    pub const ALL: [Decision; 2] = [Decision::Allow, Decision::Deny];
+    pub const ALL: [Self; 2] = [Self::Allow, Self::Deny];
 
     /// The word a rule and a log line use.
     #[must_use]
-    pub fn as_str(self) -> &'static str {
+    pub const fn as_str(self) -> &'static str {
         match self {
-            Decision::Allow => "allow",
-            Decision::Deny => "deny",
+            Self::Allow => "allow",
+            Self::Deny => "deny",
         }
     }
 
@@ -36,24 +36,24 @@ impl Decision {
     ///
     /// `allow` is not an error.
     #[must_use]
-    pub fn code(self) -> Option<&'static str> {
+    pub const fn code(self) -> Option<&'static str> {
         match self {
-            Decision::Allow => None,
-            Decision::Deny => Some("permission.denied"),
+            Self::Allow => None,
+            Self::Deny => Some("permission.denied"),
         }
     }
 
     /// The more restrictive of two decisions. Permission is a meet, never a
     /// join: this is the whole of `ADR-0003` rule 1 expressed as a function.
     #[must_use]
-    pub fn meet(self, other: Decision) -> Decision {
+    pub fn meet(self, other: Self) -> Self {
         if self >= other { self } else { other }
     }
 
     /// Whether a request may proceed.
     #[must_use]
     pub fn is_allowed(self) -> bool {
-        self == Decision::Allow
+        self == Self::Allow
     }
 }
 

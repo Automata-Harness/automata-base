@@ -114,12 +114,14 @@ impl DisplayFact {
     }
 
     /// The display kind, one word.
+    #[must_use]
     pub fn kind(&self) -> &str {
         &self.kind
     }
 
     /// The fact's members, as `PROTOCOL.md` documents them for this kind.
-    pub fn data(&self) -> &Value {
+    #[must_use]
+    pub const fn data(&self) -> &Value {
         &self.data
     }
 
@@ -167,6 +169,7 @@ impl DisplayFact {
 /// be a fact the capability never produced. Everything else returns nothing,
 /// which is the honest answer for a capability that read a file and has no
 /// change to state.
+#[must_use]
 pub fn facts_for_call(capability: &str, result: &Value) -> (Vec<DisplayFact>, u64) {
     let mut refused = 0u64;
     let mut keep = Vec::new();

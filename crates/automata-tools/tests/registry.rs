@@ -30,7 +30,7 @@ struct Fake {
 }
 
 impl Fake {
-    fn ready(name: &'static str, capability: Capability) -> Self {
+    const fn ready(name: &'static str, capability: Capability) -> Self {
         Self {
             name,
             capability,

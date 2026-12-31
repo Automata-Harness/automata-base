@@ -174,7 +174,7 @@ impl Work {
 
     /// One round: the round constant and the message word, in FIPS 180-4's
     /// order.
-    fn round(&mut self, constant: u32, word: u32) {
+    const fn round(&mut self, constant: u32, word: u32) {
         let big_one = self.e.rotate_right(6) ^ self.e.rotate_right(11) ^ self.e.rotate_right(25);
         let choose = (self.e & self.f) ^ (!self.e & self.g);
         let temp_one = self

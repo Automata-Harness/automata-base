@@ -100,7 +100,8 @@ impl EventStream {
     /// The request body carries the lowered value; this is the report that goes
     /// with it, so a caller learns the bound instead of meeting a silent cut.
     /// `None` means the requested limit was honoured, or the request named none.
-    pub fn clamped(&self) -> Option<Bounded> {
+    #[must_use]
+    pub const fn clamped(&self) -> Option<Bounded> {
         self.clamped
     }
 
@@ -109,6 +110,7 @@ impl EventStream {
     /// Answers after the stream ended, and after a stream failed, which is the
     /// point: a turn that failed halfway was still billed for the tokens that
     /// arrived.
+    #[must_use]
     pub fn completion(&self) -> Completion {
         self.builder.completion()
     }

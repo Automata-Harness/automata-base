@@ -153,7 +153,7 @@ impl Severity {
         }
     }
 
-    fn rank(self) -> u8 {
+    const fn rank(self) -> u8 {
         match self {
             Self::Info => 0,
             Self::Warn => 1,
@@ -237,19 +237,19 @@ impl ChannelKind {
     }
 }
 
-fn default_true() -> bool {
+const fn default_true() -> bool {
     true
 }
 
-fn default_rate() -> u32 {
+const fn default_rate() -> u32 {
     5
 }
 
-fn default_attempts() -> u8 {
+const fn default_attempts() -> u8 {
     3
 }
 
-fn default_timeout_ms() -> u64 {
+const fn default_timeout_ms() -> u64 {
     10_000
 }
 
@@ -1057,7 +1057,7 @@ impl Dispatcher {
 
     /// Current settings.
     #[must_use]
-    pub fn settings(&self) -> &NotificationSettings {
+    pub const fn settings(&self) -> &NotificationSettings {
         &self.settings
     }
 
@@ -1088,14 +1088,14 @@ impl Dispatcher {
 
     /// Replace the IP policy (loopback is intended for local test listeners only).
     #[must_use]
-    pub fn with_ip_policy(mut self, policy: IpPolicy) -> Self {
+    pub const fn with_ip_policy(mut self, policy: IpPolicy) -> Self {
         self.ip_policy = policy;
         self
     }
 
     /// Set the retry backoff step in milliseconds (0 disables sleeping).
     #[must_use]
-    pub fn with_retry_backoff_ms(mut self, milliseconds: u64) -> Self {
+    pub const fn with_retry_backoff_ms(mut self, milliseconds: u64) -> Self {
         self.retry_backoff_ms = milliseconds;
         self
     }

@@ -88,7 +88,7 @@ pub struct Grant {
 impl Grant {
     /// An empty grant: no capability, no tool and no readable root.
     #[must_use]
-    pub fn new(addon: AddonName) -> Self {
+    pub const fn new(addon: AddonName) -> Self {
         Self {
             addon,
             capabilities: BTreeSet::new(),

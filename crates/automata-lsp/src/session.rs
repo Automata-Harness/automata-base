@@ -401,12 +401,12 @@ impl Session {
 
     /// How many restarts this session has spent, for the client that carries
     /// the count across a session it had to drop.
-    pub(crate) fn restarts(&self) -> usize {
+    pub(crate) const fn restarts(&self) -> usize {
         self.restarts
     }
 
     /// Carry a restart count into a session recreated under the same key.
-    pub(crate) fn set_restarts(&mut self, restarts: usize) {
+    pub(crate) const fn set_restarts(&mut self, restarts: usize) {
         self.restarts = restarts;
     }
 

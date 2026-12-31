@@ -155,7 +155,7 @@ impl Source<'_> {
 
 /// The built-in defaults as text.
 #[must_use]
-pub fn defaults_text() -> &'static str {
+pub const fn defaults_text() -> &'static str {
     DEFAULTS_TOML
 }
 
@@ -663,7 +663,7 @@ pub struct Resolved {
 impl Resolved {
     /// The effective configuration: every table present.
     #[must_use]
-    pub fn config(&self) -> &Effective {
+    pub const fn config(&self) -> &Effective {
         &self.config
     }
 
@@ -699,7 +699,7 @@ impl Resolved {
 
     /// Every leaf key the configuration has, with its effective setting.
     #[must_use]
-    pub fn settings(&self) -> &BTreeMap<String, Vec<Setting>> {
+    pub const fn settings(&self) -> &BTreeMap<String, Vec<Setting>> {
         &self.settings
     }
 

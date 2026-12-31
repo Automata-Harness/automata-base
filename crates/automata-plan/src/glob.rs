@@ -168,7 +168,7 @@ impl CharClass {
 
     /// Whether the class is negated, `[!...]` or `[^...]`.
     #[must_use]
-    pub fn is_negated(&self) -> bool {
+    pub const fn is_negated(&self) -> bool {
         self.negated
     }
 
