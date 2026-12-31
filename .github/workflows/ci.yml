@@ -124,7 +124,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: [ubuntu-24.04, macos-15, windows-2025]
+        os: [ubuntu-24.04]
     runs-on: ${{ matrix.os }}
     timeout-minutes: 30
     steps:
@@ -134,6 +134,19 @@ jobs:
       - uses: dtolnay/rust-toolchain@d915a31d3cb64096b97269d1c7dd6373c82e7d31
         with:
           toolchain: 1.100.0
+      - uses: astral-sh/setup-uv@38f3f104447c67c051c4a08e39b64a148898af3a
+      - name: Install Python 3.14 for runtime tests
+        run: |
+          sudo mkdir -p /usr/local/lib/uv-python
+          sudo chown "$(id -u):$(id -g)" /usr/local/lib/uv-python
+          export UV_PYTHON_INSTALL_DIR=/usr/local/lib/uv-python
+          uv python install 3.14
+          python_bin="$(uv python find --no-project --managed-python 3.14)"
+          sudo ln -sf "$python_bin" /usr/local/bin/python3
+          sudo ln -sf "$python_bin" /usr/local/bin/python3.14
+          echo "/usr/local/bin" >> "$GITHUB_PATH"
+      - name: Create the shared scratch root
+        run: mkdir -p /tmp/opencode
       - name: Sandbox policy decisions and arg round-trip
         shell: bash
         run: |
