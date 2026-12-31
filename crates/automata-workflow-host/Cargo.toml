@@ -6,6 +6,12 @@ rust-version.workspace = true
 publish.workspace = true
 license = "MIT OR Apache-2.0"
 description = "The production workflow host shared by the daemon and `automata run`."
+documentation = "https://docs.rs/automata-workflow-host"
+repository.workspace = true
+homepage.workspace = true
+readme.workspace = true
+keywords.workspace = true
+categories.workspace = true
 
 [dependencies]
 nix.workspace = true
@@ -26,3 +32,6 @@ automata-testkit = { version = "0.1.0", path = "../automata-testkit" }
 
 [lints]
 workspace = true
+
+[package.metadata.docs.rs]
+all-features = true

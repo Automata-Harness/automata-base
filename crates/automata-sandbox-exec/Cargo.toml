@@ -6,6 +6,12 @@ rust-version.workspace = true
 publish.workspace = true
 license = "MIT OR Apache-2.0"
 description = "Applies a landlock ruleset, then execs."
+documentation = "https://docs.rs/automata-sandbox-exec"
+repository.workspace = true
+homepage.workspace = true
+readme.workspace = true
+keywords.workspace = true
+categories.workspace = true
 
 [[bin]]
 name = "automata-sandbox-exec"
@@ -22,3 +28,6 @@ unsafe_code = "deny"
 unnecessary_wraps = { level = "allow", priority = 1 }
 pedantic = { level = "deny", priority = -1 }
 nursery = { level = "deny", priority = -1 }
+
+[package.metadata.docs.rs]
+all-features = true

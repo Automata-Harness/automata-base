@@ -6,6 +6,12 @@ rust-version.workspace = true
 publish.workspace = true
 license = "MIT OR Apache-2.0"
 description = "Readiness, conflicts, slots and reservations."
+documentation = "https://docs.rs/automata-scheduler"
+repository.workspace = true
+homepage.workspace = true
+readme.workspace = true
+keywords.workspace = true
+categories.workspace = true
 
 [dependencies]
 automata-core = { version = "0.1.0", path = "../automata-core" }
@@ -15,3 +21,6 @@ automata-graph = { version = "0.1.0", path = "../automata-graph" }
 
 [lints]
 workspace = true
+
+[package.metadata.docs.rs]
+all-features = true

@@ -6,6 +6,12 @@ rust-version.workspace = true
 publish.workspace = true
 license = "MIT OR Apache-2.0"
 description = "Claims, semantic hashes, statuses and the lockfile."
+documentation = "https://docs.rs/automata-coverage"
+repository.workspace = true
+homepage.workspace = true
+readme.workspace = true
+keywords.workspace = true
+categories.workspace = true
 
 [dependencies]
 blake3.workspace = true
@@ -22,3 +28,6 @@ automata-testkit = { version = "0.1.0", path = "../automata-testkit" }
 
 [lints]
 workspace = true
+
+[package.metadata.docs.rs]
+all-features = true
