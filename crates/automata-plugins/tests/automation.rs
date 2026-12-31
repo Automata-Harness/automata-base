@@ -1,6 +1,5 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
 #![allow(
-    clippy::redundant_clone,
     clippy::expect_used,
     clippy::unwrap_used,
     clippy::too_many_lines,
@@ -385,14 +384,7 @@ fn event_triggers_match_filters_conditions_and_deduplicate_event_ids() {
     assert_eq!(first.queued, 1);
     assert_eq!(first.succeeded, 1);
     let duplicate = engine
-        .fire_event(
-            "evt-1",
-            "tool.completed",
-            payload.clone(),
-            1_000,
-            &executor,
-            None,
-        )
+        .fire_event("evt-1", "tool.completed", payload, 1_000, &executor, None)
         .expect("duplicate event");
     assert_eq!(duplicate.queued, 0);
     assert_eq!(duplicate.succeeded, 0);

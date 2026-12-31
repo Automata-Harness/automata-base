@@ -1407,7 +1407,6 @@ impl AutomationEngine {
 
     #[expect(
         clippy::too_many_lines,
-        clippy::redundant_clone,
         reason = "pending execution keeps approval, quota, budget, retry and crash-durable run accounting together"
     )]
     fn process_pending(
@@ -1463,7 +1462,7 @@ impl AutomationEngine {
                     finished_ms: Some(now_ms),
                     status: String::from("failed"),
                     attempts: occurrence.attempts,
-                    trigger: occurrence.trigger.clone(),
+                    trigger: occurrence.trigger,
                     output: None,
                     error: Some(String::from("automation_missing")),
                     tokens_used: 0,
@@ -1487,7 +1486,7 @@ impl AutomationEngine {
                     finished_ms: Some(now_ms),
                     status: String::from("disabled"),
                     attempts: occurrence.attempts,
-                    trigger: occurrence.trigger.clone(),
+                    trigger: occurrence.trigger,
                     output: None,
                     error: Some(String::from("automation_disabled")),
                     tokens_used: 0,
@@ -1511,7 +1510,7 @@ impl AutomationEngine {
                     finished_ms: None,
                     status: String::from("awaiting_approval"),
                     attempts: occurrence.attempts,
-                    trigger: occurrence.trigger.clone(),
+                    trigger: occurrence.trigger,
                     output: None,
                     error: None,
                     tokens_used: 0,
@@ -1543,7 +1542,7 @@ impl AutomationEngine {
                         finished_ms: Some(now_ms),
                         status: String::from("denied"),
                         attempts: occurrence.attempts,
-                        trigger: occurrence.trigger.clone(),
+                        trigger: occurrence.trigger,
                         output: None,
                         error: Some(String::from("quota_exceeded")),
                         tokens_used: 0,
@@ -1583,7 +1582,7 @@ impl AutomationEngine {
                         finished_ms: Some(now_ms),
                         status: String::from("denied"),
                         attempts: occurrence.attempts,
-                        trigger: occurrence.trigger.clone(),
+                        trigger: occurrence.trigger,
                         output: None,
                         error: Some(String::from("budget_exceeded")),
                         tokens_used: 0,
@@ -1668,7 +1667,7 @@ impl AutomationEngine {
                         finished_ms: Some(now_ms),
                         status: String::from("succeeded"),
                         attempts,
-                        trigger: occurrence.trigger.clone(),
+                        trigger: occurrence.trigger,
                         output: Some(output),
                         error: None,
                         tokens_used: used,
@@ -1718,7 +1717,7 @@ impl AutomationEngine {
                             String::from("failed")
                         },
                         attempts,
-                        trigger: occurrence.trigger.clone(),
+                        trigger: occurrence.trigger,
                         output: None,
                         error: Some(error),
                         tokens_used: 0,
@@ -1766,7 +1765,7 @@ impl AutomationEngine {
                             String::from("failed")
                         },
                         attempts,
-                        trigger: occurrence.trigger.clone(),
+                        trigger: occurrence.trigger,
                         output: None,
                         error: Some(error),
                         tokens_used: 0,
