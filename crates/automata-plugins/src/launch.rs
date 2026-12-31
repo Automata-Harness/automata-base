@@ -191,7 +191,7 @@ fn find_prlimit(host_env: &[(OsString, OsString)]) -> Option<PathBuf> {
 
 fn limit_arguments() -> Vec<OsString> {
     vec![
-        OsString::from("--nproc=64"),
+        OsString::from("--nproc=4096"),
         OsString::from("--nofile=256"),
         OsString::from("--cpu=600"),
     ]
