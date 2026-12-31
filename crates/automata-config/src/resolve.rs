@@ -1088,6 +1088,8 @@ fn check_managed_directory(
             message: String::from("managed policy must be a real directory, not a symlink or file"),
         });
     }
+    #[cfg(not(unix))]
+    let _ = (dir, default_location);
     #[cfg(unix)]
     {
         use std::os::unix::fs::{MetadataExt as _, PermissionsExt as _};
@@ -1138,6 +1140,8 @@ fn check_managed_file(
             ),
         });
     }
+    #[cfg(not(unix))]
+    let _ = default_location;
     #[cfg(unix)]
     {
         use std::os::unix::fs::{MetadataExt as _, PermissionsExt as _};
