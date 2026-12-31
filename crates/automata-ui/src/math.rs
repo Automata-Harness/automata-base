@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: MIT OR Apache-2.0
 //! Lightweight LaTeX-to-text conversion shared by every UI surface.
 //!
 //! Terminals and the egui/web surfaces render a linear Unicode approximation

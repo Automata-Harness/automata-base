@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: MIT OR Apache-2.0
 //! Daemon-owned plugin runtime: lifecycle status, projections and KV.
 //!
 //! The runtime owns every plugin host process for one workspace, caches

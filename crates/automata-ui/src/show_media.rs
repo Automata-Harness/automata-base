@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: MIT OR Apache-2.0
 //! Typed media references for `show_kind: image` and `show_kind: video`.
 
 use serde_json::Value;

@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: MIT OR Apache-2.0
 //! Namespaced durable key-value storage for plugin state.
 //!
 //! Each plugin owns one directory below the workspace state root. Keys and
