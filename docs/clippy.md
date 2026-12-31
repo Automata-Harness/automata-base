@@ -10,11 +10,11 @@
 
 The following rows were removed and the sites fixed:
 
-| Lint | Sites |
-|---|---|
-| `use_self` | 2595 |
-| `missing_const_for_fn` | 1190 |
-| `must_use_candidate` | 536 |
+| Lint                   | Sites |
+| ---------------------- | ----- |
+| `use_self`             | 2595  |
+| `missing_const_for_fn` | 1190  |
+| `must_use_candidate`   | 536   |
 
 `crates/automata-lsp` also lost its 60-entry crate-level allow block; the four
 remaining findings were fixed (display helper, match arms, position arguments,
@@ -27,20 +27,20 @@ Every per-site `#[allow(...)]` and `#[expect(...)]` in `crates/**/*.rs` was
 removed and the finding fixed: 106 attributes across 53 files, 111 lint entries
 because five attributes carried two lints.
 
-| Lint | Entries |
-|---|---|
-| `clippy::too_many_lines` | 48 |
-| `clippy::too_many_arguments` | 8 |
-| `clippy::struct_excessive_bools` | 8 |
-| `clippy::needless_pass_by_value` | 8 |
-| `clippy::cast_possible_truncation` | 6 |
-| `clippy::ptr_arg` | 6 |
-| `dead_code` | 6 |
-| `clippy::trivially_copy_pass_by_ref` | 4 |
-| `clippy::suboptimal_flops` | 4 |
-| `clippy::cast_sign_loss` | 4 |
-| `clippy::significant_drop_tightening` | 2 |
-| `clippy::cast_precision_loss`, `clippy::derive_partial_eq_without_eq`, `clippy::expect_used`, `clippy::imprecise_flops`, `clippy::literal_string_with_formatting_args`, `clippy::type_complexity`, `missing_docs` | 1 each |
+| Lint                                                                                                                                                                                                              | Entries |
+| ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------- |
+| `clippy::too_many_lines`                                                                                                                                                                                          | 48      |
+| `clippy::too_many_arguments`                                                                                                                                                                                      | 8       |
+| `clippy::struct_excessive_bools`                                                                                                                                                                                  | 8       |
+| `clippy::needless_pass_by_value`                                                                                                                                                                                  | 8       |
+| `clippy::cast_possible_truncation`                                                                                                                                                                                | 6       |
+| `clippy::ptr_arg`                                                                                                                                                                                                 | 6       |
+| `dead_code`                                                                                                                                                                                                       | 6       |
+| `clippy::trivially_copy_pass_by_ref`                                                                                                                                                                              | 4       |
+| `clippy::suboptimal_flops`                                                                                                                                                                                        | 4       |
+| `clippy::cast_sign_loss`                                                                                                                                                                                          | 4       |
+| `clippy::significant_drop_tightening`                                                                                                                                                                             | 2       |
+| `clippy::cast_precision_loss`, `clippy::derive_partial_eq_without_eq`, `clippy::expect_used`, `clippy::imprecise_flops`, `clippy::literal_string_with_formatting_args`, `clippy::type_complexity`, `missing_docs` | 1 each  |
 
 The long functions were split into named helpers, argument clusters became
 structs, bool clusters became grouped records (JSON kept flat with
