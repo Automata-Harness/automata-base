@@ -238,9 +238,8 @@ impl Readiness {
                 });
             }
             let ready = match inner.quiescent {
-                Some(true) => inner.active.is_empty(),
                 Some(false) => false,
-                None => inner.active.is_empty(),
+                _ => inner.active.is_empty(),
             };
             if ready {
                 return Ok(());

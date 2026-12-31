@@ -99,6 +99,15 @@ struct Document {
 }
 
 /// A live session with one server.
+/// A 1-based LSP position.
+#[derive(Clone, Copy, Debug)]
+pub(crate) struct Position {
+    /// The 1-based line.
+    pub(crate) line: u64,
+    /// The 1-based character.
+    pub(crate) character: u64,
+}
+
 pub(crate) struct Session {
     entry: ServerEntry,
     root: PathBuf,
@@ -195,7 +204,7 @@ impl Session {
     /// Wait for the server to settle, then send one request, retrying a
     /// `-32801` content-modified refusal once the server reports quiescent.
     fn request_ready(
-        &mut self,
+        &self,
         method: &str,
         params: &Value,
         cancel: Option<&crate::rpc::RequestCancel>,
@@ -221,14 +230,12 @@ impl Session {
     }
 
     /// A document-bearing request at a 1-based position.
-    #[allow(clippy::too_many_arguments)]
     pub(crate) fn request_at(
         &mut self,
         method: &str,
         path: &Path,
         language: &str,
-        line: u64,
-        character: u64,
+        position: Position,
         extra: Option<Value>,
         cancel: Option<&crate::rpc::RequestCancel>,
     ) -> Result<Value, LspError> {
@@ -236,8 +243,8 @@ impl Session {
         let mut params = json!({
             "textDocument": {"uri": uri},
             "position": {
-                "line": line.saturating_sub(1),
-                "character": character.saturating_sub(1),
+                "line": position.line.saturating_sub(1),
+                "character": position.character.saturating_sub(1),
             },
         });
         if let Some(extra) = extra
@@ -261,19 +268,18 @@ impl Session {
         method: &str,
         path: &Path,
         language: &str,
-        line: u64,
-        character: u64,
+        position: Position,
         extra: Option<Value>,
         cancel: Option<&crate::rpc::RequestCancel>,
     ) -> Result<Value, LspError> {
         let (uri, _) = self.ensure_document(path, language)?;
-        let position = json!({
-            "line": line.saturating_sub(1),
-            "character": character.saturating_sub(1),
+        let point = json!({
+            "line": position.line.saturating_sub(1),
+            "character": position.character.saturating_sub(1),
         });
         let mut params = json!({
             "textDocument": {"uri": uri},
-            "range": {"start": position, "end": position},
+            "range": {"start": point, "end": point},
         });
         if let Some(extra) = extra
             && let Some(object) = params.as_object_mut()
@@ -311,7 +317,7 @@ impl Session {
     /// A request whose params are already built: call-hierarchy edges and any
     /// method that does not take a position or a document.
     pub(crate) fn request_plain(
-        &mut self,
+        &self,
         method: &str,
         params: &Value,
         cancel: Option<&crate::rpc::RequestCancel>,
