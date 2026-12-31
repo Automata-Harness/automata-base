@@ -165,9 +165,25 @@ jobs:
           fi
           cargo test --locked -p automata-sandbox-exec
 
+  linear-history:
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          ref: ${{ github.event.pull_request.head.sha }}
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Check the PR branch has no merge commits
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+        run: python3 scripts/ci/check_linear_history.py
+
   ci-required:
     if: always()
-    needs: [metadata, hygiene, config, gates, sandbox-matrix]
+    needs: [metadata, hygiene, config, gates, sandbox-matrix, linear-history]
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     steps:
@@ -183,7 +199,7 @@ jobs:
           bad = []
           for name, job in needs.items():
               result = job.get("result")
-              if name == "metadata" and event != "pull_request":
+              if name in ("metadata", "linear-history") and event != "pull_request":
                   if result not in ("skipped", "success"):
                       bad.append(f"{name}={result}")
                   continue
