@@ -6,6 +6,7 @@ from __future__ import annotations
 
 import json
 import pathlib
+import shutil
 import sys
 import time
 from typing import cast
@@ -13,6 +14,11 @@ from typing import cast
 import pytest
 from automata_runtime.automata_api import AutomataToolError
 from automata_runtime.terminal_host import TerminalHost
+
+pytestmark = pytest.mark.skipif(
+    shutil.which("nix-shell") is None,
+    reason="classic nix-shell is not available on PATH",
+)
 
 
 def as_dict(value: object) -> dict[str, object]:
