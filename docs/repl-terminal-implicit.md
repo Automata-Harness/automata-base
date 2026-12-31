@@ -4,9 +4,9 @@ Date: 2026-12-25. Status: implemented and verified by T-12.
 
 ## Implicit behaviors
 
-- **Pre-bound, scoped root**: `automata` is bound in every fresh terminal;
+- **Pre-bound, scoped root**: `replen` is bound in every fresh terminal;
   modules load lazily and are permission-filtered. No import, token, caller or
-  owner argument is required. Explicit `import automata` remains harmless.
+  owner argument is required. Explicit `import replen` remains harmless.
 - **Default terminal id**: `terminal_run`, `terminal_read` and `terminal_wait`
   omit `id` default to `main`. Unknown ids still fail with `terminal.not_found`.
 - **Automatic result capture**: a Python run returns its last expression as
@@ -15,7 +15,7 @@ Date: 2026-12-25. Status: implemented and verified by T-12.
 - **Workspace-relative defaults**: fs list, git path arguments and the
   knowledge index root resolve to the calling Chat Session's workspace/repository
   root. Explicit path/id/scope arguments always override these defaults.
-- **One-call edit**: `automata.fs.edit` performs an atomic temporary-file
+- **One-call edit**: `replen.fs.edit` performs an atomic temporary-file
   replace, an available formatter pass, in-process syntax lint, a bounded
   unified diff summary and a `semantic_cell` diff event attached to the active
   run. A lint failure leaves the original file unchanged.
@@ -37,8 +37,8 @@ Date: 2026-12-25. Status: implemented and verified by T-12.
 - **Purpose fallback**: terminal purpose is optional; summaries use the stable
   fallback label `<kind> terminal <id>` when it is omitted.
 - **Actionable refusals**: shell/process refusals name the correct tool, for
-  example `automata.terminal.start` with explicit non-shell argv or
-  `automata.fs`/`automata.git`/`automata.knowledge`. Direct bash/shell
+  example `replen.terminal.start` with explicit non-shell argv or
+  `replen.fs`/`replen.git`/`replen.knowledge`. Direct bash/shell
   execution is forbidden and `bash` is not an activated REPL-Tool; processes
   use the direct-argv program terminal.
 

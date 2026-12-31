@@ -10,7 +10,7 @@ import subprocess
 import sys
 
 import pytest
-from automata_runtime import terminal_sandbox as ts
+from replen_runtime import terminal_sandbox as ts
 
 ROOT = pathlib.Path(__file__).resolve().parents[1]
 
@@ -20,7 +20,7 @@ def test_validate_source_allows_pure_python_and_shell_named_strings() -> None:
 """A docstring mentioning os.system, subprocess.Popen and /bin/sh is harmless."""
 message = "fork execve shell bash"
 value = sum(number * 2 for number in range(5))
-result = automata.fs.list(".")
+result = replen.fs.list(".")
 print(message, value, result)
 '''
     tree = ts.validate_source(source)
@@ -70,14 +70,14 @@ def test_rpc_gate_refuses_unregistered_methods() -> None:
     assert caught.value.code == ts.PERMISSION_DENIED
     assert "unregistered terminal RPC method" in caught.value.message
     with pytest.raises(ts.TerminalSandboxError) as allowed:
-        gate.call("automata.terminal.status", {"id": "main"})
+        gate.call("replen.terminal.status", {"id": "main"})
     assert allowed.value.code == ts.TERMINAL_UNAVAILABLE
 
 
 def test_audit_hook_and_seccomp_fail_closed_in_child_process() -> None:
     script = """
 import ctypes, json, os, sys
-from automata_runtime import terminal_sandbox as ts
+from replen_runtime import terminal_sandbox as ts
 
 mode = sys.argv[1]
 ts.install_terminal_sandbox(audit_hook=(mode == "audit"))

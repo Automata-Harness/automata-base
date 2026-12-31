@@ -1,8 +1,8 @@
 """Workspace management REPL-Tool.
 
-The tool mirrors the workspace registry contract in `automata-workspace`:
-`.automata/projects.toml` plus optional fragments under
-`.automata/projects/*.toml`. Every mutation validates the complete prospective
+The tool mirrors the workspace registry contract in `replen-workspace`:
+`.replen/projects.toml` plus optional fragments under
+`.replen/projects/*.toml`. Every mutation validates the complete prospective
 registry before an atomic write, and never touches project source files.
 """
 
@@ -15,7 +15,7 @@ import tomllib
 from pathlib import Path
 from typing import Any, NoReturn
 
-MARKER = ".automata"
+MARKER = ".replen"
 MANIFEST = "projects.toml"
 FRAGMENTS = "projects"
 VAULT = "vault"
@@ -610,7 +610,7 @@ def resolve_path(path: str = ".") -> dict[str, Any]:
 
 
 def init() -> dict[str, Any]:
-    """Create or repair the .automata marker and vault folders idempotently."""
+    """Create or repair the .replen marker and vault folders idempotently."""
     root = _root()
     marker = _marker()
     if marker.exists() and not marker.is_dir():

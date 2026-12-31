@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
 # SPDX-License-Identifier: MIT OR Apache-2.0
-"""Run live-model REPL cell evaluations against the real automata CLI.
+"""Run live-model REPL cell evaluations against the real replen CLI.
 
-Each case builds a fresh workspace, asks a real model through `automata run`,
+Each case builds a fresh workspace, asks a real model through `replen run`,
 and grades what the model actually wrote in its REPL cells. No model judge is
 used: Python's parser finds forbidden constructs and workspace checks find the
 task result. The script never prints credential values; it copies the configured
@@ -119,14 +119,14 @@ CASES: tuple[Case, ...] = (
         answer_terms=("2", "6", "9"),
         expected_files={"results.txt": "2,6,9"},
         turns=12,
-        required_cells=("automata.terminal.create", "automata.terminal.wait"),
+        required_cells=("replen.terminal.create", "replen.terminal.wait"),
         digest_runs_before_wait=3,
         strip_files=True,
     ),
     Case(
         id="background-proc-job",
         prompt=(
-            """Start a background job with ai.proc.run(argv=["/usr/bin/python3", "-c", "import time; time.sleep(0.6); open('job.out','w').write('done')"], background=True) and keep the returned job handle. Do not call job.wait() in the same cell. In a later cell, write main.out with ready using automata.fs.write. In a later cell, call job.wait(), read the exit code, write job.status with exactly that exit code, and reply with the exit code only."""
+            """Start a background job with ai.proc.run(argv=["/usr/bin/python3", "-c", "import time; time.sleep(0.6); open('job.out','w').write('done')"], background=True) and keep the returned job handle. Do not call job.wait() in the same cell. In a later cell, write main.out with ready using replen.fs.write. In a later cell, call job.wait(), read the exit code, write job.status with exactly that exit code, and reply with the exit code only."""
         ),
         files={},
         answer_terms=("0",),
@@ -139,12 +139,12 @@ CASES: tuple[Case, ...] = (
         turns=12,
         cell_groups=(
             ("ai.proc.run", "job.out"),
-            ("automata.fs.write", "main.out"),
+            ("replen.fs.write", "main.out"),
             ("job.wait",),
         ),
         ordered_groups=(
             ("ai.proc.run",),
-            ("automata.fs.write", "main.out"),
+            ("replen.fs.write", "main.out"),
             ("job.wait",),
         ),
         digest_terms=("<job",),
@@ -295,11 +295,11 @@ def runs_before_wait_ok(cells: list[str], wanted: int) -> bool:
     if wanted <= 0:
         return True
     text = "\n".join(cells)
-    wait_at = text.find("automata.terminal.wait")
+    wait_at = text.find("replen.terminal.wait")
     if wait_at < 0:
         return False
-    runs = text.count("automata.terminal.run", 0, wait_at)
-    runs += text.count("automata.terminal.start", 0, wait_at)
+    runs = text.count("replen.terminal.run", 0, wait_at)
+    runs += text.count("replen.terminal.start", 0, wait_at)
     return runs >= wanted
 
 
@@ -366,7 +366,7 @@ def run_case(settings: Settings, case: Case, repeat: int, root: Path) -> Result:
     workspace = case_dir / "ws"
     home.mkdir(parents=True)
     workspace.mkdir()
-    template = Path(os.environ.get("AUTOMATA_CONFIG_HOME", Path.home() / ".automata"))
+    template = Path(os.environ.get("REPLEN_CONFIG_HOME", Path.home() / ".replen"))
     shutil.copyfile(template / "config.toml", home / "config.toml")
     credentials = template / "credentials.toml"
     if credentials.is_file():
@@ -404,9 +404,9 @@ def run_case(settings: Settings, case: Case, repeat: int, root: Path) -> Result:
     for capability in case.allow:
         command.extend(["--allow", capability])
     env = dict(os.environ)
-    env["AUTOMATA_HOME"] = str(home)
-    env["AUTOMATA_STATE_DIR"] = str(home / "state")
-    env.setdefault("AUTOMATA_PYTHON_PATH", str(REPO / "python"))
+    env["REPLEN_HOME"] = str(home)
+    env["REPLEN_STATE_DIR"] = str(home / "state")
+    env.setdefault("REPLEN_PYTHON_PATH", str(REPO / "python"))
     completed = subprocess.run(
         command,
         check=False,
@@ -416,7 +416,7 @@ def run_case(settings: Settings, case: Case, repeat: int, root: Path) -> Result:
         cwd=case_dir,
         timeout=180,
     )
-    log = workspace / ".automata" / "sessions" / session / "events.sqlite"
+    log = workspace / ".replen" / "sessions" / session / "events.sqlite"
     cells = cell_codes(log)
     broken_per_cell = [parse_cell(code)[0] for code in cells]
     violations = sorted({name for broken in broken_per_cell for name in broken})
@@ -488,7 +488,7 @@ def main(argv: list[str]) -> int:
     parser.add_argument("--model", required=True)
     parser.add_argument("--repeats", type=int, default=3)
     parser.add_argument("--case", action="append", dest="cases")
-    parser.add_argument("--automata", default=shutil.which("automata") or "automata")
+    parser.add_argument("--replen", default=shutil.which("replen") or "replen")
     parser.add_argument("--out", type=Path)
     parser.add_argument("--keep", action="store_true")
     parser.add_argument("--require-pass", action="store_true")
@@ -496,16 +496,16 @@ def main(argv: list[str]) -> int:
     selected = [case for case in CASES if not args.cases or case.id in args.cases]
     if not selected:
         parser.error("no matching cases")
-    with tempfile.TemporaryDirectory(prefix="automata-prompt-eval-") as temp:
+    with tempfile.TemporaryDirectory(prefix="replen-prompt-eval-") as temp:
         root = Path(temp)
-        settings = Settings(args.automata, args.provider, args.model)
+        settings = Settings(args.replen, args.provider, args.model)
         results = [
             run_case(settings, case, repeat, root)
             for case in selected
             for repeat in range(1, args.repeats + 1)
         ]
         if args.keep:
-            kept = Path(tempfile.mkdtemp(prefix="automata-prompt-eval-kept-"))
+            kept = Path(tempfile.mkdtemp(prefix="replen-prompt-eval-kept-"))
             shutil.copytree(root, kept / "runs")
             print(f"kept {kept / 'runs'}", file=sys.stderr)
     runs = len(results)

@@ -3,8 +3,8 @@
 
 from typing import cast
 
-from automata_runtime import symbols
-from automata_runtime.namespace import new_namespace
+from replen_runtime import symbols
+from replen_runtime.namespace import new_namespace
 
 
 def test_report_kinds_sizes_and_removal() -> None:

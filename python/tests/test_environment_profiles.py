@@ -12,8 +12,8 @@ import time
 from typing import cast
 
 import pytest
-from automata_runtime.automata_api import AutomataToolError
-from automata_runtime.terminal_host import TerminalHost
+from replen_runtime.replen_api import ReplenToolError
+from replen_runtime.terminal_host import TerminalHost
 
 pytestmark = pytest.mark.skipif(
     shutil.which("nix-shell") is None,
@@ -29,7 +29,7 @@ def as_dict(value: object) -> dict[str, object]:
 
 def write_environment(workspace: pathlib.Path, text: str) -> pathlib.Path:
     """Write the workspace environments.toml."""
-    marker = workspace / ".automata"
+    marker = workspace / ".replen"
     marker.mkdir(parents=True, exist_ok=True)
     path = marker / "environments.toml"
     path.write_text(text, encoding="utf-8")
@@ -59,9 +59,9 @@ def make_host(
     """Build an isolated host with no bundled tools."""
     home = tmp_path / "home"
     home.mkdir()
-    monkeypatch.setenv("AUTOMATA_HOME", str(home))
-    monkeypatch.delenv("AUTOMATA_REPL_TOOLS", raising=False)
-    monkeypatch.delenv("AUTOMATA_BUNDLED_TOOLS", raising=False)
+    monkeypatch.setenv("REPLEN_HOME", str(home))
+    monkeypatch.delenv("REPLEN_REPL_TOOLS", raising=False)
+    monkeypatch.delenv("REPLEN_BUNDLED_TOOLS", raising=False)
     workspace = tmp_path / "workspace"
     workspace.mkdir()
     bundled = tmp_path / "bundled"
@@ -90,14 +90,14 @@ def create_terminal(
     }
     if environment is not None:
         arguments["environment"] = environment
-    return as_dict(host.dispatch("chat", "main", "automata.terminal.create", arguments))
+    return as_dict(host.dispatch("chat", "main", "replen.terminal.create", arguments))
 
 
 def test_classic_environment_integration_python_and_program(
     tmp_path: pathlib.Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     host, workspace = make_host(tmp_path, monkeypatch)
-    monkeypatch.setenv("AUTOMATA_TEST_SECRET", "sk-supersecret123456")
+    monkeypatch.setenv("REPLEN_TEST_SECRET", "sk-supersecret123456")
     try:
         write_shell(workspace, "shell.nix", shell_nix("from-hook"))
         write_environment(
@@ -107,7 +107,7 @@ def test_classic_environment_integration_python_and_program(
             'parameters = ["EXTRA_VALUE"]\n'
             "[profiles.dev.env]\n"
             'PROFILE_VALUE = "from-config"\n'
-            'SECRET_TOKEN = { secret_ref = "AUTOMATA_TEST_SECRET" }\n'
+            'SECRET_TOKEN = { secret_ref = "REPLEN_TEST_SECRET" }\n'
             "\n[profiles.pkg]\n"
             'packages = ["hello"]\n'
             "[profiles.pkg.env]\n"
@@ -156,22 +156,22 @@ def test_classic_environment_integration_python_and_program(
         assert work_env["hash"] == prepared["hash"]
         assert work_env["generation"] == 1
         status = as_dict(
-            host.dispatch("chat", "main", "automata.terminal.status", {"id": "work"})
+            host.dispatch("chat", "main", "replen.terminal.status", {"id": "work"})
         )
         assert as_dict(status["environment"])["env_hash"] == prepared["env_hash"]
         assert "2" in str(
             host.run_python("chat", "work", "print(1 + 1)").get("stdout_text", "")
         )
-        with pytest.raises(AutomataToolError) as forbidden:
+        with pytest.raises(ReplenToolError) as forbidden:
             host.run_python("chat", "work", "import subprocess")
-        assert forbidden.value.code == "automata.policy.shell_forbidden"
+        assert forbidden.value.code == "replen.policy.shell_forbidden"
 
         create_terminal(host, "prog", kind="program", environment=dev_env)
         result = as_dict(
             host.dispatch(
                 "chat",
                 "main",
-                "automata.terminal.start",
+                "replen.terminal.start",
                 {
                     "id": "prog",
                     "argv": [
@@ -195,8 +195,7 @@ def test_classic_environment_integration_python_and_program(
         journal_start = [
             record
             for record in host.journal
-            if record.canonical == "automata.terminal.start"
-            and record.kind == "outcome"
+            if record.canonical == "replen.terminal.start" and record.kind == "outcome"
         ][-1]
         assert journal_start.generations["environment"]["hash"] == prepared["hash"]
         assert journal_start.generations["environment"]["id"].startswith("environment-")
@@ -221,7 +220,7 @@ def test_classic_environment_integration_python_and_program(
             host.dispatch(
                 "chat",
                 "main",
-                "automata.terminal.start",
+                "replen.terminal.start",
                 {"id": "pkgprog", "argv": ["hello"]},
             )
         )
@@ -230,7 +229,7 @@ def test_classic_environment_integration_python_and_program(
             host.dispatch(
                 "chat",
                 "main",
-                "automata.terminal.start",
+                "replen.terminal.start",
                 {
                     "id": "pkgprog",
                     "argv": [
@@ -251,14 +250,14 @@ def test_classic_environment_integration_python_and_program(
             ["nix-shell", "-p", "hello", "--run", "hello"],
             ["/usr/bin/env", "bash", "-c", "echo hi"],
         ):
-            with pytest.raises(AutomataToolError) as refused:
+            with pytest.raises(ReplenToolError) as refused:
                 host.dispatch(
                     "chat",
                     "main",
-                    "automata.terminal.start",
+                    "replen.terminal.start",
                     {"id": "bad", "argv": argv},
                 )
-            assert refused.value.code == "automata.policy.shell_forbidden"
+            assert refused.value.code == "replen.policy.shell_forbidden"
     finally:
         host.close()
 
@@ -279,7 +278,7 @@ def test_failure_and_atomic_environment_profile_cases(
         assert rejected["generation"] == 1
         assert "trust" in str(rejected["diagnostics"])
         assert as_dict(host.environments_info()["profiles"]) == {}
-        with pytest.raises(AutomataToolError) as unknown:
+        with pytest.raises(ReplenToolError) as unknown:
             host.prepare_environment("dev")
         assert unknown.value.code == "environment.unknown_profile"
         host.set_environment_trusted({"dev"})
@@ -295,12 +294,12 @@ def test_failure_and_atomic_environment_profile_cases(
             {"profile": "dev", "bash": "echo pwned"},
             {"profile": "dev", "parameters": {"UNKNOWN": "x"}},
         ):
-            with pytest.raises(AutomataToolError) as invalid:
+            with pytest.raises(ReplenToolError) as invalid:
                 create_terminal(host, "bad-env", environment=bad_env)
             assert invalid.value.code == "environment.invalid_argument"
         listed = cast(
             "list[dict[str, object]]",
-            host.dispatch("chat", "main", "automata.terminal.list", {}),
+            host.dispatch("chat", "main", "replen.terminal.list", {}),
         )
         assert "bad-env" not in {row["id"] for row in listed}
 
@@ -344,23 +343,23 @@ def test_failure_and_atomic_environment_profile_cases(
         host.set_environment_trusted({"dev", "broken", "slow"})
         reloaded = host.reload_environments()
         assert reloaded["rejected"] is False
-        with pytest.raises(AutomataToolError) as broken:
+        with pytest.raises(ReplenToolError) as broken:
             host.prepare_environment("broken")
         assert broken.value.code == "environment.setup_failed"
-        with pytest.raises(AutomataToolError) as broken_create:
+        with pytest.raises(ReplenToolError) as broken_create:
             create_terminal(host, "broken-t", environment="broken")
         assert broken_create.value.code == "environment.setup_failed"
         started = time.monotonic()
-        with pytest.raises(AutomataToolError) as timed:
+        with pytest.raises(ReplenToolError) as timed:
             host.prepare_environment("slow")
         assert timed.value.code == "environment.timeout"
         assert time.monotonic() - started < 3.0
-        with pytest.raises(AutomataToolError) as timed_create:
+        with pytest.raises(ReplenToolError) as timed_create:
             create_terminal(host, "slow-t", environment="slow")
         assert timed_create.value.code == "environment.timeout"
         listed = cast(
             "list[dict[str, object]]",
-            host.dispatch("chat", "main", "automata.terminal.list", {}),
+            host.dispatch("chat", "main", "replen.terminal.list", {}),
         )
         ids = {row["id"] for row in listed}
         assert "broken-t" not in ids
@@ -416,7 +415,7 @@ def test_environment_hot_reload_keeps_existing_terminal_environment(
         t2 = create_terminal(host, "t2", environment="dev")
         assert as_dict(t2["environment"])["hash"] == second["hash"]
         status1 = as_dict(
-            host.dispatch("chat", "main", "automata.terminal.status", {"id": "t1"})
+            host.dispatch("chat", "main", "replen.terminal.status", {"id": "t1"})
         )
         assert as_dict(status1["environment"])["hash"] == first_hash
         assert as_dict(status1["environment"])["generation"] == first_generation
@@ -425,7 +424,7 @@ def test_environment_hot_reload_keeps_existing_terminal_environment(
             host.dispatch(
                 "chat",
                 "main",
-                "automata.terminal.start",
+                "replen.terminal.start",
                 {
                     "id": "p1",
                     "argv": [
@@ -442,7 +441,7 @@ def test_environment_hot_reload_keeps_existing_terminal_environment(
             host.dispatch(
                 "chat",
                 "main",
-                "automata.terminal.start",
+                "replen.terminal.start",
                 {
                     "id": "p2",
                     "argv": [
@@ -460,16 +459,14 @@ def test_environment_hot_reload_keeps_existing_terminal_environment(
         create_journal = [
             record
             for record in host.journal
-            if record.canonical == "automata.terminal.create"
-            and record.kind == "outcome"
+            if record.canonical == "replen.terminal.create" and record.kind == "outcome"
         ][-1]
         result = as_dict(create_journal.result_redacted)
         assert as_dict(result["environment"])["hash"] == second["hash"]
         start_journal = [
             record
             for record in host.journal
-            if record.canonical == "automata.terminal.start"
-            and record.kind == "outcome"
+            if record.canonical == "replen.terminal.start" and record.kind == "outcome"
         ][-1]
         assert start_journal.generations["environment"]["hash"] == second["hash"]
         snapshot = as_dict(
@@ -500,7 +497,7 @@ def test_environment_hot_reload_keeps_existing_terminal_environment(
         t4 = create_terminal(host, "t4", environment="dev")
         assert as_dict(t4["environment"])["hash"] != second["hash"]
         status1 = as_dict(
-            host.dispatch("chat", "main", "automata.terminal.status", {"id": "t1"})
+            host.dispatch("chat", "main", "replen.terminal.status", {"id": "t1"})
         )
         assert as_dict(status1["environment"])["hash"] == first_hash
     finally:

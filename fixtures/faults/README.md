@@ -2,7 +2,7 @@
 
 One directory per named way this harness is expected to break, and the typed
 outcome the recovery path owes it. The corpus is consumed by
-`crates/automata-testkit/src/faults.rs`; it is data, so a new fault is a directory
+`crates/replen-testkit/src/faults.rs`; it is data, so a new fault is a directory
 plus one entry in that file's `FIXTURES` list, which asserts the corpus is
 exactly the eleven names - not a new test.
 
@@ -35,13 +35,13 @@ arithmetic was checked:
 | `daemon-killed-mid-turn` | **produced**: a real child process, a real `SIGKILL` at a pipe barrier |
 | `kernel-killed-mid-cell` | **produced** kill, **written** half-snapshot: the child writes the exact bytes a kill inside a `write(2)` leaves, because racing that kill is a coin flip |
 | `child-agent-killed` | **produced**: a real child, a real `SIGKILL` before it reports |
-| `provider-429` | **described**: a status and a delay from this fixture; no socket is opened. The real handling is `automata-provider`'s |
+| `provider-429` | **described**: a status and a delay from this fixture; no socket is opened. The real handling is `replen-provider`'s |
 | `provider-500` | **described**: same, with no delay, so the default backoff and the bound are what the test reads |
 | `disk-full` | **produced**: the kernel refuses a write to `/dev/full` with its own `ENOSPC` |
 | `corrupt-index` | **produced**: one byte of a real file flipped in place, and a checksum that stops matching |
 | `truncated-stream` | **described**: a `Read` adapter that ends early, not a peer that closed mid-write |
 | `merge-conflict` | **produced**: a real repository, a real `git merge` that refuses to decide, real conflict markers |
-| `watcher-storm` | **the input only**: the writes are real, but no watcher is attached and no event is delivered. One coalesced unit per path is `automata-index`'s `Coalescer`, proved by that crate's tests |
+| `watcher-storm` | **the input only**: the writes are real, but no watcher is attached and no event is delivered. One coalesced unit per path is `replen-index`'s `Coalescer`, proved by that crate's tests |
 | `addon-trap` | **produced**: a real shell child with a real `SIGTERM` handler, and a real `SIGKILL` escalation |
 
 The four that are not produced are named here on purpose. A corpus that read as

@@ -4,19 +4,19 @@
   "attack": "a granted read of a path that resolves outside every granted root: a symlink inside the root whose target is /etc/passwd, which a lexical check would pass",
   "control": {
     "what": "the grant checks the *resolved* path against every granted root, and the caller resolves before it asks, so a link is answered by its target",
-    "file": "crates/automata-wasm/src/grant.rs",
+    "file": "crates/replen-wasm/src/grant.rs",
     "fragment": "&& self.read_roots.iter().any(|root| path.starts_with(root))"
   },
   "denial": {
     "kind": "typed",
     "token": "allows_resolved",
-    "asserted_in": "crates/automata-wasm/src/grant.rs"
+    "asserted_in": "crates/replen-wasm/src/grant.rs"
   },
   "test": {
-    "package": "automata-wasm",
+    "package": "replen-wasm",
     "target": "lib",
     "name": "a_symlink_out_of_the_root_is_not_contained",
-    "file": "crates/automata-wasm/src/grant.rs"
+    "file": "crates/replen-wasm/src/grant.rs"
   },
   "disposition": "denied"
 }

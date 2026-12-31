@@ -8,7 +8,7 @@ import subprocess
 from pathlib import Path
 
 import pytest
-from automata_runtime.repl_tools import ReplToolError, ToolsRoot, install
+from replen_runtime.repl_tools import ReplToolError, ToolsRoot, install
 
 GIT = shutil.which("git") or "/usr/bin/git"
 
@@ -89,8 +89,8 @@ def git_repo(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> tuple[ToolsRoot
     _git(repo, "add", "a.txt")
     _git(repo, "commit", "-q", "-m", "initial")
     monkeypatch.chdir(root)
-    monkeypatch.setenv("AUTOMATA_REPL_TOOLS", _descriptor())
-    (root / ".automata/worktrees").mkdir(parents=True, exist_ok=True)
+    monkeypatch.setenv("REPLEN_REPL_TOOLS", _descriptor())
+    (root / ".replen/worktrees").mkdir(parents=True, exist_ok=True)
     return install(), repo
 
 
@@ -138,22 +138,22 @@ def test_worktree_create_dirty_remove_merge_and_delete_branch(
 ) -> None:
     tools, repo = git_repo
     created = tools.git.worktree_create(name="task", path="repo", base="HEAD")
-    assert created["path"] == ".automata/worktrees/task"
+    assert created["path"] == ".replen/worktrees/task"
     assert created["branch"] == "worktree-task"
     worktree = repo.parent / created["path"]
     listed = {
         item["path"]: item for item in tools.git.worktree_list(path="repo")["worktrees"]
     }
-    assert listed[".automata/worktrees/task"]["branch"] == "worktree-task"
-    assert listed[".automata/worktrees/task"]["managed"] is True
+    assert listed[".replen/worktrees/task"]["branch"] == "worktree-task"
+    assert listed[".replen/worktrees/task"]["managed"] is True
     assert listed["repo"]["is_main"] is True
     (worktree / "a.txt").write_text("worktree change\n", encoding="utf-8")
     with pytest.raises(Exception, match="uncommitted"):
         tools.git.worktree_remove(name="task", path="repo")
     tools.git.stage(
-        path=".automata/worktrees/task", paths=[".automata/worktrees/task/a.txt"]
+        path=".replen/worktrees/task", paths=[".replen/worktrees/task/a.txt"]
     )
-    tools.git.commit(path=".automata/worktrees/task", message="task change")
+    tools.git.commit(path=".replen/worktrees/task", message="task change")
     with pytest.raises(Exception, match="not merged"):
         tools.git.worktree_remove(name="task", path="repo", delete_branch=True)
     merged = tools.git.merge(
@@ -162,7 +162,7 @@ def test_worktree_create_dirty_remove_merge_and_delete_branch(
     assert merged["merged"] is True
     assert merged["fast_forward"] is False
     removed = tools.git.worktree_remove(name="task", path="repo", delete_branch=True)
-    assert removed["removed"] == ".automata/worktrees/task"
+    assert removed["removed"] == ".replen/worktrees/task"
     assert removed["branch_deleted"] is True
     assert not worktree.exists()
     detached = tools.git.worktree_create(name="probe", path="repo", detach=True)
@@ -204,8 +204,8 @@ def test_refuses_option_injection_escapes_and_bad_names(
 def test_bundled_discovery_finds_git(
     monkeypatch: pytest.MonkeyPatch, tmp_path: Path
 ) -> None:
-    monkeypatch.delenv("AUTOMATA_REPL_TOOLS", raising=False)
-    monkeypatch.setenv("AUTOMATA_BUNDLED_TOOLS", str(PACKAGE.parent))
+    monkeypatch.delenv("REPLEN_REPL_TOOLS", raising=False)
+    monkeypatch.setenv("REPLEN_BUNDLED_TOOLS", str(PACKAGE.parent))
     monkeypatch.chdir(tmp_path)
     root = install()
     assert "git" in root.namespaces

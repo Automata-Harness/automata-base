@@ -1,5 +1,5 @@
 {
-  "contract": "automata.manager",
+  "contract": "replen.manager",
   "version": 2,
   "protocol": "1.1",
   "features": ["event.cursor", "event.filter", "session.multiplex"],
@@ -188,7 +188,7 @@
     }
   ],
   "state_ownership": {
-    "automata": [
+    "replen": [
       "workspace",
       "session",
       "run",

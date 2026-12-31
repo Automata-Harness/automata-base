@@ -16,7 +16,7 @@ slice rather than silenced here with a noqa.
 
 from __future__ import annotations
 
-from automata_runtime.ai import _aio
+from replen_runtime.ai import _aio
 
 
 def test_a_closed_loop_is_rebuilt_rather_than_handed_back() -> None:

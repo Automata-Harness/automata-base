@@ -1,6 +1,6 @@
 # The public API manifest fixture: one symbol per line in SymbolRef's Display
 # form, project:local-key. A symbol that is not listed is not public API; this
 # fixture is the hook's answer, never a scan of the source.
-kernel:crates/automata-kernel/src/lib.rs#spawn
-kernel:crates/automata-kernel/src/lib.rs#Kernel::wait
+kernel:crates/replen-kernel/src/lib.rs#spawn
+kernel:crates/replen-kernel/src/lib.rs#Kernel::wait
 kernel:crates/public-contract/src/lib.rs#surface

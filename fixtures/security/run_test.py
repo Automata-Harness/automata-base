@@ -610,7 +610,7 @@ def expect(code: int, want: int, output: str, needle: str = "") -> None:
 def fixture_root() -> Path:
     """The root every case's tree is built under.
 
-    `/tmp/opencode` is the approved external root and `AUTOMATA_TEST_TMPDIR` overrides
+    `/tmp/opencode` is the approved external root and `REPLEN_TEST_TMPDIR` overrides
     it. It is outside the checkout on purpose: a fixture under `target/` is inside
     a git repository, and `run.py` resolves paths from the root it is given.
     """
@@ -651,7 +651,7 @@ def main(argv: list[str]) -> int:
 
     failures = 0
     for name, case in selected:
-        root = Path(tempfile.mkdtemp(prefix="automata-security-census-", dir=base))
+        root = Path(tempfile.mkdtemp(prefix="replen-security-census-", dir=base))
         try:
             write_tree(root)
             assert callable(case)

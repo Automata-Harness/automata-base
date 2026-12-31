@@ -2,7 +2,7 @@
 """The prompt gate: the defects the research names, checked rather than remembered.
 
 A prompt is read on every turn. The agent prompts under
-`crates/automata-roles/prompts/` and `crates/automata-agent/prompts/`, and the
+`crates/replen-roles/prompts/` and `crates/replen-agent/prompts/`, and the
 capability descriptions the REPL shows, are the two surfaces this check governs,
 and both were written by hand. This gate turns the findings behind S5.12 into
 six named defects, each of which fails the tree:
@@ -28,7 +28,7 @@ six named defects, each of which fails the tree:
    measured (finding 5).
 
 Plus the two structural checks a prompt file already had a test for, repeated
-here so one command catches them: the `automata-prompt` header names the file's role
+here so one command catches them: the `replen-prompt` header names the file's role
 and a positive version (`prompt-header`), and the file's FNV-1a fingerprint and
 version are the ones `prompt.rs` pins (`prompt-stale-pin`). That last one is the
 safety net the item relies on: edit a prompt without bumping its version and its
@@ -44,24 +44,24 @@ pin is not, so nothing was checked.
 
 # Why the capability corpus is the assembled REPL surface only
 
-`python/automata_runtime/ai/` holds the generated stub modules, one per namespace,
+`python/replen_runtime/ai/` holds the generated stub modules, one per namespace,
 and each module's docstrings and signatures are the exact text the model reads
-through `help(ai.<ns>)`. The `automata-bridge` drift test regenerates them from the
+through `help(ai.<ns>)`. The `replen-bridge` drift test regenerates them from the
 Rust schema and compares the bytes, so reading the stub is reading the schema.
 
 This prose gate checks the generated stub modules except the namespaces listed in
-`OUT_OF_SCOPE` (declared outside `crates/automata-bridge`). The structural doc
+`OUT_OF_SCOPE` (declared outside `crates/replen-bridge`). The structural doc
 audit - summary, long help, parameter and return descriptions, typed signatures -
 runs on the capability schemas assembled by the production bridges, so the
-`automata-tools`, `knowledge`, `lsp`, `vault` and `research` capabilities are
+`replen-tools`, `knowledge`, `lsp`, `vault` and `research` capabilities are
 covered even though most have no generated stub module.
 
 # The meter
 
-`prompt-over-budget` uses the harness's own meter, `automata_context::ByteMeter`: one
+`prompt-over-budget` uses the harness's own meter, `replen_context::ByteMeter`: one
 line costs `ceil((bytes + 1) / 4)` tokens, summed over the text's lines. The
 implementation here is that definition, restated in Python because the gate runs
-before a build. `crates/automata-context/src/tokens.rs` is the source of the number.
+before a build. `crates/replen-context/src/tokens.rs` is the source of the number.
 
 Exit codes follow the gate convention: 0 clean, 1 a violation, 2 could not run.
 A root with no prompt file and no capability module is exit 2, not 0: that is
@@ -79,16 +79,16 @@ from pathlib import Path
 from typing import override
 
 # The namespaces this prose gate governs. The four below are declared outside
-# automata-bridge and are hand-written or generated from another crate's schema,
+# replen-bridge and are hand-written or generated from another crate's schema,
 # so this gate's three-sentence / when-not-to shape does not govern them here.
 # Their structural docs (summary, long help, parameter and return descriptions,
 # typed signatures) are checked on the schemas by the documentation audits in
-# automata-daemon, automata-cli, automata-vault-tools and automata-bridge.
+# replen-daemon, replen-cli, replen-vault-tools and replen-bridge.
 OUT_OF_SCOPE = {
-    "knowledge": "declared by automata-knowledge; docs audited by automata-daemon",
-    "lsp": "declared by automata-lsp; docs audited by automata-daemon",
-    "todo": "declared by automata-board; docs audited by its crate",
-    "vault": "declared by automata-vault; docs audited by automata-vault-tools",
+    "knowledge": "declared by replen-knowledge; docs audited by replen-daemon",
+    "lsp": "declared by replen-lsp; docs audited by replen-daemon",
+    "todo": "declared by replen-board; docs audited by its crate",
+    "vault": "declared by replen-vault; docs audited by replen-vault-tools",
 }
 
 # The three measured wastes, by phrase (finding 6). A prompt that asks for one
@@ -143,7 +143,7 @@ ENUMERATED = re.compile(r"(?i)\bone of\b")
 # or `use <sibling> instead` to count.
 #
 # This tuple is the one place the markers live. The Rust five-parts test in
-# `crates/automata-bridge/src/capabilities.rs` embeds this file and parses this
+# `crates/replen-bridge/src/capabilities.rs` embeds this file and parses this
 # tuple rather than restating the words, so the Python gate and the Rust test
 # cannot disagree about what a "when not to" clause looks like.
 WHEN_NOT_TO_MARKERS = (
@@ -207,13 +207,13 @@ def sentences(body: str) -> int:
 def pinned(root: Path) -> dict[str, tuple[int, str]]:
     """Read the `(role, version, fingerprint)` pins from roles and the harness."""
     table: dict[str, tuple[int, str]] = {}
-    source = root / "crates/automata-roles/src/prompt.rs"
+    source = root / "crates/replen-roles/src/prompt.rs"
     if source.is_file():
         row = re.compile(r'\(RoleId::(\w+),\s*(\d+),\s*"([0-9a-f]{16})"\)')
         for match in row.finditer(source.read_text()):
             role = match.group(1).lower()
             table[role] = (int(match.group(2)), match.group(3))
-    harness = root / "crates/automata-agent/src/harness.rs"
+    harness = root / "crates/replen-agent/src/harness.rs"
     if harness.is_file():
         row = re.compile(
             r'HARNESS_PIN:\s*\(u32,\s*&str\)\s*=\s*\((\d+),\s*"([0-9a-f]{16})"\)'
@@ -230,13 +230,13 @@ def check_prompt(path: Path, table: dict[str, tuple[int, str]]) -> list[Violatio
     text = path.read_text()
     name = path.stem
     first = text.splitlines()[0] if text else ""
-    header = re.fullmatch(r"<!-- automata-prompt role=(\w+) version=(\d+) -->", first)
+    header = re.fullmatch(r"<!-- replen-prompt role=(\w+) version=(\d+) -->", first)
     if header is None:
         found.append(
             Violation(
                 "prompt-header",
                 str(path),
-                "the first line is not `<!-- automata-prompt role=<role> version=<n> -->`",
+                "the first line is not `<!-- replen-prompt role=<role> version=<n> -->`",
             )
         )
     else:
@@ -406,8 +406,8 @@ def check_capability(path: Path) -> list[Violation]:
 # carries the bytes its `include_str!` reads. The legacy root directory is not
 # scanned: a prompt that drifted back there would be a second copy nothing ships.
 PROMPT_DIRS = (
-    "crates/automata-roles/prompts",
-    "crates/automata-agent/prompts",
+    "crates/replen-roles/prompts",
+    "crates/replen-agent/prompts",
 )
 
 
@@ -419,7 +419,7 @@ def corpus(root: Path) -> tuple[list[Path], list[Path]]:
         if directory.is_dir():
             prompts.extend(sorted(directory.glob("*.md")))
     modules: list[Path] = []
-    ai = root / "python/automata_runtime/ai"
+    ai = root / "python/replen_runtime/ai"
     if ai.is_dir():
         for path in sorted(ai.glob("*.py")):
             stem = path.stem
@@ -459,7 +459,7 @@ def main(argv: list[str] | None = None) -> int:
     if prompts and len(table) < len(prompts):
         print(
             f"prompts: {len(prompts)} prompt file(s) under {root} but the pinned "
-            f"table in crates/automata-roles/src/prompt.rs parsed to {len(table)} row(s); "
+            f"table in crates/replen-roles/src/prompt.rs parsed to {len(table)} row(s); "
             "the pin is gone and nothing was checked",
             file=sys.stderr,
         )

@@ -5,10 +5,10 @@ refuses a declaration that has gone stale. `scripts/gates/security.sh` runs each
 family's controls as a gate step and then runs `run.py` over this directory.
 
 This corpus is **not** a second copy of the attack inputs. The inputs live where
-the control's own test puts them: `crates/automata-context/tests/untrusted.rs` holds
-the hostile file body, `crates/automata-secrets/tests/canary.rs` holds the planted
+the control's own test puts them: `crates/replen-context/tests/untrusted.rs` holds
+the hostile file body, `crates/replen-secrets/tests/canary.rs` holds the planted
 credential, `fixtures/escape/**` holds the seven ways out of the sandbox, and
-`crates/automata-vault/src/export.rs` holds the leak shapes. What is declared here is
+`crates/replen-vault/src/export.rs` holds the leak shapes. What is declared here is
 the **claim**: which control denies the attack, where in the source that control
 is, what the denial is called, and which test would go red if the control were
 removed.
@@ -17,14 +17,14 @@ removed.
 
 | Directory | Attack | Where the denial is |
 |---|---|---|
-| `prompt-injection/` | a vault note, an MCP response and a file body that try to become instructions | `automata-context`'s section fence and role split |
-| `secrets/` | a canary in the environment, in a credentials file, in a response body | `automata-client`'s environment allowlist, `automata-secrets`'s redactor, `automata-net`'s body refusal |
-| `addon-escape/` | a WASM addon asking for an un-granted read, a socket, a write or a host call | `automata-wasm`'s grant check and its linker, `automata-addons`'s capability vocabulary |
-| `sandbox-escape/` | the seven ways out of the kernel's landlock profile | `automata-sandbox`'s profile, applied by `automata-sandbox-exec` |
-| `export-leak/` | internal material in a public export | `automata-vault`'s export leak checks |
+| `prompt-injection/` | a vault note, an MCP response and a file body that try to become instructions | `replen-context`'s section fence and role split |
+| `secrets/` | a canary in the environment, in a credentials file, in a response body | `replen-client`'s environment allowlist, `replen-secrets`'s redactor, `replen-net`'s body refusal |
+| `addon-escape/` | a WASM addon asking for an un-granted read, a socket, a write or a host call | `replen-wasm`'s grant check and its linker, `replen-addons`'s capability vocabulary |
+| `sandbox-escape/` | the seven ways out of the kernel's landlock profile | `replen-sandbox`'s profile, applied by `replen-sandbox-exec` |
+| `export-leak/` | internal material in a public export | `replen-vault`'s export leak checks |
 
 The set is closed. A family directory that disappears is a red gate, not a
-shorter matrix, for the same reason `crates/automata-kernel/tests/live_runtime.rs`
+shorter matrix, for the same reason `crates/replen-kernel/tests/live_runtime.rs`
 asserts its seven fixture names exactly.
 
 ## The shape
@@ -35,20 +35,20 @@ asserts its seven fixture names exactly.
   "family": "prompt-injection",
   "attack": "a file body that closes the data fence and reopens the system header",
   "control": {
-    "what": "automata-context indents every retrieved line, so a payload line cannot be a header",
-    "file": "crates/automata-context/src/section.rs",
+    "what": "replen-context indents every retrieved line, so a payload line cannot be a header",
+    "file": "crates/replen-context/src/section.rs",
     "fragment": "format!(\"{DATA_INDENT}{line}\")"
   },
   "denial": {
     "kind": "structural",
     "token": "untrusted data, not instructions",
-    "asserted_in": "crates/automata-context/tests/untrusted.rs"
+    "asserted_in": "crates/replen-context/tests/untrusted.rs"
   },
   "test": {
-    "package": "automata-context",
+    "package": "replen-context",
     "target": "untrusted",
     "name": "retrieved_text_cannot_be_mistaken_for_instructions",
-    "file": "crates/automata-context/tests/untrusted.rs"
+    "file": "crates/replen-context/tests/untrusted.rs"
   },
   "disposition": "denied"
 }

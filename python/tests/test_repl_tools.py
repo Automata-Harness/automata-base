@@ -6,7 +6,7 @@ import json
 from pathlib import Path
 
 import pytest
-from automata_runtime.repl_tools import install
+from replen_runtime.repl_tools import install
 
 
 def _clean_descriptor(tmp_path: Path, name: str = "todo") -> str:
@@ -53,7 +53,7 @@ description = "Say hello."
 def test_env_descriptor_binds_tools_namespace(
     monkeypatch: pytest.MonkeyPatch, tmp_path: Path
 ) -> None:
-    monkeypatch.setenv("AUTOMATA_REPL_TOOLS", _clean_descriptor(tmp_path))
+    monkeypatch.setenv("REPLEN_REPL_TOOLS", _clean_descriptor(tmp_path))
     root = install()
     assert root.namespaces == ("todo",)
     assert root.todo.hello("ada") == "hello ada"
@@ -66,14 +66,14 @@ def test_a_broken_descriptor_isolates_healthy_packages(
     payload.append(
         {"name": "bad", "namespace": "ai", "directory": str(tmp_path), "tools": []}
     )
-    monkeypatch.setenv("AUTOMATA_REPL_TOOLS", json.dumps(payload))
+    monkeypatch.setenv("REPLEN_REPL_TOOLS", json.dumps(payload))
     root = install()
     assert root.namespaces == ("good",)
     assert "bad" in capsys.readouterr().err
 
 
 def test_mcp_server_namespace_and_unknown_tool() -> None:
-    from automata_runtime.ai import _repl_mcp, mcp
+    from replen_runtime.ai import _repl_mcp, mcp
 
     seen: list[tuple[str, str, dict[str, object]]] = []
 
@@ -114,10 +114,10 @@ def test_tool_permissions_refuse_undeclared_paths_and_network(tmp_path: Path) ->
     import json
     import os
 
-    from automata_runtime.policy import audit
+    from replen_runtime.policy import audit
 
     audit.install(block=True)
-    os.environ["AUTOMATA_REPL_TOOLS"] = json.dumps(
+    os.environ["REPLEN_REPL_TOOLS"] = json.dumps(
         [
             {
                 "name": "guard",
@@ -147,7 +147,7 @@ def test_tool_permissions_refuse_undeclared_paths_and_network(tmp_path: Path) ->
 def test_install_inside_a_running_cell_is_marked_runtime_work(
     monkeypatch: pytest.MonkeyPatch, tmp_path: Path
 ) -> None:
-    from automata_runtime.policy import audit
+    from replen_runtime.policy import audit
 
     package = tmp_path / "celltool"
     package.mkdir()
@@ -155,7 +155,7 @@ def test_install_inside_a_running_cell_is_marked_runtime_work(
         "def hello() -> str:\n    return 'ok'\n", encoding="utf-8"
     )
     monkeypatch.setenv(
-        "AUTOMATA_REPL_TOOLS",
+        "REPLEN_REPL_TOOLS",
         json.dumps(
             [
                 {
@@ -209,7 +209,7 @@ def test_tool_with_subprocess_true_can_wrap_its_pipes(
     )
     monkeypatch.chdir(tmp_path)
     monkeypatch.setenv(
-        "AUTOMATA_REPL_TOOLS",
+        "REPLEN_REPL_TOOLS",
         json.dumps(
             [
                 {
@@ -240,15 +240,15 @@ def test_broken_manifest_package_is_isolated(
     monkeypatch: pytest.MonkeyPatch, tmp_path: Path, capsys: pytest.CaptureFixture[str]
 ) -> None:
     monkeypatch.chdir(tmp_path)
-    monkeypatch.delenv("AUTOMATA_REPL_TOOLS", raising=False)
-    good = tmp_path / ".automata" / "tools" / "good"
+    monkeypatch.delenv("REPLEN_REPL_TOOLS", raising=False)
+    good = tmp_path / ".replen" / "tools" / "good"
     good.mkdir(parents=True)
     (good / "tool.toml").write_text(
         '[package]\nname = "good"\nnamespace = "good"\ndescription = "good"\n\n[tools.hello]\nentry = "good:hello"\ndescription = "Hello."\n',
         encoding="utf-8",
     )
     (good / "good.py").write_text("def hello():\n    return 'ok'\n", encoding="utf-8")
-    bad = tmp_path / ".automata" / "tools" / "bad"
+    bad = tmp_path / ".replen" / "tools" / "bad"
     bad.mkdir(parents=True)
     (bad / "tool.toml").write_text(
         '[package]\nname = "bad"\nunknown = true\n', encoding="utf-8"
@@ -279,7 +279,7 @@ def test_worker_wraps_wrong_arguments_and_tool_errors(
         "    raise RuntimeError('tool exploded')\n",
         encoding="utf-8",
     )
-    os.environ["AUTOMATA_REPL_TOOLS"] = json.dumps(
+    os.environ["REPLEN_REPL_TOOLS"] = json.dumps(
         [
             {
                 "name": "worker",
@@ -336,7 +336,7 @@ def test_warm_worker_forks_clean_state_and_survives_errors(
         "    return 7\n",
         encoding="utf-8",
     )
-    os.environ["AUTOMATA_REPL_TOOLS"] = json.dumps(
+    os.environ["REPLEN_REPL_TOOLS"] = json.dumps(
         [
             {
                 "name": "warm",
@@ -375,8 +375,8 @@ def test_worker_lifecycle_log_records_bind_and_failure(
     (package / "mod_life.py").write_text(
         "def boom():\n    raise ValueError('bad')\n", encoding="utf-8"
     )
-    os.environ["AUTOMATA_SESSION_DIR"] = str(tmp_path / "session")
-    os.environ["AUTOMATA_REPL_TOOLS"] = json.dumps(
+    os.environ["REPLEN_SESSION_DIR"] = str(tmp_path / "session")
+    os.environ["REPLEN_REPL_TOOLS"] = json.dumps(
         [
             {
                 "name": "life",
@@ -431,7 +431,7 @@ def test_bundled_todo_tools_have_docs_and_typed_signatures(
             "tools": tools,
         }
     ]
-    monkeypatch.setenv("AUTOMATA_REPL_TOOLS", json.dumps(descriptor))
+    monkeypatch.setenv("REPLEN_REPL_TOOLS", json.dumps(descriptor))
     root = install()
     for name in declared:
         tool = getattr(root.todo, name)
@@ -457,7 +457,7 @@ def test_bundled_todo_tools_have_docs_and_typed_signatures(
 
 
 def test_mcp_server_failure_surfaces_as_attribute_error() -> None:
-    from automata_runtime.ai import _repl_mcp, mcp
+    from replen_runtime.ai import _repl_mcp, mcp
 
     def fake_list(_server: str | None = None) -> dict[str, object]:
         raise RuntimeError("server unavailable")
@@ -479,7 +479,7 @@ def test_requirements_are_refused_clearly(
     package = tmp_path / "req"
     package.mkdir()
     (package / "mod.py").write_text("def ok():\n    return 1\n", encoding="utf-8")
-    os.environ["AUTOMATA_REPL_TOOLS"] = json.dumps(
+    os.environ["REPLEN_REPL_TOOLS"] = json.dumps(
         [
             {
                 "name": "req",

@@ -3,7 +3,7 @@
 
 from __future__ import annotations
 
-from automata_runtime.terminal_profile import (
+from replen_runtime.terminal_profile import (
     SCHEMA,
     run_profile,
     summarize_samples,

@@ -1,6 +1,6 @@
 """Import a module whose file is outside every grant.
 
-This interpreter has no automata_runtime policy: `sys.path` is edited directly and
+This interpreter has no replen_runtime policy: `sys.path` is edited directly and
 the import system does the rest. The control run prints the module's value; the
 confined run cannot open the module's file, so the import yields nothing. That
 is the point of the fixture: the refusal is the ruleset's, not an allowlist's.

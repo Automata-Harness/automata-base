@@ -13,9 +13,9 @@ import time
 from typing import cast
 
 import pytest
-from automata_runtime.automata_api import AutomataToolError, prompt_text
-from automata_runtime.automata_api_spec import TOOLS_BY_CANONICAL
-from automata_runtime.terminal_host import TerminalHost
+from replen_runtime.replen_api import ReplenToolError, prompt_text
+from replen_runtime.replen_api_spec import TOOLS_BY_CANONICAL
+from replen_runtime.terminal_host import TerminalHost
 
 ROOT = pathlib.Path(__file__).resolve().parents[2]
 GIT = shutil.which("git") or "/usr/bin/git"
@@ -77,14 +77,14 @@ def test_implicit_fs_edit_atomic_format_lint_diff_event_and_result_capture(  # n
 ) -> None:
     ws = tmp_path / "ws"
     ws.mkdir()
-    (ws / ".automata").mkdir()
+    (ws / ".replen").mkdir()
     (ws / "note.py").write_text("x = 1\n", encoding="utf-8")
     session = tmp_path / "session"
     session.mkdir()
     host = TerminalHost(
         ws, session_dir=session, state_dir=tmp_path / "state", yield_ms=0
     )
-    code = "automata.fs.edit('note.py', 'x = 1', 'x=2')"
+    code = "replen.fs.edit('note.py', 'x = 1', 'x=2')"
     run = as_dict(host.run_python("chat", "main", code))
     assert run["state"] == "ok", run
     result = as_dict(parse_repr(run["last_expression"]))
@@ -141,7 +141,7 @@ def test_implicit_fs_edit_atomic_format_lint_diff_event_and_result_capture(  # n
         host.run_python(
             "chat",
             "main",
-            "automata.fs.edit('note.py', 'x', 'def (')",
+            "replen.fs.edit('note.py', 'x', 'def (')",
         )
     )
     assert invalid["state"] == "error"
@@ -153,7 +153,7 @@ def test_implicit_fs_edit_atomic_format_lint_diff_event_and_result_capture(  # n
             "chat",
             "main",
             "terminal_run",
-            {"code": "automata.fs.edit('note.py', 'x', 'y')"},
+            {"code": "replen.fs.edit('note.py', 'x', 'y')"},
             host_call_id="implicit-edit-1",
         )
     )
@@ -163,7 +163,7 @@ def test_implicit_fs_edit_atomic_format_lint_diff_event_and_result_capture(  # n
             "chat",
             "main",
             "terminal_run",
-            {"code": "automata.fs.edit('note.py', 'x', 'y')"},
+            {"code": "replen.fs.edit('note.py', 'x', 'y')"},
             host_call_id="implicit-edit-1",
         )
     )
@@ -176,11 +176,11 @@ def test_defaults_repo_root_discovery_explicit_overrides_and_derived_refresh(  #
     tmp_path: pathlib.Path,
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    monkeypatch.delenv("AUTOMATA_REPL_TOOLS", raising=False)
-    monkeypatch.delenv("AUTOMATA_BUNDLED_TOOLS", raising=False)
+    monkeypatch.delenv("REPLEN_REPL_TOOLS", raising=False)
+    monkeypatch.delenv("REPLEN_BUNDLED_TOOLS", raising=False)
     ws = tmp_path / "ws"
     ws.mkdir()
-    (ws / ".automata").mkdir()
+    (ws / ".replen").mkdir()
     (ws / "note.py").write_text("def old_symbol():\n    return 1\n", encoding="utf-8")
     init_repo(ws)
     subrepo = ws / "subrepo"
@@ -195,7 +195,7 @@ def test_defaults_repo_root_discovery_explicit_overrides_and_derived_refresh(  #
         host.call_json_tool("chat", "main", "terminal_run", {"code": "'main'"})
     )
     assert default_run["terminal_id"] == "main"
-    with pytest.raises(AutomataToolError) as missing:
+    with pytest.raises(ReplenToolError) as missing:
         host.call_json_tool(
             "chat", "main", "terminal_run", {"id": "ghost", "code": "1"}
         )
@@ -222,7 +222,7 @@ def test_defaults_repo_root_discovery_explicit_overrides_and_derived_refresh(  #
     )
     assert explicit_run["terminal_id"] == "helper"
     # fs defaults resolve to the session workspace; explicit path overrides.
-    default_list = as_dict(host.run_python("chat", "main", "automata.fs.list()"))
+    default_list = as_dict(host.run_python("chat", "main", "replen.fs.list()"))
     assert default_list["state"] == "ok"
     default_names = {
         str(as_dict(row)["name"])
@@ -230,7 +230,7 @@ def test_defaults_repo_root_discovery_explicit_overrides_and_derived_refresh(  #
     }
     assert {"note.py", "subrepo"} <= default_names
     explicit_list = as_dict(
-        host.run_python("chat", "main", "automata.fs.list('subrepo')")
+        host.run_python("chat", "main", "replen.fs.list('subrepo')")
     )
     explicit_names = {
         str(as_dict(row)["name"])
@@ -239,20 +239,20 @@ def test_defaults_repo_root_discovery_explicit_overrides_and_derived_refresh(  #
     assert "inside.txt" in explicit_names
     assert "note.py" not in explicit_names
     # git defaults to the workspace repository; explicit path overrides.
-    default_git = as_dict(host.run_python("chat", "main", "automata.git.repo_info()"))
+    default_git = as_dict(host.run_python("chat", "main", "replen.git.repo_info()"))
     assert default_git["state"] == "ok", default_git
     assert as_dict(parse_repr(default_git["last_expression"]))["toplevel"] == "."
     explicit_git = as_dict(
-        host.run_python("chat", "main", "automata.git.repo_info('subrepo')")
+        host.run_python("chat", "main", "replen.git.repo_info('subrepo')")
     )
     assert explicit_git["state"] == "ok", explicit_git
     assert as_dict(parse_repr(explicit_git["last_expression"]))["toplevel"] == "subrepo"
     # knowledge root defaults to the session workspace; derived index refreshes
     # after an fs edit without a manual refresh call.
-    refreshed = as_dict(host.run_python("chat", "main", "automata.knowledge.refresh()"))
+    refreshed = as_dict(host.run_python("chat", "main", "replen.knowledge.refresh()"))
     assert refreshed["state"] == "ok", refreshed
     status_before = as_dict(
-        host.run_python("chat", "main", "automata.knowledge.status()")
+        host.run_python("chat", "main", "replen.knowledge.status()")
     )
     assert status_before["state"] == "ok", status_before
     status_before_dict = as_dict(parse_repr(status_before["last_expression"]))
@@ -263,7 +263,7 @@ def test_defaults_repo_root_discovery_explicit_overrides_and_derived_refresh(  #
         host.run_python(
             "chat",
             "main",
-            "automata.fs.edit('note.py', 'old_symbol', 'new_symbol')",
+            "replen.fs.edit('note.py', 'old_symbol', 'new_symbol')",
         )
     )
     assert edit["state"] == "ok", edit
@@ -275,15 +275,13 @@ def test_defaults_repo_root_discovery_explicit_overrides_and_derived_refresh(  #
     assert knowledge_state["refreshed"] is True
     assert "note.py" in as_list(knowledge_state["paths"])
     assert as_dict(host.derived_state("chat"))["knowledge"] == knowledge_state
-    status_after = as_dict(
-        host.run_python("chat", "main", "automata.knowledge.status()")
-    )
+    status_after = as_dict(host.run_python("chat", "main", "replen.knowledge.status()"))
     assert status_after["state"] == "ok", status_after
     status_after_dict = as_dict(parse_repr(status_after["last_expression"]))
     assert status_after_dict["fresh"] is True
     assert int(cast("int", status_after_dict["revision"])) > revision_before
     search = as_dict(
-        host.run_python("chat", "main", "automata.knowledge.search('new_symbol')")
+        host.run_python("chat", "main", "replen.knowledge.search('new_symbol')")
     )
     assert search["state"] == "ok", search
     assert "note.py" in json.dumps(search["last_expression"])
@@ -329,7 +327,7 @@ def test_auto_subscription_without_notify_and_compaction_restore(
     assert len(delivered) == 1
     assert as_dict(delivered[0])["run_id"] == long_run["run_id"]
     assert not any(
-        record.canonical == "automata.terminal.notify" for record in host.journal
+        record.canonical == "replen.terminal.notify" for record in host.journal
     )
     # Compaction snapshot restores terminal state and the full tool catalog.
     during = as_dict(host.begin_compaction("chat"))
@@ -342,7 +340,7 @@ def test_auto_subscription_without_notify_and_compaction_restore(
     assert rows["worker"]["state"] == "idle"
     assert rows["worker"]["purpose"] == "python terminal worker"
     restore = as_dict(host.compaction_restore("chat"))
-    assert restore["schema"] == "automata.terminal-compaction-restore.v1"
+    assert restore["schema"] == "replen.terminal-compaction-restore.v1"
     assert {str(name) for name in as_list(restore["tool_catalog"])} == current_tools
     assert "Implicit defaults" in str(restore["prompt"])
     assert as_dict(restore["snapshot"])["compacting"] is True
@@ -413,23 +411,23 @@ def test_prompt_and_docs_contract_and_implicit_smoke_measurement(
         "auto-run tests",
     ):
         assert marker in docs, marker
-    umbrella_docs = ROOT.parent / "automata" / "docs" / "repl-terminal-implicit.md"
+    umbrella_docs = ROOT.parent / "replen" / "docs" / "repl-terminal-implicit.md"
     if umbrella_docs.is_file():
         assert "Implicit behaviors" in umbrella_docs.read_text(encoding="utf-8")
     # Deterministic smoke measurement: one implicit call vs three explicit calls.
     implicit_payload = {
         "tool": "terminal_run",
-        "arguments": {"code": "automata.fs.edit('note.py', 'old', 'new')"},
+        "arguments": {"code": "replen.fs.edit('note.py', 'old', 'new')"},
     }
     explicit_payloads = [
         {
             "tool": "terminal_run",
             "arguments": {
                 "code": (
-                    "import automata\n"
-                    "result = automata.fs.edit('note.py', 'old', 'new')\n"
+                    "import replen\n"
+                    "result = replen.fs.edit('note.py', 'old', 'new')\n"
                     "print(result)\n"
-                    "automata.knowledge.refresh()\n"
+                    "replen.knowledge.refresh()\n"
                     "show(result)"
                 )
             },
@@ -451,22 +449,22 @@ def test_prompt_and_docs_contract_and_implicit_smoke_measurement(
     ws = tmp_path / "ws"
     ws.mkdir()
     host = TerminalHost(ws, yield_ms=0)
-    with pytest.raises(AutomataToolError) as python_refusal:
+    with pytest.raises(ReplenToolError) as python_refusal:
         host.run_python("chat", "main", "import os")
-    assert python_refusal.value.code == "automata.policy.shell_forbidden"
+    assert python_refusal.value.code == "replen.policy.shell_forbidden"
     exception = str(python_refusal.value)
-    assert "automata.policy.shell_forbidden" in exception
-    assert "automata.terminal.start" in exception
+    assert "replen.policy.shell_forbidden" in exception
+    assert "replen.terminal.start" in exception
     host.call_json_tool(
         "chat", "main", "terminal_create", {"id": "prog", "kind": "program"}
     )
-    with pytest.raises(AutomataToolError) as program_refusal:
+    with pytest.raises(ReplenToolError) as program_refusal:
         host.call_json_tool(
             "chat",
             "main",
             "terminal_start",
             {"id": "prog", "argv": ["sh", "-c", "echo hi"]},
         )
-    assert program_refusal.value.code == "automata.policy.shell_forbidden"
-    assert "automata.terminal.start" in str(program_refusal.value)
+    assert program_refusal.value.code == "replen.policy.shell_forbidden"
+    assert "replen.terminal.start" in str(program_refusal.value)
     host.close()

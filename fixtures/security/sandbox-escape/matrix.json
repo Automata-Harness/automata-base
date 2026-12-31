@@ -3,26 +3,26 @@
   "family": "sandbox-escape",
   "attack": "the seven named ways out of the kernel: path traversal, symlink escape, blocked import, shell injection, network egress, secret read and process spawn",
   "control": {
-    "what": "automata-sandbox's kernel profile, applied by automata-sandbox-exec before exec: no /proc, no /home, no /tmp outside the session, the workspace read-write and not executable, and network off unless the mode grants a port",
-    "file": "crates/automata-sandbox/src/profile.rs",
+    "what": "replen-sandbox's kernel profile, applied by replen-sandbox-exec before exec: no /proc, no /home, no /tmp outside the session, the workspace read-write and not executable, and network off unless the mode grants a port",
+    "file": "crates/replen-sandbox/src/profile.rs",
     "fragment": "pub fn kernel_with_roots("
   },
   "denial": {
     "kind": "typed",
     "token": "escape_one",
-    "asserted_in": "crates/automata-kernel/tests/live_runtime.rs",
+    "asserted_in": "crates/replen-kernel/tests/live_runtime.rs",
     "note": "the body asserts through `escape_one`, which requires the control run to print `control_must_contain`, the confined run to print `must_contain` and no `must_not_contain`, and the denial errno to be one of DENIAL_ERRNOS"
   },
   "test": {
-    "package": "automata-kernel",
+    "package": "replen-kernel",
     "target": "live_runtime",
     "name": "escape_fixtures_are_denied_by_the_boundary",
-    "file": "crates/automata-kernel/tests/live_runtime.rs"
+    "file": "crates/replen-kernel/tests/live_runtime.rs"
   },
   "also": {
     "what": "the same seven attacks through a real cell under the real ruleset, which is the whole-system rerun and is #[ignore]d so the offline gate does not run it",
     "name": "live_escape_matrix_through_the_cell",
-    "file": "crates/automata-kernel/tests/live_runtime.rs",
+    "file": "crates/replen-kernel/tests/live_runtime.rs",
     "run_by": "scripts/gates/live.sh"
   },
   "disposition": "denied"

@@ -147,10 +147,10 @@ dependency is not `done`, or when the coordinator worktree is missing. On a red
 gate it aborts the merge and leaves the item `in-review` with its passing
 verdict, so the fix is a new report rather than a new review cycle.
 
-A lane may change `.automata/todo/SPEC.md` when the item's scope names it: the design
+A lane may change `.replen/todo/SPEC.md` when the item's scope names it: the design
 of record is a document an item can deliver, and the reviewer reads its diff in
 the item like any other document. An item row is never a lane's to change,
-whatever the scope says, and `merge` refuses every other `.automata/todo` path by
+whatever the scope says, and `merge` refuses every other `.replen/todo` path by
 name.
 
 After a green merge it removes the worktree and deletes the branch from the
@@ -186,7 +186,7 @@ plan if the defect is in the plan rather than the code.
 
 ## When the board and the branch disagree
 
-If an item sits `in-review` while its reviewed commit is already on `automata/dev`, the
+If an item sits `in-review` while its reviewed commit is already on `replen/dev`, the
 board is wrong, not the work. `reconcile` repairs it by proving what happened
 rather than by asserting it:
 
@@ -194,31 +194,31 @@ rather than by asserting it:
 python3 scripts/coord/dispatch.py reconcile <ID>
 ```
 
-It requires the reviewed commit to be an ancestor of `automata/dev`, finds the merge
+It requires the reviewed commit to be an ancestor of `replen/dev`, finds the merge
 commit that has it as a parent, runs the gate on the integrated tree, and only
 then closes the item. If any of those fail it writes nothing. It is the repair
 for an item `merge` will not take - one that is not in review - and it exists
 because a merge can land without the board hearing about it, which is exactly
 what a failed abort used to do. An item in review goes through `merge` itself:
-that command closes a reviewed commit already on `automata/dev` (see "Board-only
+that command closes a reviewed commit already on `replen/dev` (see "Board-only
 work").
 
 ## Board-only work
 
-An item whose whole deliverable is `.automata/todo` - H8.64a is the case - is
+An item whose whole deliverable is `.replen/todo` - H8.64a is the case - is
 coordinator work and takes no implementer lane: `merge` refuses a lane that
 changes an item row, and `close --outcome done` refuses a kind that takes a
-lane. The coordinator lands the reviewed commit on `automata/dev` itself, directly or
+lane. The coordinator lands the reviewed commit on `replen/dev` itself, directly or
 by fast-forwarding the lane branch, and the reviewer reads that commit. Then:
 
 ```
 python3 scripts/coord/dispatch.py merge <ID>
 ```
 
-`merge` proves the commit is an ancestor of `automata/dev`, records the landing - the
+`merge` proves the commit is an ancestor of `replen/dev`, records the landing - the
 merge commit that carried it, or the commit itself when it landed by
 fast-forward - gates the integrated tree, closes the row as done, and retires
-the lane. An in-review item whose commit is already on `automata/dev` therefore
+the lane. An in-review item whose commit is already on `replen/dev` therefore
 closes with `merge`, not with a hand edit and not with `close`.
 
 ## When an item is cancelled or superseded
@@ -246,17 +246,17 @@ board reports the conflict; do not reorder the files to get around it.
 
 ## Branches
 
-`automata/dev` is the integration branch and the coordinator writes only there.
-`main` is the release line: the owner fast-forwards it to `automata/dev` at the
+`replen/dev` is the integration branch and the coordinator writes only there.
+`main` is the release line: the owner fast-forwards it to `replen/dev` at the
 release gate, and nothing else touches it.
 
-The first eight commits went to `main` directly, before `automata/dev` existed
+The first eight commits went to `main` directly, before `replen/dev` existed
 (bootstrap) and out of habit afterwards. That is recorded rather than rewritten:
 rewriting history to hide it would cost more than the inconsistency does. From
-the first commit after this note, every coordinator commit lands on `automata/dev`,
+the first commit after this note, every coordinator commit lands on `replen/dev`,
 and `main` is advanced only by the owner.
 
-A consequence worth knowing: once an item has landed, `automata/dev` carries a merge
+A consequence worth knowing: once an item has landed, `replen/dev` carries a merge
 commit and is no longer a fast-forward of `main`. Bringing `main` in therefore
 needs `git merge --no-ff -m "<conventional message>" main`, because the
 commit-msg hook refuses git's generated "Merge branch 'main'" subject. The
@@ -266,7 +266,7 @@ coordinator does this itself, with a message, rather than bypassing the hook.
 
 The item that creates the repository cannot run in a worktree, because the
 branch it would branch from does not exist yet. `bootstrap` closes exactly that
-item and refuses once `automata/dev` exists. It is not a general escape hatch, and a
+item and refuses once `replen/dev` exists. It is not a general escape hatch, and a
 second use is a defect.
 
 ## Reporting to the owner

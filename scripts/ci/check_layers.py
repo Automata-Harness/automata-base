@@ -10,24 +10,24 @@ import tomllib
 
 ROOT = pathlib.Path(__file__).resolve().parents[2]
 FORBIDDEN = (
-    "automata-ui",
-    "automata-app",
-    "automata-evals",
-    "automata-cli",
-    "automata-daemon",
-    "automata-web",
-    "automata-ui-web",
-    "automata-tui",
-    "automata-tui-mcp",
-    "automata-gui",
+    "replen-ui",
+    "replen-app",
+    "replen-evals",
+    "replen-cli",
+    "replen-daemon",
+    "replen-web",
+    "replen-ui-web",
+    "replen-tui",
+    "replen-tui-mcp",
+    "replen-gui",
 )
 
 
 def check_repo(root: pathlib.Path) -> list[str]:
     """Return every facade layer violation in one repository."""
-    manifest = root / "crates" / "automata-base" / "Cargo.toml"
+    manifest = root / "crates" / "replen-base" / "Cargo.toml"
     if not manifest.is_file():
-        return ["crates/automata-base/Cargo.toml missing"]
+        return ["crates/replen-base/Cargo.toml missing"]
     data = tomllib.loads(manifest.read_text(encoding="utf-8"))
     problems: list[str] = []
     problems.extend(
@@ -46,7 +46,7 @@ def check_repo(root: pathlib.Path) -> list[str]:
         text = source.read_text(encoding="utf-8")
         if re.search(r"#!\[allow\(unsafe_code\)\]", text):
             exemptions.append(source.parent.parent.name)
-    if [name for name in exemptions if name != "automata-sandbox-exec"]:
+    if [name for name in exemptions if name != "replen-sandbox-exec"]:
         problems.append(f"unexpected unsafe exemption: {exemptions}")
     return problems
 

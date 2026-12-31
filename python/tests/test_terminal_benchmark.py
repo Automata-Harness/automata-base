@@ -5,7 +5,7 @@ from __future__ import annotations
 
 from typing import cast
 
-from automata_runtime.terminal_benchmark import (
+from replen_runtime.terminal_benchmark import (
     ARMS,
     SCHEMA,
     check_baseline,
@@ -18,7 +18,7 @@ from automata_runtime.terminal_benchmark import (
 def test_protocol_and_task_fixtures_are_committed_and_frozen() -> None:
     protocol = load_protocol()
     tasks = load_tasks()
-    assert protocol["schema"] == "automata.repl-terminals-benchmark.protocol/1"
+    assert protocol["schema"] == "replen.repl-terminals-benchmark.protocol/1"
     assert protocol["status"] == "frozen"
     assert protocol["mode"] == "offline_reference_executor"
     assert protocol["model"] == "reference-script"

@@ -12,8 +12,8 @@ from dataclasses import replace
 from typing import cast
 
 import pytest
-from automata_runtime.automata_api import AutomataToolError
-from automata_runtime.terminal_host import TerminalHost
+from replen_runtime.replen_api import ReplenToolError
+from replen_runtime.terminal_host import TerminalHost
 
 
 def as_dict(value: object) -> dict[str, object]:
@@ -120,8 +120,8 @@ def write_package(
     tools: dict[str, str],
     source: str,
 ) -> pathlib.Path:
-    """Write the demo package under workspace .automata/tools."""
-    directory = root / ".automata" / "tools" / "demo"
+    """Write the demo package under workspace .replen/tools."""
+    directory = root / ".replen" / "tools" / "demo"
     directory.mkdir(parents=True, exist_ok=True)
     (directory / "tool.toml").write_text(manifest(version, tools), encoding="utf-8")
     (directory / "demo.py").write_text(source, encoding="utf-8")
@@ -134,9 +134,9 @@ def make_host(
     """Build an isolated host with one demo package and no bundled noise."""
     home = tmp_path / "home"
     home.mkdir()
-    monkeypatch.setenv("AUTOMATA_HOME", str(home))
-    monkeypatch.delenv("AUTOMATA_REPL_TOOLS", raising=False)
-    monkeypatch.delenv("AUTOMATA_BUNDLED_TOOLS", raising=False)
+    monkeypatch.setenv("REPLEN_HOME", str(home))
+    monkeypatch.delenv("REPLEN_REPL_TOOLS", raising=False)
+    monkeypatch.delenv("REPLEN_BUNDLED_TOOLS", raising=False)
     workspace = tmp_path / "workspace"
     workspace.mkdir()
     bundled = tmp_path / "bundled"
@@ -177,15 +177,15 @@ def test_live_reload_swaps_tools_removed_hint_signature_and_inflight(
     try:
         initial = host.repl_tools_info()
         assert initial["generation"] == 1
-        assert "automata.demo.echo" in as_dict(initial["tools"])
-        assert "automata.demo.legacy" in as_dict(initial["tools"])
-        first = host.run_python("chat", "main", 'automata.demo.echo("hello")')
+        assert "replen.demo.echo" in as_dict(initial["tools"])
+        assert "replen.demo.legacy" in as_dict(initial["tools"])
+        first = host.run_python("chat", "main", 'replen.demo.echo("hello")')
         assert "v1:hello" in str(first.get("stdout_text", "")) or "v1:hello" in str(
             first.get("last_expression", "")
         )
-        result = host.run_python("chat", "main", 'print(automata.demo.echo("one"))')
+        result = host.run_python("chat", "main", 'print(replen.demo.echo("one"))')
         assert "v1:one" in str(result.get("stdout_text", ""))
-        assert host.dispatch("chat", "main", "automata.demo.bump", {}) == 1
+        assert host.dispatch("chat", "main", "replen.demo.bump", {}) == 1
 
         old_snapshot = as_dict(host.repl_tools_info())
         slow_result: dict[str, object] = {}
@@ -194,7 +194,7 @@ def test_live_reload_swaps_tools_removed_hint_signature_and_inflight(
             slow_result["value"] = host.dispatch(
                 "chat",
                 "main",
-                "automata.demo.slow",
+                "replen.demo.slow",
                 {"seconds": 0.35, "marker": "slow.marker"},
             )
 
@@ -217,33 +217,31 @@ def test_live_reload_swaps_tools_removed_hint_signature_and_inflight(
         report = host.reload_repl_tools()
         assert report["rejected"] is False
         assert report["generation"] == 2
-        assert "automata.demo.added" in cast("list[str]", report["reloaded"])
-        assert "automata.demo.legacy" in cast("list[str]", report["removed"])
+        assert "replen.demo.added" in cast("list[str]", report["reloaded"])
+        assert "replen.demo.legacy" in cast("list[str]", report["removed"])
         thread.join(timeout=5)
         assert slow_result.get("value") == "v1:slow", slow_result
 
         # The same live terminal session resolves the new generation on the next call.
-        after = host.run_python("chat", "main", 'print(automata.demo.echo("two", "!"))')
+        after = host.run_python("chat", "main", 'print(replen.demo.echo("two", "!"))')
         assert "v2:two!" in str(after.get("stdout_text", ""))
         assert (
-            host.run_python("chat", "main", "print(automata.demo.added())")[
-                "stdout_text"
-            ]
+            host.run_python("chat", "main", "print(replen.demo.added())")["stdout_text"]
             == "added-v2\n"
         )
-        assert host.dispatch("chat", "main", "automata.demo.bump", {}) == 2
+        assert host.dispatch("chat", "main", "replen.demo.bump", {}) == 2
 
-        with pytest.raises(AutomataToolError) as removed:
-            host.dispatch("chat", "main", "automata.demo.legacy", {})
+        with pytest.raises(ReplenToolError) as removed:
+            host.dispatch("chat", "main", "replen.demo.legacy", {})
         assert removed.value.code == "tool.removed"
         assert "removed in REPL-Tools generation 2" in removed.value.message
-        assert "automata.demo.echo" in removed.value.message
-        removed_cell = host.run_python("chat", "main", "automata.demo.legacy()")
+        assert "replen.demo.echo" in removed.value.message
+        removed_cell = host.run_python("chat", "main", "replen.demo.legacy()")
         assert "tool.removed" in str(removed_cell.get("exception", ""))
 
         # Direct proxy call reports the changed signature clearly.
-        with pytest.raises(AutomataToolError) as signature:
-            host.dispatch("chat", "main", "automata.demo.echo", {"unknown": 1})
+        with pytest.raises(ReplenToolError) as signature:
+            host.dispatch("chat", "main", "replen.demo.echo", {"unknown": 1})
         assert signature.value.code == "tool.invalid_argument"
         assert "does not take" in signature.value.message
 
@@ -251,11 +249,11 @@ def test_live_reload_swaps_tools_removed_hint_signature_and_inflight(
         assert info["generation"] == 2
         assert info["hash"] != old_snapshot["hash"]
         tools = as_dict(info["tools"])
-        assert "automata.demo.added" in tools
-        assert "automata.demo.legacy" not in tools
+        assert "replen.demo.added" in tools
+        assert "replen.demo.legacy" not in tools
         prompt = str(info["prompt"])
-        assert "automata.demo.added" in prompt
-        assert "automata.demo.legacy" not in prompt
+        assert "replen.demo.added" in prompt
+        assert "replen.demo.legacy" not in prompt
         assert "tools." not in prompt
         stubs = as_dict(info["stubs"])
         stub = str(stubs["demo"])
@@ -263,9 +261,9 @@ def test_live_reload_swaps_tools_removed_hint_signature_and_inflight(
         assert "def legacy(" not in stub
         assert "def echo(" in stub
         assert "suffix" in stub
-        assert "automata.demo.added" in host.repl_tools_prompt()
-        assert "automata.demo.legacy" not in host.repl_tools_prompt()
-        assert "automata.demo.legacy" not in "".join(
+        assert "replen.demo.added" in host.repl_tools_prompt()
+        assert "replen.demo.legacy" not in host.repl_tools_prompt()
+        assert "replen.demo.legacy" not in "".join(
             str(v) for v in host.repl_tools_stubs().values()
         )
 
@@ -274,14 +272,14 @@ def test_live_reload_swaps_tools_removed_hint_signature_and_inflight(
         old_call = next(
             record
             for record in records
-            if record.canonical == "automata.demo.slow" and record.kind == "outcome"
+            if record.canonical == "replen.demo.slow" and record.kind == "outcome"
         )
         assert old_call.generations["tool"]["id"] == old_snapshot["id"]
         assert old_call.generations["tool"]["hash"] == old_snapshot["hash"]
         new_call = [
             record
             for record in records
-            if record.canonical == "automata.demo.added" and record.kind == "outcome"
+            if record.canonical == "replen.demo.added" and record.kind == "outcome"
         ][-1]
         assert new_call.generations["tool"]["id"] == info["id"]
         assert new_call.generations["tool"]["hash"] == info["hash"]
@@ -312,14 +310,14 @@ def test_failure_matrix_keeps_old_tools_and_prompt_stubs_clean(
         )
         assert host.reload_repl_tools()["generation"] == 2
         baseline = host.repl_tools_info()
-        directory = workspace / ".automata" / "tools" / "demo"
+        directory = workspace / ".replen" / "tools" / "demo"
         manifest_path = directory / "tool.toml"
         source_path = directory / "demo.py"
         valid_manifest = manifest_path.read_text(encoding="utf-8")
         valid_source = source_path.read_text(encoding="utf-8")
 
         def assert_old_callable() -> None:
-            result = host.dispatch("chat", "main", "automata.demo.echo", {"text": "ok"})
+            result = host.dispatch("chat", "main", "replen.demo.echo", {"text": "ok"})
             assert result == "v2:ok"
             info = host.repl_tools_info()
             assert info["generation"] == 2
@@ -327,7 +325,7 @@ def test_failure_matrix_keeps_old_tools_and_prompt_stubs_clean(
             assert info["hash"] == baseline["hash"]
             assert info["prompt"] == baseline["prompt"]
             assert info["stubs"] == baseline["stubs"]
-            assert "automata.demo.legacy" not in str(info["prompt"])
+            assert "replen.demo.legacy" not in str(info["prompt"])
 
         # Invalid TOML manifest.
         manifest_path.write_text("name = [broken\n", encoding="utf-8")
@@ -417,8 +415,7 @@ def test_failure_matrix_keeps_old_tools_and_prompt_stubs_clean(
         assert accepted["rejected"] is False
         assert accepted["generation"] == 3
         assert (
-            host.dispatch("chat", "main", "automata.demo.echo", {"text": "v3"})
-            == "v2:v3"
+            host.dispatch("chat", "main", "replen.demo.echo", {"text": "v3"}) == "v2:v3"
         )
         events = host.repl_tools_events()
         assert any(event["rejected"] is True for event in events)
@@ -434,30 +431,29 @@ def test_current_generation_permission_acl_and_replay_generation(
 ) -> None:
     host, workspace = make_host(tmp_path, monkeypatch)
     try:
-        host.set_repl_tools_allowed({"automata.demo.echo"})
+        host.set_repl_tools_allowed({"replen.demo.echo"})
         assert (
-            host.dispatch("chat", "main", "automata.demo.echo", {"text": "ok"})
-            == "v1:ok"
+            host.dispatch("chat", "main", "replen.demo.echo", {"text": "ok"}) == "v1:ok"
         )
-        with pytest.raises(AutomataToolError) as denied:
-            host.dispatch("chat", "main", "automata.demo.version", {})
+        with pytest.raises(ReplenToolError) as denied:
+            host.dispatch("chat", "main", "replen.demo.version", {})
         assert denied.value.code == "permission.denied"
-        assert "automata.demo.echo" in denied.value.catalog
+        assert "replen.demo.echo" in denied.value.catalog
         host.set_repl_tools_allowed(None)
 
         host.set_read_only_chat("observer", read_only=True)
         host._ensure_chat("observer")
-        with pytest.raises(AutomataToolError) as read_only:
-            host.dispatch("observer", "main", "automata.demo.echo", {"text": "no"})
+        with pytest.raises(ReplenToolError) as read_only:
+            host.dispatch("observer", "main", "replen.demo.echo", {"text": "no"})
         assert read_only.value.code == "terminal.read_only"
-        assert host.dispatch("observer", "main", "automata.fs.list", {"path": "."})
+        assert host.dispatch("observer", "main", "replen.fs.list", {"path": "."})
         host.set_read_only_chat("observer", read_only=False)
         assert (
-            host.dispatch("observer", "main", "automata.demo.echo", {"text": "yes"})
+            host.dispatch("observer", "main", "replen.demo.echo", {"text": "yes"})
             == "v1:yes"
         )
 
-        host.dispatch("chat", "main", "automata.demo.echo", {"text": "recorded"})
+        host.dispatch("chat", "main", "replen.demo.echo", {"text": "recorded"})
         write_package(
             workspace,
             "0.2.0",
@@ -472,10 +468,10 @@ def test_current_generation_permission_acl_and_replay_generation(
         )
         assert host.reload_repl_tools()["generation"] == 2
         # Permission filter applies to the current generation without restart.
-        host.set_repl_tools_allowed({"automata.demo.added"})
-        assert host.dispatch("chat", "main", "automata.demo.added", {}) == "added-v2"
-        with pytest.raises(AutomataToolError) as denied_old:
-            host.dispatch("chat", "main", "automata.demo.echo", {"text": "x"})
+        host.set_repl_tools_allowed({"replen.demo.added"})
+        assert host.dispatch("chat", "main", "replen.demo.added", {}) == "added-v2"
+        with pytest.raises(ReplenToolError) as denied_old:
+            host.dispatch("chat", "main", "replen.demo.echo", {"text": "x"})
         assert denied_old.value.code == "permission.denied"
         host.set_repl_tools_allowed(None)
 
@@ -493,7 +489,7 @@ def test_current_generation_permission_acl_and_replay_generation(
         record = next(
             item
             for item in host.journal
-            if item.canonical == "automata.demo.echo"
+            if item.canonical == "replen.demo.echo"
             and item.chat_session_id == "chat"
             and item.kind == "outcome"
         )
@@ -501,7 +497,7 @@ def test_current_generation_permission_acl_and_replay_generation(
             replace(item, generation="") if item is record else item
             for item in host._journal
         ]
-        with pytest.raises(AutomataToolError) as missing:
+        with pytest.raises(ReplenToolError) as missing:
             host.review_replay("chat")
         assert missing.value.code == "journal.missing_generation"
     finally:
@@ -513,9 +509,9 @@ def test_reload_ignores_same_second_same_size_bytecode_cache(
 ) -> None:
     host, workspace = make_host(tmp_path, monkeypatch)
     try:
-        module = workspace / ".automata" / "tools" / "demo" / "demo.py"
+        module = workspace / ".replen" / "tools" / "demo" / "demo.py"
         stat = module.stat()
-        first = host.dispatch("chat", "main", "automata.demo.version", {})
+        first = host.dispatch("chat", "main", "replen.demo.version", {})
         assert first == "v1"
         source = module.read_text(encoding="utf-8")
         assert '"v1"' in source
@@ -524,6 +520,6 @@ def test_reload_ignores_same_second_same_size_bytecode_cache(
         assert module.stat().st_size == stat.st_size
         reloaded = host.reload_repl_tools()
         assert reloaded["generation"] == 2
-        assert host.dispatch("chat", "main", "automata.demo.version", {}) == "v2"
+        assert host.dispatch("chat", "main", "replen.demo.version", {}) == "v2"
     finally:
         host.close()

@@ -9,8 +9,8 @@ import sys
 import threading
 from typing import TYPE_CHECKING, cast
 
-from automata_runtime.terminal_host import TerminalHost
-from automata_runtime.terminal_stress import (
+from replen_runtime.terminal_host import TerminalHost
+from replen_runtime.terminal_stress import (
     RELOAD_SCHEMA,
     SCHEMA,
     run_reload_schedule,

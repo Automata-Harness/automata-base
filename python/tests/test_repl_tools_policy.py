@@ -7,20 +7,20 @@ from __future__ import annotations
 from pathlib import Path
 
 import pytest
-from automata_runtime.repl_tools_generation import _parse_manifest
-from automata_runtime.repl_tools_ignore import sync_repl_tool_gitignore
-from automata_runtime.shell_policy import (
+from replen_runtime.repl_tools_generation import _parse_manifest
+from replen_runtime.repl_tools_ignore import sync_repl_tool_gitignore
+from replen_runtime.shell_policy import (
     bash_replacements,
     replacement_refusal,
 )
-from automata_runtime.terminal_host import TerminalHost
+from replen_runtime.terminal_host import TerminalHost
 
 MANIFEST = """[package]
 name = "demo"
 namespace = "demo"
 version = "0.1.0"
 description = "Demo declarations."
-gitignore = [".automata/cache/demo", ".automata/state.json"]
+gitignore = [".replen/cache/demo", ".replen/state.json"]
 
 [tools.status]
 entry = "demo:status"
@@ -34,7 +34,7 @@ MODULE = """def status() -> str:
 
 
 def write_package(root: Path, manifest: str = MANIFEST) -> Path:
-    directory = root / ".automata" / "tools" / "demo"
+    directory = root / ".replen" / "tools" / "demo"
     directory.mkdir(parents=True, exist_ok=True)
     (directory / "tool.toml").write_text(manifest, encoding="utf-8")
     (directory / "demo.py").write_text(MODULE, encoding="utf-8")
@@ -45,8 +45,8 @@ def test_manifest_parses_tool_commands_and_package_paths(tmp_path: Path) -> None
     directory = write_package(tmp_path)
     descriptor = _parse_manifest(directory)
     assert descriptor["gitignore"] == [
-        ".automata/cache/demo",
-        ".automata/state.json",
+        ".replen/cache/demo",
+        ".replen/state.json",
     ]
     tools = descriptor["tools"]
     assert isinstance(tools, list)
@@ -67,12 +67,12 @@ def test_bash_replacement_names_exact_tool_and_requires_it_active() -> None:
             {"name": "other", "deny_bash": [["git", "status"]]},
         ],
     }
-    active = {"automata.demo.status"}
+    active = {"replen.demo.status"}
     rules = bash_replacements([descriptor], active)
     refusal = replacement_refusal(["/usr/bin/git", "status", "--short"], rules)
     assert refusal is not None
-    assert "automata.demo.status(...)" in refusal
-    assert "automata.demo" not in refusal.replace("automata.demo.status", "")
+    assert "replen.demo.status(...)" in refusal
+    assert "replen.demo" not in refusal.replace("replen.demo.status", "")
     assert replacement_refusal(["git", "log"], rules) is None
     assert replacement_refusal(["git", "status"], ()) is None
 
@@ -82,12 +82,12 @@ def test_gitignore_includes_all_manifests_and_removes_stale_entries(
 ) -> None:
     home = tmp_path / "home"
     home.mkdir()
-    monkeypatch.setenv("AUTOMATA_HOME", str(home))
+    monkeypatch.setenv("REPLEN_HOME", str(home))
     bundled = tmp_path / "bundled"
     bundled.mkdir()
     workspace = tmp_path / "workspace"
     write_package(workspace)
-    target = workspace / ".automata" / ".gitignore"
+    target = workspace / ".replen" / ".gitignore"
     target.write_text("# custom\n/keep\n", encoding="utf-8")
 
     assert sync_repl_tool_gitignore(workspace, bundled)
@@ -95,13 +95,13 @@ def test_gitignore_includes_all_manifests_and_removes_stale_entries(
     assert "/cache/demo" in content
     assert "/state.json" in content
     assert "# custom\n/keep" in content
-    assert "BEGIN automata generated" in content
+    assert "BEGIN replen generated" in content
 
     directory = write_package(
         workspace,
         MANIFEST.replace(
-            'gitignore = [".automata/cache/demo", ".automata/state.json"]',
-            'gitignore = [".automata/next"]',
+            'gitignore = [".replen/cache/demo", ".replen/state.json"]',
+            'gitignore = [".replen/next"]',
         ),
     )
     assert directory.is_dir()
@@ -119,7 +119,7 @@ def test_host_refuses_banned_argv_and_keeps_ignore_when_tool_disabled(
 ) -> None:
     home = tmp_path / "home"
     home.mkdir()
-    monkeypatch.setenv("AUTOMATA_HOME", str(home))
+    monkeypatch.setenv("REPLEN_HOME", str(home))
     bundled = tmp_path / "bundled"
     bundled.mkdir()
     workspace = tmp_path / "workspace"
@@ -132,13 +132,13 @@ def test_host_refuses_banned_argv_and_keeps_ignore_when_tool_disabled(
     )
     refusal = host._repl_tool_bash_refusal(["git", "status"])
     assert refusal is not None
-    assert "automata.demo.status(...)" in refusal
-    assert "/cache/demo" in (workspace / ".automata" / ".gitignore").read_text(
+    assert "replen.demo.status(...)" in refusal
+    assert "/cache/demo" in (workspace / ".replen" / ".gitignore").read_text(
         encoding="utf-8"
     )
 
-    host.set_repl_tools_allowed({"automata.demo.other"})
+    host.set_repl_tools_allowed({"replen.demo.other"})
     assert host._repl_tool_bash_refusal(["git", "status"]) is None
-    assert "/cache/demo" in (workspace / ".automata" / ".gitignore").read_text(
+    assert "/cache/demo" in (workspace / ".replen" / ".gitignore").read_text(
         encoding="utf-8"
     )

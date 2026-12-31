@@ -14,8 +14,8 @@ if TYPE_CHECKING:
     import pathlib
 
 import pytest
-from automata_runtime.automata_api import AutomataToolError
-from automata_runtime.terminal_host import TerminalHost
+from replen_runtime.replen_api import ReplenToolError
+from replen_runtime.terminal_host import TerminalHost
 
 
 def as_dict(value: object) -> dict[str, object]:
@@ -65,7 +65,7 @@ def wait_for_text(
 def denied_code(call: object) -> str:
     """Run one call expecting a typed refusal and return its code."""
     assert callable(call)
-    with pytest.raises(AutomataToolError) as refused:
+    with pytest.raises(ReplenToolError) as refused:
         call()
     return refused.value.code
 
@@ -459,15 +459,15 @@ def test_exhaustive_acl_matrix_owner_observer_other_workspace_and_terminated(
         if record.chat_session_id in {"obs", "other"} and record.outcome == "refused"
     ]
     refused_names = {name for name, _outcome, _detail in refused}
-    assert "automata.terminal.run" in refused_names
-    assert "automata.terminal.start" in refused_names
-    assert "automata.terminal.interrupt" in refused_names
-    assert "automata.terminal.terminate" in refused_names
-    assert "automata.terminal.update" in refused_names
-    assert "automata.terminal.status" in refused_names
-    assert "automata.terminal.read" in refused_names
-    assert "automata.terminal.wait" in refused_names
-    assert "automata.terminal.notify" in refused_names
+    assert "replen.terminal.run" in refused_names
+    assert "replen.terminal.start" in refused_names
+    assert "replen.terminal.interrupt" in refused_names
+    assert "replen.terminal.terminate" in refused_names
+    assert "replen.terminal.update" in refused_names
+    assert "replen.terminal.status" in refused_names
+    assert "replen.terminal.read" in refused_names
+    assert "replen.terminal.wait" in refused_names
+    assert "replen.terminal.notify" in refused_names
     assert all("permission.denied" in detail for _n, _o, detail in refused)
 
 
@@ -606,7 +606,7 @@ def test_secret_redaction_covers_output_arguments_env_errors_snapshot_journal_an
         {"id": "prog", "kind": "program"},
     )
     code = (
-        "automata.fs.write('note.txt', '" + secret + "')\n"
+        "replen.fs.write('note.txt', '" + secret + "')\n"
         "print('out " + secret + "')\n"
         "raise ValueError('boom " + secret + "')\n"
     )
@@ -697,11 +697,11 @@ def test_secret_redaction_covers_output_arguments_env_errors_snapshot_journal_an
     assert pattern_secret not in json.dumps(pattern_read)
     assert "[REDACTED]" in str(pattern_read["text"])
 
-    with pytest.raises(AutomataToolError) as outside:
+    with pytest.raises(ReplenToolError) as outside:
         host.dispatch(
             "owner",
             "main",
-            "automata.fs.read",
+            "replen.fs.read",
             {"path": "../" + secret, "offset": 0, "limit": 10},
         )
     assert outside.value.code == "path.outside_workspace"

@@ -3,10 +3,10 @@ name = "knowledge"
 namespace = "knowledge"
 version = "0.3.0"
 description = "Pointer-only workspace knowledge graph with a compact token-lean contract, report mode, calibrated closeness, deterministic labels, typed edges and incremental freshness."
-gitignore = [".automata/knowledge"]
+gitignore = [".replen/knowledge"]
 prompt = """
-### automata.knowledge
-Namespace: automata.knowledge
+### replen.knowledge
+Namespace: replen.knowledge
 Available tools: status, search, resolve_many, node, outline, refresh
 
 Purpose:
@@ -74,6 +74,6 @@ entry = "knowledge:refresh"
 description = "Run an incremental content-hash refresh of the knowledge index and graph edges. Use after editing files or creating a new index; not needed on every search."
 
 [permissions]
-filesystem = ["read:.", "write:.automata/knowledge"]
+filesystem = ["read:.", "write:.replen/knowledge"]
 network = false
 subprocess = false

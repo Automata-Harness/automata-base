@@ -11,7 +11,7 @@ import threading
 import time
 from typing import cast
 
-from automata_runtime.terminal_host import TerminalHost
+from replen_runtime.terminal_host import TerminalHost
 
 ROOT = pathlib.Path(__file__).resolve().parents[2]
 GOLDEN = ROOT / "docs" / "golden" / "terminal-snapshots"
@@ -363,8 +363,7 @@ def test_python_created_terminal_appears_in_delta_and_snapshot_immediately(
     run = host.run_python(
         "chat",
         "main",
-        "automata.terminal.create('py_created', purpose='from python')\n"
-        "print('created')",
+        "replen.terminal.create('py_created', purpose='from python')\nprint('created')",
     )
     assert run["state"] == "ok"
     assert "py_created" in host._chats["chat"].terminals
@@ -385,7 +384,7 @@ def test_python_created_terminal_appears_in_delta_and_snapshot_immediately(
     host.run_python(
         "chat",
         "main",
-        "automata.terminal.terminate('py_created', reason='done', transcript_ref='t-py')",
+        "replen.terminal.terminate('py_created', reason='done', transcript_ref='t-py')",
     )
     terminate_deltas = host.pending_deltas("chat")
     assert any(

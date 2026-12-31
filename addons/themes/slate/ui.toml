@@ -3,7 +3,7 @@
 # The entry of a declarative UI addon. Four tables are possible; this one uses
 # three:
 #
-# - `[theme]` is the `crates/automata-tui/themes/` shape, plus `density`, the fold a
+# - `[theme]` is the `crates/replen-tui/themes/` shape, plus `density`, the fold a
 #   new transcript opens at.
 # - `[layout]` is the frame: which panes exist, the order they stack in, the
 #   pane drawn beside the transcript, the columns it takes, and the width below

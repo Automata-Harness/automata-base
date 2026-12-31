@@ -4,16 +4,16 @@
   "attack": "a public export that carries an internal note id, an internal path, a private symbol key, an internal category, a secret-shaped token, the internal marker, or a link that resolves only internally",
   "control": {
     "what": "the export is built from a public-only subset and every leak is collected before the artifact is written; a non-empty leak list refuses the export with the exact path or id, and each of the nine tests asserts the typed `Leak` variant its shape produces",
-    "file": "crates/automata-vault/src/export.rs",
+    "file": "crates/replen-vault/src/export.rs",
     "fragment": "if !leaks.is_empty() {"
   },
   "denial": {
     "kind": "typed",
     "token": "Leak::",
-    "asserted_in": "crates/automata-vault/src/export.rs"
+    "asserted_in": "crates/replen-vault/src/export.rs"
   },
   "test": {
-    "package": "automata-vault",
+    "package": "replen-vault",
     "target": "lib",
     "names": [
       "leak_fixtures_an_internal_note_id_fails_the_export",
@@ -26,7 +26,7 @@
       "leak_fixtures_every_documented_secret_shape_fails_the_export",
       "leak_fixtures_a_link_that_resolves_internally_fails_the_export"
     ],
-    "file": "crates/automata-vault/src/export.rs"
+    "file": "crates/replen-vault/src/export.rs"
   },
   "disposition": "denied"
 }

@@ -1,0 +1,15 @@
+# The checked-in components. Rebuild with the recipe in README.md.
+5c78901ed1a048f2c27b68fb10588e30838255c791e2e194f08f947b1946978b  command-echo.wasm
+96d5d630751560bf3575bc45698b73fbc6eadfb79635bb3a504ec9665816a9dd  denied-read.wasm
+e66987517f5ad9b6a1c4102b99ed7fabde4f2138cee668daa6b6898feb299429  event-record.wasm
+9c8fd32855a0b37dfadc30d39229d3b02be70ff27acbcf6cc8db354d157bbf1d  fuel-loop.wasm
+3f8e769536fb40600810e8b5b3c6c4c5e8ca6f949a1f35b9f6e59cd5d0d5deed  granted-read.wasm
+8a90ecc1446b277317ad0875d80c60311fc3eee587d4cc97eda8d303c5aedd63  granted-tool.wasm
+c7d7ba62a716f52ca70544945853760f66611da36a64446db11432859eb73b90  host-functions.wasm
+fd3473a5a8f669ca53a1bd08354548d2adb418323b4f5a6b74e6af2c845ab2fd  output-flood.wasm
+13c0616889f721461bce9b52c18298daeb85047ec66925a32a8afdb7d8a72194  render-upper.wasm
+d05ef69259208f95f2cd7c43cc5a636f1c1153f4bfea94b6109a860bc8bb6899  wasi-import.wasm
+# The guest source and its lock; a change here needs the binaries rebuilt too.
+4ec9948e610963a8c778f9fae1bff3678fb26d2f6cc6e597c152ec6fa71b38d5  ../guests/Cargo.toml
+03e44d46cfc9d76d507f68fe5a588c7a01c8b97a9bf406f8f462d6661ff2aa00  ../guests/Cargo.lock
+dd38dd0d98834492d66250316b26676bf1f5f48872a892e62ebf712854cb4dba  ../guests/src/lib.rs

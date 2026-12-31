@@ -2,7 +2,7 @@
 # agent is told, which acceptance check decides it, and the directory whose
 # files seed the task's workspace. The tasks are read in id order, so
 # `--subset 3` is the first three ids here, however the rows are arranged.
-schema = "automata.bench.corpus/1"
+schema = "replen.bench.corpus/1"
 
 [[task]]
 id = "csv-total"

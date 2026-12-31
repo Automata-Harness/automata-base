@@ -10,7 +10,7 @@ keep, each of which is a way for an audit log to be useless while looking busy:
   approved. None of those is the cell reaching past the policy, and a record that
   could not tell them apart would either refuse every cell or log nothing.
 * **what the policy thought, and what the hook did.** `allowed` is the policy's
-  answer and `blocked` is whether this hook raised. `AUTOMATA_AUDIT=record` changes
+  answer and `blocked` is whether this hook raised. `REPLEN_AUDIT=record` changes
   the second and never the first.
 * **that it was clipped.** The ring is bounded and the counter is not, so a
   caller can see that records were dropped instead of believing the ring is the
@@ -43,11 +43,11 @@ import socket
 from pathlib import Path
 from typing import cast
 
-from automata_runtime.policy import audit as policy_audit
 from driver import RuntimeProcess
+from replen_runtime.policy import audit as policy_audit
 
 #: A runtime with the guardrails off, so the cell can attempt what the audit hook
-#: watches. The switch is the one `automata_runtime.policy` documents; the kernel never
+#: watches. The switch is the one `replen_runtime.policy` documents; the kernel never
 #: sets it. It is written by name at each call rather than unpacked from a dict:
 #: an unpacked `str` dict can supply `preload`, which is a tuple.
 
@@ -120,7 +120,7 @@ def assert_denied(runtime: RuntimeProcess, event: str, family: str) -> None:
 
 def test_a_cell_can_read_the_record_of_what_happened(runtime: RuntimeProcess) -> None:
     """The first property: the record is reachable, not written to nowhere."""
-    done = runtime.execute("automata.workspace.info()")
+    done = runtime.execute("replen.workspace.info()")
     assert done["status"] == "ok", done
     read = runtime.execute("audit.records(200)")
     assert read["status"] == "ok", read
@@ -151,7 +151,7 @@ def test_a_cell_cannot_edit_or_replace_the_record(runtime: RuntimeProcess) -> No
     survives while the view is hidden. The last assertions pin that down instead
     of claiming a closure the code does not have.
     """
-    started = runtime.execute("automata.workspace.info()")
+    started = runtime.execute("replen.workspace.info()")
     assert started["status"] == "ok", started
     done = runtime.execute(
         "rows = audit.records(200)\n"
@@ -224,7 +224,7 @@ def test_a_record_names_the_cell_the_actor_and_the_verdict(
     runtime: RuntimeProcess,
 ) -> None:
     """Every field a reader needs to act on the record, on one row."""
-    runtime.execute("automata.workspace.info()")
+    runtime.execute("replen.workspace.info()")
     spawns = records_of(runtime, "subprocess.Popen")
     assert spawns, "no spawn was recorded"
     row = spawns[-1]
@@ -255,7 +255,7 @@ def test_the_runtime_s_own_work_is_recorded_with_its_reason(
     that said "the runtime opened a file" without saying why would be a log an
     auditor cannot use.
     """
-    runtime.execute("automata.workspace.info()")
+    runtime.execute("replen.workspace.info()")
     spawns = records_of(runtime, "subprocess.Popen")
     assert spawns[-1].get("expected") == "repl-tool-worker", spawns[-1]
     done = runtime.execute("import json\njson.dumps({'a': 1})")
@@ -274,7 +274,7 @@ def test_the_runtime_s_own_work_is_recorded_with_its_reason(
 
 def test_a_cell_s_own_open_is_refused_and_recorded(runtime_root: Path) -> None:
     """The backstop, exercised: the AST is off and the hook is what stops it."""
-    runtime = started(runtime_root, AUTOMATA_GUARDRAILS="off")
+    runtime = started(runtime_root, REPLEN_GUARDRAILS="off")
     try:
         done = runtime.execute(
             "try:\n"
@@ -309,7 +309,7 @@ def test_the_process_family_is_refused_and_recorded(runtime_root: Path) -> None:
     `os` is already loaded, so the import opens nothing and the hook is the only
     layer left.
     """
-    runtime = started(runtime_root, AUTOMATA_GUARDRAILS="off")
+    runtime = started(runtime_root, REPLEN_GUARDRAILS="off")
     try:
         code, category, subject = caught(runtime, "__import__('os').system('true')")
         assert code == "permission.denied", code
@@ -332,7 +332,7 @@ def test_the_socket_family_is_refused_and_recorded(runtime_root: Path) -> None:
         listener.bind(("127.0.0.1", 0))
         listener.listen(1)
         port = int(listener.getsockname()[1])
-        runtime = started(runtime_root, preload=("socket",), AUTOMATA_GUARDRAILS="off")
+        runtime = started(runtime_root, preload=("socket",), REPLEN_GUARDRAILS="off")
         try:
             code, category, subject = caught(
                 runtime,
@@ -354,7 +354,7 @@ def test_the_native_family_is_refused_and_recorded(runtime_root: Path) -> None:
     them named. It is refused before `dlopen` runs, which is why the assertion is
     about the refusal rather than about what the library did.
     """
-    runtime = started(runtime_root, preload=("ctypes",), AUTOMATA_GUARDRAILS="off")
+    runtime = started(runtime_root, preload=("ctypes",), REPLEN_GUARDRAILS="off")
     try:
         code, category, _subject = caught(runtime, "__import__('ctypes').CDLL(None)")
         assert code == "permission.denied", code
@@ -373,7 +373,7 @@ def test_the_filesystem_family_is_refused_and_recorded(runtime_root: Path) -> No
     already loaded, so the import opens nothing and the hook is the only layer
     left - which is why the fix is a family and not a longer sentence.
     """
-    runtime = started(runtime_root, AUTOMATA_GUARDRAILS="off")
+    runtime = started(runtime_root, REPLEN_GUARDRAILS="off")
     try:
         code, category, subject = caught(runtime, "__import__('os').listdir('/')")
         assert code == "permission.denied", code
@@ -400,7 +400,7 @@ def test_a_cell_that_signals_a_process_is_refused_and_recorded(
     it `expected("bash")`, and `test_bash.py::test_kill_ends_a_live_command` is
     what keeps that true.
     """
-    runtime = started(runtime_root, AUTOMATA_GUARDRAILS="off")
+    runtime = started(runtime_root, REPLEN_GUARDRAILS="off")
     try:
         code, category, subject = caught(
             runtime, "__import__('os').kill(__import__('os').getpid(), 0)"
@@ -431,7 +431,7 @@ def test_a_cell_s_own_event_inside_ai_aio_run_is_refused(
     caught it. This test is what catches it now, and the second half of it is
     there so the narrowing cannot be "fixed" by breaking the surface.
     """
-    runtime = started(runtime_root, AUTOMATA_GUARDRAILS="off")
+    runtime = started(runtime_root, REPLEN_GUARDRAILS="off")
     try:
         defined = runtime.execute(
             "async def probe():\n    return __import__('os').listdir('/')\nprobe\n"
@@ -463,14 +463,14 @@ def test_the_environment_family_is_refused_and_recorded(runtime_root: Path) -> N
     and a cell that could add a name to it would be choosing part of the command
     it is not allowed to start.
     """
-    runtime = started(runtime_root, AUTOMATA_GUARDRAILS="off")
+    runtime = started(runtime_root, REPLEN_GUARDRAILS="off")
     try:
         code, category, subject = caught(
-            runtime, "__import__('os').putenv('AUTOMATA_CELL_PROBE', '1')"
+            runtime, "__import__('os').putenv('REPLEN_CELL_PROBE', '1')"
         )
         assert code == "permission.denied", code
         assert category == "environment", category
-        assert subject == "AUTOMATA_CELL_PROBE", subject
+        assert subject == "REPLEN_CELL_PROBE", subject
         assert_denied(runtime, "os.putenv", "environment")
     finally:
         runtime.close()
@@ -500,12 +500,12 @@ def test_every_watched_event_has_a_family_that_explains_itself() -> None:
 def test_recording_without_refusing_changes_blocked_and_not_allowed(
     runtime_root: Path,
 ) -> None:
-    """`AUTOMATA_AUDIT=record` is a diagnostic, and the record says so honestly.
+    """`REPLEN_AUDIT=record` is a diagnostic, and the record says so honestly.
 
     The attempt succeeds, `blocked` is False, and `allowed` is still False -
     because the policy's answer is a fact about who acted, not about a switch.
     """
-    runtime = started(runtime_root, AUTOMATA_AUDIT="record", AUTOMATA_GUARDRAILS="off")
+    runtime = started(runtime_root, REPLEN_AUDIT="record", REPLEN_GUARDRAILS="off")
     try:
         done = runtime.execute("open('/etc/hostname').read()")
         assert done["status"] == "ok", done
@@ -530,9 +530,9 @@ def test_a_record_reaches_a_file_when_one_is_named(
     the cell can append to by name, and the runtime refuses it by name.
     """
     log = tmp_path / "audit.jsonl"
-    runtime = started(runtime_root, AUTOMATA_AUDIT_LOG=str(log))
+    runtime = started(runtime_root, REPLEN_AUDIT_LOG=str(log))
     try:
-        done = runtime.execute("automata.workspace.info()")
+        done = runtime.execute("replen.workspace.info()")
         assert done["status"] == "ok", done
     finally:
         runtime.close()
@@ -553,7 +553,7 @@ def test_the_ring_is_bounded_and_the_counter_is_not(runtime_root: Path) -> None:
     bounded, so the caller can see that records were dropped rather than believing
     the ring is the whole history.
     """
-    runtime = started(runtime_root, AUTOMATA_GUARDRAILS="off")
+    runtime = started(runtime_root, REPLEN_GUARDRAILS="off")
     try:
         over = policy_audit.MAX_RECORDS + 200
         done = runtime.execute(

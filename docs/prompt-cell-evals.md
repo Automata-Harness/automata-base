@@ -6,7 +6,7 @@ Model: deepseek-v4.1-flash-1214 via the refuseless provider
 This report compares harness prompt version 27 with version 28 on live REPL
 cell behaviour. Both binaries were built from the same repository sources except
 for the prompt and its pin. Each run used a fresh workspace, a fresh session,
-the real kernel, and the real `automata run` loop. The model was not mocked.
+the real kernel, and the real `replen run` loop. The model was not mocked.
 
 The runner is `scripts/evaluate_prompt_cells.py`. It checks the code the model
 sent to the REPL and the observable task result. It never lets a model grade
@@ -42,7 +42,7 @@ The command was:
 python3 scripts/evaluate_prompt_cells.py \
   --provider refuseless \
   --model deepseek-v4.1-flash-1214 \
-  --automata <binary> \
+  --replen <binary> \
   --repeats 3 \
   --out <result.json>
 ```
@@ -85,8 +85,8 @@ cell, `ordered_groups` requires the main work between the start and the wait,
 `digest_runs_before_wait` reads the CLI digest when the 120-character cell
 digest truncates a long `terminal.run` call, and `digest_terms` checks for the
 `<job ...>` handle. The daemon has a separate reproducible scenario,
-`automata-tui/tests/tui/background_job.py`, that proves the same handle/wait
-path against the real daemon. The headless `automata run` verb exits after the
+`replen-tui/tests/tui/background_job.py`, that proves the same handle/wait
+path against the real daemon. The headless `replen run` verb exits after the
 final answer and does not deliver a background wake, so neither case waits for
 one.
 
@@ -96,7 +96,7 @@ The command was:
 python3 scripts/evaluate_prompt_cells.py \
   --provider refuseless \
   --model deepseek-v4.1-flash-1214 \
-  --automata <binary> \
+  --replen <binary> \
   --repeats 3 \
   --case repl-terminals-isolation \
   --case background-proc-job \
@@ -118,7 +118,7 @@ and kept the background job handle across cells.
 
 ## Prompt change
 
-Version 28 makes three changes to `crates/automata-agent/prompts/harness.md`:
+Version 28 makes three changes to `crates/replen-agent/prompts/harness.md`:
 
 1. States that imports are banned altogether and names the common temptations
    `json`, `math` and `asyncio`.

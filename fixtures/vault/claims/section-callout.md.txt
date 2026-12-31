@@ -4,7 +4,7 @@
 > `kernel::Kernel::spawn`
 
 > [!ai-coverage]+ Covers
-> `path: crates/automata-kernel/src/**`
+> `path: crates/replen-kernel/src/**`
 
 > [!note] Not a claim
 > `kernel::Kernel::wait`

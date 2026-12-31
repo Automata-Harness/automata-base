@@ -1,7 +1,7 @@
 extends Node
-## The engine side of the automata bridge: a closed command surface.
+## The engine side of the replen bridge: a closed command surface.
 ##
-## This is the reference plugin `crates/automata-app/src/engine` ships against. It
+## This is the reference plugin `crates/replen-app/src/engine` ships against. It
 ## speaks one line of JSON per request and one line per answer over a loopback
 ## socket, and it dispatches over a **closed** set of verbs and commands: there is
 ## no call that takes a name and reaches an object by it, which is what keeps
@@ -11,7 +11,7 @@ extends Node
 ##
 ## - the file system: this file opens no file and reads no resource, so no save
 ##   file is reachable through any verb here (the README names the classes that
-##   would be a violation, and `crates/automata-app/tests/engine_flow.rs` checks this
+##   would be a violation, and `crates/replen-app/tests/engine_flow.rs` checks this
 ##   file for them);
 ## - the operating system: no process, no environment, no clock the caller can set;
 ## - arbitrary reflection: every field a command may write is named in
@@ -32,7 +32,7 @@ const BOUND := 64
 const HISTORY := 128
 
 ## Every component and field a `set_component` may name, and its type.
-## The type words are `crates/automata-app/src/engine/mod.rs`'s `FieldType`, which is
+## The type words are `crates/replen-app/src/engine/mod.rs`'s `FieldType`, which is
 ## the one owner of this document's spelling. `Account` holds a credential, so it
 ## is listed here for `inspect` to redact and for `set_component` to refuse.
 const COMPONENTS := {

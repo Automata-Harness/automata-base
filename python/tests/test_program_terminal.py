@@ -12,8 +12,8 @@ import time
 from typing import cast
 
 import pytest
-from automata_runtime.automata_api import AutomataToolError
-from automata_runtime.terminal_host import TerminalHost
+from replen_runtime.replen_api import ReplenToolError
+from replen_runtime.terminal_host import TerminalHost
 
 ROOT = pathlib.Path(__file__).resolve().parents[2]
 
@@ -199,11 +199,11 @@ def test_program_terminal_direct_argv_reports_exit_output_duration_cursor_and_ar
 def _assert_shell_refused(
     host: TerminalHost, argv: list[str], *, canary: pathlib.Path | None = None
 ) -> None:
-    with pytest.raises(AutomataToolError) as refused:
+    with pytest.raises(ReplenToolError) as refused:
         host.call_json_tool(
             "chat", "main", "terminal_start", {"id": "prog", "argv": argv}
         )
-    assert refused.value.code == "automata.policy.shell_forbidden", refused.value
+    assert refused.value.code == "replen.policy.shell_forbidden", refused.value
     status = as_dict(
         host.call_json_tool("chat", "main", "terminal_status", {"id": "prog"})
     )
@@ -275,7 +275,7 @@ def test_shell_refusal_matrix_denies_interpreters_symlinks_applets_and_shebangs(
         [""],
         [sys.executable, "-c", "pass", "bad\x00arg"],
     ):
-        with pytest.raises(AutomataToolError) as invalid:
+        with pytest.raises(ReplenToolError) as invalid:
             host.call_json_tool(
                 "chat",
                 "main",
@@ -283,7 +283,7 @@ def test_shell_refusal_matrix_denies_interpreters_symlinks_applets_and_shebangs(
                 {"id": "prog", "argv": argv},
             )
         assert invalid.value.code == "terminal.invalid_argument"
-    with pytest.raises(AutomataToolError) as bad_env:
+    with pytest.raises(ReplenToolError) as bad_env:
         host.call_json_tool(
             "chat",
             "main",
@@ -295,7 +295,7 @@ def test_shell_refusal_matrix_denies_interpreters_symlinks_applets_and_shebangs(
             },
         )
     assert bad_env.value.code == "terminal.invalid_argument"
-    with pytest.raises(AutomataToolError) as bad_cwd:
+    with pytest.raises(ReplenToolError) as bad_cwd:
         host.call_json_tool(
             "chat",
             "main",

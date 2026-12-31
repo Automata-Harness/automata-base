@@ -3,7 +3,7 @@
 # No `[layout]` table, so the frame is the client's own: a theme addon that only
 # paints does not have to restate the panes it is not changing.
 #
-# `[commands]` binds a key to a slash command from `crates/automata-tui/src/command.rs`
+# `[commands]` binds a key to a slash command from `crates/replen-tui/src/command.rs`
 # and needs `command:register` in the manifest. A name the command table does not
 # have is refused by name, with the commands that exist listed beside it.
 

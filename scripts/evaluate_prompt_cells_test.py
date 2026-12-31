@@ -25,9 +25,9 @@ class CellGroupTest(unittest.TestCase):
 
     def test_cell_groups_need_every_term_in_one_cell(self) -> None:
         """A group is one cell, not one term per cell."""
-        cells = ["automata.terminal.create(id='alpha')", "x = 1"]
-        assert evals.cell_groups_ok(cells, (("automata.terminal.create", "alpha"),))
-        assert not evals.cell_groups_ok(cells, (("automata.terminal.run", "alpha"),))
+        cells = ["replen.terminal.create(id='alpha')", "x = 1"]
+        assert evals.cell_groups_ok(cells, (("replen.terminal.create", "alpha"),))
+        assert not evals.cell_groups_ok(cells, (("replen.terminal.run", "alpha"),))
 
     def test_ordered_groups_need_increasing_cells(self) -> None:
         """The order is cell order, not list order."""
@@ -39,9 +39,9 @@ class CellGroupTest(unittest.TestCase):
         """Two runs in one cell still count as two runs before the wait."""
         cells = [
             (
-                "a = automata.terminal.run(code='1', id='alpha')\n"
-                "b = automata.terminal.run(code='2', id='beta')\n"
-                "automata.terminal.wait(id='alpha')"
+                "a = replen.terminal.run(code='1', id='alpha')\n"
+                "b = replen.terminal.run(code='2', id='beta')\n"
+                "replen.terminal.wait(id='alpha')"
             )
         ]
         assert evals.runs_before_wait_ok(cells, 2)

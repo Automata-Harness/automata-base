@@ -1,6 +1,6 @@
 # The reference engine adapter
 
-The engine-side half of the game-engine adapter in `crates/automata-app/src/engine`.
+The engine-side half of the game-engine adapter in `crates/replen-app/src/engine`.
 The Rust side is the production code: it parses the protocol's typed commands,
 evaluates every postcondition, redacts credentials, and writes the replay
 artifact. This directory is the **plugin a project loads**, in the engine's own
@@ -16,11 +16,11 @@ them.
 ## What the gate runs, and what it does not
 
 The offline gate does **not** run Godot. It runs
-`crates/automata-app/src/engine/headless.rs`, a deterministic fixed-timestep world
+`crates/replen-app/src/engine/headless.rs`, a deterministic fixed-timestep world
 implementing the same `Bridge` trait, so the adapter's behaviour - step, inspect,
 act, postcondition, snapshot, replay - is proven with no GPU, no editor and no
 engine installed. This plugin is checked for one thing the gate can check without
-a compiler: its **vocabulary**. `crates/automata-app/tests/engine_flow.rs` reads this
+a compiler: its **vocabulary**. `crates/replen-app/tests/engine_flow.rs` reads this
 directory's `engine_bridge.gd` and reddens if it carries a file-system class, a
 directory walker, a resource loader, an `OS` call, or a property read or write by
 name. The live tier is the real engine.
@@ -69,7 +69,7 @@ A replay is a claim, and this project can make the strong one: the state is
 integer. A position is whole units, an input axis is thousandths of a unit
 (`-1000..=1000`), and the generator advances once per tick from a seed that is
 part of the snapshot. The recording in
-`crates/automata-app/tests/fixtures/engine.recording.json` is `(snapshot, actions,
+`crates/replen-app/tests/fixtures/engine.recording.json` is `(snapshot, actions,
 digests)` and replays to the same digests with no GPU.
 
 An engine whose state is floating point cannot make that claim, and the adapter
@@ -85,7 +85,7 @@ godot --headless --path examples/engine-adapter
 ```
 
 and then a client sends `{"verb": "world"}` on `127.0.0.1:9080`. There is no
-client in `automatad` yet: `crates/automata-daemon/src/apps.rs` serves the desktop adapter
+client in `replend` yet: `crates/replen-daemon/src/apps.rs` serves the desktop adapter
 over `NoBus` and no engine bridge, which is the daemon item that owns the wiring.
 The `Bridge` trait is the seam it will plug into, and this plugin is what a live
 client would talk to.
