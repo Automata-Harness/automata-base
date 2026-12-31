@@ -1,5 +1,5 @@
 # The checked-in components. Rebuild with the recipe in README.md.
-42ed287a969c2192098084b34e45c35539e42844ced5cc7c60ddd0cf961c3694  command-echo.wasm
+319154425d6019dc36c4656afeacbafd2414c7e7cfaac03eb22bd366d8762d26  command-echo.wasm
 978c70fc33999e20b4eda4dcee8fa7378cf64d10748e1a5bd7835ea2abfbf045  denied-read.wasm
 c15ea7a9d12953eeb413767b435711cc616429f9603faa2ac079c035f06a1a05  event-record.wasm
 4b1f2596f51ca67f2d15fa778628712e13265c5cc949c17e19c02838c4b0d650  fuel-loop.wasm
