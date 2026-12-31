@@ -1442,8 +1442,12 @@ impl Hub {
         R: Read + Send + 'static,
         W: Write + Send + 'static,
     {
-        let require_auth = self.authenticator.is_some();
-        self.spawn_connection(reader, writer, disconnect, require_auth)
+        let auth = if self.authenticator.is_some() {
+            AuthMode::Required
+        } else {
+            AuthMode::Local
+        };
+        self.spawn_connection(reader, writer, disconnect, auth)
     }
 
     /// Attach a trusted local connection (peer-UID already checked) that does
@@ -1458,7 +1462,7 @@ impl Hub {
         R: Read + Send + 'static,
         W: Write + Send + 'static,
     {
-        self.spawn_connection(reader, writer, disconnect, false)
+        self.spawn_connection(reader, writer, disconnect, AuthMode::Local)
     }
 
     fn spawn_connection<R, W>(
@@ -1466,7 +1470,7 @@ impl Hub {
         reader: R,
         writer: W,
         disconnect: Arc<dyn Disconnect>,
-        require_auth: bool,
+        auth: AuthMode,
     ) -> JoinHandle<()>
     where
         R: Read + Send + 'static,
@@ -1477,7 +1481,7 @@ impl Hub {
         thread::spawn(move || {
             let writer_outbox = Arc::clone(&outbox);
             let writer_thread = thread::spawn(move || write_loop(writer, &writer_outbox));
-            serve_connection(&hub, reader, &outbox, &disconnect, require_auth);
+            serve_connection(&hub, reader, &outbox, &disconnect, auth);
             outbox.close();
             // The writer drains what was queued, then returns; a failed join
             // means the writer panicked, which closes the connection anyway.
@@ -1512,8 +1516,10 @@ impl Publisher for Hub {
         for subscriber in &state.subscribers {
             if !subscriber.filter.matches(&envelope)
                 || !event_visible(
-                    subscriber.principal.as_deref(),
-                    subscriber.admin,
+                    Viewer {
+                        principal: subscriber.principal.as_deref(),
+                        admin: subscriber.admin,
+                    },
                     &state.owners,
                     &envelope,
                 )
@@ -1567,6 +1573,24 @@ impl Publisher for Hub {
 }
 
 /// Per-connection state: the handshake and the subscription.
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+enum AuthMode {
+    Required,
+    Local,
+}
+
+impl AuthMode {
+    const fn requires_auth(self) -> bool {
+        matches!(self, Self::Required)
+    }
+}
+
+#[derive(Clone, Copy)]
+struct Viewer<'a> {
+    principal: Option<&'a str>,
+    admin: bool,
+}
+
 struct ConnectionState {
     client: Option<ClientInfo>,
     features: FeatureSet,
@@ -1577,12 +1601,12 @@ struct ConnectionState {
 }
 
 impl ConnectionState {
-    const fn new(require_auth: bool) -> Self {
+    const fn new(auth: AuthMode) -> Self {
         Self {
             client: None,
             features: FeatureSet::new(),
             subscription: None,
-            require_auth,
+            require_auth: auth.requires_auth(),
             principal: None,
             token: None,
         }
@@ -1596,15 +1620,14 @@ impl ConnectionState {
 /// Whether one subscriber may see an event: local subscribers see everything,
 /// admins see everything, and a scoped principal sees only sessions it owns.
 fn event_visible(
-    principal: Option<&str>,
-    admin: bool,
+    viewer: Viewer<'_>,
     owners: &BTreeMap<String, String>,
     envelope: &EventEnvelope,
 ) -> bool {
-    let Some(principal) = principal else {
+    let Some(principal) = viewer.principal else {
         return true;
     };
-    if admin {
+    if viewer.admin {
         return true;
     }
     envelope
@@ -1626,10 +1649,10 @@ fn serve_connection<R: Read>(
     reader: R,
     outbox: &Arc<Outbox>,
     disconnect: &Arc<dyn Disconnect>,
-    require_auth: bool,
+    auth: AuthMode,
 ) {
     let mut reader = BufReader::new(reader);
-    let mut conn = ConnectionState::new(require_auth);
+    let mut conn = ConnectionState::new(auth);
     loop {
         let frame = match frame::read_frame(&mut reader, hub.limits.max_frame_bytes) {
             Ok(Some(frame)) => frame,
@@ -2078,8 +2101,11 @@ impl Hub {
         // client catches up from the oldest event still available instead of
         // refusing and reconnecting forever.
         let capacity = self.limits.max_queue.saturating_sub(1).max(1);
-        let (replay, cursor, more) =
-            replay_page(&state, from, &filter, principal.as_deref(), admin, capacity);
+        let viewer = Viewer {
+            principal: principal.as_deref(),
+            admin,
+        };
+        let (replay, cursor, more) = replay_page(&state, from, &filter, viewer, capacity);
         let replay = replay
             .iter()
             .map(|event| event_notification(event))
@@ -2480,17 +2506,14 @@ fn replay_page(
     state: &HubState,
     from: u64,
     filter: &SubscriptionFilter,
-    principal: Option<&str>,
-    admin: bool,
+    viewer: Viewer<'_>,
     capacity: usize,
 ) -> (Vec<Arc<EventEnvelope>>, u64, bool) {
     let replay: Vec<Arc<EventEnvelope>> = state
         .log
         .iter()
         .filter(|event| {
-            event.seq > from
-                && filter.matches(event)
-                && event_visible(principal, admin, &state.owners, event)
+            event.seq > from && filter.matches(event) && event_visible(viewer, &state.owners, event)
         })
         .take(capacity)
         .cloned()
@@ -2509,7 +2532,7 @@ fn replay_page(
         .filter(|event| {
             event.seq > cursor
                 && filter.matches(event)
-                && event_visible(principal, admin, &state.owners, event)
+                && event_visible(viewer, &state.owners, event)
         })
         .take(1)
         .count()
@@ -4483,7 +4506,9 @@ mod auth_tests {
     fn remote_handshake_requires_a_valid_token() -> Result<(), Box<dyn Error>> {
         let (hub, _) = auth_hub();
         let mut missing = connect(&hub)?;
-        let error = hello_with_auth(&mut missing, None).expect_err("missing token refused");
+        let error = hello_with_auth(&mut missing, None)
+            .err()
+            .unwrap_or_else(|| panic!("{}", "missing token refused"));
         assert_eq!(error.code(), Some(Code::PermissionDenied));
         assert!(error.to_string().contains("bearer token"), "{error}");
 
@@ -4493,8 +4518,9 @@ mod auth_tests {
             ("revoked", "revoked"),
         ] {
             let mut client = connect(&hub)?;
-            let error =
-                hello_with_auth(&mut client, Some(token)).expect_err("bad token must be refused");
+            let error = hello_with_auth(&mut client, Some(token))
+                .err()
+                .unwrap_or_else(|| panic!("{}", "bad token must be refused"));
             assert_eq!(error.code(), Some(Code::PermissionDenied));
             assert!(error.to_string().contains(needle), "{token}: {error}");
         }
@@ -4517,7 +4543,9 @@ mod auth_tests {
                 agent: None,
             },
         );
-        let error = refused.expect_err("read scope cannot create");
+        let error = refused
+            .err()
+            .unwrap_or_else(|| panic!("{}", "read scope cannot create"));
         assert_eq!(error.code(), Some(Code::PermissionDenied));
         assert!(error.to_string().contains("scope 'write'"), "{error}");
         Ok(())
@@ -4558,7 +4586,9 @@ mod auth_tests {
                 text: String::from("steal"),
             },
         );
-        let error = cross.expect_err("cross-principal prompt must be refused");
+        let error = cross
+            .err()
+            .unwrap_or_else(|| panic!("{}", "cross-principal prompt must be refused"));
         assert_eq!(error.code(), Some(Code::PermissionDenied));
         assert!(error.to_string().contains("another principal"), "{error}");
 
@@ -4569,7 +4599,9 @@ mod auth_tests {
                 sessions: Some(vec![alice_session.session]),
             },
         );
-        let error = subscribe.expect_err("cross-principal subscribe must be refused");
+        let error = subscribe
+            .err()
+            .unwrap_or_else(|| panic!("{}", "cross-principal subscribe must be refused"));
         assert_eq!(error.code(), Some(Code::PermissionDenied));
         Ok(())
     }
@@ -4589,7 +4621,8 @@ mod auth_tests {
         *lock(&revoked) = Some(String::from("alice"));
         let error = alice
             .call::<_, SessionListResult>(Method::SessionList, &SessionList {})
-            .expect_err("revoked token must fail on reauth");
+            .err()
+            .unwrap_or_else(|| panic!("{}", "revoked token must fail on reauth"));
         assert_eq!(error.code(), Some(Code::PermissionDenied));
         assert!(error.to_string().contains("revoked"), "{error}");
         Ok(())

@@ -166,6 +166,15 @@ pub struct IndexerJob {
     timeout: Duration,
 }
 
+/// Whether the tree had uncommitted changes when an index was produced.
+#[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
+pub enum TreeState {
+    /// The tree was clean.
+    Clean,
+    /// The tree had uncommitted changes.
+    Dirty,
+}
+
 impl IndexerJob {
     /// The documented invocation for `indexer`, over `directory`, writing
     /// `output`.
@@ -411,12 +420,17 @@ impl IndexerJob {
     /// unknown cannot be checked against anything, and one built over a dirty
     /// tree is not the index of any commit.
     #[must_use]
-    pub fn record(&self, index: &ScipIndex, commit: Option<String>, dirty: bool) -> IndexRecord {
+    pub fn record(
+        &self,
+        index: &ScipIndex,
+        commit: Option<String>,
+        tree: TreeState,
+    ) -> IndexRecord {
         IndexRecord {
             indexer: self.indexer,
             version: index.tool().map(|tool| tool.version.clone()),
             commit,
-            dirty,
+            dirty: matches!(tree, TreeState::Dirty),
         }
     }
 }
@@ -717,13 +731,13 @@ mod tests {
             read.tool().map(|tool| tool.version.as_str()),
             Some("2026-11-01")
         );
-        let record = job.record(&read, Some(String::from("abc")), false);
+        let record = job.record(&read, Some(String::from("abc")), TreeState::Clean);
         assert_eq!(record.key(), "rust-analyzer:2026-11-01:abc:clean");
         assert!(record.is_fresh(&Freshness::at("abc")));
         assert!(!record.is_fresh(&Freshness::at("def")));
         // A tree that was dirty when it was indexed is the same commit with the
         // state named, and it is never fresh.
-        let dirty = job.record(&read, Some(String::from("abc")), true);
+        let dirty = job.record(&read, Some(String::from("abc")), TreeState::Dirty);
         assert_eq!(dirty.key(), "rust-analyzer:2026-11-01:abc:dirty");
         assert!(!dirty.is_fresh(&Freshness::at("abc")));
         Ok(())

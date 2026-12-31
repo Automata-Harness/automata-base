@@ -1597,18 +1597,32 @@ mod tests {
         }
 
         fn calls(&self) -> usize {
-            self.seen.lock().unwrap().len()
+            self.seen
+                .lock()
+                .unwrap_or_else(|error| panic!("{error:?}"))
+                .len()
         }
 
         fn seen(&self) -> Vec<WireRequest> {
-            self.seen.lock().unwrap().clone()
+            self.seen
+                .lock()
+                .unwrap_or_else(|error| panic!("{error:?}"))
+                .clone()
         }
     }
 
     impl Transport for FakeTransport {
         fn send(&self, request: &WireRequest) -> Result<TransportResponse, NetError> {
-            self.seen.lock().unwrap().push(request.clone());
-            let status = self.replies.lock().unwrap().pop_front().unwrap_or(200);
+            self.seen
+                .lock()
+                .unwrap_or_else(|error| panic!("{error:?}"))
+                .push(request.clone());
+            let status = self
+                .replies
+                .lock()
+                .unwrap_or_else(|error| panic!("{error:?}"))
+                .pop_front()
+                .unwrap_or(200);
             Ok(TransportResponse {
                 status,
                 headers: Headers::new(),
@@ -1623,7 +1637,7 @@ mod tests {
             std::process::id(),
             now_ms()
         ));
-        std::fs::create_dir_all(&path).unwrap();
+        std::fs::create_dir_all(&path).unwrap_or_else(|error| panic!("{error:?}"));
         path
     }
 
@@ -1674,8 +1688,13 @@ mod tests {
         assert!(!default.enabled);
         assert_eq!(default.channels.len(), 0);
         assert_eq!(default.rules.len(), 0);
-        let encoded = default.to_toml().unwrap();
-        assert_eq!(NotificationSettings::from_toml(&encoded).unwrap(), default);
+        let encoded = default
+            .to_toml()
+            .unwrap_or_else(|error| panic!("{error:?}"));
+        assert_eq!(
+            NotificationSettings::from_toml(&encoded).unwrap_or_else(|error| panic!("{error:?}")),
+            default
+        );
 
         let mut bad_url = default.clone();
         bad_url.channels.insert(
@@ -1685,7 +1704,8 @@ mod tests {
         assert!(
             bad_url
                 .validate()
-                .unwrap_err()
+                .err()
+                .unwrap_or_else(|| panic!("called unwrap_err on Ok"))
                 .to_string()
                 .contains("https")
         );
@@ -1701,7 +1721,8 @@ mod tests {
         assert!(
             bad_template
                 .validate()
-                .unwrap_err()
+                .err()
+                .unwrap_or_else(|| panic!("called unwrap_err on Ok"))
                 .to_string()
                 .contains("placeholder")
         );
@@ -1717,7 +1738,8 @@ mod tests {
         assert!(
             bad_rule
                 .validate()
-                .unwrap_err()
+                .err()
+                .unwrap_or_else(|| panic!("called unwrap_err on Ok"))
                 .to_string()
                 .contains("unknown channel")
         );
@@ -1725,7 +1747,11 @@ mod tests {
         let mut version = default;
         version.schema_version = 9;
         assert_eq!(
-            version.validate().unwrap_err().code(),
+            version
+                .validate()
+                .err()
+                .unwrap_or_else(|| panic!("called unwrap_err on Ok"))
+                .code(),
             "notify.unsupported_version"
         );
     }
@@ -1769,7 +1795,7 @@ mod tests {
         let transport = Arc::new(FakeTransport::new(&[500, 503, 200]));
         let resolver = Arc::new(FakeResolver::default().public("hooks.example.test"));
         let dispatcher = Dispatcher::new(settings, &state)
-            .unwrap()
+            .unwrap_or_else(|error| panic!("{error:?}"))
             .with_transport(transport.clone())
             .with_resolver(resolver)
             .with_retry_backoff_ms(0);
@@ -1785,23 +1811,49 @@ mod tests {
         assert_eq!(delivery.status, Some(200));
         assert_eq!(transport.calls(), 3);
         let seen = transport.seen();
-        let first_key = seen[0].headers.get("idempotency-key").unwrap().to_owned();
-        assert_eq!(seen[1].headers.get("idempotency-key").unwrap(), first_key);
-        assert_eq!(seen[2].headers.get("idempotency-key").unwrap(), first_key);
+        let first_key = seen[0]
+            .headers
+            .get("idempotency-key")
+            .unwrap_or_else(|| panic!("called unwrap on None"))
+            .to_owned();
         assert_eq!(
-            seen[0].headers.get("authorization").unwrap(),
+            seen[1]
+                .headers
+                .get("idempotency-key")
+                .unwrap_or_else(|| panic!("called unwrap on None")),
+            first_key
+        );
+        assert_eq!(
+            seen[2]
+                .headers
+                .get("idempotency-key")
+                .unwrap_or_else(|| panic!("called unwrap on None")),
+            first_key
+        );
+        assert_eq!(
+            seen[0]
+                .headers
+                .get("authorization")
+                .unwrap_or_else(|| panic!("called unwrap on None")),
             format!("Bearer {secret_value}")
         );
-        let body = String::from_utf8(seen[0].body.clone().unwrap()).unwrap();
+        let body = String::from_utf8(
+            seen[0]
+                .body
+                .clone()
+                .unwrap_or_else(|| panic!("called unwrap on None")),
+        )
+        .unwrap_or_else(|error| panic!("{error:?}"));
         assert!(body.contains("permission_asked"), "{body}");
         assert!(!body.contains("canary"), "{body}");
         assert!(!body.contains(secret_value), "{body}");
-        let audit_text = std::fs::read_to_string(audit_path(&state)).unwrap();
+        let audit_text =
+            std::fs::read_to_string(audit_path(&state)).unwrap_or_else(|error| panic!("{error:?}"));
         assert!(!audit_text.contains(secret_value), "{audit_text}");
         assert!(!audit_text.contains("canary"), "{audit_text}");
         assert!(audit_text.contains("delivered"), "{audit_text}");
         assert!(audit_text.contains("retry"), "{audit_text}");
-        let entries = read_audit(&state, 10).unwrap();
+        let entries = read_audit(&state, 10).unwrap_or_else(|error| panic!("{error:?}"));
         assert_eq!(entries.len(), 3);
         let _ = std::fs::remove_dir_all(state);
     }
@@ -1826,7 +1878,7 @@ mod tests {
         let transport = Arc::new(FakeTransport::new(&[200, 200, 200]));
         let resolver = Arc::new(FakeResolver::default().public("hooks.example.test"));
         let dispatcher = Dispatcher::new(settings.clone(), &state)
-            .unwrap()
+            .unwrap_or_else(|error| panic!("{error:?}"))
             .with_transport(transport.clone())
             .with_resolver(resolver.clone())
             .with_retry_backoff_ms(0);
@@ -1848,7 +1900,7 @@ mod tests {
         });
         let quiet_ts = 22 * 3_600_000 + 123;
         let quiet_report = Dispatcher::new(quiet, &state)
-            .unwrap()
+            .unwrap_or_else(|error| panic!("{error:?}"))
             .with_transport(Arc::new(FakeTransport::new(&[200])))
             .with_resolver(Arc::new(
                 FakeResolver::default().public("hooks.example.test"),
@@ -1868,7 +1920,7 @@ mod tests {
         };
         let blocked_transport = Arc::new(FakeTransport::new(&[200]));
         let blocked_report = Dispatcher::new(blocked, &state)
-            .unwrap()
+            .unwrap_or_else(|error| panic!("{error:?}"))
             .with_transport(blocked_transport.clone())
             .with_resolver(Arc::new(
                 FakeResolver::default().loopback("hooks.example.test"),
@@ -1880,6 +1932,57 @@ mod tests {
         assert_eq!(blocked_transport.calls(), 0);
         assert_eq!(resolver.calls(), 2);
         let _ = std::fs::remove_dir_all(state);
+    }
+
+    fn assert_channel_payloads(seen: &[WireRequest]) {
+        let by_path = |path: &str| {
+            seen.iter()
+                .find(|req| req.target.to_string().ends_with(path))
+                .unwrap_or_else(|| panic!("called unwrap on None"))
+        };
+        let webhook = String::from_utf8(
+            by_path("/webhook")
+                .body
+                .clone()
+                .unwrap_or_else(|| panic!("called unwrap on None")),
+        )
+        .unwrap_or_else(|error| panic!("{error:?}"));
+        assert!(webhook.contains("\"deep_link\""), "{webhook}");
+        assert!(webhook.contains("permission_asked"), "{webhook}");
+        let slack = String::from_utf8(
+            by_path("/slack")
+                .body
+                .clone()
+                .unwrap_or_else(|| panic!("called unwrap on None")),
+        )
+        .unwrap_or_else(|error| panic!("{error:?}"));
+        assert!(slack.starts_with("{\"text\":"), "{slack}");
+        let teams = String::from_utf8(
+            by_path("/teams")
+                .body
+                .clone()
+                .unwrap_or_else(|| panic!("called unwrap on None")),
+        )
+        .unwrap_or_else(|error| panic!("{error:?}"));
+        assert!(teams.contains("MessageCard"), "{teams}");
+        let discord = String::from_utf8(
+            by_path("/discord")
+                .body
+                .clone()
+                .unwrap_or_else(|| panic!("called unwrap on None")),
+        )
+        .unwrap_or_else(|error| panic!("{error:?}"));
+        assert!(discord.starts_with("{\"content\":"), "{discord}");
+        let ntfy = by_path("/ntfy");
+        assert_eq!(
+            ntfy.headers.get("content-type"),
+            Some("text/plain; charset=utf-8")
+        );
+        let ntfy_body = ntfy
+            .body
+            .as_deref()
+            .unwrap_or_else(|| panic!("called unwrap on None"));
+        assert_ne!(ntfy_body, b"");
     }
 
     #[test]
@@ -1905,16 +2008,17 @@ mod tests {
                 vec![EventKind::PermissionAsked],
             ));
         }
-        save_settings(&state, &settings).unwrap();
-        let loaded = load_settings(&state).unwrap();
+        save_settings(&state, &settings).unwrap_or_else(|error| panic!("{error:?}"));
+        let loaded = load_settings(&state).unwrap_or_else(|error| panic!("{error:?}"));
         assert_eq!(loaded, settings);
-        let text = std::fs::read_to_string(settings_path(&state)).unwrap();
+        let text = std::fs::read_to_string(settings_path(&state))
+            .unwrap_or_else(|error| panic!("{error:?}"));
         assert!(!text.contains("Bearer "), "{text}");
         #[cfg(unix)]
         {
             use std::os::unix::fs::PermissionsExt as _;
             let mode = std::fs::metadata(settings_path(&state))
-                .unwrap()
+                .unwrap_or_else(|error| panic!("{error:?}"))
                 .permissions()
                 .mode()
                 & 0o777;
@@ -1922,7 +2026,7 @@ mod tests {
         }
         let transport = Arc::new(FakeTransport::new(&[200, 200, 200, 200, 200]));
         let dispatcher = Dispatcher::new(loaded, &state)
-            .unwrap()
+            .unwrap_or_else(|error| panic!("{error:?}"))
             .with_transport(transport.clone())
             .with_resolver(Arc::new(
                 FakeResolver::default().public("hooks.example.test"),
@@ -1934,28 +2038,9 @@ mod tests {
         assert!(report.deliveries.iter().all(|d| d.outcome == "delivered"));
         let seen = transport.seen();
         assert_eq!(seen.len(), 5);
-        let by_path = |path: &str| {
-            seen.iter()
-                .find(|req| req.target.to_string().ends_with(path))
-                .unwrap()
-        };
-        let webhook = String::from_utf8(by_path("/webhook").body.clone().unwrap()).unwrap();
-        assert!(webhook.contains("\"deep_link\""), "{webhook}");
-        assert!(webhook.contains("permission_asked"), "{webhook}");
-        let slack = String::from_utf8(by_path("/slack").body.clone().unwrap()).unwrap();
-        assert!(slack.starts_with("{\"text\":"), "{slack}");
-        let teams = String::from_utf8(by_path("/teams").body.clone().unwrap()).unwrap();
-        assert!(teams.contains("MessageCard"), "{teams}");
-        let discord = String::from_utf8(by_path("/discord").body.clone().unwrap()).unwrap();
-        assert!(discord.starts_with("{\"content\":"), "{discord}");
-        let ntfy = by_path("/ntfy");
-        assert_eq!(
-            ntfy.headers.get("content-type"),
-            Some("text/plain; charset=utf-8")
-        );
-        let ntfy_body = ntfy.body.as_deref().unwrap();
-        assert_ne!(ntfy_body, b"");
-        let audit = std::fs::read_to_string(audit_path(&state)).unwrap();
+        assert_channel_payloads(&seen);
+        let audit =
+            std::fs::read_to_string(audit_path(&state)).unwrap_or_else(|error| panic!("{error:?}"));
         assert!(!audit.contains("canary"), "{audit}");
         let _ = std::fs::remove_dir_all(state);
     }

@@ -84,6 +84,21 @@ pub struct Surfaces {
     acp: bool,
 }
 
+/// Whether one question surface is attached.
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub enum Presence {
+    /// The surface is attached.
+    Attached,
+    /// The surface is not attached.
+    Absent,
+}
+
+impl Presence {
+    const fn is_attached(self) -> bool {
+        matches!(self, Self::Attached)
+    }
+}
+
 impl Surfaces {
     /// The surfaces that are attached.
     ///
@@ -95,7 +110,9 @@ impl Surfaces {
     /// that will never resume, and the failure should be loud when the
     /// configuration is built rather than silent when the first question is
     /// asked.
-    pub const fn new(owner: bool, acp: bool) -> Result<Self, QuestionError> {
+    pub const fn new(owner: Presence, acp: Presence) -> Result<Self, QuestionError> {
+        let owner = owner.is_attached();
+        let acp = acp.is_attached();
         if !owner && !acp {
             return Err(QuestionError::NoSurface);
         }
@@ -274,8 +291,10 @@ mod tests {
     use automata_core::RunId;
     use automata_roles::{Role, RoleId};
 
-    use super::{AcpRequest, Surface, Surfaces, answer, request};
-    use crate::ask::{AskAuthority, PlanAsker, Question, QuestionDraft, QuestionId, QuestionKind};
+    use super::{AcpRequest, Presence, Surface, Surfaces, answer, request};
+    use crate::ask::{
+        AskAuthority, PlanAsker, Question, QuestionDraft, QuestionId, QuestionKind, QuestionMode,
+    };
     use crate::error::QuestionError;
     use crate::event::{AnswerSource, QuestionEvent};
     use crate::inbox::{Inbox, State};
@@ -284,11 +303,11 @@ mod tests {
 
     fn question(
         kind: QuestionKind,
-        blocking: bool,
+        mode: QuestionMode,
     ) -> Result<Question, Box<dyn std::error::Error>> {
         let role = Role::of(RoleId::Plan)?;
         let authority = AskAuthority::<PlanAsker>::of(&role)?;
-        let draft = QuestionDraft::new(kind, "the question", blocking)
+        let draft = QuestionDraft::new(kind, "the question", mode)
             .with_choice("do it", "the decision is recorded")
             .with_choice("leave it", "nothing changes")
             .recommending(0)
@@ -299,7 +318,7 @@ mod tests {
 
     #[test]
     fn a_blocking_question_is_visible_on_every_attached_surface() -> Fallible {
-        let risk = question(QuestionKind::RiskAcceptance, true)?;
+        let risk = question(QuestionKind::RiskAcceptance, QuestionMode::Blocking)?;
         let attached = Surfaces::with_acp();
         assert_eq!(
             attached.route(&risk),
@@ -313,7 +332,7 @@ mod tests {
             vec![Surface::AcpElicitation]
         );
         // A permission question goes to the method that is for permissions.
-        let permission = question(QuestionKind::Permission, true)?;
+        let permission = question(QuestionKind::Permission, QuestionMode::Blocking)?;
         assert_eq!(
             attached.route(&permission),
             vec![Surface::AcpPermission, Surface::Inbox]
@@ -323,7 +342,7 @@ mod tests {
 
         // A workflow gate is a choice among the document's options, not a
         // permission: it is an elicitation, never `request_permission`.
-        let gate = question(QuestionKind::WorkflowGate, true)?;
+        let gate = question(QuestionKind::WorkflowGate, QuestionMode::Blocking)?;
         assert_eq!(
             attached.route(&gate),
             vec![Surface::AcpElicitation, Surface::Inbox]
@@ -335,16 +354,19 @@ mod tests {
 
     #[test]
     fn no_surface_at_all_is_refused_at_construction() {
-        assert_eq!(Surfaces::new(false, false), Err(QuestionError::NoSurface));
-        assert!(Surfaces::new(true, false).is_ok());
-        assert!(Surfaces::new(false, true).is_ok());
+        assert_eq!(
+            Surfaces::new(Presence::Absent, Presence::Absent),
+            Err(QuestionError::NoSurface)
+        );
+        assert!(Surfaces::new(Presence::Attached, Presence::Absent).is_ok());
+        assert!(Surfaces::new(Presence::Absent, Presence::Attached).is_ok());
         assert!(Surfaces::owner_only().owner());
         assert!(!Surfaces::headless().owner());
     }
 
     #[test]
     fn an_acp_answer_and_an_owner_answer_are_the_same_fact() -> Fallible {
-        let question = question(QuestionKind::RiskAcceptance, true)?;
+        let question = question(QuestionKind::RiskAcceptance, QuestionMode::Blocking)?;
         let request = request(&question);
         let from_acp = answer(&request, &AcpRequest::option_id(1), "zed", 2_000, "later")?;
         let from_owner = QuestionEvent::Answered {
@@ -385,7 +407,7 @@ mod tests {
 
     #[test]
     fn an_acp_reply_naming_an_option_the_request_did_not_offer_is_refused() -> Fallible {
-        let question = question(QuestionKind::Permission, true)?;
+        let question = question(QuestionKind::Permission, QuestionMode::Blocking)?;
         let request = request(&question);
         for option in ["choice_9", "allow_once", "CHOICE_0", ""] {
             let refused = answer(&request, option, "zed", 2_000, "why").err();
@@ -408,7 +430,7 @@ mod tests {
 
     #[test]
     fn the_request_carries_the_options_and_the_recommendation() -> Fallible {
-        let question = question(QuestionKind::Publication, false)?;
+        let question = question(QuestionKind::Publication, QuestionMode::Waiting)?;
         let request = request(&question);
         assert_eq!(request.question, QuestionId::first());
         assert_eq!(request.choices, 2);

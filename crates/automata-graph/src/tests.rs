@@ -1197,18 +1197,30 @@ pub fn tests_of(root: impl AsRef<Path>, query: &TestQuery) -> Result<TestSelecti
     } else {
         Some(MAX_TESTS)
     };
-    select(&conn, &nodes, query, fresh, cap, query.no_limit)
+    let warn = if query.no_limit {
+        HalfSuiteWarning::Enabled
+    } else {
+        HalfSuiteWarning::Disabled
+    };
+    select(&conn, &nodes, query, fresh, cap, warn)
 }
 
 /// The selection over an open reader, shared by `tests_of` and the diff call.
+#[derive(Clone, Copy)]
+enum HalfSuiteWarning {
+    Enabled,
+    Disabled,
+}
+
 fn select(
     conn: &Connection,
     nodes: &Nodes,
     query: &TestQuery,
     fresh: Freshness,
     cap: Option<usize>,
-    warn_at_half: bool,
+    warn: HalfSuiteWarning,
 ) -> Result<TestSelection, GraphError> {
+    let warn_at_half = matches!(warn, HalfSuiteWarning::Enabled);
     let mut seeds: BTreeSet<i64> = BTreeSet::new();
     for symbol in &query.symbols {
         let id = match nodes.by_ref.get(symbol) {
@@ -1368,7 +1380,14 @@ pub fn tests_for_paths(
     // union of several files would otherwise be cut at the single-symbol bound
     // before the diff bound could name itself.
     let query = TestQuery::new(symbols);
-    let mut selection = select(&conn, &nodes, &query, fresh, None, false)?;
+    let mut selection = select(
+        &conn,
+        &nodes,
+        &query,
+        fresh,
+        None,
+        HalfSuiteWarning::Disabled,
+    )?;
     selection.unknown.extend(extra);
     selection.unknown.sort();
     selection.unknown.dedup();

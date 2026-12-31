@@ -13,6 +13,7 @@
 //! crosses the wire and is *kept*, because refusing it would disconnect an older
 //! client from a newer runtime.
 
+#[path = "support/display.rs"]
 mod support;
 
 use std::sync::{Arc, Mutex};
@@ -57,7 +58,7 @@ fn python_directory() -> std::path::PathBuf {
 
 /// A kernel started from `python3 -m automata_runtime`, writing into `out`.
 fn runtime_kernel(fixture: &Fixture) -> Result<Kernel, Box<dyn std::error::Error>> {
-    runtime_kernel_with(fixture, true)
+    runtime_kernel_with(fixture, GuardrailsMode::On)
 }
 
 /// A kernel whose runtime has the cell guardrails off.
@@ -67,12 +68,18 @@ fn runtime_kernel(fixture: &Fixture) -> Result<Kernel, Box<dyn std::error::Error
 /// `AUTOMATA_GUARDRAILS=off` turns off for exactly this diagnostic. The runtime's own
 /// guards are what the test is about.
 fn unguarded_runtime_kernel(fixture: &Fixture) -> Result<Kernel, Box<dyn std::error::Error>> {
-    runtime_kernel_with(fixture, false)
+    runtime_kernel_with(fixture, GuardrailsMode::Off)
+}
+
+#[derive(Clone, Copy)]
+enum GuardrailsMode {
+    On,
+    Off,
 }
 
 fn runtime_kernel_with(
     fixture: &Fixture,
-    guardrails: bool,
+    guardrails: GuardrailsMode,
 ) -> Result<Kernel, Box<dyn std::error::Error>> {
     let mut spec = SpawnSpec::new("python3").cwd(fixture.path());
     spec.args = vec!["-m".into(), "automata_runtime".into()];
@@ -80,7 +87,7 @@ fn runtime_kernel_with(
         .push(("PYTHONPATH".into(), python_directory().into_os_string()));
     spec.env_set
         .push(("PYTHONDONTWRITEBYTECODE".into(), "1".into()));
-    if !guardrails {
+    if matches!(guardrails, GuardrailsMode::Off) {
         // The diagnostic mode `policy` documents: the cell language is off and
         // the audit hook records rather than blocks, so a test can watch what
         // the runtime's own guards do with a cell that can reach a file.

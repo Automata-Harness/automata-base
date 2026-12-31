@@ -553,6 +553,21 @@ impl fmt::Display for Permission {
     }
 }
 
+/// Whether a host permission is allowed.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+pub enum HostPermission {
+    /// The permission is allowed.
+    Allowed,
+    /// The permission is denied.
+    Denied,
+}
+
+impl From<bool> for HostPermission {
+    fn from(value: bool) -> Self {
+        if value { Self::Allowed } else { Self::Denied }
+    }
+}
+
 /// A set of permissions, in the shape a sandbox profile is built from.
 ///
 /// The skill's declaration is one set and the caller's profile is another;
@@ -595,15 +610,15 @@ impl PermissionSet {
 
     /// Set whether the set allows a socket.
     #[must_use]
-    pub const fn with_network(mut self, allowed: bool) -> Self {
-        self.network = allowed;
+    pub const fn with_network(mut self, access: HostPermission) -> Self {
+        self.network = matches!(access, HostPermission::Allowed);
         self
     }
 
     /// Set whether the set allows executing a program the skill names.
     #[must_use]
-    pub const fn with_subprocess(mut self, allowed: bool) -> Self {
-        self.subprocess = allowed;
+    pub const fn with_subprocess(mut self, access: HostPermission) -> Self {
+        self.subprocess = matches!(access, HostPermission::Allowed);
         self
     }
 
@@ -674,8 +689,8 @@ impl PermissionSet {
     /// canonicalized.
     pub fn from_skill(permissions: &Permissions, root: &Path) -> Result<Self, PermissionError> {
         let mut set = Self::empty()
-            .with_network(permissions.network())
-            .with_subprocess(permissions.subprocess())
+            .with_network(HostPermission::from(permissions.network()))
+            .with_subprocess(HostPermission::from(permissions.subprocess()))
             .with_ui(permissions.ui().iter().map(|grant| grant.app().to_owned()));
         for grant in permissions.filesystem() {
             let path = declared_path(grant, root)?;
@@ -707,8 +722,10 @@ impl PermissionSet {
         let declared = self.canonical()?;
         let caller = caller.canonical()?;
         let mut granted = Self::empty()
-            .with_network(declared.network && caller.network)
-            .with_subprocess(declared.subprocess && caller.subprocess)
+            .with_network(HostPermission::from(declared.network && caller.network))
+            .with_subprocess(HostPermission::from(
+                declared.subprocess && caller.subprocess,
+            ))
             .with_ui(
                 declared
                     .ui
@@ -826,8 +843,8 @@ impl PermissionSet {
     /// The same set with every existing path resolved.
     fn canonical(&self) -> Result<Self, PermissionError> {
         let mut set = Self::empty()
-            .with_network(self.network)
-            .with_subprocess(self.subprocess)
+            .with_network(HostPermission::from(self.network))
+            .with_subprocess(HostPermission::from(self.subprocess))
             .with_ui(self.ui.iter().cloned());
         for grant in &self.filesystem {
             set.grant(Permission {
@@ -1104,14 +1121,21 @@ mod tests {
         Some(text[..end].to_owned())
     }
 
+    #[derive(Clone, Copy)]
+    enum PurityMode {
+        Pure,
+        Worker,
+    }
+
     /// Write a skill fixture and parse it.
     fn skill(
         root: &Path,
         name: &str,
-        pure: bool,
+        pure: PurityMode,
         permissions: &str,
         source: &str,
     ) -> Result<Skill, Box<dyn std::error::Error>> {
+        let pure = matches!(pure, PurityMode::Pure);
         let directory = root.join(name);
         fs::create_dir_all(&directory)?;
         let mut manifest = format!(
@@ -1155,7 +1179,7 @@ mod tests {
         let skill = skill(
             &root,
             "blocked-import",
-            true,
+            PurityMode::Pure,
             "",
             "import os\n\n\ndef run(args):\n    return {\"cwd\": os.getcwd()}\n",
         )?;
@@ -1177,7 +1201,7 @@ mod tests {
         let skill = skill(
             &root,
             "deferred-import",
-            true,
+            PurityMode::Pure,
             "",
             "import json\n\n\ndef run(args):\n    import os\n    return json.dumps(args)\n",
         )?;
@@ -1192,7 +1216,7 @@ mod tests {
         let described = skill(
             &root,
             "helper-import",
-            true,
+            PurityMode::Pure,
             "",
             "import helper\n\n\ndef run(args):\n    return helper.value(args)\n",
         )?;
@@ -1214,7 +1238,7 @@ mod tests {
         let described = skill(
             &root,
             "declared-worker",
-            false,
+            PurityMode::Worker,
             "filesystem = [\"read:.\"]",
             "import os\n\n\ndef run(args):\n    return {\"cwd\": os.getcwd()}\n",
         )?;
@@ -1279,12 +1303,14 @@ mod tests {
     #[test]
     fn worker_permissions_are_a_subset_of_the_callers() -> TestResult {
         let root = Path::new("/workspace");
-        let caller = PermissionSet::empty().read(root).with_subprocess(true);
+        let caller = PermissionSet::empty()
+            .read(root)
+            .with_subprocess(crate::HostPermission::Allowed);
         let declared = PermissionSet::empty()
             .read(root)
             .write(root.join("out"))
-            .with_network(true)
-            .with_subprocess(true);
+            .with_network(crate::HostPermission::Allowed)
+            .with_subprocess(crate::HostPermission::Allowed);
         let effective = declared.intersect(&caller)?;
         let granted = effective.granted();
 
@@ -1363,7 +1389,7 @@ mod tests {
         let described = skill(
             &root,
             "symlink-read",
-            false,
+            PurityMode::Worker,
             "filesystem = [\"read:data\"]",
             "def run(args):\n    return args\n",
         )?;
@@ -1398,7 +1424,7 @@ mod tests {
         let described = skill(
             &root,
             "declared-permissions",
-            false,
+            PurityMode::Worker,
             "filesystem = [\"read:.\", \"write:crates/**\"]\nnetwork = true\nsubprocess = false",
             "def run(args):\n    return args\n",
         )?;
@@ -1420,7 +1446,7 @@ mod tests {
         let described = skill(
             &root,
             "glob-permission",
-            false,
+            PurityMode::Worker,
             "filesystem = [\"read:src/*.rs\"]",
             "def run(args):\n    return args\n",
         )?;
@@ -1441,7 +1467,7 @@ mod tests {
         let described = skill(
             &root,
             "pure-import",
-            true,
+            PurityMode::Pure,
             "",
             "import json\n\n\ndef run(args):\n    return {\"paths\": json.loads(json.dumps(args.get(\"paths\", [])))}\n",
         )?;

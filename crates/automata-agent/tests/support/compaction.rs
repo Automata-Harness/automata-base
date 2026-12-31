@@ -1,30 +1,15 @@
-//! Shared wiring for the integration tests.
-//!
-//! Not a test crate of its own: `tests/support/mod.rs` is compiled into each
-//! file that says `mod support;`, so a helper here is used by some of them and
-//! not by others. The `dead_code` allow is for that, and it is the only
-//! allowance in this crate's tests.
-//!
-//! Everything here is a double: a scripted transport that plays a recorded SSE
-//! body, a transport that cancels mid-stream and records what it was asked to
-//! do, and the builders that produce the bodies. No socket, no clock, no host
-//! state.
+// SPDX-License-Identifier: MIT OR Apache-2.0
+//! Tailored support for the `compaction` tests.
 
-#![allow(dead_code)]
-
+use automata_agent::Cancel;
+use automata_budget::{Attribution, Ledger, PoolConfig};
+use automata_core::SessionId;
+use automata_provider::{Capability, CapabilityTable, Error, HttpRequest, Response, Transport};
 use std::collections::VecDeque;
 use std::fmt::Write as _;
 use std::io::{self, Read};
 use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
 use std::sync::{Arc, Mutex};
-
-use automata_agent::Cancel;
-use automata_budget::{Attribution, Ledger, PoolConfig};
-use automata_core::SessionId;
-use automata_provider::{
-    Capability, CapabilityTable, CompatibleProvider, Error, HttpRequest, Response, Scripted,
-    ScriptedTransport, Transport,
-};
 
 /// The model every test registers.
 pub const MODEL: &str = "fixture-model";
@@ -35,20 +20,6 @@ pub const SESSION: &str = "sess_0000000000000000000000000a";
 /// A capability table with the reference record for [`MODEL`].
 pub fn table() -> CapabilityTable {
     CapabilityTable::new().with(MODEL, Capability::reference())
-}
-
-/// A provider that plays `script`, one answer per request.
-pub fn provider(script: Vec<Scripted>) -> CompatibleProvider<ScriptedTransport> {
-    CompatibleProvider::new(
-        ScriptedTransport::new(script),
-        "https://example/v1",
-        table(),
-    )
-}
-
-/// A provider that answers each request with one whole body.
-pub fn provider_bodies(bodies: Vec<String>) -> CompatibleProvider<ScriptedTransport> {
-    provider(bodies.into_iter().map(Scripted::body).collect())
 }
 
 /// A ledger over a pool of `credits` credits of `tokens_per_credit` weighted
@@ -79,11 +50,6 @@ pub fn usage_chunk(input: u64, output: u64) -> String {
 /// A data chunk that closes the turn with a reason.
 pub fn finish_chunk(reason: &str) -> String {
     format!("data: {{\"choices\":[{{\"delta\":{{}},\"finish_reason\":\"{reason}\"}}]}}\n\n")
-}
-
-/// A data chunk the provider failed on.
-pub fn error_chunk(message: &str) -> String {
-    format!("data: {{\"error\":{{\"message\":\"{message}\"}}}}\n\n")
 }
 
 /// The stream's own terminator.
@@ -125,11 +91,6 @@ pub fn tool_turn(calls: &[(&str, &str, &str)]) -> String {
     body
 }
 
-/// A turn in which the model asks for tools, carrying usage first.
-pub fn tool_turn_with_usage(calls: &[(&str, &str, &str)], input: u64, output: u64) -> String {
-    format!("{}{}", usage_chunk(input, output), tool_turn(calls))
-}
-
 /// A JSON string literal, escaped enough for the argument blobs these tests
 /// write.
 fn json_string(text: &str) -> String {
@@ -155,26 +116,6 @@ pub struct Recorded {
 impl Recorded {
     fn new() -> Self {
         Self::default()
-    }
-
-    /// How many reads were asked for.
-    pub fn reads(&self) -> usize {
-        self.reads.load(Ordering::SeqCst)
-    }
-
-    /// How many pieces were handed over.
-    pub fn delivered(&self) -> usize {
-        self.delivered.load(Ordering::SeqCst)
-    }
-
-    /// Whether the body was dropped.
-    pub fn closed(&self) -> bool {
-        self.closed.load(Ordering::SeqCst)
-    }
-
-    /// How many requests the transport was sent.
-    pub fn sends(&self) -> usize {
-        self.sends.load(Ordering::SeqCst)
     }
 }
 
@@ -207,11 +148,6 @@ impl CancellingTransport {
             cancel_at_read,
             recorded: Recorded::new(),
         }
-    }
-
-    /// What it recorded.
-    pub fn recorded(&self) -> Recorded {
-        self.recorded.clone()
     }
 }
 

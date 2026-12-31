@@ -383,7 +383,7 @@ impl TryFrom<WireFact> for Fact {
     /// The stored form, through the same constructors the builder uses.
     fn try_from(wire: WireFact) -> Result<Self, Self::Error> {
         Ok(match wire {
-            WireFact::Flag(flag) => Self::flag(flag),
+            WireFact::Flag(flag) => Self::from(flag),
             WireFact::Integer(number) => Self::integer(number),
             WireFact::Text(text) => Self::text(text)?,
             WireFact::List(items) => Self::list(items)?,
@@ -391,15 +391,15 @@ impl TryFrom<WireFact> for Fact {
     }
 }
 
-impl Fact {
-    /// A flag fact.
-    #[must_use]
-    pub const fn flag(value: bool) -> Self {
+impl From<bool> for Fact {
+    fn from(value: bool) -> Self {
         Self {
             value: FactValue::Flag(value),
         }
     }
+}
 
+impl Fact {
     /// A count or a millisecond fact.
     #[must_use]
     pub const fn integer(value: i64) -> Self {

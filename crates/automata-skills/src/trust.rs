@@ -658,8 +658,8 @@ impl TrustMaterial {
                         .collect(),
                 ),
             ),
-            ("network", Json::bool(self.permissions.network)),
-            ("subprocess", Json::bool(self.permissions.subprocess)),
+            ("network", Json::from(self.permissions.network)),
+            ("subprocess", Json::from(self.permissions.subprocess)),
         ]);
         let record = Json::object([
             ("cleanroom", clean_room),

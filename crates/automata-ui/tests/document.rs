@@ -25,29 +25,39 @@ fn raw_node(depth: usize) -> Value {
 
 #[test]
 fn valid_documents_round_trip_and_report_metadata() {
-    let document = UiDocument::parse_str(fixtures::SESSION_TABS).expect("valid fixture");
+    let document = UiDocument::parse_str(fixtures::SESSION_TABS)
+        .unwrap_or_else(|error| panic!("{}: {error:?}", "valid fixture"));
     assert_eq!(document.schema_version, DOCUMENT_SCHEMA_VERSION);
     assert_eq!(document.root.id, "workspace.tabs");
     assert_eq!(document.root.kind, Intrinsic::TabStrip);
-    let serialized = document.to_json().expect("serialize");
-    let reparsed = UiDocument::parse_str(&serialized).expect("round trip");
+    let serialized = document
+        .to_json()
+        .unwrap_or_else(|error| panic!("{}: {error:?}", "serialize"));
+    let reparsed = UiDocument::parse_str(&serialized)
+        .unwrap_or_else(|error| panic!("{}: {error:?}", "round trip"));
     assert_eq!(document, reparsed);
 
-    let cross = UiDocument::parse_str(fixtures::CROSS_SURFACE).expect("cross surface");
+    let cross = UiDocument::parse_str(fixtures::CROSS_SURFACE)
+        .unwrap_or_else(|error| panic!("{}: {error:?}", "cross surface"));
     assert_eq!(cross.root.kind, Intrinsic::Stack);
     assert!(cross.validate().is_ok());
 
-    let responsive = UiDocument::parse_str(fixtures::RESPONSIVE_PANELS).expect("responsive panels");
+    let responsive = UiDocument::parse_str(fixtures::RESPONSIVE_PANELS)
+        .unwrap_or_else(|error| panic!("{}: {error:?}", "responsive panels"));
     assert_eq!(responsive.root.id, "surface.panels");
     assert_eq!(
-        responsive.root.find("session_tabs").expect("tabs").kind,
+        responsive
+            .root
+            .find("session_tabs")
+            .unwrap_or_else(|| panic!("{}", "tabs"))
+            .kind,
         Intrinsic::TabStrip
     );
     assert_eq!(
         responsive
             .root
             .find("session_tab_hover")
-            .expect("hover")
+            .unwrap_or_else(|| panic!("{}", "hover"))
             .kind,
         Intrinsic::HoverCard
     );
@@ -55,7 +65,8 @@ fn valid_documents_round_trip_and_report_metadata() {
 
 #[test]
 fn responsive_panels_resolve_tab_and_hover_items_per_surface() {
-    let document = UiDocument::parse_str(fixtures::RESPONSIVE_PANELS).expect("responsive");
+    let document = UiDocument::parse_str(fixtures::RESPONSIVE_PANELS)
+        .unwrap_or_else(|error| panic!("{}: {error:?}", "responsive"));
     let snapshot = json!({
         "open_sessions": [
             {"id": "a", "title": "First", "status": "complete", "active": false},
@@ -73,7 +84,7 @@ fn responsive_panels_resolve_tab_and_hover_items_per_surface() {
                 &snapshot,
                 &automata_ui::document::SurfaceFeatures::new(surface),
             )
-            .expect("resolve responsive");
+            .unwrap_or_else(|error| panic!("{}: {error:?}", "resolve responsive"));
         assert_eq!(resolved.fallback_count(), 1);
         let automata_ui::document::ResolvedNode::Rendered { children, .. } = resolved.root else {
             panic!("expected rendered root");
@@ -98,7 +109,7 @@ fn responsive_panels_resolve_tab_and_hover_items_per_surface() {
         automata_ui::document::SurfaceFeatures::new(UiSurface::Web).without(Intrinsic::HoverCard);
     let resolved = document
         .resolve(&snapshot, &limited)
-        .expect("limited resolve");
+        .unwrap_or_else(|error| panic!("{}: {error:?}", "limited resolve"));
     assert_eq!(resolved.fallback_count(), 2);
     let automata_ui::document::ResolvedNode::Rendered { children, .. } = resolved.root else {
         panic!("expected rendered root");
@@ -131,7 +142,9 @@ fn negative_fixture_corpus_reports_named_diagnostics() {
         ),
     ];
     for (name, input, expected) in cases {
-        let error = UiDocument::parse_str(input).expect_err(name);
+        let error = UiDocument::parse_str(input)
+            .err()
+            .unwrap_or_else(|| panic!("{}", name));
         assert_eq!(error.code(), expected, "{name}: {error}");
         assert!(!error.to_string().is_empty(), "{name} message");
     }
@@ -175,7 +188,13 @@ fn limits_cover_depth_nodes_text_and_duplicates() {
         "root": raw_node(17)
     }));
     assert_eq!(code(depth.clone()), "document.limit_exceeded");
-    assert!(depth.unwrap_err().to_string().contains("depth"));
+    assert!(
+        depth
+            .err()
+            .unwrap_or_else(|| panic!("called unwrap_err on Ok"))
+            .to_string()
+            .contains("depth")
+    );
 
     let mut children = Vec::new();
     for index in 0..260 {
@@ -186,7 +205,13 @@ fn limits_cover_depth_nodes_text_and_duplicates() {
         "root": {"id": "root", "kind": "stack", "children": children}
     }));
     assert_eq!(code(nodes.clone()), "document.limit_exceeded");
-    assert!(nodes.unwrap_err().to_string().contains("nodes"));
+    assert!(
+        nodes
+            .err()
+            .unwrap_or_else(|| panic!("called unwrap_err on Ok"))
+            .to_string()
+            .contains("nodes")
+    );
 
     let long_text = "x".repeat(9_000);
     let text = UiDocument::parse_value(&json!({
@@ -341,7 +366,8 @@ fn protected_regions_and_authority_actions_are_refused() {
 
 #[test]
 fn bindings_resolve_collections_conditions_and_formats() {
-    let document = UiDocument::parse_str(fixtures::SESSION_TABS).expect("valid");
+    let document = UiDocument::parse_str(fixtures::SESSION_TABS)
+        .unwrap_or_else(|error| panic!("{}: {error:?}", "valid"));
     let snapshot = json!({
         "workspace": {"name": "automata", "path": "/workspace/automata"},
         "open_sessions": [
@@ -353,35 +379,53 @@ fn bindings_resolve_collections_conditions_and_formats() {
             {"id": "b", "title": "Review", "active": true}
         ]
     });
-    let root_bind = document.root.bind.as_ref().expect("root binding");
+    let root_bind = document
+        .root
+        .bind
+        .as_ref()
+        .unwrap_or_else(|| panic!("{}", "root binding"));
     assert_eq!(
         root_bind.format_value(&snapshot).as_deref(),
         Some("Review parser patch")
     );
     assert_eq!(root_bind.resolve_items(&snapshot).len(), 1);
-    let hover = document.root.find("session.hover").expect("hover");
+    let hover = document
+        .root
+        .find("session.hover")
+        .unwrap_or_else(|| panic!("{}", "hover"));
     assert_eq!(
         hover
             .bind
             .as_ref()
-            .unwrap()
+            .unwrap_or_else(|| panic!("called unwrap on None"))
             .format_value(&snapshot)
             .as_deref(),
         Some("Review parser patch - permission")
     );
-    let list = document.root.find("session.list").expect("list");
+    let list = document
+        .root
+        .find("session.list")
+        .unwrap_or_else(|| panic!("{}", "list"));
     assert_eq!(
-        list.bind.as_ref().unwrap().resolve_items(&snapshot).len(),
+        list.bind
+            .as_ref()
+            .unwrap_or_else(|| panic!("called unwrap on None"))
+            .resolve_items(&snapshot)
+            .len(),
         1
     );
 
-    let cross = UiDocument::parse_str(fixtures::CROSS_SURFACE).expect("cross");
-    let heading = cross.root.find("surface.heading").expect("heading");
+    let cross = UiDocument::parse_str(fixtures::CROSS_SURFACE)
+        .unwrap_or_else(|error| panic!("{}: {error:?}", "cross"));
+    let heading = cross
+        .root
+        .find("surface.heading")
+        .unwrap_or_else(|| panic!("{}", "heading"));
     assert_eq!(
         heading
             .bind
             .as_ref()
-            .unwrap()
+            .unwrap_or_else(|| panic!("called unwrap on None"))
             .format_value(&snapshot)
             .as_deref(),
         Some("automata")
@@ -390,7 +434,8 @@ fn bindings_resolve_collections_conditions_and_formats() {
 
 #[test]
 fn capability_reports_and_fallbacks_are_explicit() {
-    let document = UiDocument::parse_str(fixtures::CROSS_SURFACE).expect("valid");
+    let document = UiDocument::parse_str(fixtures::CROSS_SURFACE)
+        .unwrap_or_else(|error| panic!("{}: {error:?}", "valid"));
     let snapshot = json!({"workspace": {"name": "automata"}});
     for surface in UiSurface::ALL {
         let features = automata_ui::document::SurfaceFeatures::new(surface);
@@ -400,7 +445,9 @@ fn capability_reports_and_fallbacks_are_explicit() {
         assert!(report.supported.iter().any(|kind| kind == "tab-strip"));
         assert!(report.unsupported.contains(&String::from("scene-ref")));
         assert!(report.fallback);
-        let resolved = document.resolve(&snapshot, &features).expect("resolve");
+        let resolved = document
+            .resolve(&snapshot, &features)
+            .unwrap_or_else(|error| panic!("{}: {error:?}", "resolve"));
         assert_eq!(resolved.schema_version, 1);
         assert_eq!(resolved.surface, surface);
         assert_eq!(resolved.fallback_count(), 1);
@@ -421,12 +468,13 @@ fn capability_reports_and_fallbacks_are_explicit() {
         automata_ui::document::SurfaceFeatures::new(UiSurface::Tui).without(Intrinsic::TabStrip);
     let resolved = document
         .resolve(&snapshot, &no_tabs)
-        .expect("resolve fallback");
+        .unwrap_or_else(|error| panic!("{}: {error:?}", "resolve fallback"));
     assert_eq!(resolved.fallback_count(), 2);
     assert!(resolved.diagnostics.iter().any(|item| {
         item.kind == Intrinsic::TabStrip && item.text == "[unsupported tab-strip]"
     }));
-    let json = serde_json::to_value(&resolved).expect("resolved json");
+    let json = serde_json::to_value(&resolved)
+        .unwrap_or_else(|error| panic!("{}: {error:?}", "resolved json"));
     assert_eq!(json["root"]["status"], "rendered");
 }
 
@@ -462,12 +510,20 @@ fn programmatic_nodes_validate_and_all_intrinsics_are_closed() {
                 .collect(),
         },
     };
-    document.validate().expect("valid programmatic document");
-    let serialized = document.to_json().expect("serialize");
-    let parsed = UiDocument::parse_str(&serialized).expect("parse all intrinsics");
+    document
+        .validate()
+        .unwrap_or_else(|error| panic!("{}: {error:?}", "valid programmatic document"));
+    let serialized = document
+        .to_json()
+        .unwrap_or_else(|error| panic!("{}: {error:?}", "serialize"));
+    let parsed = UiDocument::parse_str(&serialized)
+        .unwrap_or_else(|error| panic!("{}: {error:?}", "parse all intrinsics"));
     assert_eq!(parsed.root.children.len(), Intrinsic::ALL.len());
     let mut invalid = document;
     invalid.root.children[0].id = "bad id".to_owned();
-    let error = invalid.validate().expect_err("bad id must fail");
+    let error = invalid
+        .validate()
+        .err()
+        .unwrap_or_else(|| panic!("{}", "bad id must fail"));
     assert_eq!(error.code(), "document.invalid_field");
 }

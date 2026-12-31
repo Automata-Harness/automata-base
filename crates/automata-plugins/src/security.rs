@@ -466,11 +466,14 @@ mod tests {
     fn signed_manifest_verifies_payload_and_rejects_tampering() {
         let executable = b"fixture executable";
         let rng = SystemRandom::new();
-        let pkcs8 = Ed25519KeyPair::generate_pkcs8(&rng).expect("generate key");
-        let pair = Ed25519KeyPair::from_pkcs8(pkcs8.as_ref()).expect("key pair");
+        let pkcs8 = Ed25519KeyPair::generate_pkcs8(&rng)
+            .unwrap_or_else(|error| panic!("generate key: {error:?}"));
+        let pair = Ed25519KeyPair::from_pkcs8(pkcs8.as_ref())
+            .unwrap_or_else(|error| panic!("key pair: {error:?}"));
         let mut manifest = manifest();
         let digest = executable_digest(executable);
-        let payload = signing_payload(&manifest, &digest).expect("payload");
+        let payload = signing_payload(&manifest, &digest)
+            .unwrap_or_else(|error| panic!("payload: {error:?}"));
         let signature = pair.sign(&payload);
         manifest.signature = Some(encode_hex(signature.as_ref()));
         let trust = PublisherTrust {
@@ -479,7 +482,9 @@ mod tests {
             require_signed: true,
             source: None,
         };
-        let assessment = trust.evaluate(&manifest, executable).expect("verified");
+        let assessment = trust
+            .evaluate(&manifest, executable)
+            .unwrap_or_else(|error| panic!("verified: {error:?}"));
         assert_eq!(assessment.label, "signed:acme");
         assert!(assessment.signed);
         assert_eq!(assessment.signature, "verified");
@@ -497,11 +502,14 @@ mod tests {
 
     #[test]
     fn trust_file_parses_keys_and_revocation_and_refuses_malformed() {
-        let dir = automata_testkit::TempDir::new("plugin-trust-file").expect("tempdir");
+        let dir = automata_testkit::TempDir::new("plugin-trust-file")
+            .unwrap_or_else(|error| panic!("tempdir: {error:?}"));
         let path = dir.path().join("plugin-trust.toml");
         let rng = SystemRandom::new();
-        let pkcs8 = Ed25519KeyPair::generate_pkcs8(&rng).expect("generate key");
-        let pair = Ed25519KeyPair::from_pkcs8(pkcs8.as_ref()).expect("key pair");
+        let pkcs8 = Ed25519KeyPair::generate_pkcs8(&rng)
+            .unwrap_or_else(|error| panic!("generate key: {error:?}"));
+        let pair = Ed25519KeyPair::from_pkcs8(pkcs8.as_ref())
+            .unwrap_or_else(|error| panic!("key pair: {error:?}"));
         fs::write(
             &path,
             format!(
@@ -509,12 +517,13 @@ mod tests {
                 encode_hex(pair.public_key().as_ref())
             ),
         )
-        .expect("trust file");
-        let trust = PublisherTrust::load(&path).expect("load");
+        .unwrap_or_else(|error| panic!("{}: {error:?}", "trust file"));
+        let trust =
+            PublisherTrust::load(&path).unwrap_or_else(|error| panic!("{}: {error:?}", "load"));
         assert!(trust.require_signed());
         assert_eq!(trust.publishers(), vec!["acme"]);
         assert_eq!(trust.revoked_reason("old", ""), Some("retired"));
-        fs::write(&path, "version = 2\n").expect("write");
+        fs::write(&path, "version = 2\n").unwrap_or_else(|error| panic!("{}: {error:?}", "write"));
         assert!(matches!(
             PublisherTrust::load(&path),
             Err(PluginError::Trust(_))
@@ -527,7 +536,9 @@ mod tests {
         manifest.publisher = None;
         manifest.signature = None;
         let empty = PublisherTrust::empty();
-        let okay = empty.evaluate(&manifest, b"x").expect("unsigned allowed");
+        let okay = empty
+            .evaluate(&manifest, b"x")
+            .unwrap_or_else(|error| panic!("unsigned allowed: {error:?}"));
         assert_eq!(okay.label, "unsigned");
         assert!(okay.warning.is_some());
         let required = PublisherTrust {

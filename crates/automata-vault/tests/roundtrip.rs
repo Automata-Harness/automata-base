@@ -33,6 +33,7 @@
 //! both were wrong in the same way; the partition check is the independent
 //! statement that nothing was skipped.
 
+#[path = "common/roundtrip.rs"]
 mod common;
 
 use std::error::Error;

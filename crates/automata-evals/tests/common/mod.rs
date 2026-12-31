@@ -5,8 +5,6 @@
 //! [`Report`] rather than asserted one test at a time. A per-eval `#[test]` would
 //! let one eval's panic hide the rest; a report shows every failure at once.
 
-#![allow(dead_code)]
-
 use std::error::Error;
 
 use automata_evals::report::Report;

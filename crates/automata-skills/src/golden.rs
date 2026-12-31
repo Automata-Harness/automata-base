@@ -418,17 +418,22 @@ impl Example {
         let mut redacted = Vec::with_capacity(arguments.len());
         for argument in arguments {
             let field = format!("arguments.{}", argument.name);
-            let value = certify(
-                &label,
-                &field,
-                &argument.value,
-                filter,
-                home,
-                argument.credential,
-            )?;
+            let credential = if argument.credential {
+                CredentialStatus::Credential
+            } else {
+                CredentialStatus::Plain
+            };
+            let value = certify(&label, &field, &argument.value, filter, home, credential)?;
             redacted.push((argument.name, value));
         }
-        let result = certify(&label, "result", &result, filter, home, false)?;
+        let result = certify(
+            &label,
+            "result",
+            &result,
+            filter,
+            home,
+            CredentialStatus::Plain,
+        )?;
         let test = test_name(&label);
         let source = render(&label, &test, &module, &function, &redacted, &result);
         Ok(Golden {
@@ -595,13 +600,19 @@ impl std::error::Error for GoldenError {
 }
 
 /// Redact one field and refuse it when the result cannot be certified.
+#[derive(Clone, Copy)]
+enum CredentialStatus {
+    Plain,
+    Credential,
+}
+
 fn certify(
     example: &str,
     field: &str,
     text: &str,
     filter: &dyn Redact,
     home: Option<&Path>,
-    credential: bool,
+    credential: CredentialStatus,
 ) -> Result<String, GoldenError> {
     let substituted = substitute_home(text, home);
     let redacted = filter.redact(&substituted);
@@ -612,7 +623,7 @@ fn certify(
             what: "an absolute path into a user's home directory",
         });
     }
-    if credential && redacted == substituted {
+    if matches!(credential, CredentialStatus::Credential) && redacted == substituted {
         return Err(GoldenError::Uncertifiable {
             example: example.to_owned(),
             field: field.to_owned(),

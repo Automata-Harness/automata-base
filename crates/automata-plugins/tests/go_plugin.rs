@@ -237,21 +237,24 @@ fn assert_plugin_actions_and_hooks(host: &mut PluginHost) -> TestResult {
 
 #[test]
 fn go_ui_plugin_registers_tools_panes_hooks_and_renders_scene() -> TestResult {
-    let binary = build_plugin().expect("plugin builds");
+    let binary = build_plugin().unwrap_or_else(|error| panic!("{}: {error:?}", "plugin builds"));
     assert!(binary.is_file());
     let manifest = example_manifest_path();
-    let mut host = PluginHost::spawn(&manifest).expect("plugin spawns");
+    let mut host = PluginHost::spawn(&manifest)
+        .unwrap_or_else(|error| panic!("{}: {error:?}", "plugin spawns"));
     let registration = host.registration().clone();
     assert_plugin_registration(&registration);
     let echoed = host
         .call_tool("echo", json!({"text": "hello from rust"}))
-        .expect("tool call");
+        .unwrap_or_else(|error| panic!("{}: {error:?}", "tool call"));
     assert_eq!(echoed["output"], "echo:hello from rust");
-    let scene = host.pane_scene("ui-panels").expect("pane scene");
+    let scene = host
+        .pane_scene("ui-panels")
+        .unwrap_or_else(|error| panic!("{}: {error:?}", "pane scene"));
     assert_scene(&scene);
     let control = host
         .ui_control(json!({"type": "describe"}))
-        .expect("control describe");
+        .unwrap_or_else(|error| panic!("{}: {error:?}", "control describe"));
     assert_control_catalog(&control)?;
     assert_control_preview_and_apply(&mut host)?;
     assert_plugin_actions_and_hooks(&mut host)?;
@@ -261,10 +264,10 @@ fn go_ui_plugin_registers_tools_panes_hooks_and_renders_scene() -> TestResult {
 
 #[test]
 fn manifest_capability_gating_refuses_undeclared_ui_panes() {
-    let _binary = build_plugin().expect("plugin builds");
+    let _binary = build_plugin().unwrap_or_else(|error| panic!("{}: {error:?}", "plugin builds"));
     let dir = std::path::PathBuf::from("/tmp/opencode")
         .join(format!("automata-plugin-cap-{}", std::process::id()));
-    std::fs::create_dir_all(&dir).unwrap();
+    std::fs::create_dir_all(&dir).unwrap_or_else(|error| panic!("{error:?}"));
     let executable = PathBuf::from(env!("CARGO_MANIFEST_DIR"))
         .join("../../plugins/automata-ui/automata-plugin-ui-panels");
     let manifest_path = dir.join("plugin.toml");
@@ -272,7 +275,7 @@ fn manifest_capability_gating_refuses_undeclared_ui_panes() {
         "name = \"automata-ui\"\nversion = \"0.1.0\"\nentry = \"{}\"\ncapabilities = [\"tool:register\"]\n",
         executable.display()
     );
-    std::fs::write(&manifest_path, text).unwrap();
+    std::fs::write(&manifest_path, text).unwrap_or_else(|error| panic!("{error:?}"));
     let result = PluginHost::spawn(&manifest_path);
     let _ = std::fs::remove_dir_all(&dir);
     assert!(
@@ -283,23 +286,25 @@ fn manifest_capability_gating_refuses_undeclared_ui_panes() {
 
 #[test]
 fn crashed_plugin_restarts_with_backoff_and_serves_again() {
-    let _binary = build_plugin().expect("plugin builds");
+    let _binary = build_plugin().unwrap_or_else(|error| panic!("{}: {error:?}", "plugin builds"));
     let manifest = example_manifest_path();
-    let mut host = PluginHost::spawn_with_timeout(&manifest, 400).expect("plugin starts");
+    let mut host = PluginHost::spawn_with_timeout(&manifest, 400)
+        .unwrap_or_else(|error| panic!("{}: {error:?}", "plugin starts"));
     let first_pid = host.pid();
     let status = Command::new("kill")
         .args(["-9", &first_pid.to_string()])
         .status()
-        .expect("kill command");
+        .unwrap_or_else(|error| panic!("{}: {error:?}", "kill command"));
     assert!(status.success());
     std::thread::sleep(Duration::from_millis(80));
     let failed = host.call_tool("echo", json!({"text": "after crash"}));
     assert!(failed.is_err(), "crashed plugin fails before restart");
-    host.restart_with_backoff().expect("restart with backoff");
+    host.restart_with_backoff()
+        .unwrap_or_else(|error| panic!("{}: {error:?}", "restart with backoff"));
     assert_ne!(host.pid(), first_pid);
     let echoed = host
         .call_tool("echo", json!({"text": "after crash"}))
-        .expect("restarted plugin call");
+        .unwrap_or_else(|error| panic!("{}: {error:?}", "restarted plugin call"));
     assert_eq!(echoed["output"], "echo:after crash");
     host.shutdown();
 }

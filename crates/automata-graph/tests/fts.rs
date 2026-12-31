@@ -5,7 +5,7 @@
 //! are written through `Graph::write`, and a symbol the triggers forgot is a
 //! symbol search cannot find.
 
-mod common;
+pub mod common;
 
 use std::error::Error;
 

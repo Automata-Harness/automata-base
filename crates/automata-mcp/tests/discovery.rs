@@ -11,11 +11,18 @@
 //!    a read-only tool is not;
 //! 6. a dead server degrades its own tools only.
 
-mod support;
+#[path = "support/call_result.rs"]
+mod call_result;
+#[path = "support/gate.rs"]
+mod gate;
+#[path = "support/scripted.rs"]
+mod scripted;
 
 use automata_mcp::{Basis, Client, Health, McpError, Servers, ToolIndex, Verdict};
+use call_result::call_result;
+use gate::RecorderGate;
+use scripted::{ScriptedTransport, info_result, tools_result};
 use serde_json::{Value, json};
-use support::{RecorderGate, ScriptedTransport, call_result, info_result, tools_result};
 
 /// Forty tools, each with a schema big enough that injecting it would show.
 fn forty() -> Vec<Value> {

@@ -263,14 +263,8 @@ impl Fixture {
     /// `session.ensure` calls at the hub's entry until both have arrived, which
     /// is what makes the session half of the same race deterministic instead of
     /// a race that can end after the bind has already ordered the two clients.
-    fn probe(
-        &self,
-        empty: bool,
-        race: bool,
-        gate: bool,
-        name: &str,
-    ) -> Result<PathBuf, Box<dyn Error>> {
-        self.probe_recording(&self.starts, empty, race, gate, name)
+    fn probe(&self, options: ProbeOptions, name: &str) -> Result<PathBuf, Box<dyn Error>> {
+        self.probe_recording(&self.starts, options, name)
     }
 
     /// The same probe, recording into `starts` instead of this fixture's file.
@@ -283,11 +277,12 @@ impl Fixture {
     fn probe_recording(
         &self,
         starts: &Path,
-        empty: bool,
-        race: bool,
-        gate: bool,
+        options: ProbeOptions,
         name: &str,
     ) -> Result<PathBuf, Box<dyn Error>> {
+        let empty = options.empty;
+        let race = options.race;
+        let gate = options.gate;
         let binary = std::env::current_exe()?;
         let body = format!(
             "#!/bin/sh\n\
@@ -376,12 +371,31 @@ impl Drop for Fixture {
     }
 }
 
+/// How the fixture probe should behave.
+#[derive(Clone, Copy, Default)]
+struct ProbeOptions {
+    empty: bool,
+    race: bool,
+    gate: bool,
+}
+
+/// Whether the fixture starts with an existing daemon state.
+#[derive(Clone, Copy)]
+enum SocketState {
+    Empty,
+    Populated,
+}
+
 /// Attach, starting the fixture's probe.
 fn start_and_attach(
     fixture: &Fixture,
-    empty: bool,
+    state: SocketState,
 ) -> Result<automata_client::Connection, Box<dyn Error>> {
-    let program = fixture.probe(empty, false, false, "probe-daemon")?;
+    let options = ProbeOptions {
+        empty: matches!(state, SocketState::Empty),
+        ..ProbeOptions::default()
+    };
+    let program = fixture.probe(options, "probe-daemon")?;
     Ok(attach::attach(
         fixture.socket.clone(),
         hello(),
@@ -424,7 +438,7 @@ fn the_socket_path_fits_the_kernel_limit() -> Result<(), Box<dyn Error>> {
 #[test]
 fn a_missing_socket_starts_one_daemon_and_attaches() -> Result<(), Box<dyn Error>> {
     let fixture = Fixture::new("start-one")?;
-    let connection = start_and_attach(&fixture, false)?;
+    let connection = start_and_attach(&fixture, SocketState::Populated)?;
 
     assert_eq!(connection.last_seq, 0);
     assert_eq!(
@@ -448,7 +462,7 @@ fn a_missing_socket_starts_one_daemon_and_attaches() -> Result<(), Box<dyn Error
 #[test]
 fn a_live_daemon_is_not_started_twice() -> Result<(), Box<dyn Error>> {
     let fixture = Fixture::new("start-live")?;
-    let first = start_and_attach(&fixture, false)?;
+    let first = start_and_attach(&fixture, SocketState::Populated)?;
 
     // The second attach names a program that would leave a marker if it ever
     // ran. A live socket must never reach it.
@@ -491,7 +505,14 @@ fn two_concurrent_clients_leave_one_daemon() -> Result<(), Box<dyn Error>> {
     // until both have arrived, so the same two clients also race the session's
     // creation. `empty` starts the winner's registry with no session, so the
     // ensure is the get-or-create, not a read of one already there.
-    let program = fixture.probe(true, true, true, "probe-daemon")?;
+    let program = fixture.probe(
+        ProbeOptions {
+            empty: true,
+            race: true,
+            gate: true,
+        },
+        "probe-daemon",
+    )?;
     let policy = fixture.policy(program);
     let barrier = Arc::new(Barrier::new(2));
 
@@ -582,7 +603,7 @@ fn stale_socket_from_a_killed_daemon(fixture: &Fixture) -> Result<(), Box<dyn Er
     // Its own records file: this daemon's start is not a start under test, so
     // it must not reach the `attempts` and `bounds` the test asserts on.
     let starts = fixture.directory.join("stale-starts");
-    let program = fixture.probe_recording(&starts, false, false, false, "stale-daemon")?;
+    let program = fixture.probe_recording(&starts, ProbeOptions::default(), "stale-daemon")?;
     let mut child = spawn(&program, &fixture.socket, &fixture.log)?;
     let deadline = Instant::now() + Duration::from_secs(10);
     while count_kind(&starts, "bound") == 0 {
@@ -693,7 +714,7 @@ fn wait_for_lock_waiters(path: &Path, count: usize) -> Result<(), Box<dyn Error>
 #[test]
 fn the_stale_lock_leaves_one_starter_and_the_other_waits() -> Result<(), Box<dyn Error>> {
     let fixture = Fixture::new("start-lock")?;
-    let program = fixture.probe(false, false, false, "probe-daemon")?;
+    let program = fixture.probe(ProbeOptions::default(), "probe-daemon")?;
     let policy = fixture.policy(program);
 
     // The file a killed daemon leaves: a path with no listener. The kill is the
@@ -791,7 +812,7 @@ fn a_stale_socket_is_removed_and_the_new_socket_answers() -> Result<(), Box<dyn 
         }
     }
 
-    let connection = start_and_attach(&fixture, false)?;
+    let connection = start_and_attach(&fixture, SocketState::Populated)?;
     assert_eq!(fixture.attempts(), 1);
     assert_eq!(fixture.bounds(), 1);
     // The new socket answers, and it is the daemon the client attached to. An
@@ -934,7 +955,7 @@ fn a_daemon_that_exits_is_a_typed_error_naming_the_log() -> Result<(), Box<dyn E
 #[test]
 fn a_daemon_that_dies_while_the_client_lives_is_reaped() -> Result<(), Box<dyn Error>> {
     let fixture = Fixture::new("start-reap")?;
-    let connection = start_and_attach(&fixture, false)?;
+    let connection = start_and_attach(&fixture, SocketState::Populated)?;
     let pid = fixture
         .bound_pid()
         .ok_or("no daemon recorded a bound pid")?;
@@ -973,7 +994,7 @@ fn a_pid_that_does_not_fit_pid_t_is_refused() {
 #[test]
 fn a_fresh_workspace_gets_its_first_session() -> Result<(), Box<dyn Error>> {
     let fixture = Fixture::new("start-fresh")?;
-    let first = start_and_attach(&fixture, true)?;
+    let first = start_and_attach(&fixture, SocketState::Empty)?;
 
     // The registry was empty: the client asked for the first session, created
     // one, and read its cursor back from the daemon.
@@ -1002,7 +1023,7 @@ fn a_fresh_workspace_gets_its_first_session() -> Result<(), Box<dyn Error>> {
 #[test]
 fn a_named_session_the_daemon_does_not_have_is_refused_by_name() -> Result<(), Box<dyn Error>> {
     let fixture = Fixture::new("start-unknown")?;
-    start_and_attach(&fixture, false)?;
+    start_and_attach(&fixture, SocketState::Populated)?;
     let unknown = SessionId::generate();
     match attach::attach(
         fixture.socket.clone(),
@@ -1022,7 +1043,7 @@ fn a_named_session_the_daemon_does_not_have_is_refused_by_name() -> Result<(), B
 #[test]
 fn a_started_daemon_outlives_the_connection_that_started_it() -> Result<(), Box<dyn Error>> {
     let fixture = Fixture::new("start-outlives")?;
-    let first = start_and_attach(&fixture, false)?;
+    let first = start_and_attach(&fixture, SocketState::Populated)?;
     drop(first);
 
     // The client dropped its connection; the daemon it started is still

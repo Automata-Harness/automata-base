@@ -944,7 +944,7 @@ impl Payload {
                 tool,
                 ok,
                 summary,
-            } => tool_call_finished_json(*run, tool, *ok, summary),
+            } => tool_call_finished_json(*run, tool, Json::from(*ok), summary),
             Self::NamespaceDelta { .. } => self.namespace_delta_body(),
             Self::PlanItemCreated { plan, node, title } => {
                 plan_item_created_json(*plan, *node, title)
@@ -978,7 +978,7 @@ impl Payload {
                 run,
                 tool,
                 allowed,
-            } => permission_answered_json(*session, *run, tool, *allowed),
+            } => permission_answered_json(*session, *run, tool, Json::from(*allowed)),
             Self::ErrorRecorded {
                 session,
                 run,
@@ -1112,7 +1112,14 @@ impl Payload {
         else {
             return Json::Null;
         };
-        stat_verdict_json(*session, *run, label, *claim, *check, evidence)
+        stat_verdict_json(
+            *session,
+            *run,
+            label,
+            Json::from(*claim),
+            Json::from(*check),
+            evidence,
+        )
     }
 
     /// The `stat.score` body, from the one variant that carries it.
@@ -1254,11 +1261,11 @@ fn tool_call_started_json(run: RunId, tool: &str, arguments: &str) -> Json {
 }
 
 /// Render `tool_call.finished`: the run, the tool and the one-line summary.
-fn tool_call_finished_json(run: RunId, tool: &str, ok: bool, summary: &str) -> Json {
+fn tool_call_finished_json(run: RunId, tool: &str, ok: Json, summary: &str) -> Json {
     Json::object([
         ("run", Json::text(run.to_string())),
         ("tool", Json::text(tool)),
-        ("ok", Json::bool(ok)),
+        ("ok", ok),
         ("summary", Json::text(summary)),
     ])
 }
@@ -1345,12 +1352,12 @@ fn permission_asked_json(session: SessionId, run: RunId, tool: &str, reason: &st
 }
 
 /// Render `permission.answered`: the session, the run and the decision.
-fn permission_answered_json(session: SessionId, run: RunId, tool: &str, allowed: bool) -> Json {
+fn permission_answered_json(session: SessionId, run: RunId, tool: &str, allowed: Json) -> Json {
     Json::object([
         ("session", Json::text(session.to_string())),
         ("run", Json::text(run.to_string())),
         ("tool", Json::text(tool)),
-        ("allowed", Json::bool(allowed)),
+        ("allowed", allowed),
     ])
 }
 
@@ -1441,16 +1448,16 @@ fn stat_verdict_json(
     session: SessionId,
     run: RunId,
     label: &str,
-    claim: bool,
-    check: bool,
+    claim: Json,
+    check: Json,
     evidence: &str,
 ) -> Json {
     Json::object([
         ("session", Json::text(session.to_string())),
         ("run", Json::text(run.to_string())),
         ("label", Json::text(label)),
-        ("claim", Json::bool(claim)),
-        ("check", Json::bool(check)),
+        ("claim", claim),
+        ("check", check),
         ("evidence", Json::text(evidence)),
     ])
 }

@@ -1078,14 +1078,12 @@ impl Overlays {
                 return;
             }
         };
-        let outcome = install(
-            spec,
-            skill,
-            &target,
-            &fingerprint,
-            unchanged,
-            record.as_deref(),
-        );
+        let state = if unchanged {
+            InstallState::Unchanged
+        } else {
+            InstallState::Changed
+        };
+        let outcome = install(spec, skill, &target, &fingerprint, state, record.as_deref());
         match outcome {
             InstallOutcome::Unchanged => {}
             InstallOutcome::Installed => self.notices.push(Notice {
@@ -1433,17 +1431,23 @@ enum InstallOutcome {
 }
 
 /// Install one skill into `target`, or report why it is already current.
+#[derive(Clone, Copy)]
+enum InstallState {
+    Changed,
+    Unchanged,
+}
+
 fn install(
     spec: &OverlaySpec,
     skill: &Skill,
     target: &Path,
     fingerprint: &Fingerprint,
-    unchanged: bool,
+    state: InstallState,
     record: Option<&Path>,
 ) -> InstallOutcome {
     let marker = target.join(FINGERPRINT_FILE);
     let expected = marker_text(fingerprint);
-    if unchanged {
+    if matches!(state, InstallState::Unchanged) {
         return InstallOutcome::Unchanged;
     }
 
@@ -2887,7 +2891,7 @@ with zipfile.ZipFile(wheel, "w", zipfile.ZIP_STORED) as archive:
         // The same declaration, with a caller that holds the capability, is not
         // refused: the notice is the intersection, not a blanket refusal.
         let permitted = OverlaySpec::new(&session, "python3")
-            .with_caller(PermissionSet::empty().with_subprocess(true));
+            .with_caller(PermissionSet::empty().with_subprocess(crate::HostPermission::Allowed));
         let overlays = Overlays::start(&permitted, &catalog, &ReservedNamespaces::new())?;
         assert!(
             overlays

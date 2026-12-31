@@ -4,7 +4,7 @@ use std::collections::BTreeMap;
 
 use serde::{Deserialize, Serialize};
 
-use crate::theme::{SyntaxTokens, Theme, ThemeError, Tokens};
+use crate::theme::{SyntaxTokens, Theme, ThemeError, ThemeMode, Tokens};
 
 /// Output colour capability negotiated once at startup.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize)]
@@ -262,7 +262,7 @@ pub fn theme_from_base16(
     name: &str,
     label: &str,
     description: &str,
-    dark: bool,
+    mode: ThemeMode,
     slots: &BTreeMap<String, String>,
 ) -> Result<Theme, ThemeError> {
     let slot = |key: &str| -> Result<String, ThemeError> {
@@ -306,7 +306,7 @@ pub fn theme_from_base16(
         name: name.to_owned(),
         label: label.to_owned(),
         description: description.to_owned(),
-        dark,
+        dark: mode.is_dark(),
         tokens,
         syntax,
         syntax_styles: BTreeMap::new(),
@@ -343,15 +343,15 @@ mod tests {
 
     #[test]
     fn base16_maps_tokens_roles_and_validates() {
-        let theme = theme_from_base16("base16-tomorrow", "Tomorrow", "", true, &slots())
-            .expect("base16 theme");
+        let theme = theme_from_base16("base16-tomorrow", "Tomorrow", "", ThemeMode::Dark, &slots())
+            .unwrap_or_else(|error| panic!("{}: {error:?}", "base16 theme"));
         assert_eq!(theme.tokens.bg, "#1d1f21");
         assert_eq!(theme.tokens.accent, "#81a2be");
     }
 
     #[test]
     fn derived_colours_and_profiles() {
-        let base = rgb_from_hex("#808080").unwrap();
+        let base = rgb_from_hex("#808080").unwrap_or_else(|error| panic!("{error:?}"));
         assert_eq!(shade(base, 1.0), (0, 0, 0));
         assert_eq!(lift(base, 1.0), (255, 255, 255));
         assert_eq!(mix(base, (255, 255, 255), 0.0), base);

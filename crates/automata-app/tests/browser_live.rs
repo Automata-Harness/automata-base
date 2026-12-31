@@ -164,9 +164,12 @@ fn live_browser() -> Result<LiveBrowser, Box<dyn std::error::Error>> {
                  that prints one (tried firefox, firefox-esr)",
         )?;
         let headless = std::env::var_os("AUTOMATA_BROWSER_HEADLESS").is_some();
-        let browser = Launch::new(program, &profile)
-            .with_headless(headless)
-            .start()?;
+        let mode = if headless {
+            automata_app::browser::launch::BrowserMode::Headless
+        } else {
+            automata_app::browser::launch::BrowserMode::Windowed
+        };
+        let browser = Launch::new(program, &profile).with_headless(mode).start()?;
         let endpoint = browser.ws_url().to_owned();
         launched = Some(browser);
         endpoint

@@ -107,6 +107,7 @@ pub fn is_state(word: &str) -> bool {
 
 #[cfg(test)]
 mod tests {
+    use crate::fs::CreatePolicy;
     use std::sync::Arc;
     use std::time::Duration;
 
@@ -338,7 +339,7 @@ while True:
         let dir = TempDir::new("diagnose-tools-broken")?;
         let table = table(&dir, SQUEEZE_BLANKS)?;
         let (workspace, _record) = scripted(&dir, table)?;
-        let result = workspace.write("main.rs", WRITTEN, true)?;
+        let result = workspace.write("main.rs", WRITTEN, CreatePolicy::Create)?;
 
         // The write is the write: a file with errors is still written.
         assert_eq!(result["created"], json!(true));
@@ -374,7 +375,7 @@ while True:
             WRITTEN.lines().position(|line| line.contains("BROKEN")) == Some(2),
             "the write has the error on the third line"
         );
-        let result = workspace.write("main.rs", WRITTEN, true)?;
+        let result = workspace.write("main.rs", WRITTEN, CreatePolicy::Create)?;
         assert_eq!(
             std::fs::read_to_string(dir.join("main.rs"))?,
             FORMATTED,
@@ -431,7 +432,7 @@ while True:
         let workspace = Workspace::open(dir.path())?
             .with_policy(policy()?)
             .without_lsp();
-        let result = workspace.write("main.rs", "fn main() {}\n", true)?;
+        let result = workspace.write("main.rs", "fn main() {}\n", CreatePolicy::Create)?;
         let diagnostics = &result["diagnostics"];
         assert_eq!(diagnostics["state"], json!("unavailable"), "{result}");
         assert_eq!(diagnostics["code"], json!("lsp-no-client"), "{result}");
@@ -462,7 +463,7 @@ while True:
         let workspace = Workspace::open(dir.path())?
             .with_policy(policy()?)
             .with_lsp(Arc::new(client));
-        let result = workspace.write("main.rs", "fn main() {}\n", true)?;
+        let result = workspace.write("main.rs", "fn main() {}\n", CreatePolicy::Create)?;
         let diagnostics = &result["diagnostics"];
         assert_eq!(diagnostics["state"], json!("unavailable"), "{result}");
         assert_eq!(diagnostics["code"], json!("lsp-missing-tool"), "{result}");
@@ -500,7 +501,7 @@ while True:
         // The write that follows does ask, which is what proves the marker
         // mechanism: a server that never marked would make the assertion above
         // pass for the wrong reason.
-        let written = workspace.write("main.rs", "fn main() {}\n", true)?;
+        let written = workspace.write("main.rs", "fn main() {}\n", CreatePolicy::Create)?;
         assert_eq!(
             written["diagnostics"]["state"],
             json!("settled"),
@@ -554,7 +555,7 @@ while True:
             .with_policy(policy()?)
             .without_lsp();
         assert!(after_write(&workspace, "notes.xyz", None).is_none());
-        let result = workspace.write("notes.txt", "hello\n", true)?;
+        let result = workspace.write("notes.txt", "hello\n", CreatePolicy::Create)?;
         assert!(
             result.get("diagnostics").is_none(),
             "a nameless file carries no check: {result}"

@@ -4,8 +4,6 @@
 //!
 //!     CARGO_TARGET_DIR=target cargo run --release -p automata-tools --example bench_native_tools
 
-#![allow(clippy::format_collect, clippy::too_many_lines)]
-
 use std::fs;
 use std::path::{Path, PathBuf};
 use std::process::Command;
@@ -82,15 +80,22 @@ fn measure(
     (label.to_owned(), String::from("ok"))
 }
 
-fn main() -> Result<(), Box<dyn std::error::Error>> {
+fn prepare_workspace() -> Result<PathBuf, Box<dyn std::error::Error>> {
     let root = PathBuf::from(format!("/tmp/opencode/bench-native-{}", std::process::id()));
     if root.exists() {
         fs::remove_dir_all(&root)?;
     }
     fs::create_dir_all(root.join("src"))?;
-    let source = (0..2000)
-        .map(|index| format!("fn bench_{index:04}(value: usize) -> usize {{ value + {index} }}\n"))
-        .collect::<String>();
+    let mut source = String::new();
+    {
+        use std::fmt::Write as _;
+        for index in 0..2000 {
+            writeln!(
+                source,
+                "fn bench_{index:04}(value: usize) -> usize {{ value + {index} }}"
+            )?;
+        }
+    }
     fs::write(root.join("src/main.rs"), source)?;
     fs::write(root.join("notes.txt"), "alpha beta gamma\n".repeat(200))?;
     git(&root, &["init", "-q"])?;
@@ -101,7 +106,11 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     fs::write(root.join("notes.txt"), "changed gamma\n".repeat(200))?;
     git(&root, &["add", "notes.txt"])?;
     git(&root, &["commit", "-q", "-m", "second"])?;
+    Ok(root)
+}
 
+fn main() -> Result<(), Box<dyn std::error::Error>> {
+    let root = prepare_workspace()?;
     let mut bridge = Bridge::new()?;
     let workspace = Workspace::open(&root).map_err(|error| error.to_string())?;
     automata_tools::fs::declare(&mut bridge, &workspace)?;

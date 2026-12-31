@@ -1431,26 +1431,26 @@ impl Implementer {
     /// A command the item did not list is not evidence, and one it listed but
     /// nobody ran is a blocking gap. The halt, the missing commit and the
     /// uncommitted gate each add their own line, in the order a reader expects.
-    fn evidence_and_blocking(
-        acceptance: &[String],
-        evidence: &[Evidence],
-        commits: &[RunCommit],
-        halt: Option<Halt>,
-        coherent: bool,
-    ) -> (Vec<Evidence>, Vec<String>) {
+    fn evidence_and_blocking(&self) -> (Vec<Evidence>, Vec<String>) {
+        let acceptance = &self.task.acceptance;
         let evidence: Vec<Evidence> = acceptance
             .iter()
-            .filter_map(|command| evidence.iter().find(|entry| entry.cmd == *command).cloned())
+            .filter_map(|command| {
+                self.evidence
+                    .iter()
+                    .find(|entry| entry.cmd == *command)
+                    .cloned()
+            })
             .collect();
 
         let mut blocking: Vec<String> = Vec::new();
-        if let Some(halt) = halt {
+        if let Some(halt) = &self.halt {
             blocking.push(halt.reason());
         }
-        if commits.is_empty() {
+        if self.commits.is_empty() {
             blocking.push(String::from("no commit"));
         }
-        if coherent {
+        if self.coherent {
             blocking.push(String::from(
                 "a gate passed and the changes were not committed",
             ));
@@ -1499,13 +1499,7 @@ impl Implementer {
         }
         push_unique(&mut files, &dirty);
 
-        let (evidence, blocking) = Self::evidence_and_blocking(
-            &self.task.acceptance,
-            &self.evidence,
-            &self.commits,
-            self.halt,
-            self.coherent,
-        );
+        let (evidence, blocking) = self.evidence_and_blocking();
 
         let mut summary = closing.summary;
         if !blocking.is_empty() {

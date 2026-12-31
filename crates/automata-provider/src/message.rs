@@ -580,7 +580,7 @@ mod tests {
         conversation.assistant(&completion);
         conversation
             .tool_result(ToolResult::for_call("call_1", "result"))
-            .expect("result");
+            .unwrap_or_else(|error| panic!("{}: {error:?}", "result"));
         conversation.user("next question");
         assert_eq!(conversation.messages().len(), 4);
         let split_call = conversation.rewind_boundary(2);

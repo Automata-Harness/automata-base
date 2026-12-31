@@ -12,9 +12,9 @@ use std::fs;
 
 use automata_core::RunId;
 use automata_questions::{
-    AcpRequest, AskAuthority, Inbox, PlanAsker, Policy, QuestionDraft, QuestionError,
-    QuestionEvent, QuestionId, QuestionKind, Route, Rule, State, Surface, Surfaces, Triage, When,
-    WorkerReport,
+    AcpRequest, AskAuthority, Inbox, PlanAsker, Policy, Presence, QuestionDraft, QuestionError,
+    QuestionEvent, QuestionId, QuestionKind, QuestionMode, Route, Rule, State, Surface, Surfaces,
+    Triage, When, WorkerReport,
 };
 use automata_roles::{Role, RoleId};
 use automata_testkit::TempDir;
@@ -29,8 +29,8 @@ fn orchestrator() -> Result<AskAuthority<PlanAsker>, Box<dyn std::error::Error>>
     Ok(AskAuthority::<PlanAsker>::of(&role(RoleId::Plan)?)?)
 }
 
-fn draft(kind: QuestionKind, text: &str, blocking: bool) -> QuestionDraft {
-    let draft = QuestionDraft::new(kind, text, blocking);
+fn draft(kind: QuestionKind, text: &str, mode: QuestionMode) -> QuestionDraft {
+    let draft = QuestionDraft::new(kind, text, mode);
     draft
         .with_choice("do it", "the decision is recorded")
         .with_choice("leave it", "nothing changes")
@@ -52,7 +52,12 @@ fn an_unanswered_question_survives_a_restart() -> Fallible {
     let route = triage.route(
         &Inbox::empty(),
         &authority,
-        draft(QuestionKind::BudgetTopUp, "raise the capacity?", true).for_run(run),
+        draft(
+            QuestionKind::BudgetTopUp,
+            "raise the capacity?",
+            QuestionMode::Blocking,
+        )
+        .for_run(run),
         1_000,
     )?;
     assert_eq!(route.decision(), "ask_user");
@@ -105,7 +110,11 @@ fn replaying_the_same_log_twice_gives_the_same_inbox() -> Fallible {
     let route = triage.route(
         &Inbox::empty(),
         &authority,
-        draft(QuestionKind::RiskAcceptance, "accept?", true),
+        draft(
+            QuestionKind::RiskAcceptance,
+            "accept?",
+            QuestionMode::Blocking,
+        ),
         1_000,
     )?;
     let lines: Vec<String> = route
@@ -134,7 +143,11 @@ fn two_identical_questions_merge_into_one() -> Fallible {
     let first = triage.route(
         &Inbox::empty(),
         &authority,
-        draft(QuestionKind::Publication, "publish the notes?", true),
+        draft(
+            QuestionKind::Publication,
+            "publish the notes?",
+            QuestionMode::Blocking,
+        ),
         1_000,
     )?;
     log.extend(first.events());
@@ -144,7 +157,11 @@ fn two_identical_questions_merge_into_one() -> Fallible {
     let second = triage.route(
         &inbox,
         &authority,
-        draft(QuestionKind::Publication, "publish the notes?", true),
+        draft(
+            QuestionKind::Publication,
+            "publish the notes?",
+            QuestionMode::Blocking,
+        ),
         2_000,
     )?;
     assert!(matches!(second, Route::Merged { .. }), "{second:?}");
@@ -178,7 +195,11 @@ fn policy_auto_answer_without_the_user() -> Fallible {
     let route = triage.route(
         &Inbox::empty(),
         &authority,
-        draft(QuestionKind::BudgetTopUp, "raise the capacity?", true),
+        draft(
+            QuestionKind::BudgetTopUp,
+            "raise the capacity?",
+            QuestionMode::Blocking,
+        ),
         1_000,
     )?;
     let Route::AutoAnswered { rule, .. } = &route else {
@@ -242,7 +263,11 @@ fn a_blocking_question_surfaces_in_every_attached_client() -> Fallible {
     let route = triage.route(
         &Inbox::empty(),
         &authority,
-        draft(QuestionKind::Permission, "allow the write?", true),
+        draft(
+            QuestionKind::Permission,
+            "allow the write?",
+            QuestionMode::Blocking,
+        ),
         1_000,
     )?;
     let inbox = Inbox::replay(route.events())?;
@@ -284,5 +309,8 @@ fn a_blocking_question_surfaces_in_every_attached_client() -> Fallible {
 /// A configuration with no surface is refused rather than asked into the void.
 #[test]
 fn a_question_with_no_surface_is_a_configuration_defect() {
-    assert_eq!(Surfaces::new(false, false), Err(QuestionError::NoSurface));
+    assert_eq!(
+        Surfaces::new(Presence::Absent, Presence::Absent),
+        Err(QuestionError::NoSurface)
+    );
 }

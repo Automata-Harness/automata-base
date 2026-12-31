@@ -38,6 +38,7 @@
 //! and a host that cannot confine a process fails these tests - exactly like
 //! `crates/automata-sandbox-exec/tests/escape.rs`, whose rule this file follows.
 
+#[path = "support/live_runtime.rs"]
 mod support;
 
 use std::error::Error;

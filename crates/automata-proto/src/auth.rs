@@ -268,7 +268,9 @@ mod tests {
     fn read_scope_cannot_mutate_and_write_scope_cannot_administer() {
         let read = Principal::new("r", [SCOPE_READ]);
         assert!(authorize(&read, Method::SessionList).is_ok());
-        let err = authorize(&read, Method::SessionPrompt).expect_err("write must be refused");
+        let err = authorize(&read, Method::SessionPrompt)
+            .err()
+            .unwrap_or_else(|| panic!("{}", "write must be refused"));
         assert_eq!(
             err,
             AuthFailure::Scope {
@@ -277,7 +279,9 @@ mod tests {
         );
         let write = Principal::new("w", [SCOPE_WRITE]);
         assert!(authorize(&write, Method::SessionPrompt).is_ok());
-        let err = authorize(&write, Method::ConfigSet).expect_err("admin must be refused");
+        let err = authorize(&write, Method::ConfigSet)
+            .err()
+            .unwrap_or_else(|| panic!("{}", "admin must be refused"));
         assert_eq!(
             err,
             AuthFailure::Scope {

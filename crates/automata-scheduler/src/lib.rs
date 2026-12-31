@@ -62,7 +62,7 @@ pub mod scheduler;
 
 pub use conflict::Conflict;
 pub use error::{Refusal, SchedulerError, SetupError};
-pub use impact::{ImpactIndex, ImpactOverlap, ImpactSet};
+pub use impact::{Completeness, ImpactIndex, ImpactOverlap, ImpactSet};
 pub use job::{Assignment, Job, ModelKey, Priority};
 pub use limits::Limits;
 pub use plan::{Deferral, DeferralReason, Dispatch, DispatchReason, Schedule, Submission};

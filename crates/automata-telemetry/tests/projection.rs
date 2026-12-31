@@ -50,14 +50,20 @@ fn started(seq: u64, at: i64, tool: &str) -> Event {
 }
 
 /// One `tool_call.finished` row.
-fn finished(seq: u64, at: i64, tool: &str, ok: bool) -> Event {
+#[derive(Clone, Copy)]
+enum ToolOutcome {
+    Ok,
+    Failed,
+}
+
+fn finished(seq: u64, at: i64, tool: &str, outcome: ToolOutcome) -> Event {
     EventDraft::new(
         Timestamp::from_millis(at),
         actor(tool),
         Payload::ToolCallFinished {
             run: run(),
             tool: tool.to_owned(),
-            ok,
+            ok: matches!(outcome, ToolOutcome::Ok),
             summary: String::from("2"),
         },
     )
@@ -109,15 +115,15 @@ fn unrelated(seq: u64, at: i64) -> Event {
 fn every_kind() -> Vec<Event> {
     vec![
         started(1, 1_000, "repl"),
-        finished(2, 1_150, "repl", true),
+        finished(2, 1_150, "repl", ToolOutcome::Ok),
         started(3, 2_000, "repl"),
-        finished(4, 2_400, "repl", true),
+        finished(4, 2_400, "repl", ToolOutcome::Ok),
         started(5, 3_000, "skill.call"),
-        finished(6, 3_500, "skill.call", true),
+        finished(6, 3_500, "skill.call", ToolOutcome::Ok),
         started(7, 4_000, "mcp.call"),
-        finished(8, 4_250, "mcp.call", true),
+        finished(8, 4_250, "mcp.call", ToolOutcome::Ok),
         started(9, 5_000, "shell"),
-        finished(10, 5_100, "shell", true),
+        finished(10, 5_100, "shell", ToolOutcome::Ok),
     ]
 }
 
@@ -159,7 +165,7 @@ fn a_failure_follows_a_non_adjacent_cause() {
     // for: the store accepts any position as a cause.
     let log = vec![
         started(1, 1_000, "repl"),
-        finished(2, 1_400, "repl", false),
+        finished(2, 1_400, "repl", ToolOutcome::Failed),
         unrelated(3, 1_500),
         error(4, 1_600, "kernel.cell_crashed", Some(2)),
     ];
@@ -186,7 +192,7 @@ fn a_failure_reports_the_causing_commands_run_when_the_rows_disagree() {
     // The command's run is the one a caller looks up, so that is the answer.
     let log = vec![
         started(1, 1_000, "repl"),
-        finished(2, 1_400, "repl", false),
+        finished(2, 1_400, "repl", ToolOutcome::Failed),
         error_on(3, 1_500, "kernel.cell_crashed", Some(2), Some(other_run())),
     ];
 
@@ -202,7 +208,10 @@ fn a_skill_called_inside_a_cell_is_one_cell_statement() {
     // (`ai.skill.call(..)`), so the log holds one `repl` row pair and nothing
     // else. The reserved `skill.call` kind is zero here - the honest answer for
     // a producer that does not exist yet.
-    let log = vec![started(1, 1_000, "repl"), finished(2, 1_600, "repl", true)];
+    let log = vec![
+        started(1, 1_000, "repl"),
+        finished(2, 1_600, "repl", ToolOutcome::Ok),
+    ];
 
     let telemetry = SessionTelemetry::project(&log);
     assert_eq!(telemetry.command(CommandKind::CellStatement).calls, 1);
@@ -221,7 +230,7 @@ fn a_failure_is_counted_with_its_typed_code() {
     // attribution rule is the same one today's `repl` rows use.
     let log = vec![
         started(1, 1_000, "skill.call"),
-        finished(2, 1_400, "skill.call", false),
+        finished(2, 1_400, "skill.call", ToolOutcome::Failed),
         error(3, 1_401, "skill.worker_crashed", Some(2)),
     ];
 
@@ -284,7 +293,7 @@ fn a_missing_finish_is_unknown_while_an_absent_command_is_zero() {
 
 #[test]
 fn a_finish_with_no_start_is_unknown_too() {
-    let log = vec![finished(1, 1_000, "repl", true)];
+    let log = vec![finished(1, 1_000, "repl", ToolOutcome::Ok)];
 
     let telemetry = SessionTelemetry::project(&log);
     let cell = telemetry.command(CommandKind::CellStatement);
@@ -318,7 +327,7 @@ fn the_same_log_projects_twice_to_the_same_answer() {
     // A log that also holds failures and an unmeasured call is still stable.
     let mut mixed = every_kind();
     mixed.push(started(11, 6_000, "mcp.call"));
-    mixed.push(finished(12, 6_300, "mcp.call", false));
+    mixed.push(finished(12, 6_300, "mcp.call", ToolOutcome::Failed));
     mixed.push(error(13, 6_301, "mcp.tool_error", Some(12)));
     assert_eq!(
         SessionTelemetry::project(&mixed),

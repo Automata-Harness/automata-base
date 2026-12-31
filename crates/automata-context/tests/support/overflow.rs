@@ -1,15 +1,5 @@
-//! Shared wiring for the integration tests.
-//!
-//! Not a test crate of its own: `tests/support/mod.rs` is compiled into each
-//! file that says `mod support;`, so a helper here is used by some of them and
-//! not by others. The `dead_code` allow is for that, and it is the only
-//! allowance in this crate's tests.
-//!
-//! Everything here is a builder over `Input` and nothing else: no clock, no
-//! filesystem, no environment. A test that wanted host state would be testing
-//! the host.
-
-#![allow(dead_code)]
+// SPDX-License-Identifier: MIT OR Apache-2.0
+//! Tailored support for the `overflow` tests.
 
 use automata_context::{DataBlock, Input, SkillEntry};
 use automata_provider::{Content, Message, Role, ToolDefinition};

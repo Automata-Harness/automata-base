@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
 //! Content-progress watchdog: bytes or SSE keepalives alone are not progress.
 
+#[path = "support/stall.rs"]
 mod support;
 
 use std::io::{self, Read};
@@ -106,7 +107,8 @@ fn keepalive_only_stream_times_out_by_content_progress() -> Fallible {
     conversation.user("stall");
     let error = agent
         .run(&mut conversation)
-        .expect_err("keepalives without content must time out");
+        .err()
+        .unwrap_or_else(|| panic!("{}", "keepalives without content must time out"));
     assert!(
         format!("{error:?}").contains("content progress timed out"),
         "the failure must name content progress: {error:?}"

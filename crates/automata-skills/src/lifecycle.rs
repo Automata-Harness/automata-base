@@ -386,11 +386,22 @@ pub struct PromotionPolicy {
     allow_patch_update: bool,
 }
 
+/// Whether a tested, reviewed patch may update a skill without user approval.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+pub enum PatchUpdate {
+    /// A tested, reviewed patch may skip the user approval.
+    Allowed,
+    /// A patch update needs explicit user approval.
+    Forbidden,
+}
+
 impl PromotionPolicy {
     /// A policy that does or does not allow a tested, reviewed patch.
     #[must_use]
-    pub const fn new(allow_patch_update: bool) -> Self {
-        Self { allow_patch_update }
+    pub const fn new(patch_update: PatchUpdate) -> Self {
+        Self {
+            allow_patch_update: matches!(patch_update, PatchUpdate::Allowed),
+        }
     }
 
     /// Whether a tested, reviewed patch may skip the user approval.
@@ -426,10 +437,10 @@ impl PromotionRequest {
         self
     }
 
-    /// Record whether the suite passed, for a patch update.
+    /// Record that the suite passed, for a patch update.
     #[must_use]
-    pub const fn tests_passed(mut self, passed: bool) -> Self {
-        self.tests_passed = passed;
+    pub const fn tests_passed(mut self) -> Self {
+        self.tests_passed = true;
         self
     }
 
@@ -822,6 +833,18 @@ pub struct Lifecycle {
     histories: BTreeMap<SkillName, History>,
 }
 
+#[derive(Clone, Copy)]
+enum PromotionKind {
+    Initial,
+    Patch,
+}
+
+impl PromotionKind {
+    const fn is_patch(self) -> bool {
+        matches!(self, Self::Patch)
+    }
+}
+
 impl Lifecycle {
     /// Open the journal under `root`, replaying every transition.
     ///
@@ -1155,7 +1178,12 @@ impl Lifecycle {
             None => false,
         };
         let export = Export::of(skill, &material);
-        self.decide(&name, request, patch, export)?;
+        let kind = if patch {
+            PromotionKind::Patch
+        } else {
+            PromotionKind::Initial
+        };
+        self.decide(&name, request, kind, export)?;
         let facts = Facts {
             version: material.version().to_owned(),
             digest: material.digest().to_owned(),
@@ -1457,9 +1485,10 @@ impl Lifecycle {
         &self,
         name: &SkillName,
         request: &PromotionRequest,
-        patch: bool,
+        kind: PromotionKind,
         export: Export,
     ) -> Result<(), LifecycleError> {
+        let patch = kind.is_patch();
         match request.target {
             Target::Project => {
                 if patch && self.policy.allows_patch_update() {
@@ -1816,7 +1845,7 @@ fn cause_json(cause: &Cause) -> Json {
                     .map_or(Json::Null, |approval| Json::text(approval.as_wire())),
             ),
             ("kind", Json::text("promoted")),
-            ("patch", Json::bool(*patch)),
+            ("patch", Json::from(*patch)),
             ("target", Json::text(target.as_str())),
         ]),
         Cause::Rejected { reason } => Json::object([
@@ -2355,7 +2384,8 @@ mod tests {
 
     use super::{
         Approval, Cause, CleanRoom, Deprecation, JOURNAL_FORMAT, Lifecycle, LifecycleError,
-        PromotionPolicy, PromotionRequest, Stage, Target, Untrusted, UnusedFor, Verdict,
+        PatchUpdate, PromotionPolicy, PromotionRequest, Stage, Target, Untrusted, UnusedFor,
+        Verdict,
     };
     use crate::catalog::{Catalog, Layers, skills_dir};
     use crate::manifest::MANIFEST;
@@ -2584,7 +2614,7 @@ mod tests {
         let (mut life, skill) = reviewed(fixture.path())?;
         let refused = PromotionRequest::new(Target::Project)
             .approved(Approval::reviewer(reviewer()))
-            .tests_passed(true);
+            .tests_passed();
         let Err(error) = life.promote(&skill, &refused, AT, Actor::System) else {
             return Err("a reviewer cannot make the first activation alone".into());
         };
@@ -2628,7 +2658,7 @@ mod tests {
         let (mut life, skill) = patch_ready(fixture.path(), PromotionPolicy::default())?;
         let request = PromotionRequest::new(Target::Project)
             .approved(Approval::reviewer(reviewer()))
-            .tests_passed(true);
+            .tests_passed();
         let Err(error) = life.promote(&skill, &request, AT, Actor::System) else {
             return Err("the default policy delegates nothing".into());
         };
@@ -2643,8 +2673,9 @@ mod tests {
     #[test]
     fn lifecycle_patch_update_under_policy_needs_tests_and_a_reviewer() -> TestResult {
         let fixture = temp_dir("lifecycle-patch-policy");
-        let (mut life, skill) = patch_ready(fixture.path(), PromotionPolicy::new(true))?;
-        let no_reviewer = PromotionRequest::new(Target::Project).tests_passed(true);
+        let (mut life, skill) =
+            patch_ready(fixture.path(), PromotionPolicy::new(PatchUpdate::Allowed))?;
+        let no_reviewer = PromotionRequest::new(Target::Project).tests_passed();
         let Err(error) = life.promote(&skill, &no_reviewer, AT, Actor::System) else {
             return Err("a tested patch still needs a reviewer".into());
         };
@@ -2663,7 +2694,7 @@ mod tests {
         );
         let both = PromotionRequest::new(Target::Project)
             .approved(Approval::reviewer(reviewer()))
-            .tests_passed(true);
+            .tests_passed();
         assert_eq!(
             life.promote(&skill, &both, AT, Actor::System)?,
             Stage::Active
@@ -2841,7 +2872,7 @@ mod tests {
             .material("triage")?
             .ok_or("the new version must be hashed")?;
         assert_eq!(material.version(), "0.2.0");
-        life = life.with_policy(PromotionPolicy::new(true));
+        life = life.with_policy(PromotionPolicy::new(PatchUpdate::Allowed));
         life.record_test("triage", CleanRoom::Passed, AT, Actor::System)?;
         life.review(
             "triage",
@@ -2852,7 +2883,7 @@ mod tests {
         )?;
         let request = PromotionRequest::new(Target::Project)
             .approved(Approval::reviewer(reviewer()))
-            .tests_passed(true);
+            .tests_passed();
         assert_eq!(
             life.promote(&next, &request, AT, Actor::System)?,
             Stage::Active,

@@ -690,6 +690,24 @@ pub fn is_retired_style_name(name: &str) -> bool {
     )
 }
 
+/// Light or dark appearance for a theme.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
+#[serde(rename_all = "kebab-case")]
+pub enum ThemeMode {
+    /// Light background.
+    Light,
+    /// Dark background.
+    Dark,
+}
+
+impl ThemeMode {
+    /// Whether the theme uses a dark background.
+    #[must_use]
+    pub const fn is_dark(self) -> bool {
+        matches!(self, Self::Dark)
+    }
+}
+
 /// A named theme.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Theme {
@@ -759,7 +777,7 @@ fn bundled_standard_themes() -> Vec<Theme> {
             "ayu-dark",
             "Ayu Dark",
             "Ink-blue working notebook",
-            true,
+            ThemeMode::Dark,
             [
                 "#0d1017", "#10141c", "#bfbdb6", "#626a73", "#565b66", "#e6b450", "#7fd962",
                 "#ffb454", "#d95757", "#1b1f29", "#7fd962", "#d95757", "#475266", "#141821",
@@ -770,7 +788,7 @@ fn bundled_standard_themes() -> Vec<Theme> {
             "ayu-light",
             "Ayu Light",
             "Warm daylight working notebook",
-            false,
+            ThemeMode::Light,
             [
                 "#f7f5f0", "#ffffff", "#1f2328", "#57606a", "#8c959f", "#1f6feb", "#1a7f37",
                 "#9a6700", "#cf222e", "#d0d7de", "#1a7f37", "#cf222e", "#b6d4fe", "#ffffff",
@@ -781,7 +799,7 @@ fn bundled_standard_themes() -> Vec<Theme> {
             "ayumi",
             "Ayumi",
             "Soft slate with teal focus",
-            true,
+            ThemeMode::Dark,
             [
                 "#0f1419", "#151b22", "#d8dee9", "#6b7785", "#56616d", "#88c0d0", "#a3be8c",
                 "#ebcb8b", "#bf616a", "#222a33", "#a3be8c", "#bf616a", "#3b4a5a", "#1b232c",
@@ -792,7 +810,7 @@ fn bundled_standard_themes() -> Vec<Theme> {
             "ember",
             "Ember",
             "Warm charcoal and ember accent",
-            true,
+            ThemeMode::Dark,
             [
                 "#17110e", "#211813", "#e8ddd4", "#8a776a", "#6d5d52", "#ff9d5c", "#9ccf7a",
                 "#f6c177", "#ef6f6c", "#33241d", "#9ccf7a", "#ef6f6c", "#5a3f3a", "#2a1d17",
@@ -803,7 +821,7 @@ fn bundled_standard_themes() -> Vec<Theme> {
             "signal",
             "Signal",
             "Pulse black chassis with cyan accent and magenta links",
-            true,
+            ThemeMode::Dark,
             [
                 "#020203", "#09090b", "#ededef", "#a0a0a8", "#6c6c74", "#5ad8e6", "#3ecf8e",
                 "#f5a524", "#ff6166", "#1c1d23", "#3ecf8e", "#ff6166", "#242031", "#101013",
@@ -819,7 +837,7 @@ fn bundled_palette_themes() -> Vec<Theme> {
             "paper",
             "Paper",
             "Editorial paper with oxblood accent",
-            false,
+            ThemeMode::Light,
             [
                 "#f6f1e7", "#fffdf8", "#2d2419", "#6f6251", "#988a75", "#8c2f39", "#3f6f4f",
                 "#9a6a1c", "#a12a2a", "#d8ccb8", "#3f6f4f", "#a12a2a", "#ead8b8", "#fffaf0",
@@ -830,7 +848,7 @@ fn bundled_palette_themes() -> Vec<Theme> {
             "monochrome",
             "Monochrome",
             "Accessible single-ink contrast",
-            true,
+            ThemeMode::Dark,
             [
                 "#000000", "#111111", "#f5f5f5", "#b8b8b8", "#8a8a8a", "#ffffff", "#ffffff",
                 "#ffffff", "#ffffff", "#333333", "#ffffff", "#ffffff", "#4a4a4a", "#181818",
@@ -841,7 +859,7 @@ fn bundled_palette_themes() -> Vec<Theme> {
             "tokyo-night",
             "Tokyo Night",
             "Electric blue after-hours editor",
-            true,
+            ThemeMode::Dark,
             [
                 "#1a1b26", "#24283b", "#c0caf5", "#7a84a8", "#565f89", "#7aa2f7", "#9ece6a",
                 "#e0af68", "#f7768e", "#2f3549", "#9ece6a", "#f7768e", "#33467c", "#1f2335",
@@ -852,7 +870,7 @@ fn bundled_palette_themes() -> Vec<Theme> {
             "catppuccin-mocha",
             "Catppuccin Mocha",
             "Soft pastel night",
-            true,
+            ThemeMode::Dark,
             [
                 "#1e1e2e", "#181825", "#cdd6f4", "#6c7086", "#585b70", "#89b4fa", "#a6e3a1",
                 "#f9e2af", "#f38ba8", "#313244", "#a6e3a1", "#f38ba8", "#45475a", "#242938",
@@ -863,7 +881,7 @@ fn bundled_palette_themes() -> Vec<Theme> {
             "catppuccin-latte",
             "Catppuccin Latte",
             "Soft pastel daylight",
-            false,
+            ThemeMode::Light,
             [
                 "#eff1f5", "#e6e9ef", "#4c4f69", "#6c6f85", "#9ca0b0", "#1e66f5", "#2e7d1f",
                 "#9a5b00", "#d20f39", "#ccd0da", "#2e7d1f", "#d20f39", "#bcc0cc", "#ffffff",
@@ -879,7 +897,7 @@ fn bundled_extension_themes() -> Vec<Theme> {
             "gruvbox-dark",
             "Gruvbox Dark",
             "Warm retro terminal",
-            true,
+            ThemeMode::Dark,
             [
                 "#282828", "#3c3836", "#ebdbb2", "#a89984", "#7c6f64", "#fabd2f", "#b8bb26",
                 "#fe8019", "#fb4934", "#504945", "#b8bb26", "#fb4934", "#504945", "#32302f",
@@ -890,7 +908,7 @@ fn bundled_extension_themes() -> Vec<Theme> {
             "nord",
             "Nord",
             "Arctic blue minimalism",
-            true,
+            ThemeMode::Dark,
             [
                 "#2e3440", "#3b4252", "#eceff4", "#81a1c1", "#7b88a1", "#88c0d0", "#a3be8c",
                 "#ebcb8b", "#bf616a", "#434c5e", "#a3be8c", "#bf616a", "#4c566a", "#3b4252",
@@ -901,7 +919,7 @@ fn bundled_extension_themes() -> Vec<Theme> {
             "kanagawa",
             "Kanagawa",
             "Ink wash and ukiyo-e blues",
-            true,
+            ThemeMode::Dark,
             [
                 "#1f1f28", "#2a2a37", "#dcd7ba", "#727169", "#54546d", "#7e9cd8", "#98bb6c",
                 "#e6c384", "#c34043", "#363646", "#98bb6c", "#c34043", "#2d4f67", "#223249",
@@ -912,7 +930,7 @@ fn bundled_extension_themes() -> Vec<Theme> {
             "rose-pine",
             "Rose Pine",
             "Muted botanical twilight",
-            true,
+            ThemeMode::Dark,
             [
                 "#191724", "#1f1d2e", "#e0def4", "#908caa", "#6e6a86", "#c4a7e7", "#9ccfd8",
                 "#f6c177", "#eb6f92", "#26233a", "#9ccfd8", "#eb6f92", "#403d52", "#21202e",
@@ -923,7 +941,7 @@ fn bundled_extension_themes() -> Vec<Theme> {
             "everforest",
             "Everforest",
             "Mossy forest calm",
-            true,
+            ThemeMode::Dark,
             [
                 "#2d353b", "#343f44", "#d3c6aa", "#859289", "#7a8478", "#a7c080", "#a7c080",
                 "#dbbc7f", "#e67e80", "#475258", "#a7c080", "#e67e80", "#4f585e", "#3d484d",
@@ -934,7 +952,7 @@ fn bundled_extension_themes() -> Vec<Theme> {
             "solarized-dark",
             "Solarized Dark",
             "Precision low-contrast classic",
-            true,
+            ThemeMode::Dark,
             [
                 "#002b36", "#073642", "#eee8d5", "#839496", "#586e75", "#b58900", "#859900",
                 "#cb4b16", "#dc322f", "#073642", "#859900", "#dc322f", "#073642", "#073642",
@@ -945,7 +963,7 @@ fn bundled_extension_themes() -> Vec<Theme> {
             "solarized-light",
             "Solarized Light",
             "Warm paper with cool ink",
-            false,
+            ThemeMode::Light,
             [
                 "#fdf6e3", "#eee8d5", "#4a5e63", "#586e75", "#839496", "#1a6fa8", "#5f6f00",
                 "#8a6700", "#b3261e", "#eee8d5", "#5f6f00", "#b3261e", "#eee8d5", "#fffaf0",
@@ -961,7 +979,7 @@ fn bundled_styled_themes() -> Vec<Theme> {
             "ayu-slate",
             "Ayu Slate",
             "Dark blue cockpit with cyan tabs and amber syntax",
-            true,
+            ThemeMode::Dark,
             [
                 "#0b0e14", "#0c1119", "#d4deec", "#8fa1ba", "#6f8099", "#59c2ff", "#7fd962",
                 "#ffb454", "#f07178", "#1f2e44", "#7fd962", "#f07178", "#1a2a40", "#101a28",
@@ -976,7 +994,7 @@ fn bundled_styled_themes() -> Vec<Theme> {
             "paper-editorial",
             "Paper Editorial",
             "Warm paper reading room with terracotta accent",
-            false,
+            ThemeMode::Light,
             [
                 "#f3eee5", "#fbf8f1", "#2d2822", "#6f6252", "#8a7c69", "#b4552d", "#356e4d",
                 "#8a5a12", "#a6463a", "#d8cdbc", "#356e4d", "#a6463a", "#eadfce", "#fffdf8",
@@ -991,7 +1009,7 @@ fn bundled_styled_themes() -> Vec<Theme> {
             "phosphor-lab",
             "Phosphor Lab",
             "Green CRT instrument terminal with amber highlights",
-            true,
+            ThemeMode::Dark,
             [
                 "#07100c", "#0a1a12", "#cdebd8", "#7fae94", "#55836a", "#72f29b", "#72f29b",
                 "#ffd166", "#ff7b72", "#24563e", "#72f29b", "#ff7b72", "#1a3a2a", "#0c2117",
@@ -1006,7 +1024,7 @@ fn bundled_styled_themes() -> Vec<Theme> {
             "orchid-blueprint",
             "Orchid Blueprint",
             "Violet rail and persistent inspector with mint focus",
-            true,
+            ThemeMode::Dark,
             [
                 "#0d0f1e", "#0a0c18", "#d8dcf7", "#838bb8", "#6f77a6", "#b18cff", "#6ee7a8",
                 "#ffc66d", "#ff7a90", "#2a315b", "#6ee7a8", "#ff7a90", "#25204a", "#171b36",
@@ -1103,7 +1121,13 @@ impl ThemeCatalog {
     }
 }
 
-fn theme(name: &str, label: &str, description: &str, dark: bool, colours: [&str; 16]) -> Theme {
+fn theme(
+    name: &str,
+    label: &str,
+    description: &str,
+    mode: ThemeMode,
+    colours: [&str; 16],
+) -> Theme {
     let c = |index: usize| colours[index].to_owned();
     let tokens = Tokens {
         bg: c(0),
@@ -1128,7 +1152,7 @@ fn theme(name: &str, label: &str, description: &str, dark: bool, colours: [&str;
         name: name.to_owned(),
         label: label.to_owned(),
         description: description.to_owned(),
-        dark,
+        dark: mode.is_dark(),
         tokens,
         syntax,
         syntax_styles: BTreeMap::new(),
@@ -1138,11 +1162,11 @@ fn styled_theme(
     name: &str,
     label: &str,
     description: &str,
-    dark: bool,
+    mode: ThemeMode,
     colours: [&str; 16],
     syntax_colours: [&str; 10],
 ) -> Theme {
-    let mut theme = theme(name, label, description, dark, colours);
+    let mut theme = theme(name, label, description, mode, colours);
     theme.syntax = SyntaxTokens {
         keyword: syntax_colours[0].to_owned(),
         string: syntax_colours[1].to_owned(),
@@ -1171,7 +1195,9 @@ mod tests {
         let catalog = ThemeCatalog::bundled();
         assert_eq!(catalog.default_name(), "signal");
         assert!(catalog.themes().len() >= 45);
-        catalog.validate().expect("bundled themes pass contrast");
+        catalog
+            .validate()
+            .unwrap_or_else(|error| panic!("{}: {error:?}", "bundled themes pass contrast"));
     }
 
     #[test]

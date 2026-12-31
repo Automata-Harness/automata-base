@@ -175,6 +175,15 @@ impl CustomPaneSpec {
     }
 }
 
+/// Whether a pane message came from the sandboxed pane iframe.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+pub enum MessageSource {
+    /// The sandboxed pane iframe posted the message.
+    Pane,
+    /// Any other source posted the message.
+    External,
+}
+
 /// Typed custom-pane refusal.
 #[derive(Debug, Clone, PartialEq, Eq, Error)]
 pub enum PaneError {
@@ -695,12 +704,12 @@ impl PaneBridge {
     pub fn accept_message(
         &mut self,
         message: &Value,
-        source_matches: bool,
+        source: MessageSource,
         origin: &str,
         expected_origin: &str,
         now: Instant,
     ) -> Result<ActionId, PaneError> {
-        if !source_matches {
+        if matches!(source, MessageSource::External) {
             self.record("message", "denied", "source_mismatch");
             return Err(PaneError::SourceRefused(
                 "message did not originate from the pane iframe",
@@ -811,50 +820,74 @@ mod tests {
         let mut bad = chart_spec();
         bad["schema_version"] = json!(2);
         assert_eq!(
-            parse_custom_pane(&bad).expect_err("schema").code(),
+            parse_custom_pane(&bad)
+                .err()
+                .unwrap_or_else(|| panic!("{}", "schema"))
+                .code(),
             "pane.unsupported_schema"
         );
         let mut bad = chart_spec();
         bad["max_width"] = json!(300);
         assert_eq!(
-            parse_custom_pane(&bad).expect_err("width").code(),
+            parse_custom_pane(&bad)
+                .err()
+                .unwrap_or_else(|| panic!("{}", "width"))
+                .code(),
             "pane.invalid_schema"
         );
         let mut bad = chart_spec();
         bad["update_rate_hz"] = json!(100);
         assert_eq!(
-            parse_custom_pane(&bad).expect_err("rate").code(),
+            parse_custom_pane(&bad)
+                .err()
+                .unwrap_or_else(|| panic!("{}", "rate"))
+                .code(),
             "pane.invalid_schema"
         );
         let mut bad = chart_spec();
         bad["targets"] = json!([]);
         assert_eq!(
-            parse_custom_pane(&bad).expect_err("targets").code(),
+            parse_custom_pane(&bad)
+                .err()
+                .unwrap_or_else(|| panic!("{}", "targets"))
+                .code(),
             "pane.invalid_schema"
         );
         let mut bad = chart_spec();
         bad["actions"] = json!(["permission_answer"]);
         assert_eq!(
-            parse_custom_pane(&bad).expect_err("protected").code(),
+            parse_custom_pane(&bad)
+                .err()
+                .unwrap_or_else(|| panic!("{}", "protected"))
+                .code(),
             "pane.action_refused"
         );
         let mut bad = chart_spec();
         bad["render"]["rows"] = json!(["too wide row here"]);
         assert_eq!(
-            parse_custom_pane(&bad).expect_err("rows").code(),
+            parse_custom_pane(&bad)
+                .err()
+                .unwrap_or_else(|| panic!("{}", "rows"))
+                .code(),
             "pane.oversized"
         );
         let mut bad = chart_spec();
         bad["render"]["height"] = json!(30);
         bad["max_height"] = json!(24);
         assert_eq!(
-            parse_custom_pane(&bad).expect_err("height").code(),
+            parse_custom_pane(&bad)
+                .err()
+                .unwrap_or_else(|| panic!("{}", "height"))
+                .code(),
             "pane.oversized"
         );
         let mut extra = chart_spec();
         extra["unexpected"] = json!(true);
         assert_eq!(
-            parse_custom_pane(&extra).expect_err("unknown").code(),
+            parse_custom_pane(&extra)
+                .err()
+                .unwrap_or_else(|| panic!("{}", "unknown"))
+                .code(),
             "pane.invalid_schema"
         );
         Ok(())
@@ -870,7 +903,8 @@ mod tests {
             "fallback": "Chart fallback",
             "render": {"kind": "html", "html": "<div class=\"chart\"><svg viewBox=\"0 0 100 40\"><rect x=\"1\" y=\"2\" width=\"8\" height=\"9\" fill=\"#44aa88\"/><text x=\"2\" y=\"12\" aria-label=\"Chart\">75</text></svg></div>"}
         });
-        let spec = parse_custom_pane(&good).expect("static html");
+        let spec =
+            parse_custom_pane(&good).unwrap_or_else(|error| panic!("{}: {error:?}", "static html"));
         assert!(spec.supports(UiSurface::Web));
         let doc = sandbox_html_document("<p>safe</p>");
         assert!(doc.contains("Content-Security-Policy"));
@@ -892,7 +926,9 @@ mod tests {
         ] {
             let mut bad = good.clone();
             bad["render"]["html"] = json!(html);
-            let error = parse_custom_pane(&bad).expect_err(label);
+            let error = parse_custom_pane(&bad)
+                .err()
+                .unwrap_or_else(|| panic!("{}", label));
             assert!(
                 matches!(error.code(), "pane.forbidden_html" | "pane.invalid_schema"),
                 "{label}: {}",
@@ -902,14 +938,18 @@ mod tests {
         let mut oversized = good.clone();
         oversized["render"]["html"] = json!(format!("<div>{}</div>", "x".repeat(MAX_HTML_BYTES)));
         assert_eq!(
-            parse_custom_pane(&oversized).expect_err("oversized").code(),
+            parse_custom_pane(&oversized)
+                .err()
+                .unwrap_or_else(|| panic!("{}", "oversized"))
+                .code(),
             "pane.oversized"
         );
         let mut non_web = good;
         non_web["targets"] = json!(["tui", "gui"]);
         assert_eq!(
             parse_custom_pane(&non_web)
-                .expect_err("non-web html")
+                .err()
+                .unwrap_or_else(|| panic!("{}", "non-web html"))
                 .code(),
             "pane.invalid_schema"
         );
@@ -946,7 +986,10 @@ mod tests {
             ]}
         });
         assert_eq!(
-            parse_custom_pane(&outside).expect_err("bounds").code(),
+            parse_custom_pane(&outside)
+                .err()
+                .unwrap_or_else(|| panic!("{}", "bounds"))
+                .code(),
             "pane.oversized"
         );
         Ok(())
@@ -955,14 +998,16 @@ mod tests {
     fn assert_spoofed_messages_refused(bridge: &mut PaneBridge, valid: &Value, now: Instant) {
         assert_eq!(
             bridge
-                .accept_message(valid, false, "null", "null", now)
-                .expect_err("source"),
+                .accept_message(valid, MessageSource::External, "null", "null", now)
+                .err()
+                .unwrap_or_else(|| panic!("{}", "source")),
             PaneError::SourceRefused("message did not originate from the pane iframe")
         );
         assert_eq!(
             bridge
-                .accept_message(valid, true, "https://evil.test", "null", now)
-                .expect_err("origin")
+                .accept_message(valid, MessageSource::Pane, "https://evil.test", "null", now)
+                .err()
+                .unwrap_or_else(|| panic!("{}", "origin"))
                 .code(),
             "pane.origin_refused"
         );
@@ -970,8 +1015,9 @@ mod tests {
         forged_action["action"] = json!("delete_session");
         assert_eq!(
             bridge
-                .accept_message(&forged_action, true, "null", "null", now)
-                .expect_err("authority")
+                .accept_message(&forged_action, MessageSource::Pane, "null", "null", now)
+                .err()
+                .unwrap_or_else(|| panic!("{}", "authority"))
                 .code(),
             "pane.action_refused"
         );
@@ -979,8 +1025,9 @@ mod tests {
         undeclared["action"] = json!("scroll");
         assert_eq!(
             bridge
-                .accept_message(&undeclared, true, "null", "null", now)
-                .expect_err("undeclared")
+                .accept_message(&undeclared, MessageSource::Pane, "null", "null", now)
+                .err()
+                .unwrap_or_else(|| panic!("{}", "undeclared"))
                 .code(),
             "pane.action_refused"
         );
@@ -988,8 +1035,9 @@ mod tests {
         wrong_nonce["nonce"] = json!("forged-nonce");
         assert_eq!(
             bridge
-                .accept_message(&wrong_nonce, true, "null", "null", now)
-                .expect_err("nonce")
+                .accept_message(&wrong_nonce, MessageSource::Pane, "null", "null", now)
+                .err()
+                .unwrap_or_else(|| panic!("{}", "nonce"))
                 .code(),
             "pane.message_refused"
         );
@@ -997,8 +1045,9 @@ mod tests {
         extra["command"] = json!("rm");
         assert_eq!(
             bridge
-                .accept_message(&extra, true, "null", "null", now)
-                .expect_err("extra")
+                .accept_message(&extra, MessageSource::Pane, "null", "null", now)
+                .err()
+                .unwrap_or_else(|| panic!("{}", "extra"))
                 .code(),
             "pane.message_refused"
         );
@@ -1019,21 +1068,25 @@ mod tests {
         assert_spoofed_messages_refused(&mut bridge, &valid, now);
         assert_eq!(
             bridge
-                .accept_message(&valid, true, "null", "null", now)
-                .expect("valid"),
+                .accept_message(&valid, MessageSource::Pane, "null", "null", now)
+                .unwrap_or_else(|error| panic!("{}: {error:?}", "valid")),
             ActionId::Toggle
         );
         for _ in 0..4 {
             assert!(bridge.allow_update(now).is_ok());
         }
         assert_eq!(
-            bridge.allow_update(now).expect_err("flood"),
+            bridge
+                .allow_update(now)
+                .err()
+                .unwrap_or_else(|| panic!("{}", "flood")),
             PaneError::RateLimited
         );
         assert_eq!(
             bridge
-                .accept_message(&valid, true, "null", "null", now)
-                .expect_err("message flood"),
+                .accept_message(&valid, MessageSource::Pane, "null", "null", now)
+                .err()
+                .unwrap_or_else(|| panic!("{}", "message flood")),
             PaneError::RateLimited
         );
         assert!(

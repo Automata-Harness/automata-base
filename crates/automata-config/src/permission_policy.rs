@@ -471,7 +471,9 @@ mod tests {
                 broker.with_policy(policy)
             });
         let write = |path: &str| {
-            let request = broker.request("fs.write", path).expect("request");
+            let request = broker
+                .request("fs.write", path)
+                .unwrap_or_else(|error| panic!("{}: {error:?}", "request"));
             broker.decide(&request).decision()
         };
         assert_eq!(write("root.txt"), Decision::Allow);
@@ -551,7 +553,9 @@ mod tests {
                 broker.with_policy(policy)
             });
         let write = |path: &str| {
-            let request = broker.request("fs.write", path).expect("request");
+            let request = broker
+                .request("fs.write", path)
+                .unwrap_or_else(|error| panic!("{}: {error:?}", "request"));
             broker.decide(&request).decision()
         };
         assert_eq!(write("pkg/a.txt"), Decision::Allow);

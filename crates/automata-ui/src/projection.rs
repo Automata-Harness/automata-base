@@ -509,7 +509,7 @@ mod tests {
             "dispatch": {"model": "m", "effort": "high", "agent": "build",
                          "permissions": "1 permission layer(s) evaluated"}
         }))
-        .expect("queue item");
+        .unwrap_or_else(|| panic!("{}", "queue item"));
         let label = item.label(1, None);
         assert!(label.contains("next model round"));
         assert!(label.contains("dispatched m/high build"));
@@ -563,7 +563,7 @@ mod tests {
             &mut say_transcript,
             &mut delta_block,
             9,
-            fact.as_object().expect("object"),
+            fact.as_object().unwrap_or_else(|| panic!("{}", "object")),
         );
         assert_eq!(say_transcript.len(), 1);
         assert_eq!(say_transcript[0]["type"], "closing");
@@ -603,7 +603,9 @@ mod tests {
         assert_eq!(
             transcript
                 .iter()
-                .map(|block| block["type"].as_str().expect("type"))
+                .map(|block| block["type"]
+                    .as_str()
+                    .unwrap_or_else(|| panic!("{}", "type")))
                 .collect::<Vec<_>>(),
             vec!["thought", "cell", "thought"]
         );

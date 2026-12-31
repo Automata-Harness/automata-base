@@ -15,6 +15,7 @@
 //! is `real_pass.rs`; between them, every production piece the stamp depends on
 //! is exercised.
 
+#[path = "common/commit_stamp.rs"]
 mod common;
 
 use std::error::Error;

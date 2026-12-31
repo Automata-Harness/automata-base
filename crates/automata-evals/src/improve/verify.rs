@@ -87,6 +87,16 @@ impl Side {
 /// and are not gated: under the fixture clock the wall clock is the transcript's
 /// `wait` calls, and a measure that cannot move must not be the reason a
 /// candidate is kept.
+/// Whether one task run passed its checks.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+pub enum Outcome {
+    /// The task passed.
+    Passed,
+    /// The task failed.
+    Failed,
+}
+
+/// One task, one side: the facts the comparison reads, and the check's verdict.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Observation {
     /// Whether the task's deterministic acceptance check accepted the result.
@@ -123,14 +133,14 @@ impl Observation {
     /// `equal`.
     #[must_use]
     pub const fn new(
-        passed: bool,
+        outcome: Outcome,
         cost_micros: u64,
         wall_ms: u64,
         input_tokens: u64,
         output_tokens: u64,
     ) -> Self {
         Self {
-            passed,
+            passed: matches!(outcome, Outcome::Passed),
             cost_micros,
             wall_ms,
             input_tokens,

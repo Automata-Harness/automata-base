@@ -129,7 +129,13 @@ macro_rules! text_newtype {
 /// `wildcards` says whether `*`, `?` and `[` are part of the vocabulary. A
 /// scope glob has them; a worktree path does not, because a lane is a
 /// directory that exists rather than a pattern that matches.
-fn check_relative_path(text: &str, wildcards: bool) -> Result<(), &'static str> {
+#[derive(Clone, Copy)]
+enum PathVocabulary {
+    Glob,
+    Plain,
+}
+
+fn check_relative_path(text: &str, vocabulary: PathVocabulary) -> Result<(), &'static str> {
     if text.is_empty() {
         return Err("it is empty");
     }
@@ -139,7 +145,7 @@ fn check_relative_path(text: &str, wildcards: bool) -> Result<(), &'static str> 
     if text.contains('\\') {
         return Err("it uses a backslash separator");
     }
-    if !wildcards && text.contains(['*', '?', '[']) {
+    if matches!(vocabulary, PathVocabulary::Plain) && text.contains(['*', '?', '[']) {
         return Err("it names a wildcard");
     }
     for component in text.split('/') {
@@ -186,7 +192,7 @@ text_newtype!(
     /// only guarantees that each one is a path inside the workspace.
     Glob,
     kind = "scope glob",
-    check = |text: &str| check_relative_path(text, true)
+    check = |text: &str| check_relative_path(text, PathVocabulary::Glob)
 );
 
 text_newtype!(
@@ -280,7 +286,7 @@ text_newtype!(
     /// else.
     WorktreePath,
     kind = "worktree path",
-    check = |text: &str| check_relative_path(text, false)
+    check = |text: &str| check_relative_path(text, PathVocabulary::Plain)
 );
 
 /// A commit, as the reviewer attested it.
@@ -402,7 +408,10 @@ impl Finding {
     ///
     /// Returns [`ShapeError`] when the text is blank.
     pub fn blocking(text: impl Into<String>) -> Result<Self, ShapeError> {
-        Self::new(true, text)
+        Self::validate(Self {
+            blocking: true,
+            text: text.into(),
+        })
     }
 
     /// A finding that does not block the merge.
@@ -411,19 +420,21 @@ impl Finding {
     ///
     /// Returns [`ShapeError`] when the text is blank.
     pub fn advisory(text: impl Into<String>) -> Result<Self, ShapeError> {
-        Self::new(false, text)
+        Self::validate(Self {
+            blocking: false,
+            text: text.into(),
+        })
     }
 
-    fn new(blocking: bool, text: impl Into<String>) -> Result<Self, ShapeError> {
-        let text = text.into();
-        if text.trim().is_empty() {
+    fn validate(finding: Self) -> Result<Self, ShapeError> {
+        if finding.text.trim().is_empty() {
             return Err(ShapeError {
                 kind: "finding",
-                text,
+                text: finding.text,
                 reason: "it is blank",
             });
         }
-        Ok(Self { blocking, text })
+        Ok(finding)
     }
 
     /// Whether any finding in a list blocks.

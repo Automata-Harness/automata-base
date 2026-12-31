@@ -14,6 +14,7 @@
 //! the extractor withholds the commit, and a second pass over unchanged bytes
 //! produces the same graph.
 
+#[path = "common/real_pass.rs"]
 mod common;
 
 use std::error::Error;
@@ -152,7 +153,7 @@ describe("math", () => {
 }
 
 fn multi(files: &[(&'static str, &'static str)]) -> Result<Fixture, Box<dyn Error>> {
-    Fixture::with_manifest(files, MULTI_MANIFEST, false)
+    Fixture::with_manifest(files, MULTI_MANIFEST)
 }
 
 #[test]

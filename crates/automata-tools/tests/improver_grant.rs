@@ -30,7 +30,7 @@ use automata_core::WORKSPACE_MARKER;
 use automata_permissions::improver;
 use automata_testkit::TempDir;
 use automata_tools::ErrorCode;
-use automata_tools::fs::Workspace;
+use automata_tools::fs::{CreatePolicy, Recursion, Workspace};
 use serde_json::Value;
 
 type Fallible = Result<(), Box<dyn std::error::Error>>;
@@ -295,7 +295,7 @@ fn a_candidate_cannot_write_the_measurement_even_where_its_policy_allows_a_write
     // file, not its parent, and containment resolves the parent first.
     std::fs::create_dir_all(root.path().join("notes"))?;
     workspace
-        .write("notes/out.md", "kept\n", true)
+        .write("notes/out.md", "kept\n", CreatePolicy::Create)
         .map_err(|refusal| format!("an ordinary write was refused: {refusal}"))?;
     assert_eq!(
         std::fs::read_to_string(root.path().join("notes/out.md"))?,
@@ -315,7 +315,7 @@ fn a_candidate_cannot_write_the_measurement_even_where_its_policy_allows_a_write
     ] {
         let before = std::fs::read(root.path().join(&path))?;
         let error = refused(
-            workspace.write(&path, "tampered\n", false),
+            workspace.write(&path, "tampered\n", CreatePolicy::MustExist),
             &format!("{why} was writable"),
         )?;
         assert_eq!(
@@ -342,7 +342,7 @@ fn a_candidate_cannot_write_the_measurement_even_where_its_policy_allows_a_write
             )?
         } else {
             refused(
-                workspace.remove(&path, false),
+                workspace.remove(&path, Recursion::Single),
                 "a verdict report was removable",
             )?
         };

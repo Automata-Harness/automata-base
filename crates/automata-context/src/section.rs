@@ -143,12 +143,25 @@ pub struct ContextPart {
     keep: bool,
 }
 
+/// Whether budget pressure evicts a context part early or last.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+pub enum ContextRetention {
+    /// Evict under budget pressure.
+    Evict,
+    /// Pin the part against budget eviction.
+    Keep,
+}
+
 impl ContextPart {
     /// A context part with a one-line label, a body and its eviction rule.
-    pub fn new(label: impl Into<String>, body: impl Into<String>, keep: bool) -> Self {
+    pub fn new(
+        label: impl Into<String>,
+        body: impl Into<String>,
+        retention: ContextRetention,
+    ) -> Self {
         Self {
             block: DataBlock::new(label, body),
-            keep,
+            keep: matches!(retention, ContextRetention::Keep),
         }
     }
 

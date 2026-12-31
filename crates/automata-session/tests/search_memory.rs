@@ -1,10 +1,4 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
-#![allow(
-    clippy::expect_used,
-    clippy::unwrap_used,
-    clippy::too_many_lines,
-    clippy::items_after_statements
-)]
 use std::collections::BTreeSet;
 use std::time::{Duration, Instant};
 
@@ -57,10 +51,10 @@ fn search_index_filters_ranks_snippets_and_updates_incrementally() {
     other.status = Some(String::from("complete"));
     index
         .upsert_session("ws_a", "s1", [first, tool])
-        .expect("upsert s1");
+        .unwrap_or_else(|error| panic!("{}: {error:?}", "upsert s1"));
     index
         .upsert_session("ws_a", "s2", [other])
-        .expect("upsert s2");
+        .unwrap_or_else(|error| panic!("{}: {error:?}", "upsert s2"));
     index
         .upsert(doc(
             "ws_b",
@@ -70,7 +64,7 @@ fn search_index_filters_ranks_snippets_and_updates_incrementally() {
             "prompt",
             "parser belongs elsewhere",
         ))
-        .expect("upsert ws_b");
+        .unwrap_or_else(|error| panic!("{}: {error:?}", "upsert ws_b"));
     assert_eq!(index.len(), 4);
     assert_eq!(
         index.search("", &SearchFilter::for_workspace("ws_a")).len(),
@@ -111,7 +105,7 @@ fn search_index_filters_ranks_snippets_and_updates_incrementally() {
     let replacement = vec![doc("ws_a", "s1", 1, 500, "prompt", "retry policy updated")];
     index
         .upsert_session("ws_a", "s1", replacement)
-        .expect("replace s1");
+        .unwrap_or_else(|error| panic!("{}: {error:?}", "replace s1"));
     assert_eq!(index.len(), 3);
     assert_eq!(index.search("parser", &session).len(), 0);
     assert_eq!(
@@ -134,8 +128,10 @@ fn search_index_redacts_secrets_and_respects_archive_delete_redact() {
             "prompt",
             "token sk-canary-12345678 should never persist",
         ))
-        .expect("secret doc");
-    let json = index.to_json().expect("json");
+        .unwrap_or_else(|error| panic!("{}: {error:?}", "secret doc"));
+    let json = index
+        .to_json()
+        .unwrap_or_else(|error| panic!("{}: {error:?}", "json"));
     assert!(!json.contains("sk-canary"));
     assert!(json.contains("[REDACTED]"));
     let filter = SearchFilter::for_workspace("ws_a");
@@ -151,7 +147,7 @@ fn search_index_redacts_secrets_and_respects_archive_delete_redact() {
     normal.redacted = false;
     index
         .upsert_session("ws_a", "visible", [normal])
-        .expect("visible");
+        .unwrap_or_else(|error| panic!("{}: {error:?}", "visible"));
     index.archive_session("ws_a", "visible");
     assert_eq!(index.search("parser", &filter).len(), 0);
     let mut archived_filter = filter.clone();
@@ -172,7 +168,8 @@ fn search_index_redacts_secrets_and_respects_archive_delete_redact() {
     assert_eq!(hits[0].snippet, "[REDACTED]");
     assert_eq!(index.remove_session("ws_a", "visible"), 1);
     assert_eq!(index.search("parser", &filter).len(), 0);
-    let parsed = SessionSearchIndex::from_json(&json).expect("round trip");
+    let parsed = SessionSearchIndex::from_json(&json)
+        .unwrap_or_else(|error| panic!("{}: {error:?}", "round trip"));
     assert_eq!(parsed.schema, SEARCH_INDEX_SCHEMA);
 }
 
@@ -203,7 +200,9 @@ fn search_index_large_fixture_meets_latency_budget_and_round_trips_json() {
         };
         let mut item = doc("ws_large", &session, number, number * 10, kind, &text);
         item.tool = (kind == "tool_call").then(|| String::from("cargo"));
-        index.upsert(item).expect("bulk upsert");
+        index
+            .upsert(item)
+            .unwrap_or_else(|error| panic!("{}: {error:?}", "bulk upsert"));
     }
     assert_eq!(index.len(), 2_000);
     let started = Instant::now();
@@ -217,13 +216,16 @@ fn search_index_large_fixture_meets_latency_budget_and_round_trips_json() {
     let mut filter = SearchFilter::for_workspace("ws_large");
     filter.tool = Some(String::from("cargo"));
     assert_eq!(index.search("needle", &filter).len(), 2);
-    let serialized = index.to_json().expect("serialize large index");
+    let serialized = index
+        .to_json()
+        .unwrap_or_else(|error| panic!("{}: {error:?}", "serialize large index"));
     assert!(
         serialized.len() > 100_000 && serialized.len() < 4_000_000,
         "unexpected serialized index size {}",
         serialized.len()
     );
-    let restored = SessionSearchIndex::from_json(&serialized).expect("restore large index");
+    let restored = SessionSearchIndex::from_json(&serialized)
+        .unwrap_or_else(|error| panic!("{}: {error:?}", "restore large index"));
     assert_eq!(restored.len(), 2_000);
     assert_eq!(
         restored
@@ -257,6 +259,24 @@ fn memory_entry(
     }
 }
 
+fn record_secret(store: &mut MemoryStore, policy: &MemoryPolicy) {
+    let secret = memory_entry(
+        "secret",
+        MemoryScope::Workspace,
+        Some("ws_a"),
+        None,
+        "deploy token ghp_secret1234567890 must not persist",
+    );
+    store
+        .remember(secret, policy, 1_000)
+        .unwrap_or_else(|error| panic!("{}: {error:?}", "redacted remember"));
+    let json = store
+        .to_json()
+        .unwrap_or_else(|error| panic!("{}: {error:?}", "memory json"));
+    assert!(!json.contains("ghp_secret"));
+    assert!(json.contains("[REDACTED]"));
+}
+
 #[test]
 fn memory_is_opt_in_provenanced_redacted_and_scope_isolated() {
     let mut store = MemoryStore::new();
@@ -281,7 +301,7 @@ fn memory_is_opt_in_provenanced_redacted_and_scope_isolated() {
     assert!(
         store
             .remember(entry, &policy, 1_000)
-            .expect("remember session")
+            .unwrap_or_else(|error| panic!("{}: {error:?}", "remember session"))
     );
     let workspace_entry = memory_entry(
         "m2",
@@ -292,7 +312,7 @@ fn memory_is_opt_in_provenanced_redacted_and_scope_isolated() {
     );
     store
         .remember(workspace_entry, &policy, 1_000)
-        .expect("remember workspace");
+        .unwrap_or_else(|error| panic!("{}: {error:?}", "remember workspace"));
     let global_entry = memory_entry("m3", MemoryScope::Global, None, None, "global deploy note");
     assert!(matches!(
         store.remember(global_entry.clone(), &policy, 1_000),
@@ -301,20 +321,8 @@ fn memory_is_opt_in_provenanced_redacted_and_scope_isolated() {
     policy.allowed_scopes.insert(MemoryScope::Global);
     store
         .remember(global_entry, &policy, 1_000)
-        .expect("remember global");
-    let secret = memory_entry(
-        "secret",
-        MemoryScope::Workspace,
-        Some("ws_a"),
-        None,
-        "deploy token ghp_secret1234567890 must not persist",
-    );
-    store
-        .remember(secret, &policy, 1_000)
-        .expect("redacted remember");
-    let json = store.to_json().expect("memory json");
-    assert!(!json.contains("ghp_secret"));
-    assert!(json.contains("[REDACTED]"));
+        .unwrap_or_else(|error| panic!("{}: {error:?}", "remember global"));
+    record_secret(&mut store, &policy);
 
     let hits = store.retrieve("deploy", &policy, "ws_a", "s1", 2_000);
     assert_ne!(hits.len(), 0);
@@ -391,7 +399,7 @@ fn memory_eval_shows_recall_improvement_and_disable_clear_no_leak() {
     entry.provenance.created_at_ms = 5_000;
     store
         .remember(entry, &policy, 10_000)
-        .expect("release memory");
+        .unwrap_or_else(|error| panic!("{}: {error:?}", "release memory"));
     let with_memory = store.retrieve(query, &policy, "ws", "s", 10_000);
     assert_eq!(with_memory.len(), 1);
     assert_eq!(with_memory[0].entry.provenance.confidence, 85);
@@ -410,7 +418,8 @@ fn memory_eval_shows_recall_improvement_and_disable_clear_no_leak() {
     assert_eq!(
         store
             .remember(old_entry, &policy, 10_000_000_000)
-            .unwrap_err(),
+            .err()
+            .unwrap_or_else(|| panic!("called unwrap_err on Ok")),
         old
     );
 
@@ -423,7 +432,7 @@ fn memory_eval_shows_recall_improvement_and_disable_clear_no_leak() {
     );
     store
         .remember(second.clone(), &policy, 10_000)
-        .expect("second");
+        .unwrap_or_else(|error| panic!("{}: {error:?}", "second"));
     let third = memory_entry(
         "third",
         MemoryScope::Workspace,
@@ -432,7 +441,10 @@ fn memory_eval_shows_recall_improvement_and_disable_clear_no_leak() {
         "third memory",
     );
     assert_eq!(
-        store.remember(third, &policy, 10_000).unwrap_err(),
+        store
+            .remember(third, &policy, 10_000)
+            .err()
+            .unwrap_or_else(|| panic!("called unwrap_err on Ok")),
         MemoryError::Capacity
     );
     assert!(store.remember(second, &policy, 10_000).is_ok());
@@ -447,77 +459,10 @@ fn memory_eval_shows_recall_improvement_and_disable_clear_no_leak() {
     assert!(!store.delete("release"));
 }
 
-#[test]
-fn search_index_backfills_from_real_event_log() {
-    use automata_core::{RunId, SessionId};
-    use automata_events::{Actor, EventDraft, Payload, Timestamp};
-    use automata_store::Store;
-
-    let session = SessionId::parse("sess_0000000000000000000000000d").expect("session id");
-    let run = RunId::generate();
-    let mut store = Store::open_in_memory().expect("store");
-    let created = EventDraft::new(
-        Timestamp::from_millis(1_000),
-        Actor::User,
-        Payload::SessionCreated {
-            session,
-            title: String::from("Parser investigation"),
-        },
-    );
-    let created_receipt = store.append(&created).expect("create");
-    let prompt = EventDraft::new(
-        Timestamp::from_millis(2_000),
-        Actor::User,
-        Payload::PromptSubmitted {
-            session,
-            run,
-            text: String::from("fix parser streaming bug"),
-        },
-    )
-    .caused_by(created_receipt.seq);
-    let prompt_receipt = store.append(&prompt).expect("prompt");
-    let tool = EventDraft::new(
-        Timestamp::from_millis(3_000),
-        Actor::Tool {
-            tool: String::from("cargo"),
-        },
-        Payload::ToolCallFinished {
-            run,
-            tool: String::from("cargo"),
-            ok: true,
-            summary: String::from("cargo test parser passed"),
-        },
-    )
-    .caused_by(prompt_receipt.seq);
-    let tool_receipt = store.append(&tool).expect("tool");
-    let secret = EventDraft::new(
-        Timestamp::from_millis(4_000),
-        Actor::User,
-        Payload::PromptSubmitted {
-            session,
-            run,
-            text: String::from("parser token sk-backfill-secret"),
-        },
-    )
-    .caused_by(tool_receipt.seq);
-    store.append(&secret).expect("secret prompt");
-    let mut index = SessionSearchIndex::new();
-    let count = index
-        .backfill_store("ws_log", &session.to_string(), &store, Some("complete"))
-        .expect("backfill");
-    assert_eq!(count, 4);
-    let mut filter = SearchFilter::for_workspace("ws_log");
-    filter.session_id = Some(session.to_string());
-    let hits = index.search("parser", &filter);
-    assert_eq!(hits.len(), 3);
-    assert!(hits.iter().any(|hit| hit.kind == "session"));
-    assert!(hits.iter().any(|hit| hit.kind == "prompt"));
-    assert!(
-        hits.iter()
-            .any(|hit| hit.kind == "tool_call" && hit.tool.as_deref() == Some("cargo"))
-    );
-    assert!(hits[0].timestamp_ms >= 2_000);
-    let json = index.to_json().expect("index json");
+fn assert_backfill_redaction(index: &SessionSearchIndex, filter: &SearchFilter) {
+    let json = index
+        .to_json()
+        .unwrap_or_else(|error| panic!("{}: {error:?}", "index json"));
     assert!(!json.contains("sk-backfill-secret"));
     assert_eq!(
         index
@@ -535,10 +480,93 @@ fn search_index_backfills_from_real_event_log() {
         "prompt",
         &SearchFilter {
             include_redacted: true,
-            ..filter
+            ..filter.clone()
         },
     );
     assert_eq!(hits_meta.len(), 1);
+}
+
+#[test]
+fn search_index_backfills_from_real_event_log() {
+    use automata_core::{RunId, SessionId};
+    use automata_events::{Actor, EventDraft, Payload, Timestamp};
+    use automata_store::Store;
+
+    let session = SessionId::parse("sess_0000000000000000000000000d")
+        .unwrap_or_else(|error| panic!("{}: {error:?}", "session id"));
+    let run = RunId::generate();
+    let mut store =
+        Store::open_in_memory().unwrap_or_else(|error| panic!("{}: {error:?}", "store"));
+    let created = EventDraft::new(
+        Timestamp::from_millis(1_000),
+        Actor::User,
+        Payload::SessionCreated {
+            session,
+            title: String::from("Parser investigation"),
+        },
+    );
+    let created_receipt = store
+        .append(&created)
+        .unwrap_or_else(|error| panic!("{}: {error:?}", "create"));
+    let prompt = EventDraft::new(
+        Timestamp::from_millis(2_000),
+        Actor::User,
+        Payload::PromptSubmitted {
+            session,
+            run,
+            text: String::from("fix parser streaming bug"),
+        },
+    )
+    .caused_by(created_receipt.seq);
+    let prompt_receipt = store
+        .append(&prompt)
+        .unwrap_or_else(|error| panic!("{}: {error:?}", "prompt"));
+    let tool = EventDraft::new(
+        Timestamp::from_millis(3_000),
+        Actor::Tool {
+            tool: String::from("cargo"),
+        },
+        Payload::ToolCallFinished {
+            run,
+            tool: String::from("cargo"),
+            ok: true,
+            summary: String::from("cargo test parser passed"),
+        },
+    )
+    .caused_by(prompt_receipt.seq);
+    let tool_receipt = store
+        .append(&tool)
+        .unwrap_or_else(|error| panic!("{}: {error:?}", "tool"));
+    let secret = EventDraft::new(
+        Timestamp::from_millis(4_000),
+        Actor::User,
+        Payload::PromptSubmitted {
+            session,
+            run,
+            text: String::from("parser token sk-backfill-secret"),
+        },
+    )
+    .caused_by(tool_receipt.seq);
+    store
+        .append(&secret)
+        .unwrap_or_else(|error| panic!("{}: {error:?}", "secret prompt"));
+    let mut index = SessionSearchIndex::new();
+    let count = index
+        .backfill_store("ws_log", &session.to_string(), &store, Some("complete"))
+        .unwrap_or_else(|error| panic!("{}: {error:?}", "backfill"));
+    assert_eq!(count, 4);
+    let mut filter = SearchFilter::for_workspace("ws_log");
+    filter.session_id = Some(session.to_string());
+    let hits = index.search("parser", &filter);
+    assert_eq!(hits.len(), 3);
+    assert!(hits.iter().any(|hit| hit.kind == "session"));
+    assert!(hits.iter().any(|hit| hit.kind == "prompt"));
+    assert!(
+        hits.iter()
+            .any(|hit| hit.kind == "tool_call" && hit.tool.as_deref() == Some("cargo"))
+    );
+    assert!(hits[0].timestamp_ms >= 2_000);
+    assert_backfill_redaction(&index, &filter);
 }
 
 #[test]
@@ -548,7 +576,7 @@ fn search_index_recall_and_retention_pruning_are_deterministic() {
         let session = format!("noise{number}");
         index
             .upsert(doc("ws", &session, 1, 100, "prompt", "parser only noise"))
-            .expect("noise");
+            .unwrap_or_else(|error| panic!("{}: {error:?}", "noise"));
     }
     for number in 0..3_u64 {
         let session = format!("relevant{number}");
@@ -561,7 +589,7 @@ fn search_index_recall_and_retention_pruning_are_deterministic() {
                 "prompt",
                 "zephyr parser retry exact fix",
             ))
-            .expect("relevant");
+            .unwrap_or_else(|error| panic!("{}: {error:?}", "relevant"));
     }
     let filter = SearchFilter::for_workspace("ws");
     let hits = index.search("zephyr parser retry", &filter);
@@ -574,7 +602,9 @@ fn search_index_recall_and_retention_pruning_are_deterministic() {
 
     let mut old = doc("ws", "old", 1, 50, "prompt", "retained zephyr parser retry");
     old.timestamp_ms = 50;
-    index.upsert(old).expect("old doc");
+    index
+        .upsert(old)
+        .unwrap_or_else(|error| panic!("{}: {error:?}", "old doc"));
     index
         .upsert(doc(
             "ws",
@@ -584,7 +614,7 @@ fn search_index_recall_and_retention_pruning_are_deterministic() {
             "prompt",
             "retained zephyr parser retry",
         ))
-        .expect("new doc");
+        .unwrap_or_else(|error| panic!("{}: {error:?}", "new doc"));
     assert_eq!(index.prune_before(1_000), 101);
     assert_eq!(index.search("retry", &filter).len(), 4);
     assert!(

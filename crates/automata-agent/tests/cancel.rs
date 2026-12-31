@@ -3,6 +3,7 @@
 //! `P1.5`'s first and fourth properties, and the two mutations that prove they
 //! are real are recorded in the item's report.
 
+#[path = "support/cancel.rs"]
 mod support;
 
 use std::cell::RefCell;

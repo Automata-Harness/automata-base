@@ -430,11 +430,16 @@ impl Knowledge {
             items.push(symbol_item(record, row.confidence, row.provenance));
         }
         let capped = found.len() == SEARCH_POOL;
+        let bound = if capped {
+            RowBound::Capped
+        } else {
+            RowBound::Uncapped
+        };
         Ok(rows_answer(
             &items,
             found.len(),
             tokens,
-            capped,
+            bound,
             &source(&self.root),
         ))
     }
@@ -536,11 +541,16 @@ impl Knowledge {
                 "provenance": row.provenance.tag(),
             }));
         }
+        let bound = if answer.envelope.truncated || answer.envelope.clamped {
+            RowBound::Capped
+        } else {
+            RowBound::Uncapped
+        };
         Ok(rows_answer(
             &items,
             answer.envelope.total,
             tokens,
-            answer.envelope.truncated || answer.envelope.clamped,
+            bound,
             &source(&self.root),
         ))
     }
@@ -623,7 +633,13 @@ impl Knowledge {
             }
             SymbolNotes::Unmapped(why) => reason = json!(why.as_str()),
         }
-        let mut answer = rows_answer(&items, total, tokens, false, &source(&self.root));
+        let mut answer = rows_answer(
+            &items,
+            total,
+            tokens,
+            RowBound::Uncapped,
+            &source(&self.root),
+        );
         // `reason` is the map's word for an empty answer, and it is the whole
         // difference between "nothing claims this" and "this is not a symbol
         // the catalog holds".
@@ -707,7 +723,7 @@ impl Knowledge {
         &self,
         symbol: &SymbolRef,
         depth: Option<u32>,
-        no_limit: bool,
+        limit: TestLimit,
         head: Option<&str>,
         budget: Option<usize>,
     ) -> Result<Value, ErrorEnvelope> {
@@ -717,7 +733,7 @@ impl Knowledge {
         if let Some(depth) = depth {
             query = query.at_depth(depth);
         }
-        if no_limit {
+        if matches!(limit, TestLimit::Unlimited) {
             query = query.unlimited();
         }
         if let Some(head) = head {
@@ -861,13 +877,29 @@ fn fused_item(item: &FusedItem) -> Value {
 }
 
 /// A graph row, as a list answer: the budget cut, then the envelope.
+#[derive(Clone, Copy)]
+enum RowBound {
+    Capped,
+    Uncapped,
+}
+
+/// A tool that exposes graph test selection with an explicit limit.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+pub enum TestLimit {
+    /// Apply the graph row cap.
+    Limited,
+    /// Skip the row cap.
+    Unlimited,
+}
+
 fn rows_answer(
     items: &[Value],
     total: usize,
     budget: usize,
-    capped: bool,
+    bound: RowBound,
     source: &Value,
 ) -> Value {
+    let capped = matches!(bound, RowBound::Capped);
     let mut kept = Vec::new();
     let mut used = 0;
     let mut minimum = None;
@@ -955,11 +987,16 @@ fn selection_answer(selection: &TestSelection, budget: Option<usize>, root: &Pat
         }));
     }
     let total = items.len();
+    let bound = if selection.cut.is_some() {
+        RowBound::Capped
+    } else {
+        RowBound::Uncapped
+    };
     let mut answer = rows_answer(
         &items,
         total,
         budget.unwrap_or(DEFAULT_BUDGET_TOKENS),
-        selection.cut.is_some(),
+        bound,
         &source(root),
     );
     answer["claim"] = json!(selection.claim);
@@ -1014,7 +1051,7 @@ fn reach_answer(reach: &TestReach, budget: Option<usize>, root: &Path) -> Value 
         &items,
         total,
         budget.unwrap_or(DEFAULT_BUDGET_TOKENS),
-        false,
+        RowBound::Uncapped,
         &source(root),
     );
     answer["claim"] = json!(reach.claim);
@@ -1035,13 +1072,12 @@ fn edge_answer(
 ) -> Value {
     let tokens = budget.unwrap_or(DEFAULT_BUDGET_TOKENS);
     let items: Vec<Value> = answer.rows.iter().map(edge_item).collect();
-    rows_answer(
-        &items,
-        answer.envelope.total,
-        tokens,
-        answer.envelope.truncated || answer.envelope.clamped,
-        &source(root),
-    )
+    let bound = if answer.envelope.truncated || answer.envelope.clamped {
+        RowBound::Capped
+    } else {
+        RowBound::Uncapped
+    };
+    rows_answer(&items, answer.envelope.total, tokens, bound, &source(root))
 }
 
 /// One edge, with both ends named by identity and the evidence behind it.
@@ -2047,10 +2083,15 @@ fn handler(name: &str, knowledge: Knowledge) -> Option<NativeHandler> {
         "knowledge.tests_of" => Box::new(move |arguments: &Value, context: &CallContext| {
             unexpired(context)?;
             let symbol = named_symbol(arguments)?;
+            let limit = if flag(arguments, "no_limit")? {
+                TestLimit::Unlimited
+            } else {
+                TestLimit::Limited
+            };
             knowledge.tests_of(
                 &symbol,
                 optional_depth(arguments)?,
-                flag(arguments, "no_limit")?,
+                limit,
                 optional_text(arguments, "head")?,
                 budget(arguments)?,
             )
@@ -2966,7 +3007,7 @@ mod tests {
             ),
             (
                 "tests_of",
-                knowledge.tests_of(&symbol, None, false, None, None),
+                knowledge.tests_of(&symbol, None, TestLimit::Limited, None, None),
             ),
             ("tests_for_diff", knowledge.tests_for_diff(&[], None, None)),
             (

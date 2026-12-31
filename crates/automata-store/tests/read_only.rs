@@ -13,8 +13,6 @@
 //! shared-memory file. Both are tested here because both are what a reader is
 //! for.
 
-mod common;
-
 use std::error::Error;
 use std::fs;
 use std::os::unix::fs::FileTypeExt as _;
@@ -24,7 +22,7 @@ use std::process::Command;
 use automata_core::SessionId;
 use automata_events::{Actor, EventDraft, Payload, Timestamp};
 use automata_store::{Store, StoreError};
-use common::TempDir;
+use automata_testkit::TempDir;
 
 type Fallible = Result<(), Box<dyn Error>>;
 

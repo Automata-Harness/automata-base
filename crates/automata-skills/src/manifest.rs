@@ -645,7 +645,7 @@ fn read_python(ctx: &Ctx, root: &Table, directory: &Path) -> Result<Option<Pytho
             ),
         ));
     }
-    Ok(Some(Python::new(module, pure, requirements)))
+    Ok(Some(Python::new(module, pure.into(), requirements)))
 }
 
 /// Check that a requirement is pinned, and is not a URL or a path.
@@ -749,7 +749,12 @@ fn read_permissions(ctx: &Ctx, root: &Table) -> Result<Permissions, SkillError> 
             .map_err(|reason| permissions.invalid(&format!("ui[{index}]"), reason))?;
         ui.push(grant);
     }
-    Ok(Permissions::new(filesystem, network, subprocess, ui))
+    Ok(Permissions::new(
+        filesystem,
+        network.into(),
+        subprocess.into(),
+        ui,
+    ))
 }
 
 /// Read `[cleanroom]` and resolve the cassette inside the skill directory.

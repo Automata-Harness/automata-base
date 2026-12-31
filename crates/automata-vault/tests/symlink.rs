@@ -19,6 +19,7 @@
 //! proves the refusal is about the escape and not about symlinks in general: a
 //! link whose target stays inside the vault reads that target.
 
+#[path = "common/symlink.rs"]
 mod common;
 
 use std::error::Error;

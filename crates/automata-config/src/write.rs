@@ -1474,13 +1474,13 @@ fn value_end(bytes: &[u8], start: usize) -> Option<usize> {
     match bytes[pos] {
         b'"' => {
             if bytes[pos..].starts_with(b"\"\"\"") {
-                return delimited(bytes, pos + 3, b"\"\"\"", true);
+                return delimited(bytes, pos + 3, b"\"\"\"", EscapeStyle::Escaped);
             }
             string_end(bytes, pos + 1, b'"')
         }
         b'\'' => {
             if bytes[pos..].starts_with(b"'''") {
-                return delimited(bytes, pos + 3, b"'''", false);
+                return delimited(bytes, pos + 3, b"'''", EscapeStyle::Literal);
             }
             string_end(bytes, pos + 1, b'\'')
         }
@@ -1517,11 +1517,18 @@ const fn string_end(bytes: &[u8], start: usize, quote: u8) -> Option<usize> {
     None
 }
 
+/// How escape sequences are treated inside a multi-line string.
+#[derive(Clone, Copy)]
+enum EscapeStyle {
+    Literal,
+    Escaped,
+}
+
 /// The end of a multi-line string whose body starts at `start`.
-fn delimited(bytes: &[u8], start: usize, delimiter: &[u8], escapes: bool) -> Option<usize> {
+fn delimited(bytes: &[u8], start: usize, delimiter: &[u8], escapes: EscapeStyle) -> Option<usize> {
     let mut pos = start;
     while pos + delimiter.len() <= bytes.len() {
-        if escapes && bytes[pos] == b'\\' {
+        if matches!(escapes, EscapeStyle::Escaped) && bytes[pos] == b'\\' {
             pos += 2;
             continue;
         }
@@ -1541,7 +1548,7 @@ fn balanced(bytes: &[u8], start: usize) -> Option<usize> {
         match bytes[pos] {
             b'"' => {
                 pos = if bytes[pos..].starts_with(b"\"\"\"") {
-                    delimited(bytes, pos + 3, b"\"\"\"", true)?
+                    delimited(bytes, pos + 3, b"\"\"\"", EscapeStyle::Escaped)?
                 } else {
                     string_end(bytes, pos + 1, b'"')?
                 };
@@ -1549,7 +1556,7 @@ fn balanced(bytes: &[u8], start: usize) -> Option<usize> {
             }
             b'\'' => {
                 pos = if bytes[pos..].starts_with(b"'''") {
-                    delimited(bytes, pos + 3, b"'''", false)?
+                    delimited(bytes, pos + 3, b"'''", EscapeStyle::Literal)?
                 } else {
                     string_end(bytes, pos + 1, b'\'')?
                 };

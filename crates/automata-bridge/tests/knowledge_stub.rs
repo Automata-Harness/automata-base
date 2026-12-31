@@ -17,6 +17,7 @@
 //! frame, `Bridge::call`, `CapabilityRegistry::invoke`, the handler, and the
 //! answer back in the cell.
 
+#[path = "support/knowledge.rs"]
 mod support;
 
 use automata_bridge::Bridge;

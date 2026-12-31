@@ -571,7 +571,13 @@ fn migrate_legacy_mcp(dir: &Path, report: &mut Report) -> Result<(), BootstrapEr
     Ok(())
 }
 
-fn ensure_layer_files(dir: &Path, workspace_layer: bool) -> Result<Report, BootstrapError> {
+#[derive(Clone, Copy)]
+enum LayerScope {
+    Global,
+    Workspace,
+}
+
+fn ensure_layer_files(dir: &Path, scope: LayerScope) -> Result<Report, BootstrapError> {
     ensure_dir(dir)?;
     let _lock = lock_layer(dir)?;
     let mut report = Report::default();
@@ -579,7 +585,7 @@ fn ensure_layer_files(dir: &Path, workspace_layer: bool) -> Result<Report, Boots
     ensure_file(dir, PERMISSIONS_FILE, PERMISSIONS_TEMPLATE, &mut report)?;
     migrate_legacy_files(dir, &mut report)?;
     migrate_legacy_mcp(dir, &mut report)?;
-    if workspace_layer {
+    if matches!(scope, LayerScope::Workspace) {
         ensure_workspace_gitignore(dir, &mut report)?;
     }
     Ok(report)
@@ -805,7 +811,7 @@ fn migrate_mcp_file(
 /// Returns [`BootstrapError`] when a file cannot be read/written, is malformed,
 /// or carries a newer schema version.
 pub fn ensure_global_at(dir: &Path) -> Result<Report, BootstrapError> {
-    ensure_layer_files(dir, false)
+    ensure_layer_files(dir, LayerScope::Global)
 }
 
 /// Ensure the global layer from the process environment (`AUTOMATA_HOME` or
@@ -831,7 +837,10 @@ pub fn ensure_global() -> Result<Report, BootstrapError> {
 /// Returns [`BootstrapError`] on I/O failure, malformed existing files, or a
 /// newer schema version.
 pub fn ensure_workspace(root: &Path) -> Result<Report, BootstrapError> {
-    ensure_layer_files(&root.join(automata_core::WORKSPACE_MARKER), true)
+    ensure_layer_files(
+        &root.join(automata_core::WORKSPACE_MARKER),
+        LayerScope::Workspace,
+    )
 }
 
 /// Migrate/generate only inside an already-existing ancestor `.automata`.
@@ -846,7 +855,7 @@ pub fn ensure_existing_layer(dir: &Path) -> Result<Report, BootstrapError> {
     if !dir.is_dir() {
         return Ok(Report::default());
     }
-    ensure_layer_files(dir, true)
+    ensure_layer_files(dir, LayerScope::Workspace)
 }
 
 /// Run startup bootstrap using the process global directory (`AUTOMATA_HOME`

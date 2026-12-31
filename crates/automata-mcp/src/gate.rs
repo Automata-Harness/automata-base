@@ -44,6 +44,29 @@ use core::fmt;
 /// The action name this crate asks about, spelled as `docs/permissions.md` does.
 pub const ACTION: &str = "mcp.call";
 
+/// Whether a tool call declares a destructive effect, or says nothing.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+pub enum Destructive {
+    /// The tool is read-only.
+    No,
+    /// The tool declares itself destructive, or says nothing.
+    Yes,
+}
+
+impl Destructive {
+    /// Whether the call is destructive.
+    #[must_use]
+    pub const fn is_destructive(self) -> bool {
+        matches!(self, Self::Yes)
+    }
+}
+
+impl From<bool> for Destructive {
+    fn from(value: bool) -> Self {
+        if value { Self::Yes } else { Self::No }
+    }
+}
+
 /// One question: a server, a tool, and whether the tool is destructive.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Call {
@@ -55,11 +78,15 @@ pub struct Call {
 impl Call {
     /// A question about one tool on one server.
     #[must_use]
-    pub fn new(server: impl Into<String>, tool: impl Into<String>, destructive: bool) -> Self {
+    pub fn new(
+        server: impl Into<String>,
+        tool: impl Into<String>,
+        destructive: Destructive,
+    ) -> Self {
         Self {
             server: server.into(),
             tool: tool.into(),
-            destructive,
+            destructive: destructive.is_destructive(),
         }
     }
 
@@ -249,7 +276,7 @@ impl Gate for BrokerGate {
 
 #[cfg(test)]
 mod tests {
-    use super::{ACTION, Basis, BrokerGate, Call, Decision, Gate};
+    use super::{ACTION, Basis, BrokerGate, Call, Decision, Destructive, Gate};
 
     /// A broker with no policy denies `mcp.call`, and says so as the class
     /// default: `remote` defaults to `deny`, so silence is a refusal here.
@@ -258,7 +285,7 @@ mod tests {
     -> Result<(), Box<dyn std::error::Error>> {
         let root = automata_testkit::TempDir::new("mcp-broker-gate")?;
         let gate = BrokerGate::new(automata_permissions::Broker::new(root.path())?);
-        let verdict = gate.decide(&Call::new("notes", "echo", false));
+        let verdict = gate.decide(&Call::new("notes", "echo", Destructive::No));
         assert_eq!(verdict.decision(), Decision::Deny);
         assert_eq!(
             verdict.basis(),
@@ -289,13 +316,13 @@ mod tests {
         let gate =
             BrokerGate::new(automata_permissions::Broker::new(root.path())?.with_policy(policy));
 
-        let allowed = gate.decide(&Call::new("notes", "echo", false));
+        let allowed = gate.decide(&Call::new("notes", "echo", Destructive::No));
         assert_eq!(allowed.decision(), Decision::Allow);
         assert_eq!(allowed.basis(), Basis::Rule);
 
         // The same rule does not reach another tool, or another server: the
         // resource is the whole question.
-        let other = gate.decide(&Call::new("notes", "write_note", true));
+        let other = gate.decide(&Call::new("notes", "write_note", Destructive::Yes));
         assert_eq!(other.decision(), Decision::Deny, "{other}");
         assert_eq!(other.basis(), Basis::Default, "{other}");
         Ok(())

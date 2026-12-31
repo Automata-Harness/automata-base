@@ -21,6 +21,7 @@
 //! The retrieval and artifact sections are rebuilt for every turn and sit after
 //! the last boundary, so they cannot invalidate either one.
 
+#[path = "support/prefix.rs"]
 mod support;
 
 use automata_context::{Compiled, Compiler, DataBlock, Input, Limits};

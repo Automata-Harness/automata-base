@@ -262,26 +262,35 @@ pub struct QuestionDraft {
     run: Option<RunId>,
 }
 
+/// Whether a question stops the work until it is answered.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+pub enum QuestionMode {
+    /// Wait for an answer without stopping the work.
+    Waiting,
+    /// Stop the work until it is answered.
+    Blocking,
+}
+
 impl QuestionDraft {
     /// A draft that stops the work until it is answered.
     #[must_use]
     pub fn blocking(kind: QuestionKind, text: impl Into<String>) -> Self {
-        Self::new(kind, text, true)
+        Self::new(kind, text, QuestionMode::Blocking)
     }
 
     /// A draft that waits for an answer without stopping the work.
     #[must_use]
     pub fn waiting(kind: QuestionKind, text: impl Into<String>) -> Self {
-        Self::new(kind, text, false)
+        Self::new(kind, text, QuestionMode::Waiting)
     }
 
     /// A draft with the blocking flag set explicitly.
     #[must_use]
-    pub fn new(kind: QuestionKind, text: impl Into<String>, blocking: bool) -> Self {
+    pub fn new(kind: QuestionKind, text: impl Into<String>, mode: QuestionMode) -> Self {
         Self {
             kind,
             text: text.into(),
-            blocking,
+            blocking: matches!(mode, QuestionMode::Blocking),
             choices: Vec::new(),
             recommendation: None,
             evidence: Vec::new(),

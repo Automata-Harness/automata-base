@@ -10,6 +10,7 @@
 //! run without it. A missing interpreter fails the test with a sentence instead
 //! of skipping, because a skip is not a pass.
 
+#[path = "support/stub_runtime.rs"]
 mod support;
 
 use std::io::Read as _;

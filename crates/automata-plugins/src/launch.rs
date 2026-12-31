@@ -513,9 +513,10 @@ mod tests {
 
     #[test]
     fn environment_is_cleared_and_provider_keys_never_forwarded() {
-        let dir = automata_testkit::TempDir::new("plugin-launch-env").expect("temp");
+        let dir = automata_testkit::TempDir::new("plugin-launch-env")
+            .unwrap_or_else(|error| panic!("{}: {error:?}", "temp"));
         let runtime = dir.path().join("runtime");
-        fs::create_dir_all(&runtime).expect("runtime");
+        fs::create_dir_all(&runtime).unwrap_or_else(|error| panic!("{}: {error:?}", "runtime"));
         let host = vec![
             (OsString::from("PATH"), OsString::from("/usr/bin:/bin")),
             (
@@ -551,22 +552,25 @@ mod tests {
 
     #[test]
     fn prepare_reports_sandbox_or_explicit_unsandboxed_state_and_limits() {
-        let dir = automata_testkit::TempDir::new("plugin-launch-prepare").expect("temp");
+        let dir = automata_testkit::TempDir::new("plugin-launch-prepare")
+            .unwrap_or_else(|error| panic!("{}: {error:?}", "temp"));
         let runtime = dir.path().join("runtime");
-        fs::create_dir_all(&runtime).expect("runtime");
+        fs::create_dir_all(&runtime).unwrap_or_else(|error| panic!("{}: {error:?}", "runtime"));
         let executable = dir.path().join("demo");
-        fs::write(&executable, "#!/bin/sh\nexit 0\n").expect("write");
+        fs::write(&executable, "#!/bin/sh\nexit 0\n")
+            .unwrap_or_else(|error| panic!("{}: {error:?}", "write"));
         #[cfg(unix)]
         {
             use std::os::unix::fs::PermissionsExt;
-            fs::set_permissions(&executable, fs::Permissions::from_mode(0o755)).expect("chmod");
+            fs::set_permissions(&executable, fs::Permissions::from_mode(0o755))
+                .unwrap_or_else(|error| panic!("{}: {error:?}", "chmod"));
         }
         let host = vec![
             (OsString::from("PATH"), OsString::from("/usr/bin:/bin")),
             (OsString::from("SAFE_FLAG"), OsString::from("yes")),
         ];
-        let prepared =
-            prepare(&manifest(), &executable, &runtime, &runtime, &host).expect("prepared");
+        let prepared = prepare(&manifest(), &executable, &runtime, &runtime, &host)
+            .unwrap_or_else(|error| panic!("{}: {error:?}", "prepared"));
         assert!(
             prepared.report.sandboxed()
                 || (prepared.report.isolation == "unsandboxed"
@@ -592,11 +596,13 @@ mod tests {
 
     #[test]
     fn require_sandbox_refuses_when_manifest_requires_but_no_backend() {
-        let dir = automata_testkit::TempDir::new("plugin-launch-require").expect("temp");
+        let dir = automata_testkit::TempDir::new("plugin-launch-require")
+            .unwrap_or_else(|error| panic!("{}: {error:?}", "temp"));
         let runtime = dir.path().join("runtime");
-        fs::create_dir_all(&runtime).expect("runtime");
+        fs::create_dir_all(&runtime).unwrap_or_else(|error| panic!("{}: {error:?}", "runtime"));
         let executable = dir.path().join("demo");
-        fs::write(&executable, "#!/bin/sh\nexit 0\n").expect("write");
+        fs::write(&executable, "#!/bin/sh\nexit 0\n")
+            .unwrap_or_else(|error| panic!("{}: {error:?}", "write"));
         let mut manifest = manifest();
         manifest.require_sandbox = true;
         let host = vec![

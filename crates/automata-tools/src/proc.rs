@@ -598,13 +598,20 @@ impl JobCancels {
 }
 
 /// One step's result record, with pipeline metadata and the step that ran it.
+#[derive(Clone, Copy)]
+enum StepStatus {
+    Ran,
+    Skipped,
+}
+
 fn step_record(
     step: &Step,
     parsed: &Script,
     resolved: &[Program],
     pipeline: Option<&Pipeline>,
-    ran: bool,
+    status: StepStatus,
 ) -> Value {
+    let ran = matches!(status, StepStatus::Ran);
     let mut fields = serde_json::Map::new();
     fields.insert("connector".into(), json!(step.connector.as_str()));
     fields.insert("pipeline".into(), json!(step.stages.len() > 1));
@@ -641,6 +648,18 @@ fn step_record(
         fields.insert("stderr".into(), json!(clip(&pipeline.stderr)));
     }
     Value::Object(fields)
+}
+
+#[derive(Clone, Copy)]
+enum StagePosition {
+    Middle,
+    Last,
+}
+
+#[derive(Clone, Copy)]
+enum RedirectAccess {
+    Read,
+    Write,
 }
 
 impl Workspace {
@@ -818,7 +837,7 @@ impl Workspace {
                     &mut budget,
                     &mut reported,
                     dropped,
-                    step_record(step, &parsed, &resolved, None, false),
+                    step_record(step, &parsed, &resolved, None, StepStatus::Skipped),
                 );
                 continue;
             }
@@ -846,7 +865,7 @@ impl Workspace {
                 &mut budget,
                 &mut reported,
                 dropped,
-                step_record(step, &parsed, &resolved, Some(&pipeline), true),
+                step_record(step, &parsed, &resolved, Some(&pipeline), StepStatus::Ran),
             );
             if pipeline.timed_out {
                 break;
@@ -1051,13 +1070,17 @@ impl Workspace {
                 Refusal::denied("proc.exec", command.text(), "a word is not determined")
             })?;
             let (_, rest) = split(&argv)?;
-            let last = position + 1 == total;
+            let stage = if position + 1 == total {
+                StagePosition::Last
+            } else {
+                StagePosition::Middle
+            };
             let streams = self.stage_streams(
                 command,
                 &mut next_stdin,
                 &mut last_stdout,
                 &mut stderr_readers,
-                last,
+                stage,
             )?;
             let env = assignments(command)?;
             let child = self.spawn_stage(program, rest, &env, streams, group)?;
@@ -1106,8 +1129,9 @@ impl Workspace {
         next_stdin: &mut Option<std::io::PipeReader>,
         last_stdout: &mut Option<std::io::PipeReader>,
         stderr_readers: &mut Vec<std::io::PipeReader>,
-        last: bool,
+        position: StagePosition,
     ) -> Result<Streams, Refusal> {
+        let last = matches!(position, StagePosition::Last);
         let mut stdin = next_stdin.take().map_or_else(Stdio::null, Stdio::from);
         let mut stdout_sink = Sink::Null;
         let mut stderr_sink = Sink::Null;
@@ -1115,13 +1139,13 @@ impl Workspace {
         for redirect in command.redirects() {
             match (redirect.descriptor(), redirect.operator) {
                 (0, RedirectOp::Read) => {
-                    stdin = Stdio::from(self.open_redirect(redirect, false)?);
+                    stdin = Stdio::from(self.open_redirect(redirect, RedirectAccess::Read)?);
                 }
                 (1, RedirectOp::Write | RedirectOp::Append) => {
-                    stdout_sink = Sink::File(self.open_redirect(redirect, true)?);
+                    stdout_sink = Sink::File(self.open_redirect(redirect, RedirectAccess::Write)?);
                 }
                 (2, RedirectOp::Write | RedirectOp::Append) => {
-                    stderr_sink = Sink::File(self.open_redirect(redirect, true)?);
+                    stderr_sink = Sink::File(self.open_redirect(redirect, RedirectAccess::Write)?);
                 }
                 (2, RedirectOp::Dup) => merged = true,
                 _ => {}
@@ -1178,7 +1202,12 @@ impl Workspace {
     }
 
     /// Open an already authorised redirection target.
-    fn open_redirect(&self, redirect: &Redirect, write: bool) -> Result<std::fs::File, Refusal> {
+    fn open_redirect(
+        &self,
+        redirect: &Redirect,
+        access: RedirectAccess,
+    ) -> Result<std::fs::File, Refusal> {
+        let write = matches!(access, RedirectAccess::Write);
         let target = redirect.target.value().ok_or_else(|| {
             Refusal::denied(
                 "proc.exec",
@@ -1786,7 +1815,7 @@ pub fn run_schema() -> Result<CapabilitySchema, SchemaError> {
          not this call's, and a process group is teardown rather than containment.",
     )
     .deferring(Deferral::Optional)
-    .cancellable(true)
+    .cancellable()
     .parameter(
         "argv",
         ValueKind::Array,
@@ -1885,7 +1914,7 @@ pub fn bash_schema() -> Result<CapabilitySchema, SchemaError> {
          The job runs the same parsed script; the cell is free while it does.",
     )
     .deferring(Deferral::Optional)
-    .cancellable(true)
+    .cancellable()
     .parameter(
         "script",
         ValueKind::String,

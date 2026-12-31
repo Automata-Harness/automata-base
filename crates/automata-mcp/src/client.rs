@@ -48,7 +48,7 @@ use std::sync::Arc;
 use serde_json::{Value, json};
 
 use crate::error::McpError;
-use crate::gate::{Call, Decision, Gate};
+use crate::gate::{Call, Decision, Destructive, Gate};
 use crate::index::ToolIndex;
 use crate::message::{Id, Message, Outcome, PROTOCOL_VERSION};
 use crate::transport::Transport;
@@ -300,7 +300,11 @@ impl Client {
                 tool: tool.to_owned(),
             });
         };
-        let call = Call::new(self.server.clone(), tool, entry.destructive());
+        let call = Call::new(
+            self.server.clone(),
+            tool,
+            Destructive::from(entry.destructive()),
+        );
         let verdict = self.gate.decide(&call).for_call(&call);
         match verdict.decision() {
             Decision::Allow => {}

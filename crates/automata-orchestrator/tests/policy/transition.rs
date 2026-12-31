@@ -22,8 +22,8 @@ use automata_plan::{
 };
 
 use crate::support::{
-    Fallible, accepted, blocking, branch, catalog, item_of, lane, parse, plan_holding, plan_with,
-    plan_with_dependency, plan_with_exhausted_attempts, sha,
+    Fallible, VerdictState, accepted, blocking, branch, catalog, item_of, lane, parse,
+    plan_holding, plan_with, plan_with_dependency, plan_with_exhausted_attempts, sha,
 };
 
 /// The event a row is about, with a payload its guards accept.
@@ -251,7 +251,7 @@ fn every_transition_pair_outside_the_table_is_refused() -> Fallible {
     let mut refused = 0usize;
     for state in ItemState::ALL {
         for event in every_event() {
-            let (plan, id) = plan_with(*state, true);
+            let (plan, id) = plan_with(*state, VerdictState::Passed);
             let item = item_of(&plan, id).clone();
             let situation = Situation::open(Readiness::Ready);
             match step(&item, &event, &situation) {
@@ -284,7 +284,7 @@ fn every_transition_pair_outside_the_table_is_refused() -> Fallible {
 
 #[test]
 fn start_takes_the_lane() -> Fallible {
-    let (mut plan, id) = plan_with(ItemState::Open, false);
+    let (mut plan, id) = plan_with(ItemState::Open, VerdictState::Missing);
     let before = item_of(&plan, id).clone();
     let situation = Situation::open(plan.readiness(id)?);
     let event = event_for(Trigger::Start);
@@ -305,7 +305,7 @@ fn start_takes_the_lane() -> Fallible {
 
 #[test]
 fn report_freezes_the_commit() -> Fallible {
-    let (mut plan, id) = plan_with(ItemState::InProgress, false);
+    let (mut plan, id) = plan_with(ItemState::InProgress, VerdictState::Missing);
     let before = item_of(&plan, id).clone();
     let command = step(
         &before,
@@ -330,7 +330,7 @@ fn a_passing_verdict_does_not_close_the_item() -> Fallible {
     // The item is the design's: a pass records the verdict and the item stays
     // in review until the merge, so the moment of closure is the moment the
     // tree went green.
-    let (mut plan, id) = plan_with(ItemState::InReview, false);
+    let (mut plan, id) = plan_with(ItemState::InReview, VerdictState::Missing);
     let before = item_of(&plan, id).clone();
     let command = step(
         &before,
@@ -366,7 +366,7 @@ fn a_passing_verdict_does_not_close_the_item() -> Fallible {
 
 #[test]
 fn a_block_report_reopens_the_item_with_its_reason() -> Fallible {
-    let (mut plan, id) = plan_with(ItemState::InProgress, false);
+    let (mut plan, id) = plan_with(ItemState::InProgress, VerdictState::Missing);
     let before = item_of(&plan, id).clone();
     let reason = "the dependency landed a different API";
     let command = step(
@@ -395,7 +395,7 @@ fn a_block_report_reopens_the_item_with_its_reason() -> Fallible {
 
 #[test]
 fn a_failing_verdict_returns_the_item_with_the_finding() -> Fallible {
-    let (mut plan, id) = plan_with(ItemState::InReview, false);
+    let (mut plan, id) = plan_with(ItemState::InReview, VerdictState::Missing);
     let before = item_of(&plan, id).clone();
     let finding = blocking("the evidence list was not run");
     let command = step(
@@ -417,7 +417,7 @@ fn a_failing_verdict_returns_the_item_with_the_finding() -> Fallible {
 
 #[test]
 fn a_merge_closes_the_item_as_done() -> Fallible {
-    let (mut plan, id) = plan_with(ItemState::InReview, true);
+    let (mut plan, id) = plan_with(ItemState::InReview, VerdictState::Passed);
     let before = item_of(&plan, id).clone();
     let command = step(
         &before,
@@ -439,7 +439,7 @@ fn a_merge_closes_the_item_as_done() -> Fallible {
 
 #[test]
 fn a_cancelled_close_records_the_outcome() -> Fallible {
-    let (mut plan, id) = plan_with(ItemState::Open, false);
+    let (mut plan, id) = plan_with(ItemState::Open, VerdictState::Missing);
     let before = item_of(&plan, id).clone();
     let command = step(
         &before,
@@ -459,7 +459,7 @@ fn a_cancelled_close_records_the_outcome() -> Fallible {
 
 #[test]
 fn a_superseded_close_keeps_the_link() -> Fallible {
-    let (mut plan, id) = plan_with(ItemState::Open, false);
+    let (mut plan, id) = plan_with(ItemState::Open, VerdictState::Missing);
     let before = item_of(&plan, id).clone();
     // The replacement must exist, so the link points at something.
     let replacement = crate::support::create(&mut plan, crate::support::work(2, "the replacement"));
@@ -485,7 +485,7 @@ fn a_close_from_every_live_state_reaches_closed() -> Fallible {
     // Three rows share one trigger, and the table has to hold all three: a
     // close from open, from progress and from review.
     for state in [ItemState::Open, ItemState::InProgress, ItemState::InReview] {
-        let (mut plan, id) = plan_with(state, false);
+        let (mut plan, id) = plan_with(state, VerdictState::Missing);
         let before = item_of(&plan, id).clone();
         let command = step(
             &before,
@@ -524,7 +524,7 @@ fn an_item_that_is_not_ready_is_not_started() -> Fallible {
 
 #[test]
 fn an_item_with_no_free_lane_is_not_started() -> Fallible {
-    let (plan, id) = plan_with(ItemState::Open, false);
+    let (plan, id) = plan_with(ItemState::Open, VerdictState::Missing);
     let item = item_of(&plan, id).clone();
     let situation = Situation {
         free_lanes: 0,
@@ -540,7 +540,7 @@ fn an_item_with_no_free_lane_is_not_started() -> Fallible {
 
 #[test]
 fn an_item_with_no_budget_is_not_started() -> Fallible {
-    let (plan, id) = plan_with(ItemState::Open, false);
+    let (plan, id) = plan_with(ItemState::Open, VerdictState::Missing);
     let item = item_of(&plan, id).clone();
     let situation = Situation {
         budget: BudgetStanding::Exhausted,
@@ -581,7 +581,7 @@ fn a_plan_agent_may_not_drive_a_transition() -> Fallible {
     // `SPEC.md` section 10: the plan agent owns the content and cannot move an
     // item. The guard reads `automata_plan::authority`, so the two tables cannot
     // disagree.
-    let (plan, id) = plan_with(ItemState::Open, false);
+    let (plan, id) = plan_with(ItemState::Open, VerdictState::Missing);
     let item = item_of(&plan, id).clone();
     let situation = Situation {
         actor: Role::Plan,
@@ -642,7 +642,7 @@ fn every_row_refuses_a_plan_actor() -> Fallible {
 
 #[test]
 fn a_blank_block_reason_is_refused() -> Fallible {
-    let (plan, id) = plan_with(ItemState::InProgress, false);
+    let (plan, id) = plan_with(ItemState::InProgress, VerdictState::Missing);
     let item = item_of(&plan, id).clone();
     let veto = match step(
         &item,
@@ -662,7 +662,7 @@ fn a_blank_block_reason_is_refused() -> Fallible {
 fn a_failure_with_nothing_blocking_is_refused() -> Fallible {
     // Otherwise a reviewer could reopen an item with an advisory nit and no
     // instruction at all.
-    let (plan, id) = plan_with(ItemState::InReview, false);
+    let (plan, id) = plan_with(ItemState::InReview, VerdictState::Missing);
     let item = item_of(&plan, id).clone();
     let advisory = parse(Finding::advisory("a wording nit"), "a finding");
     let veto = match step(
@@ -681,7 +681,7 @@ fn a_failure_with_nothing_blocking_is_refused() -> Fallible {
 
 #[test]
 fn a_merge_without_a_pass_is_refused() -> Fallible {
-    let (plan, id) = plan_with(ItemState::InReview, false);
+    let (plan, id) = plan_with(ItemState::InReview, VerdictState::Missing);
     let item = item_of(&plan, id).clone();
     let veto = match step(
         &item,
@@ -697,7 +697,7 @@ fn a_merge_without_a_pass_is_refused() -> Fallible {
 
 #[test]
 fn a_merge_over_a_red_gate_is_refused() -> Fallible {
-    let (plan, id) = plan_with(ItemState::InReview, true);
+    let (plan, id) = plan_with(ItemState::InReview, VerdictState::Passed);
     let item = item_of(&plan, id).clone();
     let veto = match step(
         &item,
@@ -720,7 +720,7 @@ fn the_policy_refuses_before_the_store_does() -> Fallible {
     // with the same code the store would give, so the refusal an operator reads
     // does not depend on which layer caught it. The policy is the earlier of
     // the two, not a replacement for the other.
-    let (mut plan, id) = plan_with(ItemState::InReview, true);
+    let (mut plan, id) = plan_with(ItemState::InReview, VerdictState::Passed);
     let item = item_of(&plan, id).clone();
     let event = Event::Merge {
         merge_commit: sha("abcdef1"),
@@ -739,7 +739,7 @@ fn the_policy_refuses_before_the_store_does() -> Fallible {
 
 #[test]
 fn cancelling_a_user_created_item_needs_the_owner() -> Fallible {
-    let (mut plan, id) = plan_with(ItemState::Open, false);
+    let (mut plan, id) = plan_with(ItemState::Open, VerdictState::Missing);
     let item = item_of(&plan, id).clone();
     let situation = Situation {
         creator: Creator::User,
@@ -780,7 +780,7 @@ fn cancelling_a_user_created_item_needs_the_owner() -> Fallible {
 fn a_plan_created_item_may_be_cancelled_without_asking() -> Fallible {
     // The control for the test above: the gate is about authorship, not about
     // closing. A plan-authored item is the plan's to withdraw.
-    let (mut plan, id) = plan_with(ItemState::Open, false);
+    let (mut plan, id) = plan_with(ItemState::Open, VerdictState::Missing);
     let item = item_of(&plan, id).clone();
     let command = step(
         &item,

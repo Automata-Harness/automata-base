@@ -190,6 +190,15 @@ const fn change_kind(change: &gix::diff::tree_with_rewrites::Change) -> &'static
     }
 }
 
+/// Whether a push may rewrite remote history.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+pub enum PushMode {
+    /// A normal fast-forward push.
+    Normal,
+    /// A force push.
+    Force,
+}
+
 impl Workspace {
     /// Open the repository at `path`, after proving the path is inside the root.
     fn repository(&self, path: &str) -> Result<gix::Repository, Refusal> {
@@ -495,9 +504,10 @@ impl Workspace {
         path: &str,
         remote: &str,
         branch: &str,
-        force: bool,
+        mode: PushMode,
         timeout: Duration,
     ) -> Result<Value, Refusal> {
+        let force = matches!(mode, PushMode::Force);
         let resource = Resource::name(Action::GitPush, remote)
             .map_err(|error| Refusal::from_permission(&error))?;
         let request = Request::new(Action::GitPush, resource)
@@ -987,9 +997,14 @@ fn handler(name: &str, workspace: Workspace) -> Option<NativeHandler> {
             let force = crate::fs::boolean(arguments, "force")
                 .map_err(refuse)?
                 .unwrap_or(false);
+            let mode = if force {
+                PushMode::Force
+            } else {
+                PushMode::Normal
+            };
             let timeout = crate::proc::timeout_of(arguments).map_err(refuse)?;
             workspace
-                .push(path, remote, branch, force, timeout)
+                .push(path, remote, branch, mode, timeout)
                 .map_err(refuse)
         }),
         _ => return None,
@@ -1123,7 +1138,13 @@ mod tests {
         )?;
         let workspace = Workspace::open(dir.path())?.with_policy(policy);
         let refusal = workspace
-            .push(".", "origin", "main", true, Duration::from_secs(10))
+            .push(
+                ".",
+                "origin",
+                "main",
+                PushMode::Force,
+                Duration::from_secs(10),
+            )
             .err()
             .ok_or("a force-push is refused by name")?;
         assert_eq!(refusal.code().as_str(), "git.refused");
@@ -1137,7 +1158,13 @@ mod tests {
         let workspace = workspace(&dir)?;
         repository(&dir, &workspace)?;
         let refusal = workspace
-            .push(".", "origin", "main", false, Duration::from_secs(10))
+            .push(
+                ".",
+                "origin",
+                "main",
+                PushMode::Normal,
+                Duration::from_secs(10),
+            )
             .err()
             .ok_or("git.push is deny by default")?;
         assert_eq!(refusal.code().as_str(), "permission.denied");

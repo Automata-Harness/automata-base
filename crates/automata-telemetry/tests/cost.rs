@@ -92,7 +92,13 @@ fn settled(seq: u64, at: i64, run: RunId, reserved: u64, actual: u64) -> Event {
 }
 
 /// One `permission.answered` row: a decision a person made.
-fn answered(seq: u64, at: i64, run: RunId, tool: &str, allowed: bool) -> Event {
+#[derive(Clone, Copy)]
+enum PermissionDecision {
+    Allowed,
+    Denied,
+}
+
+fn answered(seq: u64, at: i64, run: RunId, tool: &str, decision: PermissionDecision) -> Event {
     EventDraft::new(
         Timestamp::from_millis(at),
         Actor::User,
@@ -100,7 +106,7 @@ fn answered(seq: u64, at: i64, run: RunId, tool: &str, allowed: bool) -> Event {
             session: session(),
             run,
             tool: tool.to_owned(),
-            allowed,
+            allowed: matches!(decision, PermissionDecision::Allowed),
         },
     )
     .at(position(seq))
@@ -232,9 +238,9 @@ fn a_settlement_is_grouped_by_the_run_that_spent_it() {
 #[test]
 fn a_person_answering_a_permission_is_an_intervention_counted_per_run() {
     let report = CostReport::project(&[
-        answered(1, 1_000, run(), "shell", true),
-        answered(2, 1_100, run(), "edit", false),
-        answered(3, 1_200, other_run(), "shell", true),
+        answered(1, 1_000, run(), "shell", PermissionDecision::Allowed),
+        answered(2, 1_100, run(), "edit", PermissionDecision::Denied),
+        answered(3, 1_200, other_run(), "shell", PermissionDecision::Allowed),
     ]);
 
     assert_eq!(report.interventions(), 3);
@@ -395,8 +401,8 @@ fn the_export_names_its_schema_and_prints_null_for_an_unknown() {
 fn the_export_carries_the_interventions_and_failures_of_each_run() {
     let report = CostReport::project(&[
         settled(1, 1_000, run(), 4_096, 4_500),
-        answered(2, 1_100, run(), "shell", true),
-        answered(3, 1_200, run(), "edit", false),
+        answered(2, 1_100, run(), "shell", PermissionDecision::Allowed),
+        answered(3, 1_200, run(), "edit", PermissionDecision::Denied),
         failed(4, 1_300, Some(run()), "provider.timeout"),
         failed(5, 1_400, None, "session.open"),
     ]);

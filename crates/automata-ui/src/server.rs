@@ -1075,7 +1075,7 @@ mod tests {
         let mut health = current_health("/tmp/current-workspace");
         health["daemon"]
             .as_object_mut()
-            .expect("daemon object")
+            .unwrap_or_else(|| panic!("{}", "daemon object"))
             .remove("api");
         assert!(health_is_healthy(&health));
         assert!(!health_versions_compatible(&health));
@@ -1141,16 +1141,22 @@ mod tests {
             api: DAEMON_API.to_string(),
             protocol: PROTOCOL.to_string(),
         };
-        write_discovery_to(&path, &info).expect("write discovery");
+        write_discovery_to(&path, &info)
+            .unwrap_or_else(|error| panic!("{}: {error:?}", "write discovery"));
         assert_eq!(read_discovery_from(&path), Some(info));
         let _ = std::fs::remove_dir_all(&dir);
     }
 
     #[test]
     fn unspecified_port_falls_back_to_a_free_port_when_preferred_is_busy() {
-        let held = std::net::TcpListener::bind(("127.0.0.1", 0)).expect("hold port");
-        let busy = held.local_addr().expect("held address").port();
-        let chosen = select_daemon_port(None, busy).expect("free port");
+        let held = std::net::TcpListener::bind(("127.0.0.1", 0))
+            .unwrap_or_else(|error| panic!("{}: {error:?}", "hold port"));
+        let busy = held
+            .local_addr()
+            .unwrap_or_else(|error| panic!("{}: {error:?}", "held address"))
+            .port();
+        let chosen = select_daemon_port(None, busy)
+            .unwrap_or_else(|error| panic!("{}: {error:?}", "free port"));
         assert_ne!(chosen, busy);
         assert!(
             loopback_port_available(chosen),
@@ -1160,9 +1166,15 @@ mod tests {
 
     #[test]
     fn explicit_busy_port_is_refused_with_cli_guidance() {
-        let held = std::net::TcpListener::bind(("127.0.0.1", 0)).expect("hold port");
-        let busy = held.local_addr().expect("held address").port();
-        let error = select_daemon_port(Some(busy), 8787).expect_err("busy port refused");
+        let held = std::net::TcpListener::bind(("127.0.0.1", 0))
+            .unwrap_or_else(|error| panic!("{}: {error:?}", "hold port"));
+        let busy = held
+            .local_addr()
+            .unwrap_or_else(|error| panic!("{}: {error:?}", "held address"))
+            .port();
+        let error = select_daemon_port(Some(busy), 8787)
+            .err()
+            .unwrap_or_else(|| panic!("{}", "busy port refused"));
         assert!(error.contains("already in use"), "{error}");
         assert!(error.contains("--port"), "{error}");
         assert!(error.contains("AUTOMATA_PORT"), "{error}");
@@ -1170,7 +1182,8 @@ mod tests {
 
     #[test]
     fn explicit_zero_port_allocates_a_free_loopback_port() {
-        let chosen = select_daemon_port(Some(0), 8787).expect("ephemeral port");
+        let chosen = select_daemon_port(Some(0), 8787)
+            .unwrap_or_else(|error| panic!("{}: {error:?}", "ephemeral port"));
         assert_ne!(chosen, 0);
         assert!(
             loopback_port_available(chosen),
@@ -1180,10 +1193,18 @@ mod tests {
 
     #[test]
     fn unspecified_port_prefers_the_default_when_it_is_free() {
-        let held = std::net::TcpListener::bind(("127.0.0.1", 0)).expect("free port");
-        let free = held.local_addr().expect("free address").port();
+        let held = std::net::TcpListener::bind(("127.0.0.1", 0))
+            .unwrap_or_else(|error| panic!("{}: {error:?}", "free port"));
+        let free = held
+            .local_addr()
+            .unwrap_or_else(|error| panic!("{}: {error:?}", "free address"))
+            .port();
         drop(held);
-        assert_eq!(select_daemon_port(None, free).expect("default"), free);
+        assert_eq!(
+            select_daemon_port(None, free)
+                .unwrap_or_else(|error| panic!("{}: {error:?}", "default")),
+            free
+        );
     }
 
     #[test]
@@ -1197,17 +1218,18 @@ mod tests {
         ));
         let repo = base.join("repo");
         let state = base.join("state");
-        std::fs::create_dir_all(repo.join("python/automata_runtime")).expect("repo runtime");
-        std::fs::create_dir_all(&state).expect("state");
+        std::fs::create_dir_all(repo.join("python/automata_runtime"))
+            .unwrap_or_else(|error| panic!("{}: {error:?}", "repo runtime"));
+        std::fs::create_dir_all(&state).unwrap_or_else(|error| panic!("{}: {error:?}", "state"));
         std::fs::write(
             repo.join("python/automata_runtime/__init__.py"),
             b"# runtime\n",
         )
-        .expect("runtime file");
+        .unwrap_or_else(|error| panic!("runtime file: {error:?}"));
 
         let staged = daemon_runtime(&repo, &repo, &state)
-            .expect("staging")
-            .expect("staged runtime");
+            .unwrap_or_else(|error| panic!("staging: {error:?}"))
+            .unwrap_or_else(|| panic!("staged runtime"));
         assert!(
             !staged.starts_with(&repo),
             "runtime stayed inside the workspace: {}",
@@ -1216,16 +1238,19 @@ mod tests {
         assert!(staged.join("automata_runtime/__init__.py").is_file());
 
         let other_workspace = base.join("other");
-        std::fs::create_dir_all(&other_workspace).expect("other");
+        std::fs::create_dir_all(&other_workspace)
+            .unwrap_or_else(|error| panic!("other: {error:?}"));
         let direct = daemon_runtime(&repo, &other_workspace, &state)
-            .expect("direct")
-            .expect("direct runtime");
+            .unwrap_or_else(|error| panic!("direct: {error:?}"))
+            .unwrap_or_else(|| panic!("direct runtime"));
         assert_eq!(direct, repo.join("python"));
 
         let inside_state = repo.join("state");
-        std::fs::create_dir_all(&inside_state).expect("inside state");
+        std::fs::create_dir_all(&inside_state)
+            .unwrap_or_else(|error| panic!("inside state: {error:?}"));
         assert_eq!(
-            daemon_runtime(&repo, &repo, &inside_state).expect("inside state"),
+            daemon_runtime(&repo, &repo, &inside_state)
+                .unwrap_or_else(|error| panic!("inside state: {error:?}")),
             None,
             "a runtime staged inside the workspace would still be refused"
         );
@@ -1243,8 +1268,9 @@ mod tests {
         ));
         let home = base.join("home");
         let deep = home.join("workspace").join("project");
-        std::fs::create_dir_all(home.join(".automata")).expect("global layer");
-        std::fs::create_dir_all(&deep).expect("deep directory");
+        std::fs::create_dir_all(home.join(".automata"))
+            .unwrap_or_else(|error| panic!("global layer: {error:?}"));
+        std::fs::create_dir_all(&deep).unwrap_or_else(|error| panic!("deep directory: {error:?}"));
 
         assert_eq!(
             nearest_workspace(&deep, Some(&home), None),
@@ -1254,8 +1280,10 @@ mod tests {
 
         let project = home.join("workspace").join("marked");
         let nested = project.join("src").join("deep");
-        std::fs::create_dir_all(project.join(".automata")).expect("workspace marker");
-        std::fs::create_dir_all(&nested).expect("nested directory");
+        std::fs::create_dir_all(project.join(".automata"))
+            .unwrap_or_else(|error| panic!("workspace marker: {error:?}"));
+        std::fs::create_dir_all(&nested)
+            .unwrap_or_else(|error| panic!("nested directory: {error:?}"));
         assert_eq!(
             nearest_workspace(&nested, Some(&home), None),
             project,
@@ -1264,8 +1292,10 @@ mod tests {
 
         let global = base.join("global").join(".automata");
         let beside = base.join("global").join("work");
-        std::fs::create_dir_all(&global).expect("custom global layer");
-        std::fs::create_dir_all(&beside).expect("beside directory");
+        std::fs::create_dir_all(&global)
+            .unwrap_or_else(|error| panic!("custom global layer: {error:?}"));
+        std::fs::create_dir_all(&beside)
+            .unwrap_or_else(|error| panic!("beside directory: {error:?}"));
         assert_eq!(
             nearest_workspace(&beside, Some(&home), Some(&global)),
             beside,
@@ -1286,8 +1316,9 @@ mod tests {
         ));
         let home = base.join("home");
         let state = base.join("state");
-        std::fs::create_dir_all(home.join(".automata")).expect("global layer");
-        std::fs::create_dir_all(&state).expect("state");
+        std::fs::create_dir_all(home.join(".automata"))
+            .unwrap_or_else(|error| panic!("global layer: {error:?}"));
+        std::fs::create_dir_all(&state).unwrap_or_else(|error| panic!("state: {error:?}"));
         assert_eq!(
             chosen_workspace(&home, Some(&home), None, &state),
             state.join("workspaces").join("default"),
@@ -1296,7 +1327,8 @@ mod tests {
 
         let registered = base.join("registered");
         let missing = base.join("missing");
-        std::fs::create_dir_all(&registered).expect("registered workspace");
+        std::fs::create_dir_all(&registered)
+            .unwrap_or_else(|error| panic!("registered workspace: {error:?}"));
         std::fs::write(
             state.join("workspaces.json"),
             serde_json::json!({
@@ -1305,7 +1337,7 @@ mod tests {
             })
             .to_string(),
         )
-        .expect("registry");
+        .unwrap_or_else(|error| panic!("registry: {error:?}"));
         assert_eq!(
             chosen_workspace(&home, Some(&home), None, &state),
             registered,
@@ -1313,7 +1345,7 @@ mod tests {
         );
 
         let subdir = home.join("projects");
-        std::fs::create_dir_all(&subdir).expect("subdir");
+        std::fs::create_dir_all(&subdir).unwrap_or_else(|error| panic!("subdir: {error:?}"));
         assert_eq!(
             chosen_workspace(&subdir, Some(&home), None, &state),
             subdir,

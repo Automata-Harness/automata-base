@@ -742,6 +742,24 @@ fn default_read_roots() -> Vec<PathBuf> {
     roots
 }
 
+/// Whether a write may create a missing file.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+pub enum CreatePolicy {
+    /// Create the file and missing parents.
+    Create,
+    /// The file must already exist.
+    MustExist,
+}
+
+/// Whether a removal descends into a directory.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+pub enum Recursion {
+    /// Remove only a file or empty directory.
+    Single,
+    /// Remove a directory tree recursively.
+    Recursive,
+}
+
 /// A workspace root, the broker that answers for it, and the roots a capability
 /// may reach.
 ///
@@ -1502,7 +1520,8 @@ impl Workspace {
     /// false; `path.invalid` when it is a directory; and `path.not_found` or
     /// `tool.failed` when the write fails. A formatter that refuses or fails is
     /// a `formatted: false` result, not a refusal.
-    pub fn write(&self, path: &str, text: &str, create: bool) -> Result<Value, Refusal> {
+    pub fn write(&self, path: &str, text: &str, create: CreatePolicy) -> Result<Value, Refusal> {
+        let create = matches!(create, CreatePolicy::Create);
         let resolved = self.authorize(Action::FsWrite, path)?;
         let absolute = resolved.absolute();
         let existed = absolute.exists();
@@ -1863,7 +1882,8 @@ impl Workspace {
     /// (`path.*`, `permission.*`); `path.not_found` or `tool.failed` when the
     /// leaf cannot be inspected or removed; and `tool.failed` when a directory
     /// is named without `recursive`.
-    pub fn remove(&self, path: &str, recursive: bool) -> Result<Value, Refusal> {
+    pub fn remove(&self, path: &str, recursive: Recursion) -> Result<Value, Refusal> {
+        let recursive = matches!(recursive, Recursion::Recursive);
         let written = Path::new(path);
         let leaf = written
             .file_name()
@@ -2610,6 +2630,11 @@ fn handler(name: &str, workspace: Workspace) -> Option<NativeHandler> {
             let create = boolean(arguments, "create")
                 .map_err(refuse)?
                 .unwrap_or(true);
+            let create = if create {
+                CreatePolicy::Create
+            } else {
+                CreatePolicy::MustExist
+            };
             workspace.write(path, body, create).map_err(refuse)
         }),
         "fs.edit" => Box::new(move |arguments: &Value, _context: &CallContext| {
@@ -2658,7 +2683,12 @@ fn handler(name: &str, workspace: Workspace) -> Option<NativeHandler> {
             let recursive = boolean(arguments, "recursive")
                 .map_err(refuse)?
                 .unwrap_or(false);
-            workspace.remove(path, recursive).map_err(refuse)
+            let recursion = if recursive {
+                Recursion::Recursive
+            } else {
+                Recursion::Single
+            };
+            workspace.remove(path, recursion).map_err(refuse)
         }),
         _ => return None,
     })
@@ -3242,7 +3272,7 @@ ai.fs.read(path='public.txt')['text']
 
         // `remove` acts on the name, not on the inode, so it can unlink the
         // extra name; the denied file keeps its bytes.
-        workspace.remove("public/hard.txt", false)?;
+        workspace.remove("public/hard.txt", Recursion::Single)?;
         assert_eq!(std::fs::read_to_string(dir.join("secret.txt"))?, "SECRET\n");
         let missing = workspace
             .read("public/hard.txt", 0, None, Encoding::Utf8)
@@ -3274,7 +3304,7 @@ ai.fs.read(path='public.txt')['text']
         );
 
         let refused = workspace
-            .write("public/hard.txt", "PWNED\n", false)
+            .write("public/hard.txt", "PWNED\n", CreatePolicy::MustExist)
             .err()
             .ok_or("fs.write wrote through the hardlink")?;
         println!("fs.write on public/hard.txt: {refused}");
@@ -3315,8 +3345,8 @@ ai.fs.read(path='public.txt')['text']
 
         // A single-named file is unaffected: a write replaces it and a new
         // file can be created.
-        workspace.write("public/plain.txt", "plain\n", true)?;
-        workspace.write("public/plain.txt", "plain 2\n", false)?;
+        workspace.write("public/plain.txt", "plain\n", CreatePolicy::Create)?;
+        workspace.write("public/plain.txt", "plain 2\n", CreatePolicy::MustExist)?;
         assert_eq!(
             std::fs::read_to_string(dir.join("public/plain.txt"))?,
             "plain 2\n"
@@ -3324,7 +3354,7 @@ ai.fs.read(path='public.txt')['text']
 
         // `remove` acts on the name and is the remedy; the denied file keeps
         // its bytes and its remaining name.
-        workspace.remove("public/hard.txt", false)?;
+        workspace.remove("public/hard.txt", Recursion::Single)?;
         assert_eq!(std::fs::read_to_string(dir.join("secret.txt"))?, "SECRET\n");
         assert_eq!(std::fs::metadata(dir.join("secret.txt"))?.nlink(), 1);
         Ok(())
@@ -3447,7 +3477,7 @@ ai.fs.read(path='public.txt')['text']
 
         let containment = workspace.containment("evil");
         assert!(containment.is_no(), "{containment}");
-        let refused = workspace.write("evil", "planted", true);
+        let refused = workspace.write("evil", "planted", CreatePolicy::Create);
         let refusal = refused.err().ok_or("a dangling escape was written")?;
         assert_eq!(refusal.code(), ErrorCode::PathOutsideWorkspace);
         assert!(
@@ -3562,13 +3592,13 @@ ai.fs.read(path='public.txt')['text']
             .write(
                 &asset_dir.join("asset.txt").display().to_string(),
                 "changed",
-                false,
+                CreatePolicy::MustExist,
             )
             .err()
             .ok_or("a read root was writable")?;
         assert_eq!(denied.code(), ErrorCode::PermissionDenied);
         let linked = workspace
-            .write("link.txt", "changed", false)
+            .write("link.txt", "changed", CreatePolicy::MustExist)
             .err()
             .ok_or("a link into a read root was writable")?;
         assert_eq!(linked.code(), ErrorCode::PermissionDenied);
@@ -3577,9 +3607,9 @@ ai.fs.read(path='public.txt')['text']
         workspace.write(
             &temp_dir.join("scratch.txt").display().to_string(),
             "changed",
-            false,
+            CreatePolicy::MustExist,
         )?;
-        workspace.write("sub/new.txt", "new", true)?;
+        workspace.write("sub/new.txt", "new", CreatePolicy::Create)?;
 
         // A sibling outside both roots is refused.
         let outside = TempDir::new("fs-roots-outside")?;
@@ -3613,7 +3643,7 @@ ai.fs.read(path='public.txt')['text']
         let read = workspace.read("notes.md", 0, None, Encoding::Utf8)?;
         assert_eq!(read["text"], "content");
 
-        let refused = workspace.write("notes.md", "changed", true);
+        let refused = workspace.write("notes.md", "changed", CreatePolicy::Create);
         let refusal = refused
             .err()
             .ok_or("a denied write reached the filesystem")?;
@@ -3793,7 +3823,7 @@ ai.fs.read(path='public.txt')['text']
         assert_eq!(linked["bytes"], 3);
         assert_eq!(linked["path"], "target.txt", "the resolved spelling");
 
-        let removed = workspace.remove("a.txt", false)?;
+        let removed = workspace.remove("a.txt", Recursion::Single)?;
         assert_eq!(removed["removed"], true);
         assert_eq!(removed["unlinked"], false);
         assert_eq!(removed["bytes"], 5);
@@ -3802,18 +3832,18 @@ ai.fs.read(path='public.txt')['text']
         // A directory needs `recursive`, and the refusal leaves it alone.
         std::fs::create_dir(dir.join("tree"))?;
         std::fs::write(dir.join("tree").join("f"), b"xy")?;
-        let refused = workspace.remove("tree", false);
+        let refused = workspace.remove("tree", Recursion::Single);
         let refusal = refused
             .err()
             .ok_or("a directory was removed without recursive")?;
         assert_eq!(refusal.code(), ErrorCode::ToolFailed);
         assert!(dir.join("tree").exists());
-        let removed = workspace.remove("tree", true)?;
+        let removed = workspace.remove("tree", Recursion::Recursive)?;
         assert_eq!(removed["bytes"], 2);
         assert!(!dir.join("tree").exists());
 
         // The root is never removable.
-        let refused = workspace.remove(".", true);
+        let refused = workspace.remove(".", Recursion::Recursive);
         let refusal = refused.err().ok_or("the workspace root was removed")?;
         assert_eq!(refusal.code(), ErrorCode::PathInvalid);
         assert!(dir.path().exists());
@@ -3827,7 +3857,7 @@ ai.fs.read(path='public.txt')['text']
         std::fs::write(dir.join("important.txt"), b"keep me")?;
         std::os::unix::fs::symlink(dir.join("important.txt"), dir.join("link.txt"))?;
 
-        let removed = workspace.remove("link.txt", false)?;
+        let removed = workspace.remove("link.txt", Recursion::Single)?;
         assert_eq!(removed["removed"], true);
         assert_eq!(removed["unlinked"], true);
         assert!(!dir.join("link.txt").exists(), "the link must be gone");
@@ -3868,7 +3898,7 @@ ai.fs.read(path='public.txt')['text']
                 .map(|refusal| refusal.code()),
             Some(ErrorCode::PathOutsideWorkspace)
         );
-        let removed = workspace.remove("escape", false)?;
+        let removed = workspace.remove("escape", Recursion::Single)?;
         assert_eq!(removed["unlinked"], true);
         assert!(!root.join("escape").exists());
         assert_eq!(std::fs::read(&outside)?, b"not ours");
@@ -3889,7 +3919,7 @@ ai.fs.read(path='public.txt')['text']
         std::os::unix::fs::symlink(&elsewhere, root.join("linkdir"))?;
         let workspace = Workspace::open(&root)?;
 
-        let refused = workspace.remove("linkdir/passwd", false);
+        let refused = workspace.remove("linkdir/passwd", Recursion::Single);
         let refusal = refused
             .err()
             .ok_or("a file behind a symlinked directory was removed")?;
@@ -3923,7 +3953,7 @@ ai.fs.read(path='public.txt')['text']
         std::os::unix::fs::symlink(&elsewhere, root.join("linkdir"))?;
         let workspace = Workspace::open(&root)?;
 
-        let refused = workspace.remove("linkdir/link", false);
+        let refused = workspace.remove("linkdir/link", Recursion::Single);
         let refusal = refused
             .err()
             .ok_or("a symlink behind a symlinked directory was unlinked")?;
@@ -4015,13 +4045,13 @@ ai.fs.read(path='public.txt')['text']
     fn fs_write_creates_missing_parent_directories() -> TestResult {
         let dir = TempDir::new("fs-write-parents")?;
         let workspace = workspace(&dir)?;
-        let result = workspace.write("nested/new/file.txt", "hello\n", true)?;
+        let result = workspace.write("nested/new/file.txt", "hello\n", CreatePolicy::Create)?;
         assert_eq!(result["created"], true);
         assert_eq!(
             std::fs::read_to_string(dir.join("nested/new/file.txt"))?,
             "hello\n"
         );
-        let refused = workspace.write("never/deep/file.txt", "no", false);
+        let refused = workspace.write("never/deep/file.txt", "no", CreatePolicy::MustExist);
         assert!(refused.is_err(), "create=false must not create directories");
         assert!(!dir.join("never").exists());
         Ok(())
@@ -4038,7 +4068,7 @@ ai.fs.read(path='public.txt')['text']
             &["rs"],
         )?;
         let workspace = workspace(&dir)?.with_formatters(table);
-        let result = workspace.write("main.rs", FORMAT_WRITTEN, true)?;
+        let result = workspace.write("main.rs", FORMAT_WRITTEN, CreatePolicy::Create)?;
         assert_eq!(result["formatted"], false);
         assert!(
             result.get("changed").is_none(),
@@ -4068,7 +4098,7 @@ ai.fs.read(path='public.txt')['text']
         let workspace = workspace(&dir)?.with_formatters(table);
         let neighbour = "fn untouched() {\n    let x = 1;\n}\n";
         std::fs::write(dir.join("b.rs"), neighbour)?;
-        let result = workspace.write("main.rs", FORMAT_WRITTEN, true)?;
+        let result = workspace.write("main.rs", FORMAT_WRITTEN, CreatePolicy::Create)?;
         assert_eq!(result["formatted"], true, "{result}");
         assert_eq!(result["changed"], true, "{result}");
         assert_eq!(result["language"], "rust");
@@ -4092,7 +4122,7 @@ ai.fs.read(path='public.txt')['text']
         let dir = TempDir::new("fs-format-truncate")?;
         let table = fixture::table(&dir, "truncate.sh", fixture::TRUNCATE, "rust", &["rs"])?;
         let workspace = workspace(&dir)?.with_formatters(table);
-        let result = workspace.write("main.rs", FORMAT_WRITTEN, true)?;
+        let result = workspace.write("main.rs", FORMAT_WRITTEN, CreatePolicy::Create)?;
         assert_eq!(result["formatted"], false);
         let reason = result["reason"].as_str().ok_or("a reason is required")?;
         assert!(reason.contains("empty"), "{reason}");
@@ -4132,7 +4162,7 @@ ai.fs.read(path='public.txt')['text']
         let empty: &'static [Formatter] = Box::leak(Vec::new().into_boxed_slice());
         let workspace = workspace(&dir)?.with_formatters(empty);
         let written = "print('hi')\n";
-        let result = workspace.write("tool.py", written, true)?;
+        let result = workspace.write("tool.py", written, CreatePolicy::Create)?;
         assert_eq!(result["formatted"], false);
         assert_eq!(result["reason"], "no formatter for python");
         assert_eq!(result["created"], true);

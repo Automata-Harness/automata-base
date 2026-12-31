@@ -1826,7 +1826,7 @@ mod tests {
 
         // The same declaration, with the capability the caller holds, is handed
         // over - and the tool is named for the model.
-        let caller = PermissionSet::empty().with_subprocess(true);
+        let caller = PermissionSet::empty().with_subprocess(crate::HostPermission::Allowed);
         let granted = skill.effective_mcp(&caller, listed, &NoOpinion)?;
         assert_eq!(granted.len(), 1);
         assert_eq!(granted[0].exposed(), "triage.obsidian.read_note");
@@ -1855,7 +1855,7 @@ mod tests {
         assert!(
             notes
                 .effective_mcp(
-                    &PermissionSet::empty().with_network(true),
+                    &PermissionSet::empty().with_network(crate::HostPermission::Allowed),
                     listed,
                     &NoOpinion
                 )

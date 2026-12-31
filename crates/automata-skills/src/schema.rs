@@ -788,11 +788,30 @@ impl Skill {
 }
 
 /// Constructors the reader uses to build the declared parts.
+/// Whether a Python module is a pure function over JSON.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+pub enum PythonPurity {
+    /// Pure function over JSON.
+    Pure,
+    /// May read files, open sockets or spawn processes under grants.
+    Impure,
+}
+
+impl From<bool> for PythonPurity {
+    fn from(value: bool) -> Self {
+        if value { Self::Pure } else { Self::Impure }
+    }
+}
+
 impl Python {
-    pub(crate) const fn new(module: String, pure: bool, requirements: Vec<String>) -> Self {
+    pub(crate) const fn new(
+        module: String,
+        purity: PythonPurity,
+        requirements: Vec<String>,
+    ) -> Self {
         Self {
             module,
-            pure,
+            pure: matches!(purity, PythonPurity::Pure),
             requirements,
         }
     }
@@ -808,17 +827,47 @@ impl Tool {
     }
 }
 
+/// Whether a skill declares network access.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+pub enum NetworkAccess {
+    /// Network access is declared.
+    Allowed,
+    /// Network access is not declared.
+    Denied,
+}
+
+impl From<bool> for NetworkAccess {
+    fn from(value: bool) -> Self {
+        if value { Self::Allowed } else { Self::Denied }
+    }
+}
+
+/// Whether a skill declares subprocess execution.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+pub enum SubprocessAccess {
+    /// Subprocess execution is declared.
+    Allowed,
+    /// Subprocess execution is not declared.
+    Denied,
+}
+
+impl From<bool> for SubprocessAccess {
+    fn from(value: bool) -> Self {
+        if value { Self::Allowed } else { Self::Denied }
+    }
+}
+
 impl Permissions {
     pub(crate) const fn new(
         filesystem: Vec<Grant>,
-        network: bool,
-        subprocess: bool,
+        network: NetworkAccess,
+        subprocess: SubprocessAccess,
         ui: Vec<UiGrant>,
     ) -> Self {
         Self {
             filesystem,
-            network,
-            subprocess,
+            network: matches!(network, NetworkAccess::Allowed),
+            subprocess: matches!(subprocess, SubprocessAccess::Allowed),
             ui,
         }
     }
@@ -951,7 +1000,11 @@ mod tests {
     }
 
     /// A set of grants, from the spellings a declaration uses.
-    fn permissions(grants: &[&str], network: bool, subprocess: bool) -> Permissions {
+    fn permissions(
+        grants: &[&str],
+        network: impl Into<NetworkAccess>,
+        subprocess: impl Into<SubprocessAccess>,
+    ) -> Permissions {
         let filesystem = grants
             .iter()
             .map(|text| match Grant::parse(text) {
@@ -959,7 +1012,7 @@ mod tests {
                 Err(reason) => panic!("the test's grant parses: {reason}"),
             })
             .collect();
-        Permissions::new(filesystem, network, subprocess, Vec::new())
+        Permissions::new(filesystem, network.into(), subprocess.into(), Vec::new())
     }
 
     /// A set with one ui grant per target, from the spellings a declaration uses.
@@ -971,7 +1024,12 @@ mod tests {
                 Err(reason) => panic!("the test's ui grant parses: {reason}"),
             })
             .collect();
-        Permissions::new(Vec::new(), false, false, ui)
+        Permissions::new(
+            Vec::new(),
+            NetworkAccess::Denied,
+            SubprocessAccess::Denied,
+            ui,
+        )
     }
 
     /// One side of an intersection, resolved the way the crate resolves it.
@@ -982,8 +1040,8 @@ mod tests {
     fn set(
         root: &Path,
         grants: &[&str],
-        network: bool,
-        subprocess: bool,
+        network: impl Into<NetworkAccess>,
+        subprocess: impl Into<SubprocessAccess>,
     ) -> Result<PermissionSet, crate::PermissionError> {
         PermissionSet::from_skill(&permissions(grants, network, subprocess), root)
     }

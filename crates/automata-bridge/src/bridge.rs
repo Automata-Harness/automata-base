@@ -66,6 +66,15 @@ use automata_errors::{Catalog, Category};
 pub type NativeHandler =
     Box<dyn Fn(&Value, &CallContext) -> Result<Value, ErrorEnvelope> + Send + Sync>;
 
+/// Whether a deferred job promised that it can be cancelled.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+pub enum JobCancellation {
+    /// The descriptor promises the job can be stopped.
+    Allowed,
+    /// The descriptor does not promise a stop.
+    NotAllowed,
+}
+
 /// What the bridge tells when a deferred call becomes a job it may stop.
 ///
 /// The daemon registers a running job with its run here, so a second client can
@@ -82,7 +91,7 @@ pub trait JobTracker: Send + Sync + std::fmt::Debug {
     ///
     /// `cancellable` is the descriptor's flag, so the tracker can refuse a
     /// stop the declaration never promised instead of guessing.
-    fn started(&self, job: Arc<Job>, cancellable: bool);
+    fn started(&self, job: Arc<Job>, cancellation: JobCancellation);
 }
 
 /// What answers one capability name.
@@ -442,7 +451,12 @@ impl Bridge {
         // was answered with. A capability that never promised a stop is not
         // offered, because a handle is a promise an operator may use it.
         if let Some(tracker) = &self.tracker {
-            tracker.started(job, cancellable);
+            let cancellation = if cancellable {
+                JobCancellation::Allowed
+            } else {
+                JobCancellation::NotAllowed
+            };
+            tracker.started(job, cancellation);
         }
         Ok(json!({"job": request.call.to_string()}))
     }
@@ -1110,7 +1124,7 @@ mod tests {
         bridge.declare(
             CapabilitySchema::new("slow.run", Determinism::Nondeterministic, "Run.")?
                 .deferring(Deferral::Optional)
-                .cancellable(true)
+                .cancellable()
                 .returns("dict", "`ran`."),
             Box::new(move |_arguments, _context| {
                 let _ = started_tx.send(());
@@ -1196,21 +1210,21 @@ mod tests {
         // instead of sitting until the cell deadline.
         use automata_kernel::capability::JobBackend;
 
-        type JobSignal = (Arc<Job>, bool);
+        type JobSignal = (Arc<Job>, JobCancellation);
         type JobSender = std::sync::mpsc::Sender<JobSignal>;
 
         #[derive(Debug, Default)]
         struct Track(std::sync::Mutex<Option<JobSender>>);
 
         impl JobTracker for Track {
-            fn started(&self, job: Arc<Job>, cancellable: bool) {
+            fn started(&self, job: Arc<Job>, cancellation: JobCancellation) {
                 let sender = self
                     .0
                     .lock()
                     .unwrap_or_else(std::sync::PoisonError::into_inner)
                     .take();
                 if let Some(sender) = sender {
-                    let _ = sender.send((job, cancellable));
+                    let _ = sender.send((job, cancellation));
                 }
             }
         }
@@ -1244,7 +1258,7 @@ mod tests {
         bridge.declare(
             CapabilitySchema::new("slow.run", Determinism::Nondeterministic, "Run.")?
                 .deferring(Deferral::Optional)
-                .cancellable(true)
+                .cancellable()
                 .returns("dict", "`ran`."),
             Box::new(move |_arguments, context| {
                 let job = context.job().ok_or_else(|| {
@@ -1283,10 +1297,14 @@ mod tests {
         assert_eq!(answer, json!({"job": "call-1"}));
         // Bounded: a missing registration is a failing assertion, not a hang
         // the harness has to SIGTERM after the test deadline.
-        let (job, cancellable) = started_rx
+        let (job, cancellation) = started_rx
             .recv_timeout(Duration::from_secs(5))
             .map_err(|_| "the run's tracker was not told about the job")?;
-        assert!(cancellable, "the descriptor's flag is what was promised");
+        assert_eq!(
+            cancellation,
+            JobCancellation::Allowed,
+            "the descriptor's flag is what was promised"
+        );
         assert_eq!(job.call(), &event.call);
         job.cancel();
         let refused = bridge
@@ -1342,7 +1360,7 @@ mod tests {
         bridge.declare(
             CapabilitySchema::new("slow.run", Determinism::Nondeterministic, "Run.")?
                 .deferring(Deferral::Optional)
-                .cancellable(true)
+                .cancellable()
                 .returns("dict", "`ran`."),
             Box::new(move |_arguments, context| {
                 let job = context.job().ok_or_else(|| {
@@ -1395,7 +1413,7 @@ mod tests {
         bridge.declare(
             CapabilitySchema::new("slow.run", Determinism::Nondeterministic, "Run.")?
                 .deferring(Deferral::Optional)
-                .cancellable(true)
+                .cancellable()
                 .returns("dict", "`ran`."),
             Box::new(move |_arguments, _context| panic!("the handler broke")),
         )?;
@@ -1457,7 +1475,7 @@ mod tests {
             json!({"text": "a\u{1f600}b", "items": [1, 2, "é"]}),
         ] {
             let expected = serde_json::to_string(&value)
-                .expect("serializable")
+                .unwrap_or_else(|error| panic!("{}: {error:?}", "serializable"))
                 .chars()
                 .count();
             assert_eq!(encoded_chars(&value), expected, "{value}");
@@ -1474,7 +1492,7 @@ mod tests {
         bridge.declare(
             CapabilitySchema::new("slow.run", Determinism::Nondeterministic, "Run.")?
                 .deferring(Deferral::Optional)
-                .cancellable(true),
+                .cancellable(),
             Box::new(|_arguments, _context| Ok(json!({}))),
         )?;
         let deadline = Deadline::after(Duration::from_secs(5));

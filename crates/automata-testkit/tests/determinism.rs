@@ -67,6 +67,13 @@ fn script() -> Vec<Step> {
     .collect()
 }
 
+/// Whether one run may consult the clock.
+#[derive(Clone, Copy)]
+enum ClockAccess {
+    Allowed,
+    Frozen,
+}
+
 /// One run: a fixed seed, a fixed start time, and a choice about whether the
 /// run is allowed to consult the clock.
 ///
@@ -75,7 +82,7 @@ fn script() -> Vec<Step> {
 fn run(
     seed: u64,
     started_at: u64,
-    reads_the_clock: bool,
+    reads_the_clock: ClockAccess,
 ) -> Result<Outcome, Box<dyn std::error::Error>> {
     let clock = FakeClock::at(started_at);
     let mut rng = SeededRng::seeded(seed);
@@ -122,7 +129,7 @@ fn run(
         state.push(',');
     }
 
-    if reads_the_clock {
+    if matches!(reads_the_clock, ClockAccess::Allowed) {
         state.push_str(&clock.now().to_string());
     }
 
@@ -160,11 +167,11 @@ fn same_run_twice_identical() -> Fallible {
         "NoClock must be armed around the determinism run"
     );
 
-    let first = run(7, Millis::EPOCH.as_millis(), false)?;
+    let first = run(7, Millis::EPOCH.as_millis(), ClockAccess::Frozen)?;
     let second = run(
         7,
         Millis::EPOCH.saturating_add(86_400_000).as_millis(),
-        false,
+        ClockAccess::Frozen,
     )?;
     guard.finish()?;
 
@@ -176,8 +183,8 @@ fn same_run_twice_identical() -> Fallible {
 /// regression names the field that moved instead of printing two digests.
 #[test]
 fn same_run_twice_identical_field_by_field() -> Fallible {
-    let first = run(7, Millis::EPOCH.as_millis(), false)?;
-    let second = run(7, Millis::EPOCH.as_millis(), false)?;
+    let first = run(7, Millis::EPOCH.as_millis(), ClockAccess::Frozen)?;
+    let second = run(7, Millis::EPOCH.as_millis(), ClockAccess::Frozen)?;
 
     assert_eq!(first.digest, second.digest);
     assert_eq!(first.input_tokens, second.input_tokens);
@@ -193,7 +200,7 @@ fn same_run_twice_identical_field_by_field() -> Fallible {
 /// and none of them is zero by accident.
 #[test]
 fn the_run_measures_something() -> Fallible {
-    let outcome = run(7, Millis::EPOCH.as_millis(), false)?;
+    let outcome = run(7, Millis::EPOCH.as_millis(), ClockAccess::Frozen)?;
 
     assert_eq!(outcome.digest.len(), 16, "a fixed-width digest");
     assert_eq!(outcome.input_tokens, 200, "100 + 100 across turns 2 and 3");
@@ -213,11 +220,11 @@ fn the_run_measures_something() -> Fallible {
 /// the digest were a constant.
 #[test]
 fn a_run_that_reads_the_clock_is_not_identical() -> Fallible {
-    let first = run(7, Millis::EPOCH.as_millis(), true)?;
+    let first = run(7, Millis::EPOCH.as_millis(), ClockAccess::Allowed)?;
     let second = run(
         7,
         Millis::EPOCH.saturating_add(86_400_000).as_millis(),
-        true,
+        ClockAccess::Allowed,
     )?;
 
     assert_eq!(first.clock_reads, 1);
@@ -232,8 +239,8 @@ fn a_run_that_reads_the_clock_is_not_identical() -> Fallible {
 /// is sensitive to the generator as well as to the clock.
 #[test]
 fn a_run_with_another_seed_is_not_identical() -> Fallible {
-    let first = run(7, Millis::EPOCH.as_millis(), false)?;
-    let other = run(8, Millis::EPOCH.as_millis(), false)?;
+    let first = run(7, Millis::EPOCH.as_millis(), ClockAccess::Frozen)?;
+    let other = run(8, Millis::EPOCH.as_millis(), ClockAccess::Frozen)?;
 
     assert_ne!(first.digest, other.digest);
     assert_eq!(

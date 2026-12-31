@@ -21,7 +21,7 @@ use automata_orchestrator::{
 use automata_plan::{Gate, ItemState, Readiness};
 
 use crate::support::{
-    Fallible, item, item_of, plan_in_progress_with_exhausted_attempts, plan_with,
+    Fallible, VerdictState, item, item_of, plan_in_progress_with_exhausted_attempts, plan_with,
     plan_with_exhausted_attempts,
 };
 
@@ -103,7 +103,7 @@ fn an_invalid_decision_is_refused_with_a_reason() -> Fallible {
     for state in ItemState::ALL {
         for decision in Decision::ALL {
             for gate in [Gate::Green, Gate::Red] {
-                let (plan, id) = plan_with(*state, false);
+                let (plan, id) = plan_with(*state, VerdictState::Missing);
                 let item = item_of(&plan, id);
                 let situation = Situation {
                     gate,
@@ -165,7 +165,7 @@ fn a_decision_about_another_item_is_refused() -> Fallible {
     // A model that answers about the wrong item has stopped answering the
     // question, and applying its answer to the requested item would be a
     // decision nobody made about it.
-    let (plan, id) = plan_with(ItemState::Open, false);
+    let (plan, id) = plan_with(ItemState::Open, VerdictState::Missing);
     let work = item_of(&plan, id);
     let answer = Answer {
         decision: Decision::Escalate,
@@ -193,7 +193,7 @@ fn a_decision_about_another_item_is_refused() -> Fallible {
 
 #[test]
 fn a_decision_the_request_did_not_offer_is_refused() -> Fallible {
-    let (plan, id) = plan_with(ItemState::Open, false);
+    let (plan, id) = plan_with(ItemState::Open, VerdictState::Missing);
     let item = item_of(&plan, id);
     let request = match Request::new(
         id,
@@ -226,7 +226,7 @@ fn a_decision_the_request_did_not_offer_is_refused() -> Fallible {
 fn the_model_cannot_accept_a_risk_itself() -> Fallible {
     // The property that keeps a model from widening its own permission: the
     // answer raises the owner's gate, and the orchestrator does not merge.
-    let (plan, id) = plan_with(ItemState::InReview, true);
+    let (plan, id) = plan_with(ItemState::InReview, VerdictState::Passed);
     let item = item_of(&plan, id);
     let situation = Situation {
         gate: Gate::Red,
@@ -256,7 +256,7 @@ fn accept_risk_over_a_green_gate_is_refused() -> Fallible {
     // Nothing to accept: the item may simply be merged, and a risk acceptance
     // recorded over a green gate would be a decision about a risk that is not
     // there.
-    let (plan, id) = plan_with(ItemState::InReview, true);
+    let (plan, id) = plan_with(ItemState::InReview, VerdictState::Passed);
     let item = item_of(&plan, id);
     let answer = Answer {
         decision: Decision::AcceptRisk,
@@ -304,7 +304,7 @@ fn no_model_takes_the_default_rather_than_waiting() -> Fallible {
     // Property 4: no model available is a determined outcome. The default is
     // checked and applied, so the board records a question instead of waiting
     // for an answer that will never come.
-    let (plan, id) = plan_with(ItemState::Open, false);
+    let (plan, id) = plan_with(ItemState::Open, VerdictState::Missing);
     let item = item_of(&plan, id);
     let situation = Situation::open(Readiness::Ready);
     let request = Request::for_stuck(item, &situation, "the item has no answer")?;
@@ -391,7 +391,7 @@ fn the_question_for_a_stuck_item_offers_what_fits_and_escalates_by_default() -> 
 fn every_decision_is_recorded_as_request_proposal_validation_action() -> Fallible {
     // Every decision is an event: request, proposal, validation, action. A
     // decision that is not in the record did not happen.
-    let (plan, id) = plan_with(ItemState::InProgress, false);
+    let (plan, id) = plan_with(ItemState::InProgress, VerdictState::Missing);
     let item = item_of(&plan, id);
     let answer = Answer {
         decision: Decision::Retry,
@@ -421,7 +421,7 @@ fn every_decision_is_recorded_as_request_proposal_validation_action() -> Fallibl
 
 #[test]
 fn a_refused_decision_records_no_action() -> Fallible {
-    let (plan, id) = plan_with(ItemState::InReview, false);
+    let (plan, id) = plan_with(ItemState::InReview, VerdictState::Missing);
     let item = item_of(&plan, id);
     let answer = Answer {
         decision: Decision::Retry,
@@ -517,7 +517,7 @@ fn a_well_formed_answer_is_read_into_the_set() -> Fallible {
 
 #[test]
 fn cancelling_a_user_created_item_waits_for_the_owner() -> Fallible {
-    let (plan, id) = plan_with(ItemState::Open, false);
+    let (plan, id) = plan_with(ItemState::Open, VerdictState::Missing);
     let item = item_of(&plan, id);
     let answer = Answer {
         decision: Decision::Cancel,
@@ -572,7 +572,7 @@ fn cancelling_a_user_created_item_waits_for_the_owner() -> Fallible {
 fn a_plan_agent_may_not_apply_a_decision() -> Fallible {
     // A decision is the orchestrator's act. A caller that names another role
     // is refused here rather than by the store after the fact.
-    let (plan, id) = plan_with(ItemState::InProgress, false);
+    let (plan, id) = plan_with(ItemState::InProgress, VerdictState::Missing);
     let item = item_of(&plan, id);
     let answer = Answer {
         decision: Decision::Retry,
@@ -595,7 +595,7 @@ fn a_split_asks_the_plan_agent_and_a_reassign_asks_the_delegate_layer() -> Falli
     // Neither moves the item: a split is a content change and a reassignment is
     // delegation. A decision that produced a store command here would be a
     // command the store refuses.
-    let (plan, id) = plan_with(ItemState::Open, false);
+    let (plan, id) = plan_with(ItemState::Open, VerdictState::Missing);
     let item = item_of(&plan, id);
     let situation = Situation::open(Readiness::Ready);
 

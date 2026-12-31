@@ -80,10 +80,15 @@ fn parse_provider(
     let object = value
         .as_object()
         .ok_or_else(|| TemplateError::field(&field, "expected an object"))?;
-    let v2 = object.contains_key("package")
+    let format = if object.contains_key("package")
         || object.contains_key("settings")
-        || !object.contains_key("npm") && !object.contains_key("options");
-    refuse_provider_keys(&field, object, v2)?;
+        || !object.contains_key("npm") && !object.contains_key("options")
+    {
+        ProviderFormat::V2
+    } else {
+        ProviderFormat::V1
+    };
+    refuse_provider_keys(&field, object, format)?;
     let (kind, base_url) = provider_endpoint(&field, object)?;
     let env = object
         .get("env")
@@ -109,13 +114,19 @@ fn parse_provider(
     })
 }
 
+#[derive(Clone, Copy)]
+enum ProviderFormat {
+    V1,
+    V2,
+}
+
 /// Refuse keys outside the shape the document declares (v2 or v1).
 fn refuse_provider_keys(
     field: &str,
     object: &serde_json::Map<String, Value>,
-    v2: bool,
+    format: ProviderFormat,
 ) -> Result<(), TemplateError> {
-    if v2 {
+    if matches!(format, ProviderFormat::V2) {
         refuse_unknown(
             field,
             object,

@@ -22,7 +22,7 @@ pub fn render_latex(source: &str) -> String {
         .map(|line| {
             let mut parser = Parser::new(line);
             let mut out = String::new();
-            parser.render_into(&mut out, false);
+            parser.render_into(&mut out, BraceStop::End);
             out.split_whitespace().collect::<Vec<_>>().join(" ")
         })
         .collect();
@@ -100,7 +100,7 @@ impl Parser {
         }
     }
 
-    fn render_into(&mut self, out: &mut String, stop_at_brace: bool) {
+    fn render_into(&mut self, out: &mut String, stop: BraceStop) {
         if self.depth > 32 {
             while let Some(ch) = self.bump() {
                 out.push(ch);
@@ -111,10 +111,10 @@ impl Parser {
         let mut chunks: Vec<String> = Vec::new();
         while let Some(ch) = self.bump() {
             match ch {
-                '}' if stop_at_brace => break,
+                '}' if matches!(stop, BraceStop::Brace) => break,
                 '{' => {
                     let mut inner = String::new();
-                    self.render_into(&mut inner, true);
+                    self.render_into(&mut inner, BraceStop::Brace);
                     chunks.push(inner);
                 }
                 '\\' => {
@@ -125,8 +125,13 @@ impl Parser {
                 }
                 '^' | '_' => {
                     let script = self.parse_argument();
+                    let position = if ch == '^' {
+                        ScriptPosition::Superscript
+                    } else {
+                        ScriptPosition::Subscript
+                    };
                     let rendered =
-                        map_script(&script, ch == '^').unwrap_or_else(|| format!("{ch}({script})"));
+                        map_script(&script, position).unwrap_or_else(|| format!("{ch}({script})"));
                     if let Some(last) = chunks.last_mut() {
                         last.push_str(&rendered);
                     } else {
@@ -177,7 +182,7 @@ impl Parser {
             Some('{') => {
                 self.bump();
                 let mut inner = String::new();
-                self.render_into(&mut inner, true);
+                self.render_into(&mut inner, BraceStop::Brace);
                 inner
             }
             Some('\\') => {
@@ -238,7 +243,7 @@ impl Parser {
                 let index = self.parse_bracket();
                 let body = self.parse_argument();
                 if let Some(index) = index {
-                    let mapped = map_script(&render_latex(&index), true)
+                    let mapped = map_script(&render_latex(&index), ScriptPosition::Superscript)
                         .unwrap_or_else(|| format!("^({index})"));
                     out.push_str(&mapped);
                 }
@@ -321,11 +326,23 @@ fn is_script_char(ch: char) -> bool {
     ch.is_alphanumeric() || matches!(ch, '+' | '-' | '=' | '(' | ')' | '.')
 }
 
-fn map_script(value: &str, superscript: bool) -> Option<String> {
+#[derive(Clone, Copy)]
+enum BraceStop {
+    End,
+    Brace,
+}
+
+#[derive(Clone, Copy)]
+enum ScriptPosition {
+    Superscript,
+    Subscript,
+}
+
+fn map_script(value: &str, position: ScriptPosition) -> Option<String> {
     let mut out = String::new();
     for ch in value.chars() {
-        let mapped = if superscript {
-            match ch {
+        let mapped = match position {
+            ScriptPosition::Superscript => match ch {
                 '0' => '\u{2070}',
                 '1' => '\u{00b9}',
                 '2' => '\u{00b2}',
@@ -367,9 +384,8 @@ fn map_script(value: &str, superscript: bool) -> Option<String> {
                 'y' => '\u{02b8}',
                 'z' => '\u{1dbb}',
                 _ => return None,
-            }
-        } else {
-            match ch {
+            },
+            ScriptPosition::Subscript => match ch {
                 '0' => '\u{2080}',
                 '1' => '\u{2081}',
                 '2' => '\u{2082}',
@@ -403,7 +419,7 @@ fn map_script(value: &str, superscript: bool) -> Option<String> {
                 'v' => '\u{1d65}',
                 'x' => '\u{2093}',
                 _ => return None,
-            }
+            },
         };
         out.push(mapped);
     }

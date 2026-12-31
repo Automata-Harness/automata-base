@@ -2254,16 +2254,23 @@ const fn describe(value: &Value) -> &'static str {
 /// and a wider rule would refuse a fixture the test legitimately needs.
 pub(crate) fn test_files(directory: &Path) -> Result<Vec<PathBuf>, AuthorError> {
     let mut files = Vec::new();
-    collect_tests(directory, false, &mut files)?;
+    collect_tests(directory, TestScope::Outside, &mut files)?;
     files.sort();
     Ok(files)
 }
 
+#[derive(Clone, Copy)]
+enum TestScope {
+    Inside,
+    Outside,
+}
+
 fn collect_tests(
     directory: &Path,
-    in_tests: bool,
+    scope: TestScope,
     files: &mut Vec<PathBuf>,
 ) -> Result<(), AuthorError> {
+    let in_tests = matches!(scope, TestScope::Inside);
     let entries = fs::read_dir(directory).map_err(|source| AuthorError::Read {
         path: directory.to_path_buf(),
         source,
@@ -2283,7 +2290,12 @@ fn collect_tests(
                 continue;
             }
             let named_tests = entry.file_name() == "tests";
-            collect_tests(&path, in_tests || named_tests, files)?;
+            let child = if in_tests || named_tests {
+                TestScope::Inside
+            } else {
+                TestScope::Outside
+            };
+            collect_tests(&path, child, files)?;
         } else if file_type.is_file() && path.extension().is_some_and(|extension| extension == "py")
         {
             let name = entry.file_name();

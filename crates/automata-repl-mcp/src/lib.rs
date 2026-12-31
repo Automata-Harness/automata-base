@@ -404,7 +404,10 @@ fn parse_server(
             let Some(url) = raw_server.url else {
                 return Err(invalid("an http server needs `url`".to_owned()));
             };
-            validate_url(&url, raw_server.credential.is_some()).map_err(&invalid)?;
+            validate_url(&url).map_err(&invalid)?;
+            if raw_server.credential.is_some() {
+                validate_credential_url(&url).map_err(&invalid)?;
+            }
             if raw_server.command.is_some()
                 || !raw_server.args.is_empty()
                 || !raw_server.env.is_empty()
@@ -504,7 +507,7 @@ fn validate_credential_key(credential: &str) -> Result<(), String> {
     Ok(())
 }
 
-fn validate_url(url: &str, has_credential: bool) -> Result<(), String> {
+fn validate_url(url: &str) -> Result<(), String> {
     let Some((scheme, rest)) = url.split_once("://") else {
         return Err(format!("url `{url}` must start with http:// or https://"));
     };
@@ -539,7 +542,11 @@ fn validate_url(url: &str, has_credential: bool) -> Result<(), String> {
             }
         }
     }
-    if has_credential && scheme == "http" {
+    Ok(())
+}
+
+fn validate_credential_url(url: &str) -> Result<(), String> {
+    if url.starts_with("http://") {
         return Err(
             "a credential requires https; refusing to send it over cleartext http".to_owned(),
         );

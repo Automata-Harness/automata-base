@@ -6,7 +6,8 @@
 //! "the chain was refused after the second hop had already been sent" are the
 //! same error and very different outcomes.
 
-mod support;
+#[path = "support/redirect.rs"]
+pub mod support;
 
 use std::sync::Arc;
 

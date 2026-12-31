@@ -1783,7 +1783,7 @@ mod tests {
                 builder.apply(frame)?;
             }
         }
-        builder.finish(false)?;
+        builder.finish(crate::turn::StreamEnd::Stopped)?;
         let completion = builder.completion();
         assert_eq!(completion.text, "");
         assert_eq!(completion.reasoning.len(), 1);
@@ -1799,18 +1799,22 @@ mod tests {
         conversation.assistant(&completion);
         conversation
             .tool_result(ToolResult::for_call("toolu_1", "42"))
-            .expect("tool result");
+            .unwrap_or_else(|error| panic!("{}: {error:?}", "tool result"));
         let request = CompletionRequest::new("m").with_conversation(&conversation);
         let body = body(&request, &capability());
         let messages = sent(&body);
         assert_eq!(messages.len(), 3);
-        let assistant = messages[1]["content"].as_array().expect("assistant blocks");
+        let assistant = messages[1]["content"]
+            .as_array()
+            .unwrap_or_else(|| panic!("{}", "assistant blocks"));
         assert_eq!(assistant[0]["type"], "thinking");
         assert_eq!(assistant[0]["thinking"], "weigh options");
         assert_eq!(assistant[0]["signature"], "sig-1");
         assert_eq!(assistant[1]["type"], "tool_use");
         assert_eq!(assistant[1]["id"], "toolu_1");
-        let result = messages[2]["content"].as_array().expect("result blocks");
+        let result = messages[2]["content"]
+            .as_array()
+            .unwrap_or_else(|| panic!("{}", "result blocks"));
         assert_eq!(result[0]["type"], "tool_result");
         assert_eq!(result[0]["tool_use_id"], "toolu_1");
         Ok(())

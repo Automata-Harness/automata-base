@@ -26,6 +26,7 @@
 //! becomes a unit naming the right file and project, and nothing multiplies on
 //! the way.
 
+#[path = "common/watching.rs"]
 mod common;
 
 use std::time::Duration;

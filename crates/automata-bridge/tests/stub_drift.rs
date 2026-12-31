@@ -11,6 +11,7 @@
 //! capability and asserts the committed bytes differ, so a drift check that had
 //! quietly stopped comparing anything would fail here rather than pass everywhere.
 
+#[path = "support/stub_drift.rs"]
 mod support;
 
 use std::fs;

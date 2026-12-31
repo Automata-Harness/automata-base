@@ -322,7 +322,11 @@ fn rows(
             documented_version: documented.to_owned(),
             used_at: use_site,
             used_at_status,
-            status: Status::classify(documented, &package.version, true),
+            status: Status::classify(
+                documented,
+                &package.version,
+                crate::status::Presence::Present,
+            ),
         });
     }
     for used in used {
@@ -336,7 +340,11 @@ fn rows(
             documented_version: documented.to_owned(),
             used_at: Some(used.site.clone()),
             used_at_status: UsageStatus::Measured,
-            status: Status::classify(documented, &package.version, false),
+            status: Status::classify(
+                documented,
+                &package.version,
+                crate::status::Presence::Absent,
+            ),
         });
     }
     rows.sort();

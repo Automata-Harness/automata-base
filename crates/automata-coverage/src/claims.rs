@@ -1357,16 +1357,22 @@ fn code_span_content(content: &str) -> &str {
 }
 
 /// Whether `path` is repository-relative, optionally allowing glob characters.
-fn relative(path: &str, glob: bool) -> bool {
+fn relative(path: &str, vocabulary: PathVocabulary) -> bool {
     if path.is_empty()
         || path.starts_with('/')
         || path.contains('\\')
-        || (!glob && path.contains(['*', '?', '[']))
+        || (matches!(vocabulary, PathVocabulary::File) && path.contains(['*', '?', '[']))
     {
         return false;
     }
     path.split('/')
         .all(|part| !part.is_empty() && part != "." && part != "..")
+}
+
+#[derive(Clone, Copy)]
+enum PathVocabulary {
+    File,
+    Glob,
 }
 
 /// The symbol selector's grammar.
@@ -1398,7 +1404,7 @@ fn file(value: &str) -> Result<Selector, SelectorDefect> {
         Some((path, ast)) => (path.trim(), Some(ast.trim())),
         None => (value, None),
     };
-    if path.is_empty() || ast == Some("") || !relative(path, false) {
+    if path.is_empty() || ast == Some("") || !relative(path, PathVocabulary::File) {
         return Err(SelectorDefect::NotAFile);
     }
     Ok(Selector::File {
@@ -1412,7 +1418,7 @@ fn path(value: &str) -> Result<Selector, SelectorDefect> {
     if value.is_empty() {
         return Err(SelectorDefect::MissingValue(String::from("path")));
     }
-    if !relative(value, true) {
+    if !relative(value, PathVocabulary::Glob) {
         return Err(SelectorDefect::NotAPath);
     }
     Ok(Selector::Path(value.to_owned()))

@@ -472,6 +472,15 @@ pub struct SourceFile {
     text: String,
 }
 
+/// Whether a symbol is part of the public API manifest.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+pub enum ApiVisibility {
+    /// The symbol is public API.
+    Public,
+    /// The symbol is internal.
+    Private,
+}
+
 impl SourceFile {
     /// Read `text` as the file at `path`.
     ///
@@ -551,8 +560,9 @@ impl SourceFile {
         &self,
         range: Range,
         deps: &Hash,
-        public: bool,
+        visibility: ApiVisibility,
     ) -> Result<Fingerprint, HashDefect> {
+        let public = matches!(visibility, ApiVisibility::Public);
         let parts = self.parts(range)?;
         let signature = hash_signature(&parts.declared, &parts.doc);
         let api = public.then(|| {
@@ -1624,13 +1634,24 @@ fn scan_indented(text: &str) -> Result<Vec<Token>, HashDefect> {
         index += length;
         line_has_token = true;
     }
-    finish_line(&mut tokens, line_has_token, text.len());
+    let line = if line_has_token {
+        LineTokens::NonEmpty
+    } else {
+        LineTokens::Empty
+    };
+    finish_line(&mut tokens, line, text.len());
     Ok(tokens)
 }
 
+#[derive(Clone, Copy)]
+enum LineTokens {
+    Empty,
+    NonEmpty,
+}
+
 /// Close a final logical line that has no trailing newline.
-fn finish_line(tokens: &mut Vec<Token>, line_has_token: bool, at: usize) {
-    if line_has_token {
+fn finish_line(tokens: &mut Vec<Token>, line: LineTokens, at: usize) {
+    if matches!(line, LineTokens::NonEmpty) {
         tokens.push(Token {
             kind: Kind::Newline,
             text: String::new(),
@@ -2140,8 +2161,12 @@ mod hash_tests {
         to: &str,
     ) -> std::result::Result<Fingerprint, Box<dyn std::error::Error>> {
         let file = SourceFile::parse(path, text)?;
-        file.fingerprint(range_of(text, from, to)?, &Hash::of("none"), false)
-            .map_err(Into::into)
+        file.fingerprint(
+            range_of(text, from, to)?,
+            &Hash::of("none"),
+            ApiVisibility::Private,
+        )
+        .map_err(Into::into)
     }
 
     #[test]
@@ -2391,7 +2416,7 @@ pub fn open(path: &str, retries: u32) -> bool {
         let file = SourceFile::parse("src/generated.rs", text)?;
         let range = range_of(text, "pub fn open", "\n")?;
         assert_eq!(
-            file.fingerprint(range, &Hash::of("none"), false),
+            file.fingerprint(range, &Hash::of("none"), ApiVisibility::Private),
             Err(HashDefect::Generated)
         );
         Ok(())
@@ -2403,7 +2428,7 @@ pub fn open(path: &str, retries: u32) -> bool {
         let file = SourceFile::parse("src/macros.rs", text)?;
         let range = range_of(text, "pub fn open", "\n")?;
         assert_eq!(
-            file.fingerprint(range, &Hash::of("none"), false),
+            file.fingerprint(range, &Hash::of("none"), ApiVisibility::Private),
             Err(HashDefect::Macro)
         );
         Ok(())
@@ -2415,7 +2440,7 @@ pub fn open(path: &str, retries: u32) -> bool {
         let file = SourceFile::parse("src/lib.rs", text)?;
         let beyond = Range::new(9, 0, 9, 1)?;
         assert_eq!(
-            file.fingerprint(beyond, &Hash::of("none"), false),
+            file.fingerprint(beyond, &Hash::of("none"), ApiVisibility::Private),
             Err(HashDefect::Unlocated)
         );
         Ok(())
@@ -2427,7 +2452,7 @@ pub fn open(path: &str, retries: u32) -> bool {
         let file = SourceFile::parse("src/lib.rs", text)?;
         let inside = Range::new(0, 4, 0, 5)?;
         assert_eq!(
-            file.fingerprint(inside, &Hash::of("none"), false),
+            file.fingerprint(inside, &Hash::of("none"), ApiVisibility::Private),
             Err(HashDefect::Unlocated)
         );
         Ok(())
@@ -2439,7 +2464,7 @@ pub fn open(path: &str, retries: u32) -> bool {
         let file = SourceFile::parse("src/lib.rs", text)?;
         let whole = Range::new(0, 0, 0, u32::try_from(text.len())?)?;
         assert!(matches!(
-            file.fingerprint(whole, &Hash::of("none"), false),
+            file.fingerprint(whole, &Hash::of("none"), ApiVisibility::Private),
             Err(HashDefect::Unparsed(_))
         ));
         Ok(())
@@ -2491,8 +2516,8 @@ pub fn open(path: &str, retries: u32) -> bool {
         let text = "pub fn open() {}\n";
         let file = SourceFile::parse("src/lib.rs", text)?;
         let range = range_of(text, "pub fn open", "\n")?;
-        let private = file.fingerprint(range, &Hash::of("none"), false)?;
-        let public = file.fingerprint(range, &Hash::of("none"), true)?;
+        let private = file.fingerprint(range, &Hash::of("none"), ApiVisibility::Private)?;
+        let public = file.fingerprint(range, &Hash::of("none"), ApiVisibility::Public)?;
         assert_eq!(private.api(), None);
         assert_eq!(public.signature(), private.signature());
         assert!(public.api().is_some());
@@ -2506,7 +2531,7 @@ pub fn open(path: &str, retries: u32) -> bool {
         let file = SourceFile::parse("src/lib.rs", text)?;
         let range = Range::new(0, 0, 0, 0)?;
         assert_eq!(
-            file.fingerprint(range, &Hash::of("none"), false),
+            file.fingerprint(range, &Hash::of("none"), ApiVisibility::Private),
             Err(HashDefect::Empty)
         );
         Ok(())

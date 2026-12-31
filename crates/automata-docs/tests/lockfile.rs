@@ -1,5 +1,7 @@
 //! The lockfile reader: pinned versions, resolved edges, typed refusals.
 
+#[path = "support/lock.rs"]
+mod lock;
 mod support;
 
 use std::error::Error;
@@ -9,7 +11,7 @@ use automata_docs::{CargoLock, LockError, LockfileReader, PackageId, SourceKind}
 
 #[test]
 fn lockfile_reader_yields_pinned_versions() -> Result<(), Box<dyn Error>> {
-    let lock = support::read(support::LOCK)?;
+    let lock = lock::read(lock::LOCK)?;
     assert_eq!(lock.format(), "cargo-lock-v4");
     assert_eq!(lock.len(), 7, "every [[package]] block is a package");
 
@@ -32,7 +34,7 @@ fn lockfile_reader_yields_pinned_versions() -> Result<(), Box<dyn Error>> {
 
 #[test]
 fn lockfile_reader_resolves_every_edge_to_one_version() -> Result<(), Box<dyn Error>> {
-    let lock = support::read(support::LOCK)?;
+    let lock = lock::read(lock::LOCK)?;
     let root = support::id("root", "0.1.0")?;
     let serde_new = support::id("serde", "1.0.229")?;
     let serde_old = support::id("serde", "0.9.0")?;
@@ -72,7 +74,7 @@ fn lockfile_reader_resolves_every_edge_to_one_version() -> Result<(), Box<dyn Er
 
 #[test]
 fn lockfile_reader_yields_the_direct_dependencies() -> Result<(), Box<dyn Error>> {
-    let lock = support::read(support::LOCK)?;
+    let lock = lock::read(lock::LOCK)?;
     let direct = lock.direct();
     let expected: std::collections::BTreeSet<PackageId> = [
         support::id("nix", "0.31.4")?,

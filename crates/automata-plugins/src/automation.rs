@@ -688,6 +688,24 @@ fn bounded(text: &str, max: usize) -> String {
     format!("{}...", &text[..end])
 }
 
+/// Whether an automation is enabled.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+pub enum Enablement {
+    /// The automation runs.
+    Enabled,
+    /// The automation is paused.
+    Disabled,
+}
+
+/// Whether a pending occurrence is approved or denied.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+pub enum OccurrenceDecision {
+    /// Approve the occurrence.
+    Approve,
+    /// Deny the occurrence.
+    Deny,
+}
+
 /// Durable automation engine and scheduler store.
 #[derive(Debug)]
 pub struct AutomationEngine {
@@ -934,11 +952,15 @@ impl AutomationEngine {
     /// # Errors
     ///
     /// Refuses unknown ids and storage errors.
-    pub fn set_enabled(&mut self, id: &str, enabled: bool) -> Result<Automation, AutomationError> {
+    pub fn set_enabled(
+        &mut self,
+        id: &str,
+        state: Enablement,
+    ) -> Result<Automation, AutomationError> {
         let Some(automation) = self.state.automations.get_mut(id) else {
             return Err(AutomationError::NotFound(id.to_owned()));
         };
-        automation.enabled = enabled;
+        automation.enabled = matches!(state, Enablement::Enabled);
         let updated = automation.clone();
         self.save()?;
         Ok(updated)
@@ -978,8 +1000,9 @@ impl AutomationEngine {
     pub fn approve_occurrence(
         &mut self,
         occurrence_id: &str,
-        approve: bool,
+        decision: OccurrenceDecision,
     ) -> Result<OccurrenceRecord, AutomationError> {
+        let approve = matches!(decision, OccurrenceDecision::Approve);
         let Some(occurrence) = self.state.occurrences.get_mut(occurrence_id) else {
             return Err(AutomationError::NotFound(occurrence_id.to_owned()));
         };

@@ -764,7 +764,7 @@ impl Evidence {
     /// The verdict this evidence supports, given whether the skill's triggers
     /// still reach any recorded session's prose.
     #[must_use]
-    pub fn verdict(&self, reached: bool) -> SkillVerdict {
+    pub fn verdict(&self, reach: TriggerReach) -> SkillVerdict {
         let reason = if self.python && !self.clean_room.is_passed() {
             VerdictReason::NoCleanRoom
         } else if self
@@ -773,7 +773,7 @@ impl Evidence {
             .is_some_and(|recorded| recorded != &self.current)
         {
             VerdictReason::MaterialChanged
-        } else if !self.manual && !reached {
+        } else if !self.manual && matches!(reach, TriggerReach::Drifted) {
             VerdictReason::TriggerDrifted
         } else {
             VerdictReason::Proven
@@ -784,6 +784,15 @@ impl Evidence {
             reason,
         }
     }
+}
+
+/// Whether a skill's triggers still reach a recorded session.
+#[derive(Clone, Copy, PartialEq, Eq, Hash)]
+pub enum TriggerReach {
+    /// No recorded session reaches the skill.
+    Drifted,
+    /// At least one recorded session reaches the skill.
+    Reached,
 }
 
 /// One class's status in the matrix.
@@ -1703,7 +1712,14 @@ fn class_row(
                     status: Status::Unknown,
                     reason: VerdictReason::NoCleanRoom,
                 },
-                |row| row.verdict(reached.contains(*name)),
+                |row| {
+                    let reach = if reached.contains(*name) {
+                        TriggerReach::Reached
+                    } else {
+                        TriggerReach::Drifted
+                    };
+                    row.verdict(reach)
+                },
             )
         })
         .collect();

@@ -4,6 +4,7 @@
 //! the review checklist's "a tool error reaches the model as a typed result, not
 //! a panic".
 
+#[path = "support/turn.rs"]
 mod support;
 
 use std::cell::RefCell;

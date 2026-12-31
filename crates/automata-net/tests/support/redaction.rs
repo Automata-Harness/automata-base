@@ -1,43 +1,21 @@
-//! The doubles every test in this crate uses.
-//!
-//! There is no network in this suite. Two things stand in for it:
-//!
-//! - [`ScriptedResolver`], which answers a host with addresses from a table and
-//!   records how many times it was asked. A test can therefore say "the address
-//!   was refused" *and* "the name was resolved exactly once", which separates a
-//!   policy that refused from a resolver that was never reached.
-//! - [`ScriptedTransport`], which records every [`WireRequest`] the client built
-//!   and answers from a queue. `calls()` is the assertion that matters most in
-//!   this crate: a refused request must leave it at zero, and a redirect chain
-//!   must leave it at the number of hops that were actually made.
-//!
-//! One test does use a socket: `transport.rs` binds a listener on `127.0.0.1`
-//! and drives the real `reqwest` transport against it, because a suite that only
-//! ever proved things about a double would not prove the real one works. That is
-//! a local listener and not a network, and it says so where it is written.
+// SPDX-License-Identifier: MIT OR Apache-2.0
+//! Tailored support for the `redaction` tests.
 
-#![allow(dead_code)]
-
+use automata_net::{
+    Client, Headers, Log, NetError, NetworkMode, Policy, Resolver, Route, Transport,
+    TransportResponse, WireRequest,
+};
 use std::collections::HashMap;
 use std::io::{self, Read};
-use std::net::{IpAddr, Ipv4Addr, Ipv6Addr, SocketAddr};
+use std::net::{IpAddr, Ipv4Addr, SocketAddr};
 use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
-use automata_net::{
-    Client, Headers, IpPolicy, Log, NetError, NetworkMode, Policy, Resolver, Route, Target,
-    Transport, TransportResponse, WireRequest,
-};
-
 /// A socket address from four octets and a port.
+#[must_use]
 pub const fn sa(a: u8, b: u8, c: u8, d: u8, port: u16) -> SocketAddr {
     SocketAddr::new(IpAddr::V4(Ipv4Addr::new(a, b, c, d)), port)
-}
-
-/// A socket address from an IPv6 address and a port.
-pub const fn sa6(address: Ipv6Addr, port: u16) -> SocketAddr {
-    SocketAddr::new(IpAddr::V6(address), port)
 }
 
 /// A resolver that answers from a table.
@@ -392,6 +370,7 @@ impl Log for CapturingLog {
 
 /// A policy that allows exactly these hosts over `https`, with the default
 /// caps.
+#[must_use]
 pub fn https_for(hosts: &[&str]) -> Policy {
     hosts.iter().fold(
         Policy::deny_all(),
@@ -407,6 +386,10 @@ pub fn https_for(hosts: &[&str]) -> Policy {
 
 /// The client every scripted test builds: `on` mode, a scripted resolver and a
 /// scripted transport, a capturing log, artifacts in `dir`.
+///
+/// # Errors
+///
+/// Returns an error when the network client cannot be created.
 pub fn scripted_client(
     policy: Policy,
     resolver: Arc<ScriptedResolver>,
@@ -420,51 +403,4 @@ pub fn scripted_client(
             .with_transport(transport)
             .with_log(log)
     })
-}
-
-/// The target of a request, for a test that wants the permission resource.
-pub fn target_of(url: &str) -> Result<Target, NetError> {
-    Target::parse(url)
-}
-
-/// The loopback policy, for the one test that drives a real listener.
-pub fn loopback_policy(port: u16) -> Policy {
-    automata_net::AllowRule::host("127.0.0.1").map_or_else(
-        // Unreachable: `127.0.0.1` is a valid pattern. Returning a policy that
-        // allows nothing makes a mistake here a failing test rather than a
-        // silently permissive one.
-        |_| Policy::deny_all(),
-        |rule| Policy::deny_all().allow(rule.port(port)).allow_http(),
-    )
-}
-
-/// A policy that allows exactly `host` on these ports over `http`.
-///
-/// One rule per port, which is the union the policy documents: two rules for one
-/// host allow both, and a port not named here is refused.
-pub fn http_for(host: &str, ports: &[u16]) -> Policy {
-    ports
-        .iter()
-        .fold(
-            Policy::deny_all(),
-            |policy, port| match automata_net::AllowRule::host(host) {
-                Ok(rule) => policy.allow(rule.port(*port)),
-                Err(_) => policy,
-            },
-        )
-        .allow_http()
-}
-
-/// The loopback address policy, for the same test.
-#[must_use]
-pub const fn loopback_ip_policy() -> IpPolicy {
-    IpPolicy::with_loopback()
-}
-
-/// A policy that allows `127.0.0.1` on this port over `https`.
-pub fn loopback_tls_policy(port: u16) -> Policy {
-    automata_net::AllowRule::host("127.0.0.1").map_or_else(
-        |_| Policy::deny_all(),
-        |rule| Policy::deny_all().allow(rule.port(port)),
-    )
 }

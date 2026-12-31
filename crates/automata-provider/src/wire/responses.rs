@@ -225,8 +225,13 @@ pub(super) fn body(request: &CompletionRequest, capability: &Capability) -> Buil
         );
     }
     if !request.tools.is_empty() {
-        let strict =
-            request.strict_schema && capability.supports(crate::capability::Feature::StrictSchema);
+        let strict = if request.strict_schema
+            && capability.supports(crate::capability::Feature::StrictSchema)
+        {
+            Strictness::Required
+        } else {
+            Strictness::Optional
+        };
         body.insert(
             String::from("tools"),
             Value::Array(
@@ -336,7 +341,13 @@ fn content(content: &Content) -> Value {
 }
 
 /// One tool, in this protocol's flat shape.
-fn tool_definition(tool: &ToolDefinition, strict: bool) -> Value {
+#[derive(Clone, Copy)]
+enum Strictness {
+    Optional,
+    Required,
+}
+
+fn tool_definition(tool: &ToolDefinition, strict: Strictness) -> Value {
     let mut object = Map::new();
     object.insert(
         String::from("type"),
@@ -348,7 +359,7 @@ fn tool_definition(tool: &ToolDefinition, strict: bool) -> Value {
         Value::String(tool.description.clone()),
     );
     object.insert(String::from("parameters"), tool.parameters.clone());
-    if strict {
+    if matches!(strict, Strictness::Required) {
         object.insert(String::from("strict"), Value::Bool(true));
     }
     Value::Object(object)
@@ -853,7 +864,10 @@ mod tests {
                     .any(|item| item == "reasoning.encrypted_content")),
             Some(true)
         );
-        let input = body.get("input").and_then(Value::as_array).expect("input");
+        let input = body
+            .get("input")
+            .and_then(Value::as_array)
+            .unwrap_or_else(|| panic!("{}", "input"));
         assert_eq!(input[1]["type"], "reasoning");
         assert_eq!(input[1]["id"], "rs_1");
         assert_eq!(input[1]["encrypted_content"], "opaque-blob");

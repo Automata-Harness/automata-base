@@ -1104,9 +1104,13 @@ impl Compiler {
             let definition = &self.catalog[index];
             let file = self.file(definition.file())?;
             let deps = self.deps_of(symbol);
-            let public = self.public_api.contains(symbol);
+            let visibility = if self.public_api.contains(symbol) {
+                crate::hash::ApiVisibility::Public
+            } else {
+                crate::hash::ApiVisibility::Private
+            };
             let mut fingerprint = file
-                .fingerprint(definition.range(), &deps, public)
+                .fingerprint(definition.range(), &deps, visibility)
                 .map_err(|defect| Failure::Unhashable(unknown_reason(&defect)))?;
             if snippet {
                 let (language, text) = Self::fence(note, seed, definition)?;

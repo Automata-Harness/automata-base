@@ -62,12 +62,30 @@ type Harness = (
     Option<Arc<CassetteBus>>,
 );
 
+/// Whether the harness also attaches the recorded CDP extras.
+#[derive(Clone, Copy)]
+enum ExtrasMode {
+    /// Attach the recorded CDP extras.
+    Attached,
+    /// Attach no extras.
+    Detached,
+}
+
+/// Whether the harness also attaches the recorded desktop fallback.
+#[derive(Clone, Copy)]
+enum WindowFallback {
+    /// Attach the recorded desktop fallback.
+    Attached,
+    /// Attach no desktop fallback.
+    Detached,
+}
+
 /// The adapter over the committed cassette, its session, and the window bus when
 /// a desktop fallback is attached.
 fn harness(
     label: &str,
-    extras: bool,
-    fallback: bool,
+    extras: ExtrasMode,
+    fallback: WindowFallback,
 ) -> Result<Harness, Box<dyn std::error::Error>> {
     let workspace = automata_testkit::TempDir::new(label)?;
     let store = ArtifactStore::new(
@@ -81,7 +99,7 @@ fn harness(
     )?;
     let profile = Profile::fresh(&workspace.path().join("profiles"), "sess-flow")?;
     let session = Arc::new(CassetteSession::new(cassette()?)?);
-    let extras_arc: Option<Arc<dyn CdpExtras>> = if extras {
+    let extras_arc: Option<Arc<dyn CdpExtras>> = if matches!(extras, ExtrasMode::Attached) {
         Some(Arc::clone(&session) as Arc<dyn CdpExtras>)
     } else {
         None
@@ -94,7 +112,7 @@ fn harness(
         profile,
         policy,
     )?;
-    let window_bus = if fallback {
+    let window_bus = if matches!(fallback, WindowFallback::Attached) {
         let bus = Arc::new(CassetteBus::read(&fixture("browser-window.cassette.json"))?);
         let desktop_store = ArtifactStore::new(
             workspace.path(),
@@ -202,7 +220,11 @@ fn the_committed_fixture_is_readable_names_its_version_and_holds_no_password()
 
 #[test]
 fn connect_inspect_act_postcondition_and_artifacts() -> Result<(), Box<dyn std::error::Error>> {
-    let (workspace, adapter, session, window_bus) = harness("browser-flow", true, true)?;
+    let (workspace, adapter, session, window_bus) = harness(
+        "browser-flow",
+        ExtrasMode::Attached,
+        WindowFallback::Attached,
+    )?;
     assert_connect(&adapter)?;
     assert_inspect(&adapter)?;
     assert_actions(&adapter)?;
@@ -566,7 +588,11 @@ fn assert_refusals(adapter: &BrowserAdapter) -> Result<(), Box<dyn std::error::E
 
 #[test]
 fn a_url_outside_the_allowlist_is_refused_by_name() -> Result<(), Box<dyn std::error::Error>> {
-    let (_workspace, adapter, session, _bus) = harness("browser-net-refusal", true, false)?;
+    let (_workspace, adapter, session, _bus) = harness(
+        "browser-net-refusal",
+        ExtrasMode::Attached,
+        WindowFallback::Detached,
+    )?;
     let mut args = BTreeMap::new();
     args.insert(
         String::from("url"),
@@ -593,7 +619,11 @@ fn a_url_outside_the_allowlist_is_refused_by_name() -> Result<(), Box<dyn std::e
 
 #[test]
 fn a_download_is_refused_by_name_and_never_written() -> Result<(), Box<dyn std::error::Error>> {
-    let (_workspace, adapter, _session, _bus) = harness("browser-download", true, false)?;
+    let (_workspace, adapter, _session, _bus) = harness(
+        "browser-download",
+        ExtrasMode::Attached,
+        WindowFallback::Detached,
+    )?;
     let mut args = BTreeMap::new();
     args.insert(
         String::from("url"),
@@ -618,7 +648,11 @@ fn a_download_is_refused_by_name_and_never_written() -> Result<(), Box<dyn std::
 #[test]
 fn the_page_tree_is_primary_and_a_canvas_names_the_desktop_fallback()
 -> Result<(), Box<dyn std::error::Error>> {
-    let (_workspace, adapter, _session, _bus) = harness("browser-no-fallback", false, false)?;
+    let (_workspace, adapter, _session, _bus) = harness(
+        "browser-no-fallback",
+        ExtrasMode::Detached,
+        WindowFallback::Detached,
+    )?;
     let whole = adapter
         .inspect(&inspect())
         .map_err(|error| error.to_string())?;
@@ -762,7 +796,11 @@ fn console_and_network_are_chromium_extras_that_are_declared_and_bounded()
 -> Result<(), Box<dyn std::error::Error>> {
     // Without the extras, the observations are refused by name and `describe`
     // does not advertise them.
-    let (_workspace, base, _session, _bus) = harness("browser-no-extras", false, false)?;
+    let (_workspace, base, _session, _bus) = harness(
+        "browser-no-extras",
+        ExtrasMode::Detached,
+        WindowFallback::Detached,
+    )?;
     let described = base
         .describe("browser")
         .map_err(|error| error.to_string())?;
@@ -929,7 +967,11 @@ fn a_stale_recording_line_reddens() -> Result<(), Box<dyn std::error::Error>> {
 
 #[test]
 fn the_profile_is_fresh_and_discarded_with_the_session() -> Result<(), Box<dyn std::error::Error>> {
-    let (workspace, adapter, _session, _bus) = harness("browser-profile", true, false)?;
+    let (workspace, adapter, _session, _bus) = harness(
+        "browser-profile",
+        ExtrasMode::Attached,
+        WindowFallback::Detached,
+    )?;
     let hello = adapter.hello();
     let id = hello.profile.as_deref().ok_or("hello names the profile")?;
     assert_eq!(id, adapter.profile().id());
@@ -953,7 +995,11 @@ fn a_canvas_read_without_a_fallback_absent_and_a_reach_is_a_page_fact()
 -> Result<(), Box<dyn std::error::Error>> {
     // A cross-origin frame is the other unreachable reach, and the answer names
     // it rather than returning an empty subtree.
-    let (_workspace, adapter, _session, _bus) = harness("browser-iframe", false, false)?;
+    let (_workspace, adapter, _session, _bus) = harness(
+        "browser-iframe",
+        ExtrasMode::Detached,
+        WindowFallback::Detached,
+    )?;
     let frame = adapter
         .inspect(&AppInspect {
             target: String::from("browser"),
@@ -1050,7 +1096,11 @@ fn a_wait_on_a_value_or_a_digest_is_refused_naming_the_supported_predicates()
     // answered `Ok(AppWaited { satisfied: true })` leaves `one_protocol`
     // green, because its wait asks for a tree. A predicate the adapter cannot
     // evaluate is a refusal naming what it can.
-    let (_workspace, adapter, _session, _bus) = harness("browser-wait-predicates", false, false)?;
+    let (_workspace, adapter, _session, _bus) = harness(
+        "browser-wait-predicates",
+        ExtrasMode::Detached,
+        WindowFallback::Detached,
+    )?;
     for on in [PredicateOn::Value, PredicateOn::Digest] {
         let refused = adapter.wait_for(&AppWaitFor {
             target: String::from("browser"),

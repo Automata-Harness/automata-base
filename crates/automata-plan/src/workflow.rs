@@ -2772,23 +2772,6 @@ fn required(
 }
 
 /// Refuse a field that this kind does not define.
-fn forbid(
-    node: &NodeId,
-    kind: &'static str,
-    field: &'static str,
-    present: bool,
-) -> Result<(), WorkflowError> {
-    if present {
-        Err(WorkflowError::FieldNotAllowed {
-            node: node.clone(),
-            kind,
-            field,
-        })
-    } else {
-        Ok(())
-    }
-}
-
 /// Parse an evidence policy.
 fn evidence(text: &str) -> Result<AgentEvidence, WorkflowError> {
     match text {
@@ -2831,7 +2814,11 @@ fn node_from_wire(id: NodeId, wire: NodeWire) -> Result<Node, WorkflowError> {
     }
 
     let skills = parse_skills(&id, wire.skills.as_deref().unwrap_or(&[]))?;
-    let yields_verdict = wire.yields_verdict.unwrap_or(false);
+    let yields_verdict = if wire.yields_verdict.unwrap_or(false) {
+        VerdictYield::Yes
+    } else {
+        VerdictYield::No
+    };
     let (kind, actions) = kind_from_wire(&id, &wire, skills, yields_verdict)?;
     let exit = match wire.exit {
         Some(value) => Some(predicate_from_value(&value)?),
@@ -2852,12 +2839,19 @@ fn node_from_wire(id: NodeId, wire: NodeWire) -> Result<Node, WorkflowError> {
 ///
 /// `skills` and `yields_verdict` are parsed before this call, for every kind,
 /// so a malformed skill name is refused even on a kind that cannot carry one.
+#[derive(Clone, Copy)]
+enum VerdictYield {
+    Yes,
+    No,
+}
+
 fn kind_from_wire(
     id: &NodeId,
     wire: &NodeWire,
     skills: Vec<SkillRef>,
-    yields_verdict: bool,
+    yields_verdict: VerdictYield,
 ) -> Result<(Option<NodeKind>, Vec<Action>), WorkflowError> {
+    let yields_verdict = matches!(yields_verdict, VerdictYield::Yes);
     let pair = match wire.kind.as_deref() {
         Some("script") => {
             let actions = actions_from_wire(id, wire.on_enter.clone())?;
@@ -2976,7 +2970,13 @@ fn record_from_wire(
         ("skills", wire.skills.is_some()),
         ("on_enter", !wire.on_enter.is_empty()),
     ] {
-        forbid(id, "record", field, present)?;
+        if present {
+            return Err(WorkflowError::FieldNotAllowed {
+                node: id.clone(),
+                kind: "record",
+                field,
+            });
+        }
     }
     match &wire.label {
         Some(label) if !label.is_empty() => {}
@@ -2994,7 +2994,13 @@ fn forbid_fields(
     fields: &[(&'static str, bool)],
 ) -> Result<(), WorkflowError> {
     for (field, present) in fields {
-        forbid(node, kind, field, *present)?;
+        if *present {
+            return Err(WorkflowError::FieldNotAllowed {
+                node: node.clone(),
+                kind,
+                field,
+            });
+        }
     }
     Ok(())
 }

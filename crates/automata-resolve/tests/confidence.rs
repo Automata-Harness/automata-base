@@ -7,13 +7,16 @@
 //! produced here is `resolved` or `heuristic` with a `resolver` or `import`
 //! provenance, and the ceiling a reference arrives with is never exceeded.
 
+#[path = "support/graph.rs"]
+mod graph;
 mod support;
 
 use std::error::Error;
 
 use automata_graph::{ApproximateConfidence, Confidence, Provenance};
 use automata_resolve::{ALL, Declared, Imports, Reference, Resolver, Table, rank, within};
-use support::{definition, edge_lines, project, reference};
+use graph::{definition, edge_lines, reference};
+use support::project;
 
 /// A workspace with one reference of each shape the resolver can meet.
 ///

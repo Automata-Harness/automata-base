@@ -335,7 +335,7 @@ mod tests {
         let injected = Arc::new(Mutex::new(vec![ContextPart::new(
             "vars",
             "alpha = 1",
-            false,
+            automata_context::ContextRetention::Evict,
         )]));
         let context = Context::new().with_injected(Arc::clone(&injected));
         let mut state = context.input(&[], &[]);
@@ -345,10 +345,16 @@ mod tests {
         assert!(first.contains("alpha = 1"), "{first}");
 
         match injected.lock() {
-            Ok(mut guard) => guard.push(ContextPart::new("later", "beta = 2", false)),
-            Err(poisoned) => poisoned
-                .into_inner()
-                .push(ContextPart::new("later", "beta = 2", false)),
+            Ok(mut guard) => guard.push(ContextPart::new(
+                "later",
+                "beta = 2",
+                automata_context::ContextRetention::Evict,
+            )),
+            Err(poisoned) => poisoned.into_inner().push(ContextPart::new(
+                "later",
+                "beta = 2",
+                automata_context::ContextRetention::Evict,
+            )),
         }
         context.refresh(&mut state);
         let second = compiler.compile(&state)?.text();

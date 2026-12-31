@@ -688,9 +688,9 @@ mod tests {
             std::process::id()
         ));
         let _ = std::fs::remove_dir_all(&dir);
-        std::fs::create_dir_all(&dir).unwrap();
+        std::fs::create_dir_all(&dir).unwrap_or_else(|error| panic!("{error:?}"));
         let socket = dir.join("rpc.sock");
-        let listener = UnixListener::bind(&socket).unwrap();
+        let listener = UnixListener::bind(&socket).unwrap_or_else(|error| panic!("{error:?}"));
         let off = handled_fs(&Network::Off, 11);
         let on = handled_fs(&Network::On, 11);
         assert_ne!(

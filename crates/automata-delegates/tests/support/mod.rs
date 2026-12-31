@@ -11,6 +11,4 @@
 //! `cargo test -p automata-delegates --locked` runs on a host with no runtime
 //! installed.
 
-#![allow(dead_code)]
-
 pub use automata_testkit::TempDir as Fixture;

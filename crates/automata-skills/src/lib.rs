@@ -177,8 +177,9 @@ pub use overlay::{
 pub use python::{NamespaceError, RUNTIME_NAMESPACES, ReservedNamespaces, ToolName, ToolNameError};
 pub use schema::{
     Access, Activation, CassetteProof, DESCRIPTION_MAX_CHARS, Entry, Grant, INSTRUCTION_LINE_BOUND,
-    Layer, NAME_MAX_CHARS, Permissions, Python, Skill, SkillName, SkillNameError, Tool, Transport,
-    UiGrant, Visibility, is_dotted_identifier, is_identifier,
+    Layer, NAME_MAX_CHARS, NetworkAccess, Permissions, Python, PythonPurity, Skill, SkillName,
+    SkillNameError, SubprocessAccess, Tool, Transport, UiGrant, Visibility, is_dotted_identifier,
+    is_identifier,
 };
 pub use session::{
     Callable, Candidate, Cell, Cost, Definitions, Effect, Facts, Judgement, Outcome, Policy,
@@ -186,6 +187,6 @@ pub use session::{
 };
 pub use trust::{CleanRoom, MATERIAL_FORMAT, PermissionManifest, Signature, TrustMaterial};
 pub use worker::{
-    BlockedImport, EffectivePermissions, Narrowing, Permission, PermissionError, PermissionSet,
-    Purity, PurityError, classify,
+    BlockedImport, EffectivePermissions, HostPermission, Narrowing, Permission, PermissionError,
+    PermissionSet, Purity, PurityError, classify,
 };

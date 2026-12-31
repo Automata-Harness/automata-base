@@ -228,7 +228,11 @@ max_retries = 2
     let mut effects = Memory::new().command(1, "").command(1, "").command(1, "");
     let run = Executor::new(
         &workflow,
-        RunIdentity::new("retry", "0000000000000000", true),
+        RunIdentity::new(
+            "retry",
+            "0000000000000000",
+            automata_orchestrator::workflow::SealStatus::Sealed,
+        ),
         inputs(&[("id", "A6.1")]),
         &mut effects,
     )
@@ -266,7 +270,11 @@ name = "on_success"
     let mut first_effects = Memory::new().command(0, "ok");
     let first = Executor::new(
         &workflow,
-        RunIdentity::new("commands-only", "0000000000000000", true),
+        RunIdentity::new(
+            "commands-only",
+            "0000000000000000",
+            automata_orchestrator::workflow::SealStatus::Sealed,
+        ),
         BTreeMap::new(),
         &mut first_effects,
     )
@@ -278,7 +286,11 @@ name = "on_success"
     let mut second_effects = Memory::new().command(0, "ok");
     let second = Executor::new(
         &workflow,
-        RunIdentity::new("commands-only", "0000000000000000", true),
+        RunIdentity::new(
+            "commands-only",
+            "0000000000000000",
+            automata_orchestrator::workflow::SealStatus::Sealed,
+        ),
         BTreeMap::new(),
         &mut second_effects,
     )
@@ -323,7 +335,11 @@ name = "on_success"
 "#;
     let workflow = load(graph);
     assert!(!workflow.sealed);
-    let identity = RunIdentity::new("weak", "0123456789abcdef", false);
+    let identity = RunIdentity::new(
+        "weak",
+        "0123456789abcdef",
+        automata_orchestrator::workflow::SealStatus::Unsealed,
+    );
     assert_eq!(
         identity.workflow_line(),
         "workflow: weak@0123456789abcdef (unsealed)"
@@ -453,7 +469,11 @@ name = "on_success"
     });
     let run = Executor::new(
         &workflow,
-        RunIdentity::new("gated", "0000000000000000", true),
+        RunIdentity::new(
+            "gated",
+            "0000000000000000",
+            automata_orchestrator::workflow::SealStatus::Sealed,
+        ),
         BTreeMap::new(),
         &mut effects,
     )
@@ -496,7 +516,11 @@ when = { answer = "start" }
     effects.answers.push_back("maybe".to_owned());
     let run = Executor::new(
         &workflow,
-        RunIdentity::new("answer", "0000000000000000", true),
+        RunIdentity::new(
+            "answer",
+            "0000000000000000",
+            automata_orchestrator::workflow::SealStatus::Sealed,
+        ),
         BTreeMap::new(),
         &mut effects,
     )
@@ -536,7 +560,11 @@ name = "on_refusal"
     let mut effects = Memory::new().declines();
     let report = Executor::new(
         &workflow,
-        RunIdentity::new("decline", "0000000000000000", true),
+        RunIdentity::new(
+            "decline",
+            "0000000000000000",
+            automata_orchestrator::workflow::SealStatus::Sealed,
+        ),
         BTreeMap::new(),
         &mut effects,
     )
@@ -591,7 +619,11 @@ fn human_answer_is_the_only_source_of_the_command_it_binds() {
     effects.answers.push_back("superseded".to_owned());
     let report = Executor::new(
         &workflow,
-        RunIdentity::new("bound-answer", "0000000000000000", true),
+        RunIdentity::new(
+            "bound-answer",
+            "0000000000000000",
+            automata_orchestrator::workflow::SealStatus::Sealed,
+        ),
         inputs(&[("id", "A6.30c")]),
         &mut effects,
     )
@@ -613,7 +645,11 @@ fn human_answer_outside_the_set_never_reaches_the_command() {
     effects.answers.push_back("maybe".to_owned());
     let run = Executor::new(
         &workflow,
-        RunIdentity::new("bound-answer", "0000000000000000", true),
+        RunIdentity::new(
+            "bound-answer",
+            "0000000000000000",
+            automata_orchestrator::workflow::SealStatus::Sealed,
+        ),
         inputs(&[("id", "A6.30c")]),
         &mut effects,
     )
@@ -697,7 +733,11 @@ on_transition = [{ command = "dispatch.py merge {id}", output = "landing" }]
         );
     let run = Executor::new(
         &workflow,
-        RunIdentity::new("refused-review", "0000000000000000", true),
+        RunIdentity::new(
+            "refused-review",
+            "0000000000000000",
+            automata_orchestrator::workflow::SealStatus::Sealed,
+        ),
         inputs(&[("id", "A6.1"), ("reviewer", "ses_r")]),
         &mut effects,
     )
@@ -745,7 +785,11 @@ on_enter = [{{ command = "{command}", output = "landing" }}]
         let mut effects = Memory::new();
         let run = Executor::new(
             &workflow,
-            RunIdentity::new("weak", "0123456789abcdef", false),
+            RunIdentity::new(
+                "weak",
+                "0123456789abcdef",
+                automata_orchestrator::workflow::SealStatus::Unsealed,
+            ),
             inputs(&[("id", "A6.1"), ("commit", "abc")]),
             &mut effects,
         )
@@ -791,7 +835,11 @@ name = "always"
     let mut effects = Memory::new().command(0, "ok").command(0, "ok");
     let run = Executor::new(
         &workflow,
-        RunIdentity::new("loop", "0000000000000000", true),
+        RunIdentity::new(
+            "loop",
+            "0000000000000000",
+            automata_orchestrator::workflow::SealStatus::Sealed,
+        ),
         BTreeMap::new(),
         &mut effects,
     )
@@ -839,7 +887,11 @@ name = "on_success"
         .insert("outcome".to_owned(), "done".to_owned());
     let mut executor = Executor::new(
         &workflow,
-        RunIdentity::new("trigger", "0000000000000000", true),
+        RunIdentity::new(
+            "trigger",
+            "0000000000000000",
+            automata_orchestrator::workflow::SealStatus::Sealed,
+        ),
         inputs(&[
             ("id", "A6.1"),
             ("findings", "the guard"),
@@ -893,7 +945,11 @@ name = "on_timeout"
     });
     let report = Executor::new(
         &workflow,
-        RunIdentity::new("timeout", "0000000000000000", true),
+        RunIdentity::new(
+            "timeout",
+            "0000000000000000",
+            automata_orchestrator::workflow::SealStatus::Sealed,
+        ),
         BTreeMap::new(),
         &mut effects,
     )
@@ -942,7 +998,11 @@ max_retries = 1
     }
     let run = Executor::new(
         &workflow,
-        RunIdentity::new("timeout-retry", "0000000000000000", true),
+        RunIdentity::new(
+            "timeout-retry",
+            "0000000000000000",
+            automata_orchestrator::workflow::SealStatus::Sealed,
+        ),
         BTreeMap::new(),
         &mut effects,
     )
@@ -1245,7 +1305,11 @@ on_enter = [{ command = "dispatch.py settle {id}", output = "landing" }]
     let mut effects = Memory::new();
     let run = Executor::new(
         &workflow,
-        RunIdentity::new("weak", "0123456789abcdef", false),
+        RunIdentity::new(
+            "weak",
+            "0123456789abcdef",
+            automata_orchestrator::workflow::SealStatus::Unsealed,
+        ),
         inputs(&[("id", "A6.1")]),
         &mut effects,
     )
@@ -1294,7 +1358,11 @@ name = "on_timeout"
     let mut effects = Memory::new().command_stderr(1, "", "BOARD_COMMAND_FAILED: it broke\n");
     let run = Executor::new(
         &workflow,
-        RunIdentity::new("no-timeout", "0000000000000000", true),
+        RunIdentity::new(
+            "no-timeout",
+            "0000000000000000",
+            automata_orchestrator::workflow::SealStatus::Sealed,
+        ),
         BTreeMap::new(),
         &mut effects,
     )
@@ -1347,7 +1415,11 @@ name = "on_timeout"
     });
     let report = Executor::new(
         &workflow,
-        RunIdentity::new("both", "0000000000000000", true),
+        RunIdentity::new(
+            "both",
+            "0000000000000000",
+            automata_orchestrator::workflow::SealStatus::Sealed,
+        ),
         BTreeMap::new(),
         &mut effects,
     )
@@ -1383,7 +1455,11 @@ exit = { gate = "green" }
     });
     let run = Executor::new(
         &workflow,
-        RunIdentity::new("gate-timeout", "0000000000000000", true),
+        RunIdentity::new(
+            "gate-timeout",
+            "0000000000000000",
+            automata_orchestrator::workflow::SealStatus::Sealed,
+        ),
         BTreeMap::new(),
         &mut effects,
     )
@@ -1422,7 +1498,11 @@ on_enter = [{{ command = "{command}", output = "landing" }}]
         let mut effects = Memory::new();
         let run = Executor::new(
             &workflow,
-            RunIdentity::new("weak", "0123456789abcdef", false),
+            RunIdentity::new(
+                "weak",
+                "0123456789abcdef",
+                automata_orchestrator::workflow::SealStatus::Unsealed,
+            ),
             inputs(&[("id", "A6.1")]),
             &mut effects,
         )
@@ -1441,7 +1521,11 @@ fn the_run_trace_counts_only_declared_retries_and_keeps_its_stamps() {
     // Two `retry` takes and one `verdict fail` take: only the retry is a retry,
     // because a failing verdict is the review returning work, not a bound.
     let report = RunReport {
-        identity: RunIdentity::new("board", "0123456789abcdef", true),
+        identity: RunIdentity::new(
+            "board",
+            "0123456789abcdef",
+            automata_orchestrator::workflow::SealStatus::Sealed,
+        ),
         item_record: "workflow: board@0123456789abcdef".to_owned(),
         steps: vec![
             Step {
@@ -1546,7 +1630,11 @@ fn the_run_word_is_the_table_the_pairs_had() {
     ];
     for (stop, outcome, next, want) in cases {
         let report = RunReport {
-            identity: RunIdentity::new("board", "0123456789abcdef", true),
+            identity: RunIdentity::new(
+                "board",
+                "0123456789abcdef",
+                automata_orchestrator::workflow::SealStatus::Sealed,
+            ),
             item_record: "workflow: board@0123456789abcdef".to_owned(),
             steps: vec![Step {
                 node: "gate".to_owned(),
@@ -1564,7 +1652,11 @@ fn the_run_word_is_the_table_the_pairs_had() {
         );
     }
     let empty = RunReport {
-        identity: RunIdentity::new("board", "0123456789abcdef", true),
+        identity: RunIdentity::new(
+            "board",
+            "0123456789abcdef",
+            automata_orchestrator::workflow::SealStatus::Sealed,
+        ),
         item_record: "workflow: board@0123456789abcdef".to_owned(),
         steps: Vec::new(),
     };

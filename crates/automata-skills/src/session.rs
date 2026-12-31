@@ -560,7 +560,8 @@ impl Definitions {
                         && let Some(cell) = cells.get_mut(at)
                     {
                         cell.finished = Some(event.seq);
-                        cell.outcome = outcome_of(summary, *ok);
+                        let finish = if *ok { FinishOk::Yes } else { FinishOk::No };
+                        cell.outcome = outcome_of(summary, finish);
                     }
                 }
                 _ => {}
@@ -852,7 +853,13 @@ fn cell_source(arguments: &str) -> Option<String> {
 
 /// What the finish summary says, with the exception class kept and its message
 /// dropped.
-fn outcome_of(summary: &str, ok: bool) -> Outcome {
+#[derive(Clone, Copy)]
+enum FinishOk {
+    No,
+    Yes,
+}
+
+fn outcome_of(summary: &str, ok: FinishOk) -> Outcome {
     let mut parts = summary.splitn(3, ' ');
     let _ = parts.next();
     let status = parts.next().unwrap_or_default();
@@ -863,7 +870,7 @@ fn outcome_of(summary: &str, ok: bool) -> Outcome {
             kind: exception_kind(rest),
         },
         "interrupted" => Outcome::Interrupted,
-        _ if ok => Outcome::Ok,
+        _ if matches!(ok, FinishOk::Yes) => Outcome::Ok,
         _ => Outcome::Unrecorded,
     }
 }

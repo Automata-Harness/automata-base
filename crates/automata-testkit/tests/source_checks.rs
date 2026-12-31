@@ -396,11 +396,18 @@ struct Scanner {
     fence: Option<usize>,
 }
 
+/// Whether a fragment is a doc-comment body or ordinary code.
+#[derive(Clone, Copy)]
+enum DocMode {
+    Doc,
+    Code,
+}
+
 impl Scanner {
     /// Scan one line, returning its code portions.
     fn line(&mut self, line: &str) -> String {
         let mut code = String::new();
-        self.scan_fragment(line, &mut code, true);
+        self.scan_fragment(line, &mut code, DocMode::Doc);
         code
     }
 
@@ -409,7 +416,7 @@ impl Scanner {
     /// `doc` is on for a real source line, where `///` and `//!` open a doctest
     /// fence; a doctest fence body is scanned with it off, so a `//` inside the
     /// fence is an ordinary comment rather than a nested doc comment.
-    fn scan_fragment(&mut self, line: &str, code: &mut String, doc: bool) {
+    fn scan_fragment(&mut self, line: &str, code: &mut String, doc: DocMode) {
         let mut chars = line.char_indices().peekable();
         while let Some((offset, ch)) = chars.next() {
             if self.block_comment > 0 {
@@ -438,7 +445,7 @@ impl Scanner {
             if backtick_width(trimmed) >= width {
                 self.fence = None;
             } else {
-                self.scan_fragment(body, code, false);
+                self.scan_fragment(body, code, DocMode::Code);
             }
             return;
         }
@@ -447,7 +454,7 @@ impl Scanner {
         // not a fence.
         let indentation = body.len().saturating_sub(trimmed.len());
         if body.starts_with('\t') || indentation >= 4 {
-            self.scan_fragment(body, code, false);
+            self.scan_fragment(body, code, DocMode::Code);
             return;
         }
         let width = backtick_width(trimmed);
@@ -516,7 +523,7 @@ impl Scanner {
         ch: char,
         chars: &mut Peekable<CharIndices<'_>>,
         code: &mut String,
-        doc: bool,
+        doc: DocMode,
     ) -> bool {
         match ch {
             '"' => {
@@ -527,7 +534,9 @@ impl Scanner {
             '/' => match chars.peek().map(|(_, next)| *next) {
                 Some('/') => {
                     chars.next();
-                    if doc && let Some(body) = doc_body(&line[offset.saturating_add(2)..]) {
+                    if matches!(doc, DocMode::Doc)
+                        && let Some(body) = doc_body(&line[offset.saturating_add(2)..])
+                    {
                         self.push_doc(body, code);
                     }
                     return false;

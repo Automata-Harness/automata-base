@@ -100,7 +100,7 @@ pub fn extract(language: Language, path: &str, source: &str) -> Result<Outline, 
     // patterns over node kinds and both are filtered by the language, so the
     // walk does no work for the six languages that do not have them.
     collector.collect_binds(&root);
-    collector.collect_macro_arguments(&root, false);
+    collector.collect_macro_arguments(&root, MacroWalk::Root);
     collector.collect_node_tests(&root);
     collector.finish(&root)
 }
@@ -145,6 +145,19 @@ struct Entry {
 }
 
 /// A mention, before its enclosing symbol is known.
+#[derive(Clone, Copy)]
+enum ReferenceKind {
+    Mention,
+    Call,
+    MacroCall,
+}
+
+#[derive(Clone, Copy)]
+enum MacroWalk {
+    Root,
+    Inside,
+}
+
 #[derive(Clone, Debug)]
 struct RawReference {
     name: String,
@@ -219,8 +232,8 @@ impl<'a> Collector<'a> {
                     }
                 }
                 "import" => self.add_import(capture),
-                "reference.call" => self.add_reference(capture, true),
-                "reference.mention" => self.add_reference(capture, false),
+                "reference.call" => self.add_reference(capture, ReferenceKind::Call),
+                "reference.mention" => self.add_reference(capture, ReferenceKind::Mention),
                 other => {
                     if let Some((kind, is_scope)) = definition_kind(other) {
                         definition = Some((hints::span_of(&capture.node), kind, is_scope, other));
@@ -283,21 +296,25 @@ impl<'a> Collector<'a> {
     }
 
     /// Record a call site or a mention.
-    fn add_reference(&mut self, capture: &QueryCapture<'_>, call: bool) {
-        // A macro invocation is captured by its name, so the invocation node is
-        // the parent: `twice!(2)` captures `twice`. The distinction is the edge
-        // kind the reader follows, not a cosmetic one - a macro is a symbol the
-        // graph holds and an expansion it does not.
-        let macro_call = call
-            && capture
-                .node
-                .parent()
-                .is_some_and(|parent| parent.kind() == "macro_invocation");
-        self.record_reference(capture.node, call, macro_call);
+    fn add_reference(&mut self, capture: &QueryCapture<'_>, kind: ReferenceKind) {
+        let kind = match kind {
+            ReferenceKind::Call
+                if capture
+                    .node
+                    .parent()
+                    .is_some_and(|parent| parent.kind() == "macro_invocation") =>
+            {
+                ReferenceKind::MacroCall
+            }
+            other => other,
+        };
+        self.record_reference(capture.node, kind);
     }
 
     /// Record one name the file mentions, if it is new.
-    fn record_reference(&mut self, node: Node<'_>, call: bool, macro_call: bool) {
+    fn record_reference(&mut self, node: Node<'_>, kind: ReferenceKind) {
+        let call = matches!(kind, ReferenceKind::Call | ReferenceKind::MacroCall);
+        let macro_call = matches!(kind, ReferenceKind::MacroCall);
         let span = hints::span_of(&node);
         if !self
             .seen_references
@@ -393,13 +410,18 @@ impl<'a> Collector<'a> {
     /// template, not a call site, and its expansion is the reader's
     /// `generated_call` blind spot. The shapes are the token spellings of a
     /// call (`name (`) and of a macro call (`name ! (`).
-    fn collect_macro_arguments(&mut self, node: &Node<'_>, inside: bool) {
-        let inside = inside
+    fn collect_macro_arguments(&mut self, node: &Node<'_>, scope: MacroWalk) {
+        let inside = matches!(scope, MacroWalk::Inside)
             || (self.language == Language::Rust
                 && node.kind() == "token_tree"
                 && node
                     .parent()
                     .is_some_and(|parent| parent.kind() == "macro_invocation"));
+        let scope = if inside {
+            MacroWalk::Inside
+        } else {
+            MacroWalk::Root
+        };
         if inside && node.kind() == "token_tree" {
             let mut walk = node.walk();
             let children: Vec<Node<'_>> = node.children(&mut walk).collect();
@@ -413,16 +435,16 @@ impl<'a> Collector<'a> {
                 let invoked = next.is_some_and(|bang| bang.kind() == "!")
                     && next_next.is_some_and(|next| opens_parenthesis(next, self.source));
                 if invoked {
-                    self.record_reference(*child, true, true);
+                    self.record_reference(*child, ReferenceKind::MacroCall);
                 } else if called {
-                    self.record_reference(*child, true, false);
+                    self.record_reference(*child, ReferenceKind::Call);
                 }
             }
         }
         let mut walk = node.walk();
         let children: Vec<Node<'_>> = node.children(&mut walk).collect();
         for child in children {
-            self.collect_macro_arguments(&child, inside);
+            self.collect_macro_arguments(&child, scope);
         }
     }
 

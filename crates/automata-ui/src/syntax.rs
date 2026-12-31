@@ -206,13 +206,19 @@ fn consume_number(chars: &[char], index: usize, lines: &mut [Line], current: &mu
     end
 }
 
+#[derive(Clone, Copy)]
+enum IdentifierContext {
+    Code,
+    Decorator,
+}
+
 fn consume_identifier(
     chars: &[char],
     index: usize,
     lines: &mut [Line],
     current: &mut String,
     definition_role: &mut Option<&'static str>,
-    in_decorator: bool,
+    context: IdentifierContext,
 ) -> usize {
     let start = index;
     let mut end = index + 1;
@@ -229,7 +235,7 @@ fn consume_identifier(
         .rev()
         .find(|c| !c.is_whitespace())
         .copied();
-    let role = if in_decorator {
+    let role = if matches!(context, IdentifierContext::Decorator) {
         "decorator"
     } else if let Some(keyword) = keyword_role(&word) {
         keyword
@@ -338,7 +344,11 @@ fn highlight_code(source: &str, _language: &str) -> Vec<Line> {
                 &mut lines,
                 &mut current,
                 &mut definition_role,
-                in_decorator,
+                if in_decorator {
+                    IdentifierContext::Decorator
+                } else {
+                    IdentifierContext::Code
+                },
             );
             continue;
         }

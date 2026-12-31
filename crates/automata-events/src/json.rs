@@ -84,12 +84,6 @@ impl Json {
         Self::Int(value.into())
     }
 
-    /// A boolean value.
-    #[must_use]
-    pub const fn bool(value: bool) -> Self {
-        Self::Bool(value)
-    }
-
     /// The member named `key`, when this is an object that has one.
     #[must_use]
     pub fn get(&self, key: &str) -> Option<&Self> {
@@ -202,6 +196,12 @@ impl Json {
                 out.push('}');
             }
         }
+    }
+}
+
+impl From<bool> for Json {
+    fn from(value: bool) -> Self {
+        Self::Bool(value)
     }
 }
 
@@ -609,8 +609,8 @@ mod tests {
     #[test]
     fn scalars_render_canonically() {
         assert_eq!(Json::Null.to_text(), "null");
-        assert_eq!(Json::bool(true).to_text(), "true");
-        assert_eq!(Json::bool(false).to_text(), "false");
+        assert_eq!(Json::from(true).to_text(), "true");
+        assert_eq!(Json::from(false).to_text(), "false");
         assert_eq!(Json::int(-17).to_text(), "-17");
         assert_eq!(Json::int(0).to_text(), "0");
         assert_eq!(Json::text("").to_text(), "\"\"");
@@ -670,7 +670,7 @@ mod tests {
                     Json::int(1),
                     Json::text("two"),
                     Json::Null,
-                    Json::object([("deep", Json::bool(true))]),
+                    Json::object([("deep", Json::from(true))]),
                 ]),
             ),
             ("empty", Json::Array(Vec::new())),

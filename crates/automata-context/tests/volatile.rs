@@ -12,6 +12,7 @@
 //! identical whether or not a skill activated, the body appears only in the
 //! tail, and a deactivation removes it and frees its budget.
 
+#[path = "support/volatile.rs"]
 mod support;
 
 use automata_context::{Compiled, Compiler, DataBlock, Input, Limits, SectionKind};

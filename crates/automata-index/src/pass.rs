@@ -394,6 +394,28 @@ pub struct Indexer<'a, S> {
     projector: Box<dyn LabelProjector>,
 }
 
+#[derive(Clone, Copy, Default)]
+struct PassMode {
+    whole: bool,
+    force: bool,
+}
+
+impl PassMode {
+    const fn reparse(self) -> ReparsePolicy {
+        if self.force {
+            ReparsePolicy::Always
+        } else {
+            ReparsePolicy::ChangedOnly
+        }
+    }
+}
+
+#[derive(Clone, Copy)]
+enum ReparsePolicy {
+    ChangedOnly,
+    Always,
+}
+
 impl<'a, S: GraphSink> Indexer<'a, S> {
     /// An indexer over `registry`, writing through `sink`, parsing with
     /// `extractor`, and labelling each node through `projector`.
@@ -524,9 +546,13 @@ impl<'a, S: GraphSink> Indexer<'a, S> {
         progress: &mut dyn Progress,
     ) -> Result<PassReport, IndexError> {
         match self.state.parser_version() {
-            Some(version) if version == self.extractor.version() => {
-                self.run(&batch.into_units(), false, false, None, cancel, progress)
-            }
+            Some(version) if version == self.extractor.version() => self.run(
+                &batch.into_units(),
+                PassMode::default(),
+                None,
+                cancel,
+                progress,
+            ),
             recorded => {
                 let reason = FullReason::ParserVersion {
                     from: recorded.map(str::to_owned),
@@ -581,7 +607,8 @@ impl<'a, S: GraphSink> Indexer<'a, S> {
         );
 
         let force = matches!(reason, FullReason::ParserVersion { .. });
-        let mut report = self.run(&units, true, force, Some(reason), cancel, progress)?;
+        let mode = PassMode { whole: true, force };
+        let mut report = self.run(&units, mode, Some(reason), cancel, progress)?;
         report.discovered = present.len();
         Ok(report)
     }
@@ -590,12 +617,12 @@ impl<'a, S: GraphSink> Indexer<'a, S> {
     fn run(
         &mut self,
         units: &[WorkUnit],
-        whole: bool,
-        force: bool,
+        mode: PassMode,
         reason: Option<FullReason>,
         cancel: &Cancel,
         progress: &dyn Progress,
     ) -> Result<PassReport, IndexError> {
+        let whole = mode.whole;
         let total = units.len();
         progress.event(PassEvent::Started {
             total,
@@ -642,7 +669,8 @@ impl<'a, S: GraphSink> Indexer<'a, S> {
                     Read::Bytes(bytes) => {
                         report.cost.files_read += 1;
                         report.cost.bytes_read += bytes.len() as u64;
-                        if let Some(parsed_file) = self.reparse(key, &bytes, force, &mut report)? {
+                        let policy = mode.reparse();
+                        if let Some(parsed_file) = self.reparse(key, &bytes, policy, &mut report)? {
                             parsed.push(parsed_file);
                         }
                     }
@@ -781,11 +809,11 @@ impl<'a, S: GraphSink> Indexer<'a, S> {
         &self,
         key: &FileKey,
         bytes: &[u8],
-        force: bool,
+        policy: ReparsePolicy,
         report: &mut PassReport,
     ) -> Result<Option<Parsed>, IndexError> {
         let hash = content_hash(bytes);
-        if !force
+        if matches!(policy, ReparsePolicy::ChangedOnly)
             && let Some(recorded) = self.state.get(key)
             && recorded.hash == hash
         {

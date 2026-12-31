@@ -6,6 +6,7 @@
 //! asserts what happens when there is no workspace would find the parent's
 //! `.git` instead and pass for the wrong reason.
 
+#[path = "common/layout.rs"]
 mod common;
 
 use std::error::Error;

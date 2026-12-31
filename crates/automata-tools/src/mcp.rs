@@ -1028,8 +1028,8 @@ mod tests {
     use automata_kernel::deadline::Deadline;
     use automata_kernel::protocol::{CallEvent, CallId, CellId};
     use automata_mcp::{
-        Basis, Call as McpCall, Decision as McpDecision, Id, Message, Outcome, PROTOCOL_VERSION,
-        SecretBroker, SecretRefusal, Transport,
+        Basis, Call as McpCall, Decision as McpDecision, Destructive, Id, Message, Outcome,
+        PROTOCOL_VERSION, SecretBroker, SecretRefusal, Transport,
     };
     use automata_permissions::{Broker, Decision, Pattern, Policy, Rule, Scope};
     use automata_secrets::{Broker as Secrets, CredentialsFile};
@@ -1477,7 +1477,7 @@ mod tests {
     fn mcp_the_gate_maps_the_brokers_answer_and_what_it_rests_on() -> TestResult {
         let root = TempDir::new("mcp-gate")?;
         let gate = allowing(&root, "notes/echo")?;
-        let allowed = gate.decide(&McpCall::new("notes", "echo", false));
+        let allowed = gate.decide(&McpCall::new("notes", "echo", Destructive::No));
         assert_eq!(allowed.decision(), McpDecision::Allow);
         assert_eq!(
             allowed.basis(),
@@ -1485,8 +1485,11 @@ mod tests {
             "an exact rule is what allowed it, not the class default"
         );
 
-        let denied = BrokerGate::new(Broker::new(root.path())?)
-            .decide(&McpCall::new("notes", "echo", false));
+        let denied = BrokerGate::new(Broker::new(root.path())?).decide(&McpCall::new(
+            "notes",
+            "echo",
+            Destructive::No,
+        ));
         assert_eq!(denied.decision(), McpDecision::Deny);
         assert_eq!(
             denied.basis(),

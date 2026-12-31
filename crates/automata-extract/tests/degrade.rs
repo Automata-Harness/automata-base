@@ -8,7 +8,10 @@
 //! file pins both: the symbols before the error are still there, the error count
 //! is not zero, and no input produces a panic.
 
-mod common;
+#[path = "common/fixture.rs"]
+mod fixture;
+#[path = "common/tests_dir.rs"]
+mod tests_dir;
 
 use automata_extract::{Language, extract};
 
@@ -16,7 +19,7 @@ const BROKEN: &str = "tests/fixtures/rust/broken.rs";
 
 #[test]
 fn a_syntax_error_degrades_to_a_partial_outline() -> Result<(), Box<dyn std::error::Error>> {
-    let source = common::fixture(BROKEN)?;
+    let source = fixture::fixture(BROKEN)?;
     let outline = extract(Language::Rust, BROKEN, &source)?;
 
     let names: Vec<&str> = outline
@@ -79,7 +82,7 @@ fn an_empty_file_is_an_empty_outline() -> Result<(), Box<dyn std::error::Error>>
 fn a_truncated_file_keeps_what_it_could_parse() -> Result<(), Box<dyn std::error::Error>> {
     // A truncation at every byte of a real fixture: no cut may panic, and every
     // cut must produce an outline.
-    let source = common::fixture("tests/fixtures/rust/demo.rs")?;
+    let source = fixture::fixture("tests/fixtures/rust/demo.rs")?;
     let whole = extract(Language::Rust, "tests/fixtures/rust/demo.rs", &source)?;
     for cut in 0..source.len() {
         let Some(prefix) = source.get(..cut) else {

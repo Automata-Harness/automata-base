@@ -128,7 +128,9 @@ pub use error::{Bound, ContextError};
 pub use limits::{DEFAULT_TOTAL, Limits, OverflowPolicy, SectionKind, SectionLimit};
 pub use outline::ContextBlock;
 pub use report::{CompileReport, DropReason, Outcome, SectionReport};
-pub use section::{ContextPart, DataBlock, FORMAT, Input, ModulePrompt, SkillEntry};
+pub use section::{
+    ContextPart, ContextRetention, DataBlock, FORMAT, Input, ModulePrompt, SkillEntry,
+};
 pub use skills::{CatalogEntry, Selection, SkillCatalog};
 pub use tokens::{ByteMeter, IMAGE_TOKENS, Meter, Tokens};
 pub use usage::{ContextUsage, SectionUsage};

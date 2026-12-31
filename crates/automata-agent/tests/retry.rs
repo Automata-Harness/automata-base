@@ -3,6 +3,7 @@
 //! `P1.5`'s second property, and the mutation that proves it is recorded in the
 //! item's report.
 
+#[path = "support/retry.rs"]
 mod support;
 
 use automata_agent::{

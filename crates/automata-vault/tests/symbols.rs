@@ -12,6 +12,7 @@
 //!
 //! [`IndexedNote`]: automata_vault::IndexedNote
 
+#[path = "common/symbols.rs"]
 mod common;
 
 use std::error::Error;

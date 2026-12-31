@@ -1090,7 +1090,11 @@ mod tests {
             .with_system("You implement changes.")
             .with_plan("1. inspect\n2. patch")
             .with_history(vec![Message::user("first line\nsecond line")])
-            .with_context(vec![ContextPart::new("pinned", "remember this", true)]);
+            .with_context(vec![ContextPart::new(
+                "pinned",
+                "remember this",
+                crate::ContextRetention::Keep,
+            )]);
         let result = compiler.compile(&input)?;
         let outline = result.outline();
         let labels: Vec<&str> = outline.iter().map(|block| block.label.as_str()).collect();

@@ -7,7 +7,7 @@
 //! the closure follows the reverse edges, and the completeness fact says
 //! whether the walk fit the budget.
 
-mod common;
+pub mod common;
 
 use std::error::Error;
 

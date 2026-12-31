@@ -18,6 +18,7 @@
 //! (`python/tests/test_snapshot.py`, run under `uv`) covers what only `dill` can
 //! carry - lambdas, closures, cell-defined functions.
 
+#[path = "support/real_runtime.rs"]
 mod support;
 
 use std::path::PathBuf;

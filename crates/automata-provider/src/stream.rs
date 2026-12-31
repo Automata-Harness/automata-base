@@ -27,7 +27,7 @@ use crate::completion::{Completion, Event};
 use crate::error::Error;
 use crate::protocol::Protocol;
 use crate::sse::SseParser;
-use crate::turn::TurnBuilder;
+use crate::turn::{StreamEnd, TurnBuilder};
 use crate::wire::{self, Decoded};
 
 /// How many bytes are pulled from the transport per read.
@@ -239,7 +239,12 @@ impl EventStream {
             return Ok(());
         }
         self.ended = true;
-        let events = self.builder.finish(self.saw_done)?;
+        let end = if self.saw_done {
+            StreamEnd::SawDone
+        } else {
+            StreamEnd::Stopped
+        };
+        let events = self.builder.finish(end)?;
         self.ready.extend(events.into_iter().map(Ok));
         Ok(())
     }

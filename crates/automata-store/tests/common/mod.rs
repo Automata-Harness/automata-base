@@ -13,17 +13,12 @@
 //! in this tree rather than copied, because four copies of it is how the
 //! fixtures ended up in `/tmp` in the first place.
 //!
-//! `dead_code` is allowed because each test file includes this module and uses
-//! a different part of it; the crate denies warnings, so the alternative is
-//! four near-copies of the same fixture.
-
-#![allow(dead_code)]
 
 use std::error::Error;
 
 use automata_core::{NodeId, PlanId, RunId, SessionId};
 use automata_events::{
-    Actor, Correlation, Event, EventDraft, IdempotencyKey, ItemState, Payload, Seq, Timestamp,
+    Actor, Correlation, EventDraft, IdempotencyKey, ItemState, Payload, Seq, Timestamp,
 };
 use automata_store::Store;
 
@@ -290,32 +285,9 @@ fn push_resume(drafts: &mut Vec<EventDraft>, correlation: &Correlation) {
     );
 }
 
-/// One event that is not part of the fixture, used by the crash test.
-///
-/// It is a valid append: a session resume caused by the last fixture event.
-pub fn abandoned_event(cause: Seq) -> EventDraft {
-    EventDraft::new(
-        ts(99),
-        Actor::Daemon,
-        Payload::SessionResumed {
-            session: session(0),
-        },
-    )
-    .correlated(Correlation::new("cor_crash"))
-    .caused_by(cause)
-    .idempotent(IdempotencyKey::new("crash:1"))
-}
-
 /// An idempotency key derived from the position it is used at.
 fn key(n: u64) -> IdempotencyKey {
     IdempotencyKey::new(format!("fixture:{n}"))
-}
-
-/// The fixture, appended to an in-memory store and read back.
-pub fn committed_log() -> Result<Vec<Event>, Box<dyn Error>> {
-    let mut store = Store::open_in_memory()?;
-    append_fixture(&mut store)?;
-    Ok(store.read_all()?)
 }
 
 /// Append the whole fixture.

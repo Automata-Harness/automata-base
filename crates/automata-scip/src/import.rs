@@ -669,11 +669,7 @@ impl<'a> Importer<'a> {
                 symbol_id: occurrence.symbol.clone(),
                 range,
                 role: occurrence.roles.occurrence_role(),
-                kind: edge_kind(
-                    occurrence.roles.import(),
-                    occurrence.roles.writes(),
-                    occurrence.roles.reads(),
-                ),
+                kind: edge_kind(edge_hint(occurrence.roles)),
                 source,
                 evidence,
             });
@@ -798,15 +794,32 @@ pub fn separator(language: &str) -> &'static str {
 /// SCIP records reads, writes and imports; it does not record calls. A call is a
 /// read of a callable, and claiming `calls` for it would be the precise tier
 /// asserting something the index never said.
-const fn edge_kind(import: bool, writes: bool, reads: bool) -> EdgeKind {
-    if import {
-        EdgeKind::Imports
-    } else if writes {
-        EdgeKind::Writes
-    } else if reads {
-        EdgeKind::Reads
+#[derive(Clone, Copy)]
+enum EdgeHint {
+    Import,
+    Write,
+    Read,
+    Reference,
+}
+
+const fn edge_hint(roles: crate::index::Roles) -> EdgeHint {
+    if roles.import() {
+        EdgeHint::Import
+    } else if roles.writes() {
+        EdgeHint::Write
+    } else if roles.reads() {
+        EdgeHint::Read
     } else {
-        EdgeKind::References
+        EdgeHint::Reference
+    }
+}
+
+const fn edge_kind(hint: EdgeHint) -> EdgeKind {
+    match hint {
+        EdgeHint::Import => EdgeKind::Imports,
+        EdgeHint::Write => EdgeKind::Writes,
+        EdgeHint::Read => EdgeKind::Reads,
+        EdgeHint::Reference => EdgeKind::References,
     }
 }
 
@@ -1012,10 +1025,10 @@ mod tests {
 
     #[test]
     fn an_edge_kind_is_what_the_site_did() {
-        assert_eq!(edge_kind(true, false, false), EdgeKind::Imports);
-        assert_eq!(edge_kind(false, true, false), EdgeKind::Writes);
-        assert_eq!(edge_kind(false, false, true), EdgeKind::Reads);
-        assert_eq!(edge_kind(false, false, false), EdgeKind::References);
+        assert_eq!(edge_kind(EdgeHint::Import), EdgeKind::Imports);
+        assert_eq!(edge_kind(EdgeHint::Write), EdgeKind::Writes);
+        assert_eq!(edge_kind(EdgeHint::Read), EdgeKind::Reads);
+        assert_eq!(edge_kind(EdgeHint::Reference), EdgeKind::References);
     }
 
     #[test]

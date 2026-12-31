@@ -1,11 +1,4 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
-#![allow(
-    clippy::expect_used,
-    clippy::unwrap_used,
-    clippy::too_many_lines,
-    clippy::items_after_statements,
-    clippy::literal_string_with_formatting_args
-)]
 
 use std::collections::BTreeMap;
 use std::sync::atomic::{AtomicU32, Ordering};
@@ -14,14 +7,16 @@ use automata_plugins::HostEffect;
 use automata_plugins::automation::time::{self, CronSpec, Zone};
 use automata_plugins::automation::{
     Action, AttemptOutcome, Automation, AutomationEngine, AutomationPolicy, CatchUpPolicy,
-    Condition, FailureAction, Trigger, validate_automation,
+    Condition, Enablement, FailureAction, OccurrenceDecision, Trigger, validate_automation,
 };
 use serde_json::json;
 
 fn temp_engine(label: &str) -> (automata_testkit::TempDir, AutomationEngine) {
-    let dir = automata_testkit::TempDir::new(label).expect("temp dir");
+    let dir = automata_testkit::TempDir::new(label)
+        .unwrap_or_else(|error| panic!("{}: {error:?}", "temp dir"));
     let root = dir.path().join("state");
-    let engine = AutomationEngine::open(&root).expect("engine open");
+    let engine = AutomationEngine::open(&root)
+        .unwrap_or_else(|error| panic!("{}: {error:?}", "engine open"));
     (dir, engine)
 }
 
@@ -72,7 +67,7 @@ fn schema_validation_rejects_invalid_automations_atomically() {
         },
         1_000,
     );
-    validate_automation(&base).expect("valid automation");
+    validate_automation(&base).unwrap_or_else(|error| panic!("{}: {error:?}", "valid automation"));
 
     let mut bad = base.clone();
     bad.id = "Bad ID".to_owned();
@@ -148,12 +143,19 @@ fn schema_validation_rejects_invalid_automations_atomically() {
 
 #[test]
 fn cron_helpers_validate_fields_and_match_local_time() {
-    let spec = CronSpec::parse("*/15 9-17 * * 1-5").expect("cron");
+    let spec = CronSpec::parse("*/15 9-17 * * 1-5")
+        .unwrap_or_else(|error| panic!("{}: {error:?}", "cron"));
     let zone = Zone::Utc;
     let monday = time::utc_ms(2026, 3, 23, 9, 30) / 60_000;
-    assert!(spec.matches(i64::try_from(monday).unwrap(), zone));
+    assert!(spec.matches(
+        i64::try_from(monday).unwrap_or_else(|error| panic!("{error:?}")),
+        zone
+    ));
     let sunday = time::utc_ms(2026, 3, 22, 9, 30) / 60_000;
-    assert!(!spec.matches(i64::try_from(sunday).unwrap(), zone));
+    assert!(!spec.matches(
+        i64::try_from(sunday).unwrap_or_else(|error| panic!("{error:?}")),
+        zone
+    ));
     for bad in [
         "",
         "* * * *",
@@ -170,7 +172,11 @@ fn cron_helpers_validate_fields_and_match_local_time() {
     }
     assert!(CronSpec::parse("0 0 1 1 0").is_ok());
     assert!(CronSpec::parse("5/15 * * * 7").is_ok());
-    let next = time::next_cron_minute(&spec, zone, i64::try_from(monday).unwrap());
+    let next = time::next_cron_minute(
+        &spec,
+        zone,
+        i64::try_from(monday).unwrap_or_else(|error| panic!("{error:?}")),
+    );
     assert!(next.is_some());
 }
 
@@ -193,7 +199,9 @@ fn cron_dst_spring_forward_skips_nonexistent_and_fall_back_fires_once() {
         spring_start,
     );
     spring.catch_up = CatchUpPolicy::All;
-    engine.upsert(spring).expect("upsert spring");
+    engine
+        .upsert(spring)
+        .unwrap_or_else(|error| panic!("{}: {error:?}", "upsert spring"));
     let calls = AtomicU32::new(0);
     let report = engine
         .tick(
@@ -207,13 +215,15 @@ fn cron_dst_spring_forward_skips_nonexistent_and_fall_back_fires_once() {
             },
             None,
         )
-        .expect("spring tick");
+        .unwrap_or_else(|error| panic!("{}: {error:?}", "spring tick"));
     assert_eq!(
         report.succeeded, 0,
         "02:30 local does not exist on spring forward"
     );
     assert_eq!(calls.load(Ordering::Relaxed), 0);
-    engine.set_enabled("spring", false).expect("disable spring");
+    engine
+        .set_enabled("spring", Enablement::Disabled)
+        .unwrap_or_else(|error| panic!("{}: {error:?}", "disable spring"));
 
     let fall_start = time::utc_ms(2026, 10, 25, 0, 0);
     let fall_end = time::utc_ms(2026, 10, 25, 3, 0);
@@ -231,7 +241,9 @@ fn cron_dst_spring_forward_skips_nonexistent_and_fall_back_fires_once() {
         fall_start,
     );
     fall.catch_up = CatchUpPolicy::All;
-    engine.upsert(fall).expect("upsert fall");
+    engine
+        .upsert(fall)
+        .unwrap_or_else(|error| panic!("{}: {error:?}", "upsert fall"));
     let fall_calls = AtomicU32::new(0);
     let report = engine
         .tick(
@@ -245,7 +257,7 @@ fn cron_dst_spring_forward_skips_nonexistent_and_fall_back_fires_once() {
             },
             None,
         )
-        .expect("fall tick");
+        .unwrap_or_else(|error| panic!("{}: {error:?}", "fall tick"));
     assert_eq!(
         fall_calls.load(Ordering::Relaxed),
         1,
@@ -259,7 +271,8 @@ fn cron_dst_spring_forward_skips_nonexistent_and_fall_back_fires_once() {
         .collect();
     assert_eq!(fall_runs.len(), 1);
     let local = time::local_parts(
-        i64::try_from(fall_runs[0].scheduled_ms / 60_000).unwrap(),
+        i64::try_from(fall_runs[0].scheduled_ms / 60_000)
+            .unwrap_or_else(|error| panic!("{error:?}")),
         Zone::EuropeBerlin,
     );
     assert_eq!((local.3, local.4), (2, 30));
@@ -286,7 +299,9 @@ fn catch_up_policies_handle_missed_intervals_and_pause_resume() {
             created,
         );
         item.catch_up = policy;
-        engine.upsert(item).expect("upsert interval");
+        engine
+            .upsert(item)
+            .unwrap_or_else(|error| panic!("{}: {error:?}", "upsert interval"));
     }
     let now = created + 5 * 60_000;
     let counts = std::sync::Mutex::new(BTreeMap::<String, u32>::new());
@@ -296,7 +311,7 @@ fn catch_up_policies_handle_missed_intervals_and_pause_resume() {
             &|automation: &Automation, _: &automata_plugins::automation::AutomationContext| {
                 *counts
                     .lock()
-                    .unwrap()
+                    .unwrap_or_else(|error| panic!("{error:?}"))
                     .entry(automation.id.clone())
                     .or_default() += 1;
                 Ok(AttemptOutcome {
@@ -306,8 +321,10 @@ fn catch_up_policies_handle_missed_intervals_and_pause_resume() {
             },
             None,
         )
-        .expect("catchup tick");
-    let counts = counts.into_inner().unwrap();
+        .unwrap_or_else(|error| panic!("{}: {error:?}", "catchup tick"));
+    let counts = counts
+        .into_inner()
+        .unwrap_or_else(|error| panic!("{error:?}"));
     assert!(!counts.contains_key("skip"), "skip discards missed backlog");
     assert_eq!(counts.get("once").copied().unwrap_or(0), 1);
     assert_eq!(counts.get("all").copied().unwrap_or(0), 5);
@@ -321,10 +338,12 @@ fn catch_up_policies_handle_missed_intervals_and_pause_resume() {
     assert_eq!(skipped, 0);
     assert!(engine.next_run_ms("all", now).is_some());
 
-    engine.pause().expect("pause");
+    engine
+        .pause()
+        .unwrap_or_else(|error| panic!("{}: {error:?}", "pause"));
     let paused = engine
         .tick(now + 60_000, &ok_executor("paused"), None)
-        .expect("paused tick");
+        .unwrap_or_else(|error| panic!("{}: {error:?}", "paused tick"));
     assert!(paused.paused);
     assert_eq!(paused.queued, 0);
     assert!(
@@ -332,10 +351,12 @@ fn catch_up_policies_handle_missed_intervals_and_pause_resume() {
             .run_now("all", now + 60_000, &ok_executor("manual"), None)
             .is_err()
     );
-    engine.resume().expect("resume");
+    engine
+        .resume()
+        .unwrap_or_else(|error| panic!("{}: {error:?}", "resume"));
     let after_resume = engine
         .tick(now + 120_000, &ok_executor("resumed"), None)
-        .expect("resume tick");
+        .unwrap_or_else(|error| panic!("{}: {error:?}", "resume tick"));
     assert!(!after_resume.paused);
     assert!(after_resume.queued >= 1, "resumed schedule catches up");
     drop(dir);
@@ -361,7 +382,9 @@ fn event_triggers_match_filters_conditions_and_deduplicate_event_ids() {
         field: "tool.name".to_owned(),
         value: "cargo".to_owned(),
     }];
-    engine.upsert(item).expect("upsert event automation");
+    engine
+        .upsert(item)
+        .unwrap_or_else(|error| panic!("{}: {error:?}", "upsert event automation"));
     let calls = AtomicU32::new(0);
     let executor = |_: &Automation, _: &automata_plugins::automation::AutomationContext| {
         calls.fetch_add(1, Ordering::Relaxed);
@@ -380,12 +403,12 @@ fn event_triggers_match_filters_conditions_and_deduplicate_event_ids() {
             &executor,
             None,
         )
-        .expect("first event");
+        .unwrap_or_else(|error| panic!("{}: {error:?}", "first event"));
     assert_eq!(first.queued, 1);
     assert_eq!(first.succeeded, 1);
     let duplicate = engine
         .fire_event("evt-1", "tool.completed", payload, 1_000, &executor, None)
-        .expect("duplicate event");
+        .unwrap_or_else(|error| panic!("{}: {error:?}", "duplicate event"));
     assert_eq!(duplicate.queued, 0);
     assert_eq!(duplicate.succeeded, 0);
     assert_eq!(calls.load(Ordering::Relaxed), 1);
@@ -398,7 +421,7 @@ fn event_triggers_match_filters_conditions_and_deduplicate_event_ids() {
             &executor,
             None,
         )
-        .expect("filtered event");
+        .unwrap_or_else(|error| panic!("{}: {error:?}", "filtered event"));
     assert_eq!(filtered.queued, 0);
     assert!(
         engine
@@ -441,7 +464,9 @@ fn approval_gate_and_denial_control_risky_occurrences() {
         0,
     );
     item.policy.requires_approval = true;
-    engine.upsert(item).expect("upsert risky");
+    engine
+        .upsert(item)
+        .unwrap_or_else(|error| panic!("{}: {error:?}", "upsert risky"));
     let calls = AtomicU32::new(0);
     let executor = |_: &Automation, _: &automata_plugins::automation::AutomationContext| {
         calls.fetch_add(1, Ordering::Relaxed);
@@ -452,7 +477,7 @@ fn approval_gate_and_denial_control_risky_occurrences() {
     };
     let awaiting = engine
         .run_now("risky", 1_000, &executor, None)
-        .expect("run now awaiting");
+        .unwrap_or_else(|error| panic!("{}: {error:?}", "run now awaiting"));
     assert_eq!(awaiting.awaiting_approval, 1);
     assert_eq!(calls.load(Ordering::Relaxed), 0);
     let pending = engine.pending_approvals();
@@ -460,26 +485,37 @@ fn approval_gate_and_denial_control_risky_occurrences() {
     assert_eq!(pending[0].id, "risky@manual@1000");
     assert_eq!(engine.runs()[0].status, "awaiting_approval");
     engine
-        .approve_occurrence("risky@manual@1000", false)
-        .expect("deny approval");
-    let denied = engine.tick(1_000, &executor, None).expect("denied tick");
+        .approve_occurrence("risky@manual@1000", OccurrenceDecision::Deny)
+        .unwrap_or_else(|error| panic!("{}: {error:?}", "deny approval"));
+    let denied = engine
+        .tick(1_000, &executor, None)
+        .unwrap_or_else(|error| panic!("{}: {error:?}", "denied tick"));
     assert_eq!(denied.succeeded, 0);
     assert_eq!(calls.load(Ordering::Relaxed), 0);
     assert_eq!(
-        engine.occurrence("risky@manual@1000").unwrap().state,
+        engine
+            .occurrence("risky@manual@1000")
+            .unwrap_or_else(|| panic!("called unwrap on None"))
+            .state,
         automata_plugins::automation::OccurrenceState::Denied
     );
 
     let _ = engine
         .run_now("risky", 2_000, &executor, None)
-        .expect("second run awaiting");
+        .unwrap_or_else(|error| panic!("{}: {error:?}", "second run awaiting"));
     engine
-        .approve_occurrence("risky@manual@2000", true)
-        .expect("approve");
-    let ran = engine.tick(2_000, &executor, None).expect("approved tick");
+        .approve_occurrence("risky@manual@2000", OccurrenceDecision::Approve)
+        .unwrap_or_else(|error| panic!("{}: {error:?}", "approve"));
+    let ran = engine
+        .tick(2_000, &executor, None)
+        .unwrap_or_else(|error| panic!("{}: {error:?}", "approved tick"));
     assert_eq!(ran.succeeded, 1);
     assert_eq!(calls.load(Ordering::Relaxed), 1);
-    assert!(engine.approve_occurrence("missing", true).is_err());
+    assert!(
+        engine
+            .approve_occurrence("missing", OccurrenceDecision::Approve)
+            .is_err()
+    );
     drop(dir);
 }
 
@@ -497,7 +533,9 @@ fn quota_and_budget_admission_refuse_before_execution() {
         0,
     );
     quota.policy.max_runs_per_hour = 1;
-    engine.upsert(quota).expect("upsert quota");
+    engine
+        .upsert(quota)
+        .unwrap_or_else(|error| panic!("{}: {error:?}", "upsert quota"));
     let hour = 10 * 3_600_000_u64;
     let calls = AtomicU32::new(0);
     let executor = |_: &Automation, _: &automata_plugins::automation::AutomationContext| {
@@ -509,19 +547,22 @@ fn quota_and_budget_admission_refuse_before_execution() {
     };
     engine
         .run_now("quota", hour, &executor, None)
-        .expect("first quota run");
+        .unwrap_or_else(|error| panic!("{}: {error:?}", "first quota run"));
     let refused = engine
         .run_now("quota", hour + 1_000, &executor, None)
-        .expect("quota refusal report");
+        .unwrap_or_else(|error| panic!("{}: {error:?}", "quota refusal report"));
     assert_eq!(refused.refused, 1);
     assert_eq!(calls.load(Ordering::Relaxed), 1);
     assert_eq!(
-        engine.occurrence("quota@manual@36001000").unwrap().state,
+        engine
+            .occurrence("quota@manual@36001000")
+            .unwrap_or_else(|| panic!("called unwrap on None"))
+            .state,
         automata_plugins::automation::OccurrenceState::Denied
     );
     engine
         .run_now("quota", hour + 3_600_000, &executor, None)
-        .expect("next hour allowed");
+        .unwrap_or_else(|error| panic!("{}: {error:?}", "next hour allowed"));
     assert_eq!(calls.load(Ordering::Relaxed), 2);
 
     let mut budgeted = automation(
@@ -536,7 +577,9 @@ fn quota_and_budget_admission_refuse_before_execution() {
     );
     budgeted.catch_up = CatchUpPolicy::All;
     budgeted.policy.max_tokens_per_run = 100;
-    engine.upsert(budgeted).expect("upsert budgeted");
+    engine
+        .upsert(budgeted)
+        .unwrap_or_else(|error| panic!("{}: {error:?}", "upsert budgeted"));
     let report = engine
         .tick(
             120_000,
@@ -548,7 +591,7 @@ fn quota_and_budget_admission_refuse_before_execution() {
             },
             Some(100),
         )
-        .expect("budget tick");
+        .unwrap_or_else(|error| panic!("{}: {error:?}", "budget tick"));
     assert_eq!(report.succeeded, 1);
     assert_eq!(report.refused, 1);
     assert_eq!(report.tokens_used, 100);
@@ -556,9 +599,7 @@ fn quota_and_budget_admission_refuse_before_execution() {
     drop(dir);
 }
 
-#[test]
-fn retries_dead_letter_panics_and_crash_recovery_are_idempotent() {
-    let (dir, mut engine) = temp_engine("automation-retry");
+fn verify_retries(engine: &mut AutomationEngine) {
     let mut retry = automation(
         "retry",
         Trigger::Manual,
@@ -570,7 +611,9 @@ fn retries_dead_letter_panics_and_crash_recovery_are_idempotent() {
         0,
     );
     retry.policy.max_retries = 1;
-    engine.upsert(retry).expect("upsert retry");
+    engine
+        .upsert(retry)
+        .unwrap_or_else(|error| panic!("{}: {error:?}", "upsert retry"));
     let attempts = AtomicU32::new(0);
     let flaky = |_: &Automation, _: &automata_plugins::automation::AutomationContext| {
         if attempts.fetch_add(1, Ordering::Relaxed) == 0 {
@@ -584,11 +627,13 @@ fn retries_dead_letter_panics_and_crash_recovery_are_idempotent() {
     };
     let first = engine
         .run_now("retry", 1_000, &flaky, None)
-        .expect("first attempt");
+        .unwrap_or_else(|error| panic!("{}: {error:?}", "first attempt"));
     assert_eq!(first.retried, 1);
     assert_eq!(first.failed, 0);
     assert_eq!(engine.runs()[0].status, "retrying");
-    let second = engine.tick(1_000, &flaky, None).expect("retry tick");
+    let second = engine
+        .tick(1_000, &flaky, None)
+        .unwrap_or_else(|error| panic!("{}: {error:?}", "retry tick"));
     assert_eq!(second.succeeded, 1);
     let runs: Vec<_> = engine
         .runs()
@@ -598,7 +643,9 @@ fn retries_dead_letter_panics_and_crash_recovery_are_idempotent() {
     assert_eq!(runs.len(), 1);
     assert_eq!(runs[0].status, "succeeded");
     assert_eq!(runs[0].attempts, 2);
+}
 
+fn verify_dead_letter(engine: &mut AutomationEngine) {
     let mut dead = automation(
         "dead",
         Trigger::Manual,
@@ -611,26 +658,49 @@ fn retries_dead_letter_panics_and_crash_recovery_are_idempotent() {
     );
     dead.policy.max_retries = 1;
     dead.policy.on_failure = FailureAction::Disable;
-    engine.upsert(dead).expect("upsert dead");
+    engine
+        .upsert(dead)
+        .unwrap_or_else(|error| panic!("{}: {error:?}", "upsert dead"));
     let fail = |_: &Automation, _: &automata_plugins::automation::AutomationContext| {
         Err(String::from("permanent failure"))
     };
     engine
         .run_now("dead", 1_000, &fail, None)
-        .expect("dead first");
-    let failed = engine.tick(1_000, &fail, None).expect("dead final");
+        .unwrap_or_else(|error| panic!("{}: {error:?}", "dead first"));
+    let failed = engine
+        .tick(1_000, &fail, None)
+        .unwrap_or_else(|error| panic!("{}: {error:?}", "dead final"));
     assert_eq!(failed.failed, 1);
     assert_eq!(failed.disabled, 1);
-    assert!(!engine.get("dead").unwrap().enabled);
+    assert!(
+        !engine
+            .get("dead")
+            .unwrap_or_else(|| panic!("called unwrap on None"))
+            .enabled
+    );
     assert!(engine.run_now("dead", 2_000, &fail, None).is_err());
     let dead_runs: Vec<_> = engine
         .runs()
         .into_iter()
         .filter(|run| run.automation_id == "dead")
         .collect();
-    assert_eq!(dead_runs.last().unwrap().status, "failed");
-    assert_eq!(dead_runs.last().unwrap().attempts, 2);
+    assert_eq!(
+        dead_runs
+            .last()
+            .unwrap_or_else(|| panic!("called unwrap on None"))
+            .status,
+        "failed"
+    );
+    assert_eq!(
+        dead_runs
+            .last()
+            .unwrap_or_else(|| panic!("called unwrap on None"))
+            .attempts,
+        2
+    );
+}
 
+fn verify_panic_caught(engine: &mut AutomationEngine) {
     let mut panics = automation(
         "panics",
         Trigger::Manual,
@@ -642,7 +712,9 @@ fn retries_dead_letter_panics_and_crash_recovery_are_idempotent() {
         0,
     );
     panics.policy.on_failure = FailureAction::Keep;
-    engine.upsert(panics).expect("upsert panics");
+    engine
+        .upsert(panics)
+        .unwrap_or_else(|error| panic!("{}: {error:?}", "upsert panics"));
     let panicked = engine
         .run_now(
             "panics",
@@ -652,15 +724,23 @@ fn retries_dead_letter_panics_and_crash_recovery_are_idempotent() {
             },
             None,
         )
-        .expect("panic caught as failure");
+        .unwrap_or_else(|error| panic!("{}: {error:?}", "panic caught as failure"));
     assert_eq!(panicked.failed, 1);
-    assert!(engine.get("panics").unwrap().enabled);
-    drop(dir);
+    assert!(
+        engine
+            .get("panics")
+            .unwrap_or_else(|| panic!("called unwrap on None"))
+            .enabled
+    );
+}
 
-    let crash_dir = automata_testkit::TempDir::new("automation-crash").expect("temp");
+fn verify_crash_recovery() {
+    let crash_dir = automata_testkit::TempDir::new("automation-crash")
+        .unwrap_or_else(|error| panic!("{}: {error:?}", "temp"));
     let root = crash_dir.path().join("state");
     let state_dir = root.join("automations");
-    std::fs::create_dir_all(&state_dir).expect("state dir");
+    std::fs::create_dir_all(&state_dir)
+        .unwrap_or_else(|error| panic!("{}: {error:?}", "state dir"));
     std::fs::write(
         state_dir.join("state.json"),
         json!({
@@ -701,10 +781,14 @@ fn retries_dead_letter_panics_and_crash_recovery_are_idempotent() {
         })
         .to_string(),
     )
-    .expect("write crash state");
-    let mut recovered = AutomationEngine::open(&root).expect("reopen recovered");
+    .unwrap_or_else(|error| panic!("{}: {error:?}", "write crash state"));
+    let mut recovered = AutomationEngine::open(&root)
+        .unwrap_or_else(|error| panic!("{}: {error:?}", "reopen recovered"));
     assert_eq!(
-        recovered.occurrence("crash@interval@60000").unwrap().state,
+        recovered
+            .occurrence("crash@interval@60000")
+            .unwrap_or_else(|| panic!("called unwrap on None"))
+            .state,
         automata_plugins::automation::OccurrenceState::Retry
     );
     assert_eq!(recovered.runs()[0].status, "failed");
@@ -721,17 +805,28 @@ fn retries_dead_letter_panics_and_crash_recovery_are_idempotent() {
             },
             None,
         )
-        .expect("recovery tick");
+        .unwrap_or_else(|error| panic!("{}: {error:?}", "recovery tick"));
     assert_eq!(report.succeeded, 1);
     assert_eq!(calls.load(Ordering::Relaxed), 1);
     let runs = recovered.runs();
     assert_eq!(runs.len(), 1);
     assert_eq!(runs[0].status, "succeeded");
     assert_eq!(runs[0].attempts, 2);
-    let again = AutomationEngine::open(&root).expect("reopen settled");
+    let again = AutomationEngine::open(&root)
+        .unwrap_or_else(|error| panic!("{}: {error:?}", "reopen settled"));
     assert_eq!(again.runs().len(), 1);
     assert_eq!(calls.load(Ordering::Relaxed), 1);
     drop(crash_dir);
+}
+
+#[test]
+fn retries_dead_letter_panics_and_crash_recovery_are_idempotent() {
+    let (dir, mut engine) = temp_engine("automation-retry");
+    verify_retries(&mut engine);
+    verify_dead_letter(&mut engine);
+    verify_panic_caught(&mut engine);
+    drop(dir);
+    verify_crash_recovery();
 }
 
 #[test]

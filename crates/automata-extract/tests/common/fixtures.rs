@@ -1,17 +1,13 @@
-//! Shared fixture plumbing for the extractor's integration tests.
-//!
-//! A fixture is a file under `tests/fixtures/<language>/`; its golden is the
-//! same stem under `tests/golden/<language>/` with an `.outline` extension. The
-//! two are committed together, so a change in what the extractor sees is a diff
-//! in the commit rather than a silently different answer.
+// SPDX-License-Identifier: MIT OR Apache-2.0
+//! Enumerating the extractor fixture files.
 
-#![allow(dead_code)]
-
-use std::path::{Path, PathBuf};
+use std::path::PathBuf;
 
 use automata_extract::Language;
 
-/// One fixture file and the golden it is compared against.
+use crate::tests_dir::tests_dir;
+
+/// One fixture file and its language.
 pub struct Fixture {
     /// The language the directory names.
     pub language: Language,
@@ -19,14 +15,6 @@ pub struct Fixture {
     pub path: String,
     /// The file's text.
     pub source: String,
-    /// The committed golden.
-    pub golden: PathBuf,
-}
-
-/// The crate's `tests` directory.
-#[must_use]
-pub fn tests_dir() -> PathBuf {
-    Path::new(env!("CARGO_MANIFEST_DIR")).join("tests")
 }
 
 /// Every fixture, ordered by language then by file name.
@@ -48,24 +36,12 @@ pub fn fixtures() -> Result<Vec<Fixture>, Box<dyn std::error::Error>> {
             let Some(name) = file.file_name().and_then(|name| name.to_str()) else {
                 continue;
             };
-            let Some(stem) = name.split('.').next() else {
-                continue;
-            };
             found.push(Fixture {
                 language: *language,
                 path: format!("tests/fixtures/{}/{}", language.name(), name),
                 source: std::fs::read_to_string(&file)?,
-                golden: tests_dir()
-                    .join("golden")
-                    .join(language.name())
-                    .join(format!("{stem}.outline")),
             });
         }
     }
     Ok(found)
-}
-
-/// Read one fixture by its path, for tests that only need a single file.
-pub fn fixture(path: &str) -> Result<String, Box<dyn std::error::Error>> {
-    Ok(std::fs::read_to_string(tests_dir().join("..").join(path))?)
 }

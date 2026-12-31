@@ -9,8 +9,6 @@
 //! Both are asserted here from the outside - what reaches the prompt - rather
 //! than from the types, because the types could be right and the renderer wrong.
 
-mod support;
-
 use automata_context::{
     CatalogEntry, Compiler, Input, Limits, Outcome, OverflowPolicy, SectionKind, SectionLimit,
     SectionReport, SkillCatalog, SkillEntry, Tokens,

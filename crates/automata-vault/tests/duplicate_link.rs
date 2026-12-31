@@ -54,6 +54,7 @@
 //!
 //! [`Backlink`]: automata_vault::Backlink
 
+#[path = "common/duplicate_link.rs"]
 mod common;
 
 use std::error::Error;

@@ -13,8 +13,6 @@
 //! here too, because a refusal that also refused the host's own log would pass
 //! every probe and write nothing at all.
 
-mod common;
-
 use std::error::Error;
 use std::fs;
 use std::os::unix::fs::MetadataExt as _;
@@ -24,7 +22,7 @@ use std::process::Command;
 use automata_core::SessionId;
 use automata_events::{Actor, EventDraft, Payload, Seq, Timestamp};
 use automata_store::{LogIdentity, Store, StoreError};
-use common::TempDir;
+use automata_testkit::TempDir;
 
 type Fallible = Result<(), Box<dyn Error>>;
 

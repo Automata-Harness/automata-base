@@ -37,6 +37,15 @@ use std::collections::{BTreeMap, BTreeSet, VecDeque};
 use automata_graph::{NodeId, Subgraph};
 use automata_plan::{Glob, matches};
 
+/// Whether an impact set came from a complete graph.
+#[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
+pub enum Completeness {
+    /// The graph was complete.
+    Complete,
+    /// The graph was cut.
+    Incomplete,
+}
+
 /// What two impact sets have in common.
 #[derive(Clone, PartialEq, Eq, Debug)]
 pub enum ImpactOverlap {
@@ -76,10 +85,10 @@ impl ImpactSet {
 
     /// A set built from explicit nodes.
     #[must_use]
-    pub fn new(nodes: impl IntoIterator<Item = NodeId>, complete: bool) -> Self {
+    pub fn new(nodes: impl IntoIterator<Item = NodeId>, completeness: Completeness) -> Self {
         Self {
             nodes: nodes.into_iter().collect(),
-            complete,
+            complete: matches!(completeness, Completeness::Complete),
         }
     }
 
@@ -238,7 +247,7 @@ mod tests {
 
     #[test]
     fn a_scope_reaches_the_nodes_that_point_at_it() {
-        let index = ImpactIndex::from_subgraph(&fixture(false));
+        let index = ImpactIndex::from_subgraph(&fixture(Truncation::Complete));
         let impact = index.impact(&[glob("crates/a/**")]);
         assert!(impact.contains(&node("crates/a/src/lib.rs")));
         assert!(impact.contains(&node("crates/core/src/registry.rs")));
@@ -248,7 +257,7 @@ mod tests {
 
     #[test]
     fn intersecting_impacts_are_reported_at_the_shared_node() {
-        let index = ImpactIndex::from_subgraph(&fixture(false));
+        let index = ImpactIndex::from_subgraph(&fixture(Truncation::Complete));
         let left = index.impact(&[glob("crates/a/**")]);
         let right = index.impact(&[glob("crates/b/**")]);
         assert_eq!(
@@ -259,14 +268,20 @@ mod tests {
 
     #[test]
     fn a_truncated_graph_cannot_prove_two_sets_disjoint() {
-        let index = ImpactIndex::from_subgraph(&fixture(true));
+        let index = ImpactIndex::from_subgraph(&fixture(Truncation::Truncated));
         let left = index.impact(&[glob("crates/a/**")]);
         let right = index.impact(&[glob("crates/elsewhere/**")]);
         assert!(!left.is_complete());
         assert_eq!(left.conflict(&right), Some(ImpactOverlap::Unknown));
     }
 
-    fn fixture(truncated: bool) -> Subgraph {
+    #[derive(Clone, Copy)]
+    enum Truncation {
+        Truncated,
+        Complete,
+    }
+
+    fn fixture(truncation: Truncation) -> Subgraph {
         let a = node("crates/a/src/lib.rs");
         let b = node("crates/b/src/lib.rs");
         let registry = node("crates/core/src/registry.rs");
@@ -285,7 +300,7 @@ mod tests {
                 edges: 2,
                 edges_total: 2,
                 cuts: SummaryCuts {
-                    truncated,
+                    truncated: matches!(truncation, Truncation::Truncated),
                     ..SummaryCuts::default()
                 },
                 ..Summary::default()

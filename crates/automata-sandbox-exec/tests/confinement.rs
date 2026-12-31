@@ -18,6 +18,7 @@
 //! launcher has no runtime dependencies), so the agreement is tested rather than
 //! assumed.
 
+#[path = "common/confinement.rs"]
 mod common;
 
 use std::error::Error;

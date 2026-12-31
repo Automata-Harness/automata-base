@@ -11,7 +11,12 @@
 //! SCIP's character position is a byte offset within the line. Two tiers that
 //! disagree about a column produce two rows for one symbol.
 
-mod common;
+#[path = "common/fixture.rs"]
+mod fixture;
+#[path = "common/fixtures.rs"]
+mod fixtures;
+#[path = "common/tests_dir.rs"]
+mod tests_dir;
 
 use automata_extract::{Language, extract};
 
@@ -20,7 +25,7 @@ const PATH: &str = "tests/fixtures/rust/utf8.rs";
 #[test]
 fn a_multibyte_character_before_a_symbol_shifts_the_byte_column()
 -> Result<(), Box<dyn std::error::Error>> {
-    let source = common::fixture(PATH)?;
+    let source = fixture::fixture(PATH)?;
     let outline = extract(Language::Rust, PATH, &source)?;
 
     let symbol = outline
@@ -62,7 +67,7 @@ fn a_multibyte_character_before_a_symbol_shifts_the_byte_column()
 #[test]
 fn a_symbol_whose_own_name_is_multibyte_keeps_its_bytes() -> Result<(), Box<dyn std::error::Error>>
 {
-    let source = common::fixture(PATH)?;
+    let source = fixture::fixture(PATH)?;
     let outline = extract(Language::Rust, PATH, &source)?;
 
     let symbol = outline
@@ -90,7 +95,7 @@ fn a_symbol_whose_own_name_is_multibyte_keeps_its_bytes() -> Result<(), Box<dyn 
 
 #[test]
 fn a_doc_comment_with_accents_survives_the_round_trip() -> Result<(), Box<dyn std::error::Error>> {
-    let source = common::fixture(PATH)?;
+    let source = fixture::fixture(PATH)?;
     let outline = extract(Language::Rust, PATH, &source)?;
     let symbol = outline
         .symbols
@@ -107,7 +112,7 @@ fn a_doc_comment_with_accents_survives_the_round_trip() -> Result<(), Box<dyn st
 
 #[test]
 fn every_span_of_every_fixture_slices_its_own_text() -> Result<(), Box<dyn std::error::Error>> {
-    for fixture in common::fixtures()? {
+    for fixture in fixtures::fixtures()? {
         let outline = extract(fixture.language, &fixture.path, &fixture.source)?;
         for symbol in &outline.symbols {
             assert!(

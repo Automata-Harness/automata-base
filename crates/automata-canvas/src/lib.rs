@@ -456,7 +456,11 @@ struct Group {
 pub fn export(subgraph: &Subgraph, options: &Options) -> Export {
     let mut used = BTreeSet::new();
     let categories = categories(subgraph);
-    let aggregate = subgraph.nodes.len() > options.max_nodes;
+    let aggregate = if subgraph.nodes.len() > options.max_nodes {
+        Aggregation::Aggregate
+    } else {
+        Aggregation::Expand
+    };
 
     let mut groups: Vec<Group> = Vec::with_capacity(categories.len());
     for (category, indices) in categories {
@@ -493,7 +497,7 @@ pub fn export(subgraph: &Subgraph, options: &Options) -> Export {
             .count(),
         edges: subgraph.edges.len(),
         canvas_edges: canvas.edges.len(),
-        aggregated: aggregate,
+        aggregated: aggregate.is_aggregate(),
         omitted_nodes: drawn.omitted_nodes,
         omitted_edges: drawn.omitted_edges,
         truncated: subgraph.summary.cuts.truncated,
@@ -514,11 +518,26 @@ struct Rendered {
     omitted_edges: usize,
 }
 
+/// Whether the export aggregates large graphs.
+#[derive(Clone, Copy)]
+enum Aggregation {
+    Aggregate,
+    Expand,
+}
+
+/// Whether the export aggregates.
+impl Aggregation {
+    /// True when the export aggregates groups.
+    const fn is_aggregate(self) -> bool {
+        matches!(self, Self::Aggregate)
+    }
+}
+
 /// Draw the groups, their children and their edges.
 fn draw(
     subgraph: &Subgraph,
     groups: &[Group],
-    aggregate: bool,
+    aggregate: Aggregation,
     used: &mut BTreeSet<String>,
 ) -> Rendered {
     let mut nodes: Vec<Node> = Vec::new();
@@ -544,7 +563,7 @@ fn draw(
         for (position, index) in group.nodes.iter().enumerate() {
             let row = &subgraph.nodes[*index];
             node_group.insert(row.id.as_str(), group.id.as_str());
-            if aggregate {
+            if aggregate.is_aggregate() {
                 continue;
             }
             let (columns, _) = child_grid(group.nodes.len());
@@ -562,7 +581,7 @@ fn draw(
             drawn.push(row.id.clone());
             nodes.push(canvas_node(row, id, x, y));
         }
-        if aggregate {
+        if aggregate.is_aggregate() {
             let inner = format!(
                 "**{}**\n\n{} nodes\n\nworst coverage: {}",
                 group.category,
@@ -620,14 +639,18 @@ fn child_grid(count: usize) -> (usize, usize) {
 }
 
 /// Place the groups in a deterministic grid, sizing each to its children.
-fn layout_groups(groups: &mut [Group], aggregate: bool) {
+fn layout_groups(groups: &mut [Group], aggregate: Aggregation) {
     let columns = ceil_sqrt(groups.len()).max(1);
     let mut row_y: i64 = 0;
     let mut row_height: i64 = 0;
     let mut x: i64 = 0;
     let mut placed_in_row = 0usize;
     for group in groups.iter_mut() {
-        let (child_columns, child_rows) = child_grid(if aggregate { 1 } else { group.nodes.len() });
+        let (child_columns, child_rows) = child_grid(if aggregate.is_aggregate() {
+            1
+        } else {
+            group.nodes.len()
+        });
         group.width = 2 * GROUP_PADDING
             + i64::try_from(child_columns).unwrap_or(1) * NODE_WIDTH
             + i64::try_from(child_columns.saturating_sub(1)).unwrap_or(0) * NODE_GAP;
@@ -694,7 +717,7 @@ fn canvas_edges(
     subgraph: &Subgraph,
     node_ids: &BTreeMap<&str, String>,
     node_group: &BTreeMap<&str, &str>,
-    aggregate: bool,
+    aggregate: Aggregation,
     used: &mut BTreeSet<String>,
 ) -> (Vec<Edge>, usize) {
     let drawable = |kind: &str| matches!(kind, "calls" | "imports" | "documents");
@@ -707,7 +730,7 @@ fn canvas_edges(
             omitted += 1;
             continue;
         }
-        if aggregate {
+        if aggregate.is_aggregate() {
             let (Some(from_group), Some(to_group)) = (
                 node_group.get(edge.from.as_str()),
                 node_group.get(edge.to.as_str()),
@@ -748,7 +771,7 @@ fn canvas_edges(
         };
         edges.push(Edge::new(id, from.clone(), to.clone(), label));
     }
-    if aggregate {
+    if aggregate.is_aggregate() {
         for ((from, to, kind), (count, _)) in grouped {
             if from == to {
                 omitted += count;

@@ -402,22 +402,33 @@ impl Field {
     #[must_use]
     pub fn value(self, capability: &Capability) -> String {
         match self {
-            Self::Tools => yes_no(capability.tools.enabled),
-            Self::ParallelTools => yes_no(capability.tools.parallel),
-            Self::StreamingTools => yes_no(capability.tools.streaming),
-            Self::StrictSchema => yes_no(capability.strict_schema),
-            Self::JsonMode => yes_no(capability.json_mode),
+            Self::Tools => String::from(if capability.tools.enabled {
+                "yes"
+            } else {
+                "no"
+            }),
+            Self::ParallelTools => String::from(if capability.tools.parallel {
+                "yes"
+            } else {
+                "no"
+            }),
+            Self::StreamingTools => String::from(if capability.tools.streaming {
+                "yes"
+            } else {
+                "no"
+            }),
+            Self::StrictSchema => String::from(if capability.strict_schema {
+                "yes"
+            } else {
+                "no"
+            }),
+            Self::JsonMode => String::from(if capability.json_mode { "yes" } else { "no" }),
             Self::Reasoning => capability.reasoning.label().to_owned(),
             Self::Cache => capability.cache.label().to_owned(),
-            Self::ImageInput => yes_no(capability.image_input),
+            Self::ImageInput => String::from(if capability.image_input { "yes" } else { "no" }),
             Self::MaxOutput => capability.max_output.to_string(),
         }
     }
-}
-
-/// `yes` or `no`, the vocabulary the quirk matrix and the report use.
-fn yes_no(flag: bool) -> String {
-    String::from(if flag { "yes" } else { "no" })
 }
 
 /// Where a capability value came from.

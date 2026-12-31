@@ -2276,7 +2276,7 @@ mod tests {
             &door,
             "name=\"bad\"\nversion=\"0.1.0\"\nentry=\"missing-bin\"\n",
         )
-        .unwrap();
+        .unwrap_or_else(|error| panic!("{error:?}"));
         let result = PluginManifest::load(&door);
         let _ = std::fs::remove_file(&door);
         assert!(matches!(result, Err(PluginError::Manifest(_))));
@@ -2294,7 +2294,7 @@ mod tests {
             {"type": "notify", "text": "hello"},
             {"type": "goal_action", "action": "set", "objective": "finish"}
         ]))
-        .expect("known effects parse");
+        .unwrap_or_else(|error| panic!("{}: {error:?}", "known effects parse"));
         assert_eq!(parsed.len(), 3);
         assert!(
             serde_json::from_value::<Vec<super::HostEffect>>(
@@ -2521,7 +2521,7 @@ mod tests {
         ];
         for (index, (label, body, needle)) in cases.into_iter().enumerate() {
             let result = make_manifest_v2(&dir, &format!("bad-{index}"), body);
-            let error = result.expect_err(label);
+            let error = result.err().unwrap_or_else(|| panic!("{}", label));
             assert!(
                 error.to_string().contains(needle),
                 "{label}: expected '{needle}' in {error}"
@@ -2731,9 +2731,12 @@ mod tests {
     #[test]
     fn commands_events_and_typed_host_effects_validate_atomically() {
         let manifest = demo_command_manifest();
-        manifest.validate().expect("valid manifest");
+        manifest
+            .validate()
+            .unwrap_or_else(|error| panic!("{}: {error:?}", "valid manifest"));
         let registration = demo_command_registration();
-        super::validate_registration(&manifest, &registration).expect("valid registration");
+        super::validate_registration(&manifest, &registration)
+            .unwrap_or_else(|error| panic!("{}: {error:?}", "valid registration"));
         assert_command_registration_rejections(&manifest, &registration);
 
         let valid = super::parse_host_effects(serde_json::json!([
@@ -2742,7 +2745,7 @@ mod tests {
             {"type": "select_session", "session": "sess_123"},
             {"type": "cancel"}
         ]))
-        .expect("typed effects");
+        .unwrap_or_else(|error| panic!("{}: {error:?}", "typed effects"));
         assert_eq!(valid.len(), 4);
         assert!(
             super::parse_host_effects(serde_json::json!([
@@ -2795,7 +2798,8 @@ mod tests {
                 priority: 10,
             }],
         };
-        super::validate_registration(&manifest, &registration).expect("valid interceptor");
+        super::validate_registration(&manifest, &registration)
+            .unwrap_or_else(|error| panic!("{}: {error:?}", "valid interceptor"));
         assert_eq!(super::INTERCEPTION_POINTS.len(), 4);
         assert_eq!(super::PROTECTED_INTERCEPTION_POINTS.len(), 8);
         assert_eq!(

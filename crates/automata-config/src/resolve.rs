@@ -1011,14 +1011,26 @@ fn read_directory(source: Source<'_>) -> Result<Vec<(PathBuf, String)>, ConfigEr
 /// owned by root on Unix. Files must be regular, non-symlink and not
 /// group/other writable. A missing production directory means no managed
 /// policy; a missing explicitly configured directory is an error.
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum ManagedLocation {
+    Default,
+    Explicit,
+}
+
+impl ManagedLocation {
+    const fn is_default(self) -> bool {
+        matches!(self, Self::Default)
+    }
+}
+
 fn read_managed_directory(
     dir: &Path,
-    default_location: bool,
+    location: ManagedLocation,
 ) -> Result<Vec<(PathBuf, String)>, ConfigError> {
     let origin = Origin::managed(dir);
     let metadata = match std::fs::symlink_metadata(dir) {
         Ok(metadata) => metadata,
-        Err(error) if error.kind() == std::io::ErrorKind::NotFound && default_location => {
+        Err(error) if error.kind() == std::io::ErrorKind::NotFound && location.is_default() => {
             return Ok(Vec::new());
         }
         Err(error) if error.kind() == std::io::ErrorKind::NotFound => {
@@ -1038,7 +1050,7 @@ fn read_managed_directory(
             });
         }
     };
-    check_managed_directory(dir, &metadata, default_location, &origin)?;
+    check_managed_directory(dir, &metadata, location, &origin)?;
     let entries = std::fs::read_dir(dir).map_err(|source| ConfigError::Read {
         origin: origin.clone(),
         line: crate::error::Line::unknown(),
@@ -1063,7 +1075,7 @@ fn read_managed_directory(
     let mut documents = Vec::new();
     for path in paths {
         let origin = Origin::managed(&path);
-        check_managed_file(&path, default_location, &origin)?;
+        check_managed_file(&path, location, &origin)?;
         let text = std::fs::read_to_string(&path).map_err(|source| ConfigError::Read {
             origin,
             line: crate::error::Line::unknown(),
@@ -1078,7 +1090,7 @@ fn read_managed_directory(
 fn check_managed_directory(
     dir: &Path,
     metadata: &std::fs::Metadata,
-    default_location: bool,
+    location: ManagedLocation,
     origin: &Origin,
 ) -> Result<(), ConfigError> {
     if metadata.file_type().is_symlink() || !metadata.is_dir() {
@@ -1089,7 +1101,7 @@ fn check_managed_directory(
         });
     }
     #[cfg(not(unix))]
-    let _ = (dir, default_location);
+    let _ = (dir, location);
     #[cfg(unix)]
     {
         use std::os::unix::fs::{MetadataExt as _, PermissionsExt as _};
@@ -1105,7 +1117,7 @@ fn check_managed_directory(
                 ),
             });
         }
-        if default_location && metadata.uid() != 0 {
+        if location.is_default() && metadata.uid() != 0 {
             return Err(ConfigError::Invalid {
                 origin: origin.clone(),
                 line: crate::error::Line::unknown(),
@@ -1123,7 +1135,7 @@ fn check_managed_directory(
 /// Check that a managed TOML file is a regular, non-writable file.
 fn check_managed_file(
     path: &Path,
-    default_location: bool,
+    location: ManagedLocation,
     origin: &Origin,
 ) -> Result<(), ConfigError> {
     let metadata = std::fs::symlink_metadata(path).map_err(|source| ConfigError::Read {
@@ -1141,7 +1153,7 @@ fn check_managed_file(
         });
     }
     #[cfg(not(unix))]
-    let _ = default_location;
+    let _ = location;
     #[cfg(unix)]
     {
         use std::os::unix::fs::{MetadataExt as _, PermissionsExt as _};
@@ -1157,7 +1169,7 @@ fn check_managed_file(
                 ),
             });
         }
-        if default_location && metadata.uid() != 0 {
+        if location.is_default() && metadata.uid() != 0 {
             return Err(ConfigError::Invalid {
                 origin: origin.clone(),
                 line: crate::error::Line::unknown(),
@@ -1477,7 +1489,12 @@ fn merge_managed_layer(
     };
     let mut layer_table = Table::new();
     let mut layer_origin: Option<Origin> = None;
-    for (path, text) in read_managed_directory(directory, layers.managed_default)? {
+    let location = if layers.managed_default {
+        ManagedLocation::Default
+    } else {
+        ManagedLocation::Explicit
+    };
+    for (path, text) in read_managed_directory(directory, location)? {
         let origin = Origin::managed(path);
         let document = Document::parse(origin.clone(), &text, known)?;
         reject_secret_values(&origin, &document.table)?;
@@ -1779,13 +1796,26 @@ fn valid_broker_key(text: &str) -> bool {
         })
 }
 
+#[derive(Clone, Copy)]
+enum EnvReference {
+    Allowed,
+    BrokerOnly,
+}
+
+impl EnvReference {
+    const fn allows_env(self) -> bool {
+        matches!(self, Self::Allowed)
+    }
+}
+
 fn validate_credential_reference(
     settings: &BTreeMap<String, Vec<Setting>>,
     key: &str,
     fallback: &Origin,
     value: &str,
-    allow_env: bool,
+    reference: EnvReference,
 ) -> Result<(), ConfigError> {
+    let allow_env = reference.allows_env();
     if secret_shaped(value)
         || value.contains(char::is_whitespace)
         || value.contains('=')
@@ -1820,18 +1850,41 @@ fn validate_credential_reference(
     ))
 }
 
+#[derive(Clone, Copy)]
+enum EndpointCredential {
+    Absent,
+    Present,
+}
+
+#[derive(Clone, Copy)]
+enum CleartextLocal {
+    Refused,
+    Allowed,
+}
+
+#[derive(Clone, Copy)]
+enum SchemeRequirement {
+    Optional,
+    Required,
+}
+
+#[derive(Clone, Copy)]
+struct EndpointPolicy {
+    credential: EndpointCredential,
+    cleartext_local: CleartextLocal,
+    scheme: SchemeRequirement,
+}
+
 fn validate_endpoint_url(
     settings: &BTreeMap<String, Vec<Setting>>,
     key: &str,
     fallback: &Origin,
     url: &str,
-    has_credential: bool,
-    allow_cleartext_local: bool,
-    require_scheme: bool,
+    policy: EndpointPolicy,
 ) -> Result<(), ConfigError> {
     let refuse = |message: String| invalid_at(settings, key, fallback, message);
     let Some((scheme, rest)) = url.split_once("://") else {
-        if require_scheme {
+        if matches!(policy.scheme, SchemeRequirement::Required) {
             return Err(refuse(format!(
                 "`{key}` must start with http:// or https://"
             )));
@@ -1875,12 +1928,12 @@ fn validate_endpoint_url(
             }
         }
     }
-    if has_credential && scheme == "http" {
+    if matches!(policy.credential, EndpointCredential::Present) && scheme == "http" {
         let local = authority
             .split(':')
             .next()
             .is_some_and(|host| matches!(host, "127.0.0.1" | "localhost" | "[::1]"));
-        if !(allow_cleartext_local && local) {
+        if !(matches!(policy.cleartext_local, CleartextLocal::Allowed) && local) {
             return Err(refuse(format!(
                 "`{key}` sends a credential over cleartext http; use https"
             )));
@@ -1894,6 +1947,14 @@ fn validate_secret_fields(
     fragment: &Config,
     settings: &BTreeMap<String, Vec<Setting>>,
 ) -> Result<(), ConfigError> {
+    validate_catalog_secret_fields(fragment, settings)?;
+    validate_mcp_secret_fields(fragment, settings)
+}
+
+fn validate_catalog_secret_fields(
+    fragment: &Config,
+    settings: &BTreeMap<String, Vec<Setting>>,
+) -> Result<(), ConfigError> {
     let fallback = Origin::Builtin;
     if let Some(providers) = &fragment.providers
         && let Some(catalog) = &providers.catalog
@@ -1902,22 +1963,48 @@ fn validate_secret_fields(
             if let Some(url) = &entry.base_url {
                 let key = format!("providers.catalog.{name}.base_url");
                 let local_cleartext = entry.kind == Some(crate::schema::ProviderKind::Local);
+                let credential = if entry.credential.is_some() {
+                    EndpointCredential::Present
+                } else {
+                    EndpointCredential::Absent
+                };
+                let cleartext_local = if local_cleartext {
+                    CleartextLocal::Allowed
+                } else {
+                    CleartextLocal::Refused
+                };
                 validate_endpoint_url(
                     settings,
                     &key,
                     &fallback,
                     url,
-                    entry.credential.is_some(),
-                    local_cleartext,
-                    false,
+                    EndpointPolicy {
+                        credential,
+                        cleartext_local,
+                        scheme: SchemeRequirement::Optional,
+                    },
                 )?;
             }
             if let Some(credential) = &entry.credential {
                 let key = format!("providers.catalog.{name}.credential");
-                validate_credential_reference(settings, &key, &fallback, credential, true)?;
+                validate_credential_reference(
+                    settings,
+                    &key,
+                    &fallback,
+                    credential,
+                    EnvReference::Allowed,
+                )?;
             }
         }
     }
+    Ok(())
+}
+
+fn validate_mcp_secret_fields(
+    fragment: &Config,
+    settings: &BTreeMap<String, Vec<Setting>>,
+) -> Result<(), ConfigError> {
+    let fallback = Origin::Builtin;
     if let Some(mcp) = &fragment.mcp
         && let Some(servers) = &mcp.servers
     {
@@ -1960,18 +2047,31 @@ fn validate_secret_fields(
             }
             if let Some(credential) = &server.credential {
                 let key = format!("mcp.servers.{name}.credential");
-                validate_credential_reference(settings, &key, &fallback, credential, false)?;
+                validate_credential_reference(
+                    settings,
+                    &key,
+                    &fallback,
+                    credential,
+                    EnvReference::BrokerOnly,
+                )?;
             }
             if let Some(url) = &server.url {
                 let key = format!("mcp.servers.{name}.url");
+                let credential = if server.credential.is_some() {
+                    EndpointCredential::Present
+                } else {
+                    EndpointCredential::Absent
+                };
                 validate_endpoint_url(
                     settings,
                     &key,
                     &fallback,
                     url,
-                    server.credential.is_some(),
-                    false,
-                    true,
+                    EndpointPolicy {
+                        credential,
+                        cleartext_local: CleartextLocal::Refused,
+                        scheme: SchemeRequirement::Required,
+                    },
                 )?;
             }
         }

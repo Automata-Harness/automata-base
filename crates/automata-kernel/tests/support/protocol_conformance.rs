@@ -1,34 +1,14 @@
-//! Shared fixtures for this crate's integration tests.
-//!
-//! Two things live here, and both are the reason the tests are worth reading.
-//!
-//! - [`Fixture`] is a directory under the testkit root, never inside the
-//!   checkout: a fixture under `target/` is still inside a git repository, and
-//!   a test that asserts what happens with no repository would find the parent's
-//!   `.git`. The root is `AUTOMATA_TEST_TMPDIR` when it is set, so every test in
-//!   this crate moves with it; the old hardcoded `/tmp/opencode` did not.
-//!   Cleanup raises rather than being swallowed - a silent `ignore_errors`
-//!   cleanup left thousands of fixtures behind in the sibling project, and
-//!   nobody heard about it because nothing was told. The removal runs even when
-//!   the test is already unwinding: an early return in `Drop` left one
-//!   directory for every failing run, which is the same leak with the clock
-//!   set to "only when it is red".
-//! - [`scripted`] is the conformance peer: a [`Transport`] whose other end is
-//!   the test. It lets every frame shape be asserted against the real
-//!   supervisor loop without a Python interpreter in the way, which is what
-//!   makes "the documented shape" a test rather than a claim.
+// SPDX-License-Identifier: MIT OR Apache-2.0
+//! Tailored support for the `protocol_conformance` tests.
 
-#![allow(dead_code)]
-
+use automata_kernel::protocol::{self, Event, ProtocolError, Request};
+use automata_kernel::{Deadline, Transport, TransportError};
+use automata_testkit::TempDir;
 use std::io;
 use std::path::{Path, PathBuf};
 use std::sync::mpsc::{Receiver, RecvTimeoutError, Sender};
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
-
-use automata_kernel::protocol::{self, Event, ProtocolError, Request};
-use automata_kernel::{Deadline, Transport, TransportError};
-use automata_testkit::TempDir;
 
 /// The longest a test waits for the peer or the kernel to reach a condition.
 ///
@@ -151,16 +131,6 @@ impl Peer {
         }
     }
 
-    /// Whether the kernel wrote a frame the peer has not read.
-    #[must_use]
-    pub fn has_pending(&self) -> bool {
-        let guard = self
-            .outbound
-            .lock()
-            .unwrap_or_else(std::sync::PoisonError::into_inner);
-        guard.try_recv().is_ok()
-    }
-
     /// Write one event to the kernel.
     pub fn send_event(&self, event: &Event) -> Result<(), ProtocolError> {
         let line = protocol::encode_event(event)?;
@@ -186,15 +156,6 @@ impl Peer {
             frame: "peer",
             detail: "the kernel stopped reading".to_owned(),
         })
-    }
-
-    /// Close the peer's write half, so the kernel sees end of stream.
-    pub fn close(&self) {
-        let mut guard = self
-            .inbound
-            .lock()
-            .unwrap_or_else(std::sync::PoisonError::into_inner);
-        guard.take();
     }
 }
 
@@ -223,69 +184,4 @@ pub fn cell_dir_of(stdout: &str) -> PathBuf {
     Path::new(stdout)
         .parent()
         .map_or_else(|| PathBuf::from("."), Path::to_path_buf)
-}
-
-/// The process group id of a live process, from field 5 of `/proc/<pid>/stat`.
-///
-/// `/proc` is the source the journal uses for an identity, so a test that asks
-/// "is this process in that group" asks the same question the teardown answers.
-#[must_use]
-pub fn process_group_of(pid: u32) -> Option<u32> {
-    let stat = std::fs::read_to_string(format!("/proc/{pid}/stat")).ok()?;
-    // The command name is parenthesised and may contain spaces, so the fields
-    // after it are counted from the last `)`.
-    let close = stat.rfind(')')?;
-    stat.get(close + 1..)?
-        .split_whitespace()
-        .nth(2)?
-        .parse()
-        .ok()
-}
-
-/// Create a fifo, which `mkfifo` is coreutils for.
-pub fn mkfifo(path: &Path) -> std::io::Result<()> {
-    let status = std::process::Command::new("mkfifo").arg(path).status()?;
-    if status.success() {
-        Ok(())
-    } else {
-        Err(std::io::Error::other(format!(
-            "mkfifo {} exited with {status}",
-            path.display()
-        )))
-    }
-}
-
-/// Open a fifo for writing, returning when the other side has opened its end.
-///
-/// The `open` is what waits, so there is no poll: it returns the moment a reader
-/// is there. The thread and the channel are only a bound, so a reader that never
-/// arrives fails the test instead of hanging it.
-pub fn open_fifo_for_write(path: &Path) -> Result<std::fs::File, Box<dyn std::error::Error>> {
-    let path = path.to_path_buf();
-    let (done, waited) = std::sync::mpsc::channel();
-    std::thread::spawn(move || {
-        let opened = std::fs::OpenOptions::new().write(true).open(&path);
-        let _ = done.send(opened);
-    });
-    let opened = waited
-        .recv_timeout(TEST_TIMEOUT)
-        .map_err(|_| "the other side never opened its end of the fifo")?;
-    Ok(opened?)
-}
-
-/// Open a fifo for reading, returning when a writer has opened its end.
-///
-/// The same shape as [`open_fifo_for_write`] and for the same reason: the open
-/// is the condition, and the thread is only the bound on it.
-pub fn open_fifo_for_read(path: &Path) -> Result<std::fs::File, Box<dyn std::error::Error>> {
-    let path = path.to_path_buf();
-    let (done, waited) = std::sync::mpsc::channel();
-    std::thread::spawn(move || {
-        let opened = std::fs::File::open(&path);
-        let _ = done.send(opened);
-    });
-    let opened = waited
-        .recv_timeout(TEST_TIMEOUT)
-        .map_err(|_| "no writer ever opened the fifo")?;
-    Ok(opened?)
 }

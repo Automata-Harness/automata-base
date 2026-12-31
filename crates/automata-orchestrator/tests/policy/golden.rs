@@ -1058,7 +1058,7 @@ impl Effects for Host {
     }
 }
 
-fn identity(name: &str, sealed: bool) -> RunIdentity {
+fn identity(name: &str, sealed: automata_orchestrator::workflow::SealStatus) -> RunIdentity {
     RunIdentity::new(name, "0123456789abcdef", sealed)
 }
 
@@ -1088,7 +1088,10 @@ fn one_step(
     host.item = Some(item.to_owned());
     let mut executor = Executor::start_at(
         workflow,
-        identity(workflow.name.as_str(), true),
+        identity(
+            workflow.name.as_str(),
+            automata_orchestrator::workflow::SealStatus::Sealed,
+        ),
         inputs(values),
         node(entry),
         host,
@@ -1107,7 +1110,10 @@ fn run_to_end(workflow: &Workflow, host: &mut Host, item: &str, values: &[(&str,
     let root = host.fixture.root().to_path_buf();
     let mut executor = Executor::new(
         workflow,
-        identity(workflow.name.as_str(), true),
+        identity(
+            workflow.name.as_str(),
+            automata_orchestrator::workflow::SealStatus::Sealed,
+        ),
         inputs(values),
         host,
     );
@@ -1400,7 +1406,7 @@ fn executed_audit2(audit: &Workflow, host: &mut Host, dev: &str) {
     {
         let mut executor = Executor::start_at(
             audit,
-            identity("audit", true),
+            identity("audit", automata_orchestrator::workflow::SealStatus::Sealed),
             inputs(&[
                 ("id", ITEM_AUDIT2),
                 ("commit", dev),

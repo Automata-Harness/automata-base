@@ -21,8 +21,23 @@ mod common;
 
 use std::error::Error;
 
+use automata_events::{Actor, Correlation, EventDraft, IdempotencyKey, Payload, Seq};
 use automata_store::Store;
-use common::{TempDir, abandoned_event, append_fixture};
+use common::{TempDir, append_fixture, session, ts};
+
+/// One event that is not part of the fixture, used by the crash test.
+fn abandoned_event(cause: Seq) -> EventDraft {
+    EventDraft::new(
+        ts(99),
+        Actor::Daemon,
+        Payload::SessionResumed {
+            session: session(0),
+        },
+    )
+    .correlated(Correlation::new("cor_crash"))
+    .caused_by(cause)
+    .idempotent(IdempotencyKey::new("crash:1"))
+}
 
 /// The variable that turns the child test into the crashing half.
 const CHILD_ENV: &str = "AUTOMATA_STORE_CRASH_CHILD";

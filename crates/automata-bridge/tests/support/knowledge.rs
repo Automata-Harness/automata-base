@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: MIT OR Apache-2.0
 //! Shared fixtures for this crate's integration tests.
 //!
 //! [`Fixture`] is a directory under the testkit root, never inside the checkout:
@@ -10,8 +11,6 @@
 //! [`kernel`] is a real interpreter behind the real supervisor. Every property
 //! this crate claims is a property of the whole route, so the tests drive the
 //! whole route: `python3 -m automata_runtime`, a cell, a `call` frame, the bridge.
-
-#![allow(dead_code)]
 
 use std::io;
 use std::path::{Path, PathBuf};
@@ -43,6 +42,10 @@ pub struct Fixture {
 
 impl Fixture {
     /// Create a fresh, uniquely named directory.
+    ///
+    /// # Errors
+    ///
+    /// Returns the operating system error when the directory cannot be made.
     pub fn new(label: &str) -> io::Result<Self> {
         automata_testkit::TempDir::new(label)
             .map(|directory| Self { directory })
@@ -66,6 +69,10 @@ impl Fixture {
     /// [`automata_testkit::TempDir`]'s drop is what removes it and what raises when
     /// the removal fails, so this always answers `Ok`; the `Result` is kept
     /// for the call sites that already ask it.
+    ///
+    /// # Errors
+    ///
+    /// This implementation never returns an error.
     pub fn close(self) -> io::Result<()> {
         drop(self);
         Ok(())
@@ -82,6 +89,10 @@ pub fn python_directory() -> PathBuf {
 }
 
 /// A kernel started from `python3 -m automata_runtime`, writing into `out`.
+///
+/// # Errors
+///
+/// Returns the kernel or artifact refusal when the runtime cannot start.
 pub fn kernel(fixture: &Fixture, out: &str) -> Result<Kernel, Box<dyn std::error::Error>> {
     let mut spec = SpawnSpec::new("python3").cwd(fixture.path());
     spec.args = vec!["-m".into(), "automata_runtime".into()];
@@ -103,17 +114,11 @@ pub fn kernel(fixture: &Fixture, out: &str) -> Result<Kernel, Box<dyn std::error
     )?)
 }
 
-/// The cell's value, or a sentence saying what it was instead.
-pub fn result_of(
-    outcome: &automata_kernel::CellOutcome,
-) -> Result<String, Box<dyn std::error::Error>> {
-    match &outcome.result {
-        automata_kernel::CellResult::Inline(text) => Ok(text.clone()),
-        other => Err(format!("expected an inline result, got {other:?}").into()),
-    }
-}
-
 /// The bytes the cell wrote to stdout.
+///
+/// # Errors
+///
+/// Returns the operating system error when stdout cannot be read.
 pub fn stdout_of(
     outcome: &automata_kernel::CellOutcome,
 ) -> Result<String, Box<dyn std::error::Error>> {

@@ -324,11 +324,21 @@ pub fn wsl_host_check_from(osrelease: &str, wsl_distro: Option<&str>) -> bool {
 /// a failed WSL host check, or an unsupported network mode.
 pub fn negotiate(profile: &Profile) -> Result<BackendPlan, SandboxError> {
     let platform = current_platform();
-    negotiate_for(
-        platform,
-        profile,
-        platform != Platform::Wsl || wsl_host_check(),
-    )
+    let host_check = if platform != Platform::Wsl || wsl_host_check() {
+        HostCheck::Passed
+    } else {
+        HostCheck::Failed
+    };
+    negotiate_for(platform, profile, host_check)
+}
+
+/// Result of the WSL host check used during backend negotiation.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+pub enum HostCheck {
+    /// The host check passed, or the platform does not require one.
+    Passed,
+    /// The host check failed.
+    Failed,
 }
 
 /// Pure backend negotiation for one platform; tests drive every platform.
@@ -340,8 +350,9 @@ pub fn negotiate(profile: &Profile) -> Result<BackendPlan, SandboxError> {
 pub fn negotiate_for(
     platform: Platform,
     profile: &Profile,
-    host_check_passed: bool,
+    host_check: HostCheck,
 ) -> Result<BackendPlan, SandboxError> {
+    let host_check_passed = matches!(host_check, HostCheck::Passed);
     profile.validate()?;
     let caps = capabilities(platform);
     if !caps.available {
@@ -534,7 +545,7 @@ mod tests {
     #[test]
     fn negotiation_refuses_windows_and_failed_wsl_host_check_typed() -> Result<(), SandboxError> {
         let profile = profile_with_network(NetworkMode::Off)?;
-        let plan = negotiate_for(Platform::Linux, &profile, false)?;
+        let plan = negotiate_for(Platform::Linux, &profile, HostCheck::Failed)?;
         assert_eq!(
             plan,
             BackendPlan::Landlock {
@@ -542,23 +553,25 @@ mod tests {
                 host_check_passed: false
             }
         );
-        let wsl = negotiate_for(Platform::Wsl, &profile, true)?;
+        let wsl = negotiate_for(Platform::Wsl, &profile, HostCheck::Passed)?;
         assert_eq!(
             wsl.backend(),
             BackendKind::WslLandlock,
             "WSL uses Linux Landlock after host check"
         );
         assert!(wsl.describe().contains("wsl-landlock"));
-        let failed = negotiate_for(Platform::Wsl, &profile, false)
-            .expect_err("WSL host check must fail closed");
+        let failed = negotiate_for(Platform::Wsl, &profile, HostCheck::Failed)
+            .err()
+            .unwrap_or_else(|| panic!("{}", "WSL host check must fail closed"));
         assert_eq!(failed.code(), BACKEND_UNAVAILABLE);
         assert!(
             failed.to_string().contains("WSL2 host check failed"),
             "{failed}"
         );
         for platform in [Platform::Windows, Platform::Other] {
-            let refused = negotiate_for(platform, &profile, true)
-                .expect_err("unavailable platform must refuse before launch");
+            let refused = negotiate_for(platform, &profile, HostCheck::Passed)
+                .err()
+                .unwrap_or_else(|| panic!("{}", "unavailable platform must refuse before launch"));
             assert_eq!(refused.code(), BACKEND_UNAVAILABLE);
             let message = refused.to_string();
             assert!(
@@ -690,7 +703,7 @@ mod tests {
             })?);
         let proxy_profile = profile_with_network(proxy_mode)?;
         assert!(matches!(
-            negotiate_for(Platform::Macos, &proxy_profile, true)?,
+            negotiate_for(Platform::Macos, &proxy_profile, HostCheck::Passed)?,
             BackendPlan::Seatbelt { .. }
         ));
         Ok(())

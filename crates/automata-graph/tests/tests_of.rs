@@ -7,7 +7,7 @@
 //! point: a static walk cannot follow it, so it must be named as `unknown`
 //! rather than omitted from the answer.
 
-mod common;
+pub mod common;
 
 use std::collections::BTreeSet;
 use std::error::Error;

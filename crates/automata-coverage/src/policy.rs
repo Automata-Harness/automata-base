@@ -1226,12 +1226,18 @@ struct Table {
     entries: Vec<Entry>,
 }
 
+#[derive(Clone, Copy)]
+enum TableShape {
+    Single,
+    Array,
+}
+
 impl Table {
-    const fn new(name: String, line: usize, array: bool) -> Self {
+    const fn new(name: String, line: usize, shape: TableShape) -> Self {
         Self {
             name,
             line,
-            array,
+            array: matches!(shape, TableShape::Array),
             entries: Vec::new(),
         }
     }
@@ -1272,7 +1278,7 @@ const ARRAY_TABLES: [&str; 2] = ["exemptions", "overrides"];
 /// Parse the document into tables, in file order.
 fn parse_document(file: &Path, text: &str) -> Result<Vec<Table>, PolicyError> {
     let lines: Vec<&str> = text.lines().collect();
-    let mut tables = vec![Table::new(String::new(), 1, false)];
+    let mut tables = vec![Table::new(String::new(), 1, TableShape::Single)];
     let mut index = 0;
     while index < lines.len() {
         let number = index + 1;
@@ -1299,7 +1305,7 @@ fn parse_document(file: &Path, text: &str) -> Result<Vec<Table>, PolicyError> {
                     "expected a table name made of letters, digits, `_`, `-` or `.`",
                 ));
             }
-            tables.push(Table::new(name.to_owned(), number, true));
+            tables.push(Table::new(name.to_owned(), number, TableShape::Array));
             continue;
         }
         if let Some(rest) = line.strip_prefix('[') {
@@ -1314,7 +1320,7 @@ fn parse_document(file: &Path, text: &str) -> Result<Vec<Table>, PolicyError> {
                     "expected a table name made of letters, digits, `_`, `-` or `.`",
                 ));
             }
-            tables.push(Table::new(name.to_owned(), number, false));
+            tables.push(Table::new(name.to_owned(), number, TableShape::Single));
             continue;
         }
         let Some((key, value)) = line.split_once('=') else {

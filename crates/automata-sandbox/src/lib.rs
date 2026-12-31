@@ -88,8 +88,9 @@ pub use error::{
 /// this one can build a workspace path without depending on `automata-core`.
 pub use automata_core::WORKSPACE_MARKER;
 pub use backend::{
-    BackendCapabilities, BackendKind, BackendPlan, Platform, capabilities, capability_matrix,
-    current_platform, negotiate, negotiate_for, seatbelt_profile, wsl_host_check,
+    BackendCapabilities, BackendKind, BackendPlan, HostCheck, Platform, capabilities,
+    capability_matrix, current_platform, negotiate, negotiate_for, seatbelt_profile,
+    wsl_host_check,
 };
 pub use grant::{Access, Grant, Need};
 pub use launcher::{LAUNCHER, Launcher, path as launcher_path};

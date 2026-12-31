@@ -15,7 +15,14 @@
 //!
 //! Every fixture is under `/tmp/opencode` and removed when the test ends.
 
-mod support;
+#[path = "support/exchange.rs"]
+mod exchange;
+#[path = "support/fixture.rs"]
+mod fixture;
+#[path = "support/gate.rs"]
+mod gate;
+#[path = "support/recording.rs"]
+mod recording;
 
 use std::fs;
 
@@ -24,8 +31,10 @@ use automata_mcp::{
     Basis, Client, Credential, EnvAllowlist, HttpTransport, Id, Message, NoSecrets,
     PROTOCOL_VERSION, StdioTransport, Transport, Verdict,
 };
+use exchange::{FakeExchange, StaticBroker, method_of, reply_with};
+use fixture::Fixture;
+use gate::RecorderGate;
 use serde_json::{Value, json};
-use support::{FakeExchange, Fixture, RecorderGate, StaticBroker, method_of, reply_with};
 
 /// A two-tool catalogue: one read-only, one destructive by silence.
 fn tools() -> Value {
@@ -89,10 +98,10 @@ fn http_respond(
 fn transport_matrix_one_conversation_over_stdio_and_http_answers_the_same()
 -> Result<(), Box<dyn std::error::Error>> {
     let fixture = Fixture::new("matrix-same")?;
-    let launcher = support::launcher(&fixture)?;
-    let python = support::python()?;
-    let server = support::stand_in_server(&fixture, &tools())?;
-    let spec = support::spec(&fixture, "stand-in", &launcher, &python)?
+    let launcher = fixture::launcher(&fixture)?;
+    let python = fixture::python()?;
+    let server = fixture::stand_in_server(&fixture, &tools())?;
+    let spec = fixture::spec(&fixture, "stand-in", &launcher, &python)?
         .with_args(vec![server.into_os_string()]);
     let stdio = Box::new(StdioTransport::spawn(&spec)?);
     let (gate, _seen) = RecorderGate::pair(Verdict::allow(Basis::Rule));
@@ -117,10 +126,10 @@ fn transport_matrix_one_conversation_over_stdio_and_http_answers_the_same()
 fn transport_matrix_stdio_child_argv_is_launcher_profile_program()
 -> Result<(), Box<dyn std::error::Error>> {
     let fixture = Fixture::new("matrix-argv")?;
-    let launcher = support::recording_launcher(&fixture)?;
-    let python = support::python()?;
-    let server = support::stand_in_server(&fixture, &tools())?;
-    let spec = support::spec(&fixture, "stand-in", &launcher, &python)?
+    let launcher = recording::recording_launcher(&fixture)?;
+    let python = fixture::python()?;
+    let server = fixture::stand_in_server(&fixture, &tools())?;
+    let spec = fixture::spec(&fixture, "stand-in", &launcher, &python)?
         .with_args(vec![server.clone().into_os_string()]);
     let mut transport = StdioTransport::spawn(&spec)?;
     transport.send(&Message::request(Id::Number(1), "ping", json!({})))?;
@@ -149,10 +158,10 @@ fn transport_matrix_stdio_child_argv_is_launcher_profile_program()
 fn transport_matrix_stdio_child_sees_only_the_declared_environment()
 -> Result<(), Box<dyn std::error::Error>> {
     let fixture = Fixture::new("matrix-env")?;
-    let launcher = support::recording_launcher(&fixture)?;
-    let python = support::python()?;
-    let server = support::stand_in_server(&fixture, &tools())?;
-    let spec = support::spec(&fixture, "stand-in", &launcher, &python)?
+    let launcher = recording::recording_launcher(&fixture)?;
+    let python = fixture::python()?;
+    let server = fixture::stand_in_server(&fixture, &tools())?;
+    let spec = fixture::spec(&fixture, "stand-in", &launcher, &python)?
         .with_args(vec![server.into_os_string()])
         .with_env(EnvAllowlist::from_names(&["PATH"])?);
     let mut transport = StdioTransport::spawn(&spec)?;
@@ -174,9 +183,9 @@ fn transport_matrix_stdio_child_sees_only_the_declared_environment()
 
     // And with nothing declared, not even the parent's PATH arrives.
     let empty = Fixture::new("matrix-env-none")?;
-    let launcher = support::recording_launcher(&empty)?;
-    let server = support::stand_in_server(&empty, &tools())?;
-    let spec = support::spec(&empty, "stand-in", &launcher, &python)?
+    let launcher = recording::recording_launcher(&empty)?;
+    let server = fixture::stand_in_server(&empty, &tools())?;
+    let spec = fixture::spec(&empty, "stand-in", &launcher, &python)?
         .with_args(vec![server.into_os_string()]);
     let mut transport = StdioTransport::spawn(&spec)?;
     transport.send(&Message::request(Id::Number(1), "ping", json!({})))?;
@@ -199,7 +208,7 @@ fn transport_matrix_http_carries_the_session_id_and_the_protocol_header()
     transport.send(&Message::request(Id::Number(2), "tools/list", json!({})))?;
     let _second = transport.next()?;
 
-    let requests = support::seen(&seen)?;
+    let requests = exchange::seen(&seen)?;
     assert_eq!(requests.len(), 2);
     assert_eq!(
         requests[0].header("mcp-protocol-version"),
@@ -257,7 +266,7 @@ fn transport_matrix_http_refuses_a_credential_the_broker_cannot_resolve()
     ));
     assert_eq!(error.code(), ErrorCode::SecretMissing);
     assert!(
-        support::seen(&seen)?.is_empty(),
+        exchange::seen(&seen)?.is_empty(),
         "no request may leave without its credential"
     );
     Ok(())
@@ -275,7 +284,7 @@ fn transport_matrix_http_refuses_a_credential_over_cleartext()
         .err()
         .ok_or("a token was sent over cleartext")?;
     assert!(error.to_string().contains("cleartext"), "{error}");
-    assert!(support::seen(&seen)?.is_empty());
+    assert!(exchange::seen(&seen)?.is_empty());
 
     // `0.0.0.0` is the wildcard address and is not loopback: a credential must
     // not be released on a routing decision.
@@ -288,7 +297,7 @@ fn transport_matrix_http_refuses_a_credential_over_cleartext()
         .err()
         .ok_or("a token was sent over cleartext to the wildcard address")?;
     assert!(error.to_string().contains("cleartext"), "{error}");
-    assert!(support::seen(&seen)?.is_empty());
+    assert!(exchange::seen(&seen)?.is_empty());
 
     // Loopback is the exception: a local server is not a proxy.
     let (exchange, seen) = FakeExchange::pair(|request| reply_with(request, &json!({})));
@@ -296,7 +305,7 @@ fn transport_matrix_http_refuses_a_credential_over_cleartext()
         .with_credential(Credential::new("mcp.notes"))
         .with_broker(StaticBroker::holding("token-value"));
     local.send(&Message::request(Id::Number(1), "ping", json!({})))?;
-    let requests = support::seen(&seen)?;
+    let requests = exchange::seen(&seen)?;
     assert_eq!(
         requests[0].header("authorization"),
         Some("Bearer token-value")
@@ -312,7 +321,7 @@ fn transport_matrix_http_never_prints_the_credential() -> Result<(), Box<dyn std
         .with_broker(StaticBroker::holding("token-value"));
     transport.send(&Message::request(Id::Number(1), "ping", json!({})))?;
 
-    let requests = support::seen(&seen)?;
+    let requests = exchange::seen(&seen)?;
     let printed = format!("{:?}", requests[0]);
     assert!(printed.contains("<redacted>"), "{printed}");
     assert!(!printed.contains("token-value"), "{printed}");

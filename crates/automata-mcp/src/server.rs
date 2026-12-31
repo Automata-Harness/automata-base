@@ -915,6 +915,16 @@ impl Resources for Generated {
 /// mutable for exactly one reason - the handshake - and a host that answers many
 /// connections holds it behind its own lock or builds one per connection, which
 /// is the daemon's decision and not this type's.
+/// Whether a server exposes write tools.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+pub enum WriteAccess {
+    /// Write tools are hidden.
+    Disabled,
+    /// Write tools are exposed.
+    Enabled,
+}
+
+/// The MCP server over its provider seams and gate.
 pub struct Server {
     name: String,
     tools: Vec<Arc<dyn Tools>>,
@@ -973,9 +983,10 @@ impl Server {
     }
 
     /// Expose write tools. Off until this is called with `true`.
+    /// Expose or hide write tools.
     #[must_use]
-    pub const fn with_writes(mut self, enabled: bool) -> Self {
-        self.writes = enabled;
+    pub const fn with_writes(mut self, access: WriteAccess) -> Self {
+        self.writes = matches!(access, WriteAccess::Enabled);
         self
     }
 
@@ -1169,7 +1180,11 @@ impl Server {
                 Some(json!({"code": "mcp.writes_disabled", "tool": name})),
             ));
         }
-        let call = Call::new(self.name.clone(), name, tool.reach().is_write());
+        let call = Call::new(
+            self.name.clone(),
+            name,
+            crate::gate::Destructive::from(tool.reach().is_write()),
+        );
         let verdict = self.gate.decide(&call).for_call(&call);
         match verdict.decision() {
             Decision::Allow => {}
@@ -1705,7 +1720,7 @@ mod tests {
     use super::{
         Audit, Audited, Document, Generated, HttpRequest, MAX_RESOURCE_BYTES, MAX_RESOURCES,
         Message, Notes, Outcome, PROTOCOL_VERSION, Reach, Refusal, Resource, Resources, Served,
-        Server, Skill, SkillDocument, Skills, StreamableHttp, Tool, Tools,
+        Server, Skill, SkillDocument, Skills, StreamableHttp, Tool, Tools, WriteAccess,
     };
     use crate::gate::{Basis, Call, Decision, Gate, Verdict};
     use crate::message::Id;
@@ -1867,8 +1882,14 @@ mod tests {
         fixture: automata_testkit::TempDir,
     }
 
+    #[derive(Clone, Copy)]
+    enum Writes {
+        Enabled,
+        Disabled,
+    }
+
     /// A vault with one note, and a generated coverage card and plan snapshot.
-    fn start(verdict: Verdict, writes: bool) -> Result<Harness, Box<dyn std::error::Error>> {
+    fn start(verdict: Verdict, writes: Writes) -> Result<Harness, Box<dyn std::error::Error>> {
         let fixture = automata_testkit::TempDir::new("mcp-server")?;
         let root = fixture.join("vault");
         std::fs::create_dir_all(root.join("public"))?;
@@ -1904,7 +1925,11 @@ mod tests {
             ))
             .with_skills(Arc::new(Catalog))
             .with_audit(Arc::clone(&records) as Arc<dyn Audit>)
-            .with_writes(writes);
+            .with_writes(if matches!(writes, Writes::Enabled) {
+                WriteAccess::Enabled
+            } else {
+                WriteAccess::Disabled
+            });
         // A connected client has completed the handshake before it calls
         // anything; the harness stands for one, so the guard does not turn every
         // test below into a test of the guard.
@@ -1991,7 +2016,7 @@ mod tests {
     #[test]
     fn server_lists_tools_reads_a_note_and_lists_skills() -> Result<(), Box<dyn std::error::Error>>
     {
-        let mut harness = start(Verdict::allow(Basis::Rule), false)?;
+        let mut harness = start(Verdict::allow(Basis::Rule), Writes::Disabled)?;
         let frames = [
             serde_json::json!({"jsonrpc": "2.0", "id": 1, "method": "initialize",
                 "params": {"protocolVersion": PROTOCOL_VERSION}}),
@@ -2090,7 +2115,7 @@ mod tests {
 
     #[test]
     fn server_a_resource_cannot_escape_the_vault_root() -> Result<(), Box<dyn std::error::Error>> {
-        let mut harness = start(Verdict::allow(Basis::Rule), false)?;
+        let mut harness = start(Verdict::allow(Basis::Rule), Writes::Disabled)?;
         let outside = harness.fixture.join("outside.md");
         std::fs::write(&outside, "a secret outside the vault\n")?;
         let root = harness.fixture.join("vault");
@@ -2152,7 +2177,7 @@ mod tests {
 
     #[test]
     fn server_a_resource_read_refuses_a_hardlink() -> Result<(), Box<dyn std::error::Error>> {
-        let mut harness = start(Verdict::allow(Basis::Rule), false)?;
+        let mut harness = start(Verdict::allow(Basis::Rule), Writes::Disabled)?;
         let root = harness.fixture.join("vault");
         std::fs::create_dir_all(root.join("internal"))?;
         std::fs::write(root.join("internal/b.md"), "SECRET\n")?;
@@ -2195,7 +2220,7 @@ mod tests {
     #[test]
     fn server_a_resource_read_refuses_a_note_over_the_limit()
     -> Result<(), Box<dyn std::error::Error>> {
-        let mut harness = start(Verdict::allow(Basis::Rule), false)?;
+        let mut harness = start(Verdict::allow(Basis::Rule), Writes::Disabled)?;
         let root = harness.fixture.join("vault");
         std::fs::write(
             root.join("public/big.md"),
@@ -2227,7 +2252,7 @@ mod tests {
     fn server_a_resource_list_is_capped() -> Result<(), Box<dyn std::error::Error>> {
         // One provider's own walk is bounded, so a vault with one note over the
         // cap lists exactly the cap.
-        let harness = start(Verdict::allow(Basis::Rule), false)?;
+        let harness = start(Verdict::allow(Basis::Rule), Writes::Disabled)?;
         let root = harness.fixture.join("vault");
         std::fs::create_dir_all(root.join("bulk"))?;
         for index in 0..=MAX_RESOURCES {
@@ -2301,7 +2326,7 @@ mod tests {
 
     #[test]
     fn server_a_malformed_skill_uri_is_invalid_params() -> Result<(), Box<dyn std::error::Error>> {
-        let mut harness = start(Verdict::allow(Basis::Rule), false)?;
+        let mut harness = start(Verdict::allow(Basis::Rule), Writes::Disabled)?;
         for uri in [
             "skill://alpha",
             "skill://alpha/README.md",
@@ -2332,7 +2357,7 @@ mod tests {
 
     #[test]
     fn server_every_exposed_tool_is_permission_checked() -> Result<(), Box<dyn std::error::Error>> {
-        let harness = start(Verdict::deny(Basis::Rule), false)?;
+        let harness = start(Verdict::deny(Basis::Rule), Writes::Disabled)?;
         let mut server = harness.server;
         let reply = call(
             &mut server,
@@ -2363,7 +2388,7 @@ mod tests {
     #[test]
     fn server_a_write_tool_is_off_until_enabled_and_then_checked()
     -> Result<(), Box<dyn std::error::Error>> {
-        let harness = start(Verdict::allow(Basis::Rule), false)?;
+        let harness = start(Verdict::allow(Basis::Rule), Writes::Disabled)?;
         let mut server = harness.server;
         let reply = call(
             &mut server,
@@ -2381,7 +2406,7 @@ mod tests {
         assert_eq!(lines[0].served(), Served::Disabled);
         assert_eq!(lines[0].reach(), Reach::Write);
 
-        let harness = start(Verdict::allow(Basis::Rule), true)?;
+        let harness = start(Verdict::allow(Basis::Rule), Writes::Enabled)?;
         let mut server = harness.server;
         let listed = server
             .handle(&Message::request(
@@ -2482,7 +2507,7 @@ mod tests {
     #[test]
     fn server_a_destructive_tool_is_never_allowed_by_silence()
     -> Result<(), Box<dyn std::error::Error>> {
-        let harness = start(Verdict::allow(Basis::Default), true)?;
+        let harness = start(Verdict::allow(Basis::Default), Writes::Enabled)?;
         let mut server = harness.server;
         let reply = call(&mut server, "plan.edit", &serde_json::json!({}))?;
         assert_eq!(code(&reply)?, "mcp.denied", "{reply:?}");
@@ -2505,7 +2530,7 @@ mod tests {
     #[test]
     fn server_streamable_http_carries_one_message_per_post()
     -> Result<(), Box<dyn std::error::Error>> {
-        let harness = start(Verdict::allow(Basis::Rule), false)?;
+        let harness = start(Verdict::allow(Basis::Rule), Writes::Disabled)?;
         let mut server = harness.server;
         let http = StreamableHttp::with_session("session-7");
 
@@ -2572,7 +2597,7 @@ mod tests {
 
     #[test]
     fn server_answers_a_broken_frame_and_keeps_serving() -> Result<(), Box<dyn std::error::Error>> {
-        let harness = start(Verdict::allow(Basis::Rule), false)?;
+        let harness = start(Verdict::allow(Basis::Rule), Writes::Disabled)?;
         let mut server = harness.server;
         let input = "this is not json\n{\"jsonrpc\":\"2.0\",\"id\":9,\"method\":\"ping\"}\n";
         let mut output = Vec::new();

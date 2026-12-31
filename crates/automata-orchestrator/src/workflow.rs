@@ -28,14 +28,29 @@ pub struct RunIdentity {
     pub sealed: bool,
 }
 
+/// Whether a loaded workflow keeps the shipped procedure.
+#[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
+pub enum SealStatus {
+    /// The loaded graph keeps the shipped procedure.
+    Sealed,
+    /// The loaded graph differs from the shipped procedure.
+    Unsealed,
+}
+
+impl From<bool> for SealStatus {
+    fn from(value: bool) -> Self {
+        if value { Self::Sealed } else { Self::Unsealed }
+    }
+}
+
 impl RunIdentity {
     /// An identity for a loaded workflow.
     #[must_use]
-    pub fn new(name: impl Into<String>, hash: impl Into<String>, sealed: bool) -> Self {
+    pub fn new(name: impl Into<String>, hash: impl Into<String>, sealed: SealStatus) -> Self {
         Self {
             name: name.into(),
             hash: hash.into(),
-            sealed,
+            sealed: matches!(sealed, SealStatus::Sealed),
         }
     }
 

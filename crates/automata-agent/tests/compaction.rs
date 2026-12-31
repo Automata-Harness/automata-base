@@ -14,6 +14,7 @@
 //! Nothing here reaches a provider: the transport plays a recorded SSE body, the
 //! clock is a double and the tools answer from a script.
 
+#[path = "support/compaction.rs"]
 mod support;
 
 use std::cell::RefCell;

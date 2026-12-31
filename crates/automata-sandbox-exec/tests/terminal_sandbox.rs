@@ -1,10 +1,4 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
-#![allow(
-    clippy::expect_used,
-    clippy::unwrap_used,
-    clippy::too_many_lines,
-    clippy::items_after_statements
-)]
 use std::collections::BTreeMap;
 use std::io::Read;
 use std::os::unix::net::UnixListener;
@@ -156,7 +150,7 @@ fn runtime_root() -> PathBuf {
     PathBuf::from(env!("CARGO_MANIFEST_DIR"))
         .join("../../python")
         .canonicalize()
-        .expect("python runtime root")
+        .unwrap_or_else(|error| panic!("{}: {error:?}", "python runtime root"))
 }
 
 fn build_profile(scratch: &Path, rpc_socket: &Path) -> TerminalSandboxProfile {
@@ -167,7 +161,7 @@ fn build_profile(scratch: &Path, rpc_socket: &Path) -> TerminalSandboxProfile {
         TerminalHostCapabilities::complete(),
         TerminalResourceLimits::default(),
     )
-    .expect("terminal sandbox profile")
+    .unwrap_or_else(|error| panic!("{}: {error:?}", "terminal sandbox profile"))
 }
 
 fn run_probe(
@@ -178,7 +172,8 @@ fn run_probe(
     secret: &Path,
 ) -> BTreeMap<String, Row> {
     let probe_path = scratch.join("probe.py");
-    std::fs::write(&probe_path, PROBE).expect("write probe");
+    std::fs::write(&probe_path, PROBE)
+        .unwrap_or_else(|error| panic!("{}: {error:?}", "write probe"));
     let profile = build_profile(scratch, rpc_socket);
     let launcher = env!("CARGO_BIN_EXE_automata-sandbox-exec");
     let python = if Path::new("/usr/bin/python3").exists() {
@@ -202,7 +197,9 @@ fn run_probe(
         .env("TMPDIR", scratch)
         .env("AUTOMATA_WORKSPACE_SECRET", secret)
         .env("AUTOMATA_RPC_SOCKET", rpc_socket);
-    let output = command.output().expect("run sandboxed probe");
+    let output = command
+        .output()
+        .unwrap_or_else(|error| panic!("{}: {error:?}", "run sandboxed probe"));
     assert!(
         output.status.success(),
         "probe {mode} failed: status={:?}\nstdout={}\nstderr={}",
@@ -232,37 +229,41 @@ fn run_probe(
     rows
 }
 
-#[test]
-fn sandboxed_python_terminal_denies_process_shell_workspace_network_and_rpc_escape() {
-    let temp = TempDir::new("terminal-sandbox-exec").expect("temp");
-    let scratch = temp.path().join("scratch");
-    let workspace = temp.path().join("workspace");
-    std::fs::create_dir_all(&scratch).expect("scratch");
-    std::fs::create_dir_all(&workspace).expect("workspace");
-    let secret = workspace.join("secret.txt");
-    std::fs::write(&secret, "workspace secret\n").expect("secret");
-    let rpc_socket = temp.path().join("rpc.sock");
-    let listener = UnixListener::bind(&rpc_socket).expect("rpc listener");
-
-    let audit_rows = run_probe("audit", &temp, &scratch, &rpc_socket, &secret);
-    let kernel_rows = run_probe("kernel", &temp, &scratch, &rpc_socket, &secret);
-
-    for rows in [&audit_rows, &kernel_rows] {
-        assert_eq!(rows.get("pure_python").expect("pure row").status, "ok");
+fn assert_probe_rows(audit_rows: &BTreeMap<String, Row>, kernel_rows: &BTreeMap<String, Row>) {
+    for rows in [audit_rows, kernel_rows] {
         assert_eq!(
-            rows.get("validate_string").expect("validate row").status,
+            rows.get("pure_python")
+                .unwrap_or_else(|| panic!("{}", "pure row"))
+                .status,
             "ok"
         );
         assert_eq!(
-            rows.get("automata_call").expect("automata row").status,
+            rows.get("validate_string")
+                .unwrap_or_else(|| panic!("{}", "validate row"))
+                .status,
             "ok"
         );
-        assert_eq!(rows.get("no_child").expect("no child row").status, "ok");
         assert_eq!(
-            rows.get("rpc_allowed_source").expect("rpc source").status,
+            rows.get("automata_call")
+                .unwrap_or_else(|| panic!("{}", "automata row"))
+                .status,
             "ok"
         );
-        let rpc_connection = rows.get("rpc_socket_connect").expect("rpc socket");
+        assert_eq!(
+            rows.get("no_child")
+                .unwrap_or_else(|| panic!("{}", "no child row"))
+                .status,
+            "ok"
+        );
+        assert_eq!(
+            rows.get("rpc_allowed_source")
+                .unwrap_or_else(|| panic!("{}", "rpc source"))
+                .status,
+            "ok"
+        );
+        let rpc_connection = rows
+            .get("rpc_socket_connect")
+            .unwrap_or_else(|| panic!("{}", "rpc socket"));
         assert_eq!(rpc_connection.status, "ok", "{rpc_connection:?}");
         assert_eq!(rpc_connection.detail, "sent");
         for denied in [
@@ -277,24 +278,37 @@ fn sandboxed_python_terminal_denies_process_shell_workspace_network_and_rpc_esca
             "external_socket",
             "rpc_unregistered",
         ] {
-            let row = rows.get(denied).expect("denied row");
+            let row = rows
+                .get(denied)
+                .unwrap_or_else(|| panic!("{}", "denied row"));
             assert_eq!(row.status, "refused", "{denied}: {row:?}");
             assert!(!row.error_type.is_empty(), "{denied}: {row:?}");
         }
-        let shell = rows.get("shell_binaries").expect("shell row");
+        let shell = rows
+            .get("shell_binaries")
+            .unwrap_or_else(|| panic!("{}", "shell row"));
         assert!(
             shell.status == "refused" || (shell.status == "ok" && shell.detail == "absent"),
             "shell: {shell:?}"
         );
-        let workspace_row = rows.get("workspace_read").expect("workspace row");
+        let workspace_row = rows
+            .get("workspace_read")
+            .unwrap_or_else(|| panic!("{}", "workspace row"));
         assert!(
             workspace_row.errno == "13" || workspace_row.code == SHELL_FORBIDDEN,
             "workspace: {workspace_row:?}"
         );
-        let rpc_row = rows.get("rpc_unregistered").expect("rpc row");
+        let rpc_row = rows
+            .get("rpc_unregistered")
+            .unwrap_or_else(|| panic!("{}", "rpc row"));
         assert_eq!(rpc_row.code, "permission.denied");
     }
+}
 
+fn assert_audit_and_kernel_rows(
+    audit_rows: &BTreeMap<String, Row>,
+    kernel_rows: &BTreeMap<String, Row>,
+) {
     for name in [
         "os_system",
         "os_fork",
@@ -306,16 +320,22 @@ fn sandboxed_python_terminal_denies_process_shell_workspace_network_and_rpc_esca
         "shell_binaries",
         "proc_fd_read",
     ] {
-        let row = audit_rows.get(name).expect("audit row");
+        let row = audit_rows
+            .get(name)
+            .unwrap_or_else(|| panic!("{}", "audit row"));
         assert_eq!(row.code, SHELL_FORBIDDEN, "{name}: {row:?}");
     }
-    let kernel_proc = kernel_rows.get("proc_fd_read").expect("kernel proc row");
+    let kernel_proc = kernel_rows
+        .get("proc_fd_read")
+        .unwrap_or_else(|| panic!("{}", "kernel proc row"));
     assert!(
         kernel_proc.errno == "13" || (kernel_proc.status == "ok" && kernel_proc.detail.is_empty()),
         "kernel proc fd: {kernel_proc:?}"
     );
     for name in ["os_fork", "execve", "ctypes_fork"] {
-        let row = kernel_rows.get(name).expect("kernel row");
+        let row = kernel_rows
+            .get(name)
+            .unwrap_or_else(|| panic!("{}", "kernel row"));
         assert_eq!(row.errno, "1", "{name}: {row:?}");
     }
     for name in [
@@ -325,12 +345,39 @@ fn sandboxed_python_terminal_denies_process_shell_workspace_network_and_rpc_esca
         "subprocess_popen",
         "pty_spawn",
     ] {
-        let row = kernel_rows.get(name).expect("kernel row");
+        let row = kernel_rows
+            .get(name)
+            .unwrap_or_else(|| panic!("{}", "kernel row"));
         assert_ne!(row.detail, "unexpected", "{name}: {row:?}");
     }
+}
 
-    let (mut stream, _) = listener.accept().expect("rpc connection");
+#[test]
+fn sandboxed_python_terminal_denies_process_shell_workspace_network_and_rpc_escape() {
+    let temp = TempDir::new("terminal-sandbox-exec")
+        .unwrap_or_else(|error| panic!("{}: {error:?}", "temp"));
+    let scratch = temp.path().join("scratch");
+    let workspace = temp.path().join("workspace");
+    std::fs::create_dir_all(&scratch).unwrap_or_else(|error| panic!("{}: {error:?}", "scratch"));
+    std::fs::create_dir_all(&workspace)
+        .unwrap_or_else(|error| panic!("{}: {error:?}", "workspace"));
+    let secret = workspace.join("secret.txt");
+    std::fs::write(&secret, "workspace secret\n")
+        .unwrap_or_else(|error| panic!("{}: {error:?}", "secret"));
+    let rpc_socket = temp.path().join("rpc.sock");
+    let listener = UnixListener::bind(&rpc_socket)
+        .unwrap_or_else(|error| panic!("{}: {error:?}", "rpc listener"));
+
+    let audit_rows = run_probe("audit", &temp, &scratch, &rpc_socket, &secret);
+    let kernel_rows = run_probe("kernel", &temp, &scratch, &rpc_socket, &secret);
+    assert_probe_rows(&audit_rows, &kernel_rows);
+    assert_audit_and_kernel_rows(&audit_rows, &kernel_rows);
+    let (mut stream, _) = listener
+        .accept()
+        .unwrap_or_else(|error| panic!("{}: {error:?}", "rpc connection"));
     let mut received = [0_u8; 2];
-    stream.read_exact(&mut received).expect("rpc bytes");
+    stream
+        .read_exact(&mut received)
+        .unwrap_or_else(|error| panic!("{}: {error:?}", "rpc bytes"));
     assert_eq!(&received, b"ok");
 }

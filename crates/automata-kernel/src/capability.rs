@@ -211,10 +211,10 @@ impl CapabilityDescriptor {
         self
     }
 
-    /// Declare whether a running job can be cancelled.
+    /// Declare that a running job can be cancelled.
     #[must_use]
-    pub const fn cancellable(mut self, cancellable: bool) -> Self {
-        self.cancellable = cancellable;
+    pub const fn cancellable(mut self) -> Self {
+        self.cancellable = true;
         self
     }
 }
@@ -1804,7 +1804,7 @@ mod tests {
         registry.declare(
             CapabilityDescriptor::new("slow.run", Determinism::Nondeterministic, "Run.")?
                 .deferring(Deferral::Optional)
-                .cancellable(true),
+                .cancellable(),
         )?;
         let call = CallId::new("call-1")?;
         let (started_tx, started_rx) = std::sync::mpsc::channel();
@@ -2087,7 +2087,7 @@ mod tests {
         registry.declare(
             CapabilityDescriptor::new("fake.optional", Determinism::Nondeterministic, "Run.")?
                 .deferring(Deferral::Optional)
-                .cancellable(true),
+                .cancellable(),
         )?;
         let (release_tx, release_rx) = std::sync::mpsc::channel();
         let call = CallId::new("call-1")?;
@@ -2244,7 +2244,7 @@ mod tests {
         registry.declare(
             CapabilityDescriptor::new("fake.optional", Determinism::Nondeterministic, "Run.")?
                 .deferring(Deferral::Optional)
-                .cancellable(true),
+                .cancellable(),
         )?;
         let mut child = std::process::Command::new("/bin/sleep")
             .arg("30")

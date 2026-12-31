@@ -535,7 +535,7 @@ mod tests {
         let schema =
             CapabilitySchema::new("proc.bash", Determinism::Nondeterministic, "Run a script.")?
                 .deferring(Deferral::Optional)
-                .cancellable(true)
+                .cancellable()
                 .parameter("script", crate::schema::ValueKind::String, "The script.")?;
         let text = module("proc", &[&schema]);
         assert!(

@@ -582,7 +582,7 @@ pub fn explain(
     let folded = fold(query);
     let tokens = tokens_of(&folded);
     if tokens.is_empty() {
-        return Ok(assemble(Vec::new(), budget, false));
+        return Ok(assemble(Vec::new(), budget, FusionBound::Uncapped));
     }
 
     // K3.8's answer, uncut: the ranker's inclusions are the candidate lists
@@ -611,7 +611,15 @@ pub fn explain(
     }
 
     let fused = fuse(&reader, bases, candidates)?;
-    Ok(assemble(fused, budget, capped || sections_capped))
+    Ok(assemble(
+        fused,
+        budget,
+        if capped || sections_capped {
+            FusionBound::Capped
+        } else {
+            FusionBound::Uncapped
+        },
+    ))
 }
 
 /// The fused answer anchored on one definition, with its coverage freshness.
@@ -643,7 +651,15 @@ pub fn explain_symbol(
     let reader = queries::reader(workspace)?;
     let (bases, candidates) = reseed(source);
     let fused = fuse(&reader, bases, candidates)?;
-    Ok(assemble(fused, budget, capped))
+    Ok(assemble(
+        fused,
+        budget,
+        if capped {
+            FusionBound::Capped
+        } else {
+            FusionBound::Uncapped
+        },
+    ))
 }
 
 /// One K3.8 answer, as the candidate lists this module re-sums.
@@ -804,7 +820,14 @@ fn count_as_f64(value: usize) -> f64 {
 }
 
 /// Take the ranked prefix the budget admits, and report what was cut.
-fn assemble(fused: Vec<Fused>, budget: Budget, capped: bool) -> Answer {
+#[derive(Clone, Copy)]
+enum FusionBound {
+    Capped,
+    Uncapped,
+}
+
+fn assemble(fused: Vec<Fused>, budget: Budget, bound: FusionBound) -> Answer {
+    let capped = matches!(bound, FusionBound::Capped);
     let total = fused.len();
     let mut items = Vec::new();
     let mut used = 0;

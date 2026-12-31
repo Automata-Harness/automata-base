@@ -7,6 +7,7 @@
 //! kinds, fence languages, stable slugs, block ids, frontmatter value shapes -
 //! so a regression says which shape broke rather than "the parser changed".
 
+#[path = "common/shapes.rs"]
 mod common;
 
 use std::error::Error;

@@ -96,8 +96,14 @@ impl Verdict {
 /// report marks each of those cells `default`. `max_output` stays at the
 /// unmeasured floor for every row because no fixture in this suite measures a
 /// length, so no row may claim one.
+#[derive(Clone, Copy)]
+enum ParallelTools {
+    No,
+    Yes,
+}
+
 const fn measured(
-    parallel_tools: bool,
+    parallel_tools: ParallelTools,
     reasoning: Reasoning,
     cache: CacheReporting,
     measured: &'static [Field],
@@ -106,7 +112,7 @@ const fn measured(
         Capability {
             tools: ToolSupport {
                 enabled: true,
-                parallel: parallel_tools,
+                parallel: matches!(parallel_tools, ParallelTools::Yes),
                 streaming: true,
             },
             strict_schema: false,
@@ -138,7 +144,7 @@ pub const RECORDS: &[Record] = &[
         protocol: Some(Protocol::ChatCompletions),
         verdict: Verdict::Proven,
         quirks: measured(
-            true,
+            ParallelTools::Yes,
             Reasoning::Effort,
             CacheReporting::Automatic,
             &[
@@ -156,7 +162,7 @@ pub const RECORDS: &[Record] = &[
         protocol: Some(Protocol::Messages),
         verdict: Verdict::Proven,
         quirks: measured(
-            false,
+            ParallelTools::No,
             Reasoning::Budget,
             CacheReporting::Explicit,
             &[
@@ -173,7 +179,7 @@ pub const RECORDS: &[Record] = &[
         protocol: Some(Protocol::Gemini),
         verdict: Verdict::Proven,
         quirks: measured(
-            true,
+            ParallelTools::Yes,
             Reasoning::Budget,
             CacheReporting::Implicit,
             &[
@@ -191,7 +197,7 @@ pub const RECORDS: &[Record] = &[
         protocol: Some(Protocol::ChatCompletions),
         verdict: Verdict::Proven,
         quirks: measured(
-            true,
+            ParallelTools::Yes,
             Reasoning::None,
             CacheReporting::Automatic,
             &[
@@ -208,7 +214,7 @@ pub const RECORDS: &[Record] = &[
         protocol: Some(Protocol::ChatCompletions),
         verdict: Verdict::Proven,
         quirks: measured(
-            true,
+            ParallelTools::Yes,
             Reasoning::None,
             CacheReporting::None,
             &[Field::Tools, Field::ParallelTools, Field::StreamingTools],
@@ -220,7 +226,7 @@ pub const RECORDS: &[Record] = &[
         protocol: Some(Protocol::ChatCompletions),
         verdict: Verdict::Proven,
         quirks: measured(
-            false,
+            ParallelTools::No,
             Reasoning::None,
             CacheReporting::None,
             &[Field::Tools, Field::StreamingTools],
@@ -236,7 +242,7 @@ pub const RECORDS: &[Record] = &[
             // `docs/providers.md` say it has no parallel tools, and the
             // conservative value is the one a default must keep. The `serial`
             // quirk has no recording for it, so the field is not measured.
-            false,
+            ParallelTools::No,
             Reasoning::None,
             CacheReporting::None,
             &[Field::Tools, Field::StreamingTools],

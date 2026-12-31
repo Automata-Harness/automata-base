@@ -10,6 +10,7 @@
 //! one fails the test with a sentence rather than skipping, because a skip is
 //! not a pass.
 
+#[path = "support/kernel_process.rs"]
 mod support;
 
 use std::io::Read;

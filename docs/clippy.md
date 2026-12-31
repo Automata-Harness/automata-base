@@ -4,7 +4,8 @@
   `unused_must_use = "deny"`.
 - `[workspace.lints.clippy]`: `all`, `pedantic` and `nursery` are `deny`;
   `unwrap_used`, `expect_used`, `todo` and `dbg_macro` are `deny`.
-- `clippy.toml` only relaxes `unwrap`/`expect`/`print` inside tests.
+- `clippy.toml` sets `max-fn-params-bools = 0` and has no test
+  relaxations: `unwrap_used` and `expect_used` stay denied in tests too.
 
 ## Removed workspace allows
 
@@ -47,7 +48,7 @@ structs, bool clusters became grouped records (JSON kept flat with
 `serde(flatten)` where the shape is on the wire), and the intentional float
 narrowings use explicit checked conversions. No site gained a new suppression.
 
-The 13 `#[allow(unsafe_code)]` marks in `automata-sandbox-exec` stay: that
+The 12 `#[allow(unsafe_code)]` marks in `automata-sandbox-exec` stay: that
 crate declares `unsafe_code = "deny"` itself and marks each syscall item, which
 is the documented exemption the offline gate counts. They are not finding
 suppressions.

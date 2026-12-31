@@ -129,7 +129,11 @@ pub fn load(
         Workflow::load_sealed(&source.text, shipped_text, vocabulary)
             .map_err(|error| invalid(&error))?
     };
-    let identity = RunIdentity::new(source.name.clone(), source.hash.clone(), workflow.sealed);
+    let identity = RunIdentity::new(
+        source.name.clone(),
+        source.hash.clone(),
+        automata_orchestrator::workflow::SealStatus::from(workflow.sealed),
+    );
     Ok(Loaded {
         workflow,
         source,

@@ -7,12 +7,22 @@
 //! 5. a tool that was never discovered cannot be called, so no call reaches a
 //!    schema that was not loaded.
 
-mod support;
+#[path = "support/call_result.rs"]
+mod call_result;
+#[path = "support/gate.rs"]
+mod gate;
+#[path = "support/questions.rs"]
+mod questions;
+#[path = "support/ready_client.rs"]
+mod ready_client;
+#[path = "support/scripted.rs"]
+mod scripted;
 
 use automata_errors::ErrorCode;
-use automata_mcp::{Basis, Call, McpError, Verdict};
+use automata_mcp::{Basis, Call, Destructive, McpError, Verdict};
+use gate::RecorderGate;
+use ready_client::ready_client;
 use serde_json::json;
-use support::{RecorderGate, ready_client};
 
 #[test]
 fn permission_a_denied_call_names_the_server_and_the_tool() -> Result<(), Box<dyn std::error::Error>>
@@ -32,7 +42,7 @@ fn permission_a_denied_call_names_the_server_and_the_tool() -> Result<(), Box<dy
     assert!(sentence.contains("stand-in"), "{sentence}");
     assert!(sentence.contains("echo"), "{sentence}");
     assert!(sentence.contains("a rule"), "{sentence}");
-    assert_eq!(support::questions(&seen)?.len(), 1);
+    assert_eq!(questions::questions(&seen)?.len(), 1);
     // The handshake and the discovery were sent; the call was not.
     assert_eq!(sent.load(std::sync::atomic::Ordering::Relaxed), 3);
     Ok(())
@@ -47,13 +57,13 @@ fn permission_every_call_asks_the_gate_with_server_slash_tool()
     client.call("echo", &json!({}))?;
     client.call("write_note", &json!({"text": "x"}))?;
 
-    let seen = support::questions(&seen)?;
+    let seen = questions::questions(&seen)?;
     assert_eq!(seen.len(), 3);
     assert_eq!(seen[0].resource(), "stand-in/echo");
     assert_eq!(seen[2].resource(), "stand-in/write_note");
     assert!(seen[2].destructive());
     assert!(!seen[0].destructive());
-    assert_eq!(seen[0], Call::new("stand-in", "echo", false));
+    assert_eq!(seen[0], Call::new("stand-in", "echo", Destructive::No));
     Ok(())
 }
 
@@ -84,7 +94,7 @@ fn permission_a_rule_that_allows_a_destructive_tool_is_honoured()
     let (mut client, _sent) = ready_client(gate)?;
     let answer = client.call("write_note", &json!({"text": "x"}))?;
     assert_eq!(answer["isError"], json!(false));
-    assert_eq!(support::questions(&seen)?.len(), 1);
+    assert_eq!(questions::questions(&seen)?.len(), 1);
     Ok(())
 }
 
@@ -101,7 +111,7 @@ fn permission_a_tool_that_was_not_discovered_cannot_be_called()
     assert_eq!(error.code(), ErrorCode::ToolUnknown);
     assert!(error.to_string().contains("delete_everything"), "{error}");
     assert!(
-        support::questions(&seen)?.is_empty(),
+        questions::questions(&seen)?.is_empty(),
         "the gate was asked about a tool nobody discovered"
     );
     assert_eq!(sent.load(std::sync::atomic::Ordering::Relaxed), 3);

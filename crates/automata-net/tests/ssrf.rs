@@ -6,7 +6,8 @@
 //! looked at the error, and it would be a client that had already sent the
 //! request.
 
-mod support;
+#[path = "support/ssrf.rs"]
+pub mod support;
 
 use std::sync::Arc;
 

@@ -1869,8 +1869,8 @@ fn copy_tree(source: &Path, destination: &Path) -> io::Result<()> {
 fn default_caller(workspace: &Path) -> PermissionSet {
     PermissionSet::empty()
         .write(workspace)
-        .with_network(true)
-        .with_subprocess(true)
+        .with_network(crate::HostPermission::Allowed)
+        .with_subprocess(crate::HostPermission::Allowed)
 }
 
 /// The pinned skill directories, the root's first.
