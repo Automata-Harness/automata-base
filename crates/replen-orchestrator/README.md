@@ -4,7 +4,7 @@ The transition table and the stuck detector.
 
 [![crates.io](https://img.shields.io/crates/v/replen-orchestrator.svg)](https://crates.io/crates/replen-orchestrator)
 [![docs.rs](https://img.shields.io/docsrs/replen-orchestrator)](https://docs.rs/replen-orchestrator)
-[![CI](https://github.com/Automata-Harness/replen-base/actions/workflows/ci.yml/badge.svg?branch=dev)](https://github.com/Automata-Harness/replen-base/actions/workflows/ci.yml)
+[![CI](https://github.com/replen-harness/replen-base/actions/workflows/ci.yml/badge.svg?branch=dev)](https://github.com/replen-harness/replen-base/actions/workflows/ci.yml)
 [![license](https://img.shields.io/badge/license-MIT%20OR%20Apache--2.0-blue.svg)](../../LICENSE-MIT)
 [![MSRV](https://img.shields.io/badge/MSRV-1.100-blue.svg)](Cargo.toml)
 
@@ -87,7 +87,7 @@ No optional Cargo features. Minimum supported Rust version: 1.100 (edition
 ## Documentation
 
 - API reference: <https://docs.rs/replen-orchestrator>
-- Repository: <https://github.com/Automata-Harness/replen-base>
+- Repository: <https://github.com/replen-harness/replen-base>
 - Coordinator runbook: [docs/runbook-coordinator.md](../../docs/runbook-coordinator.md)
 - Workspace overview: [README.md](../../README.md)
 - Umbrella documentation: [architecture](../../../replen/docs/architecture.md)

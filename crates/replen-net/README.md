@@ -4,7 +4,7 @@ HTTP with host policy, SSRF protection and redaction.
 
 [![crates.io](https://img.shields.io/crates/v/replen-net.svg)](https://crates.io/crates/replen-net)
 [![docs.rs](https://img.shields.io/docsrs/replen-net)](https://docs.rs/replen-net)
-[![CI](https://github.com/Automata-Harness/replen-base/actions/workflows/ci.yml/badge.svg?branch=dev)](https://github.com/Automata-Harness/replen-base/actions/workflows/ci.yml)
+[![CI](https://github.com/replen-harness/replen-base/actions/workflows/ci.yml/badge.svg?branch=dev)](https://github.com/replen-harness/replen-base/actions/workflows/ci.yml)
 [![license](https://img.shields.io/badge/license-MIT%20OR%20Apache--2.0-blue.svg)](../../LICENSE-MIT)
 [![MSRV](https://img.shields.io/badge/MSRV-1.100-blue.svg)](Cargo.toml)
 
@@ -79,7 +79,7 @@ targets Unix-like platforms.
 ## Documentation
 
 - API reference: <https://docs.rs/replen-net>
-- Repository: <https://github.com/Automata-Harness/replen-base>
+- Repository: <https://github.com/replen-harness/replen-base>
 - Permissions and the `net.http` action: [docs/permissions.md](../../docs/permissions.md)
 - Security claims: [docs/security.md](../../docs/security.md)
 - Workspace overview: [README.md](../../README.md)

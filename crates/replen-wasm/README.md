@@ -2,7 +2,7 @@
 
 The WASM component host and its host functions.
 
-[![crates.io](https://img.shields.io/crates/v/replen-wasm.svg)](https://crates.io/crates/replen-wasm) [![docs.rs](https://docs.rs/replen-wasm/badge.svg)](https://docs.rs/replen-wasm) [![CI](https://github.com/Automata-Harness/replen-base/actions/workflows/ci.yml/badge.svg?branch=dev)](https://github.com/Automata-Harness/replen-base/actions/workflows/ci.yml) [![License: MIT OR Apache-2.0](https://img.shields.io/badge/license-MIT%20OR%20Apache--2.0-blue.svg)](../../LICENSE-MIT) [![MSRV: 1.100](https://img.shields.io/badge/rust-1.100-orange.svg)](https://www.rust-lang.org/)
+[![crates.io](https://img.shields.io/crates/v/replen-wasm.svg)](https://crates.io/crates/replen-wasm) [![docs.rs](https://docs.rs/replen-wasm/badge.svg)](https://docs.rs/replen-wasm) [![CI](https://github.com/replen-harness/replen-base/actions/workflows/ci.yml/badge.svg?branch=dev)](https://github.com/replen-harness/replen-base/actions/workflows/ci.yml) [![License: MIT OR Apache-2.0](https://img.shields.io/badge/license-MIT%20OR%20Apache--2.0-blue.svg)](../../LICENSE-MIT) [![MSRV: 1.100](https://img.shields.io/badge/rust-1.100-orange.svg)](https://www.rust-lang.org/)
 
 ## Status
 
@@ -95,7 +95,7 @@ primitives in the host.
 ## Documentation
 
 - API reference: [docs.rs/replen-wasm](https://docs.rs/replen-wasm)
-- Source: [Automata-Harness/replen-base](https://github.com/Automata-Harness/replen-base)
+- Source: [replen-harness/replen-base](https://github.com/replen-harness/replen-base)
 - Workspace overview: [replen-base README](../../README.md)
 - Umbrella architecture: [architecture.md](../../../replen/docs/architecture.md)
 - Extension surfaces: [extensions.md](../../docs/extensions.md)

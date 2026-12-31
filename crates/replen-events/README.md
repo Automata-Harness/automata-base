@@ -4,7 +4,7 @@ The event vocabulary, one type per fact.
 
 [![crates.io](https://img.shields.io/crates/v/replen-events.svg)](https://crates.io/crates/replen-events)
 [![docs.rs](https://img.shields.io/docsrs/replen-events)](https://docs.rs/replen-events)
-[![CI](https://github.com/Automata-Harness/replen-base/actions/workflows/ci.yml/badge.svg?branch=dev)](https://github.com/Automata-Harness/replen-base/actions/workflows/ci.yml)
+[![CI](https://github.com/replen-harness/replen-base/actions/workflows/ci.yml/badge.svg?branch=dev)](https://github.com/replen-harness/replen-base/actions/workflows/ci.yml)
 [![License](https://img.shields.io/badge/license-MIT%20OR%20Apache--2.0-blue.svg)](../../LICENSE-MIT)
 [![MSRV](https://img.shields.io/badge/MSRV-1.100-blue.svg)](../../Cargo.toml)
 
@@ -81,7 +81,7 @@ platform-specific code and performs no I/O.
 
 - API reference: <https://docs.rs/replen-events>
 - Protocol reference: [../../docs/protocol.md](../../docs/protocol.md)
-- Repository: <https://github.com/Automata-Harness/replen-base>
+- Repository: <https://github.com/replen-harness/replen-base>
 - Workspace README: [../../README.md](../../README.md)
 - Umbrella architecture: [../../../replen/docs/architecture.md](../../../replen/docs/architecture.md)
 

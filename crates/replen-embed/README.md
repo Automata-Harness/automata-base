@@ -4,7 +4,7 @@ Pinned local embeddings and their cache.
 
 [![crates.io](https://img.shields.io/crates/v/replen-embed.svg)](https://crates.io/crates/replen-embed)
 [![docs.rs](https://img.shields.io/docsrs/replen-embed)](https://docs.rs/replen-embed)
-[![CI](https://github.com/Automata-Harness/replen-base/actions/workflows/ci.yml/badge.svg?branch=dev)](https://github.com/Automata-Harness/replen-base/actions/workflows/ci.yml)
+[![CI](https://github.com/replen-harness/replen-base/actions/workflows/ci.yml/badge.svg?branch=dev)](https://github.com/replen-harness/replen-base/actions/workflows/ci.yml)
 [![License](https://img.shields.io/badge/license-MIT%20OR%20Apache--2.0-blue.svg)](../../LICENSE-MIT)
 [![MSRV](https://img.shields.io/badge/MSRV-1.100-blue.svg)](../../Cargo.toml)
 
@@ -64,7 +64,7 @@ or filesystem access and has no platform-specific code.
 ## Documentation
 
 - API reference: <https://docs.rs/replen-embed>
-- Repository: <https://github.com/Automata-Harness/replen-base>
+- Repository: <https://github.com/replen-harness/replen-base>
 - Workspace README: [../../README.md](../../README.md)
 - Umbrella architecture: [../../../replen/docs/architecture.md](../../../replen/docs/architecture.md)
 - Umbrella budgets and providers: [../../../replen/docs/budgets.md](../../../replen/docs/budgets.md)

@@ -1,6 +1,6 @@
 # replen-roles
 
-[![crates.io](https://img.shields.io/crates/v/replen-roles.svg)](https://crates.io/crates/replen-roles) [![docs.rs](https://img.shields.io/docsrs/replen-roles.svg)](https://docs.rs/replen-roles) [![CI](https://github.com/Automata-Harness/replen-base/actions/workflows/ci.yml/badge.svg?branch=dev)](https://github.com/Automata-Harness/replen-base/actions/workflows/ci.yml) [![License: MIT OR Apache-2.0](https://img.shields.io/badge/license-MIT%20OR%20Apache--2.0-blue.svg)](../../LICENSE-MIT) [![MSRV: 1.100](https://img.shields.io/badge/MSRV-1.100-blue.svg)](https://github.com/Automata-Harness/replen-base/blob/dev/Cargo.toml)
+[![crates.io](https://img.shields.io/crates/v/replen-roles.svg)](https://crates.io/crates/replen-roles) [![docs.rs](https://img.shields.io/docsrs/replen-roles.svg)](https://docs.rs/replen-roles) [![CI](https://github.com/replen-harness/replen-base/actions/workflows/ci.yml/badge.svg?branch=dev)](https://github.com/replen-harness/replen-base/actions/workflows/ci.yml) [![License: MIT OR Apache-2.0](https://img.shields.io/badge/license-MIT%20OR%20Apache--2.0-blue.svg)](../../LICENSE-MIT) [![MSRV: 1.100](https://img.shields.io/badge/MSRV-1.100-blue.svg)](https://github.com/replen-harness/replen-base/blob/dev/Cargo.toml)
 
 Role authority, allowlists and output schemas.
 
@@ -9,7 +9,7 @@ Role authority, allowlists and output schemas.
 Pre-1.0 (`0.x`). The API may change before 1.0. This crate is part of the
 crates.io publication set of [replen-base](../../README.md); `dev` is the
 integration branch and `main` is release-only. See the
-[umbrella project](https://github.com/Automata-Harness/replen) for overall
+[umbrella project](https://github.com/replen-harness/replen) for overall
 status and component relationships.
 
 ## Install
@@ -64,11 +64,11 @@ No optional Cargo features are defined. The crate requires Rust 1.100 or newer
 ## Documentation
 
 - API reference: [docs.rs/replen-roles](https://docs.rs/replen-roles)
-- Source repository: [Automata-Harness/replen-base](https://github.com/Automata-Harness/replen-base)
+- Source repository: [replen-harness/replen-base](https://github.com/replen-harness/replen-base)
 - Permissions model: [docs/permissions.md](../../docs/permissions.md)
 - Refusal codes: [docs/errors.md](../../docs/errors.md)
-- Umbrella docs: [permissions](https://github.com/Automata-Harness/replen/blob/dev/docs/permissions.md),
-  [architecture](https://github.com/Automata-Harness/replen/blob/dev/docs/architecture.md)
+- Umbrella docs: [permissions](https://github.com/replen-harness/replen/blob/dev/docs/permissions.md),
+  [architecture](https://github.com/replen-harness/replen/blob/dev/docs/architecture.md)
 
 ## License and contributing
 

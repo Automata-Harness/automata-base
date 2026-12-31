@@ -4,15 +4,15 @@ The client that speaks the daemon protocol.
 
 [![crates.io](https://img.shields.io/crates/v/replen-client.svg)](https://crates.io/crates/replen-client)
 [![docs.rs](https://img.shields.io/docsrs/replen-client.svg)](https://docs.rs/replen-client)
-[![CI](https://github.com/Automata-Harness/replen-base/actions/workflows/ci.yml/badge.svg)](https://github.com/Automata-Harness/replen-base/actions/workflows/ci.yml)
+[![CI](https://github.com/replen-harness/replen-base/actions/workflows/ci.yml/badge.svg)](https://github.com/replen-harness/replen-base/actions/workflows/ci.yml)
 [![License: MIT OR Apache-2.0](https://img.shields.io/badge/license-MIT%20OR%20Apache--2.0-blue.svg)](../../LICENSE-MIT)
-[![MSRV 1.100](https://img.shields.io/badge/MSRV-1.100-blue.svg)](https://github.com/Automata-Harness/replen-base)
+[![MSRV 1.100](https://img.shields.io/badge/MSRV-1.100-blue.svg)](https://github.com/replen-harness/replen-base)
 
 ## Status
 
 Published `0.x` crate. The API is pre-1.0 and may change in minor releases until
 `1.0`. See the [replen-base README](../../README.md) and the
-[Replen umbrella](https://github.com/Automata-Harness/replen).
+[Replen umbrella](https://github.com/replen-harness/replen).
 
 ## Install
 
@@ -89,12 +89,12 @@ sockets, file permissions and process groups through `std::os::unix` and
 ## Documentation
 
 - [API documentation](https://docs.rs/replen-client)
-- [Repository](https://github.com/Automata-Harness/replen-base)
+- [Repository](https://github.com/replen-harness/replen-base)
 - [replen-base README](../../README.md)
 - [Client protocol](../../docs/protocol.md)
 - [Error codes](../../docs/errors.md)
-- [Umbrella clients](https://github.com/Automata-Harness/replen/blob/dev/docs/clients.md)
-- [Umbrella protocol](https://github.com/Automata-Harness/replen/blob/dev/docs/protocol.md)
+- [Umbrella clients](https://github.com/replen-harness/replen/blob/dev/docs/clients.md)
+- [Umbrella protocol](https://github.com/replen-harness/replen/blob/dev/docs/protocol.md)
 
 ## Contributing and security
 

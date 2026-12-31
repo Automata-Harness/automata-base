@@ -4,7 +4,7 @@ REPL-MCP configuration: session-scoped MCP servers without skill coupling.
 
 [![crates.io](https://img.shields.io/crates/v/replen-repl-mcp.svg)](https://crates.io/crates/replen-repl-mcp)
 [![docs.rs](https://docs.rs/replen-repl-mcp/badge.svg)](https://docs.rs/replen-repl-mcp)
-[![CI](https://github.com/Automata-Harness/replen-base/actions/workflows/ci.yml/badge.svg?branch=dev)](https://github.com/Automata-Harness/replen-base/actions/workflows/ci.yml)
+[![CI](https://github.com/replen-harness/replen-base/actions/workflows/ci.yml/badge.svg?branch=dev)](https://github.com/replen-harness/replen-base/actions/workflows/ci.yml)
 [![license](https://img.shields.io/badge/license-MIT%20OR%20Apache--2.0-blue.svg)](#license)
 [![MSRV](https://img.shields.io/badge/MSRV-1.100-blue.svg)](#msrv)
 
@@ -12,7 +12,7 @@ REPL-MCP configuration: session-scoped MCP servers without skill coupling.
 
 0.x (currently 0.1.0). The API is pre-1.0 and may change between minor
 releases. This crate is part of the published `replen-base` crate set; see
-the [umbrella docs](https://github.com/Automata-Harness/replen/tree/dev/docs)
+the [umbrella docs](https://github.com/replen-harness/replen/tree/dev/docs)
 for the wider architecture.
 
 ## Install
@@ -87,8 +87,8 @@ Rust 1.100, edition 2024.
 ## Documentation
 
 - API reference: [docs.rs/replen-repl-mcp](https://docs.rs/replen-repl-mcp)
-- Repository: [Automata-Harness/replen-base](https://github.com/Automata-Harness/replen-base)
-- Umbrella docs: [replen/docs](https://github.com/Automata-Harness/replen/tree/dev/docs)
+- Repository: [replen-harness/replen-base](https://github.com/replen-harness/replen-base)
+- Umbrella docs: [replen/docs](https://github.com/replen-harness/replen/tree/dev/docs)
 - Extension formats and precedence: [docs/extensions.md](../../docs/extensions.md)
 - Permissions: [docs/permissions.md](../../docs/permissions.md)
 

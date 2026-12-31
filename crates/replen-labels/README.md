@@ -4,7 +4,7 @@ The label registry and the semantic router.
 
 [![crates.io](https://img.shields.io/crates/v/replen-labels.svg)](https://crates.io/crates/replen-labels)
 [![docs.rs](https://img.shields.io/docsrs/replen-labels)](https://docs.rs/replen-labels)
-[![CI](https://github.com/Automata-Harness/replen-base/actions/workflows/ci.yml/badge.svg?branch=dev)](https://github.com/Automata-Harness/replen-base/actions/workflows/ci.yml)
+[![CI](https://github.com/replen-harness/replen-base/actions/workflows/ci.yml/badge.svg?branch=dev)](https://github.com/replen-harness/replen-base/actions/workflows/ci.yml)
 [![License: MIT OR Apache-2.0](https://img.shields.io/badge/license-MIT%20OR%20Apache--2.0-blue.svg)](#license)
 [![MSRV](https://img.shields.io/badge/MSRV-1.100-blue.svg)](#msrv-and-platform)
 
@@ -73,7 +73,7 @@ This crate defines no optional feature flags.
 ## Documentation
 
 - API reference: <https://docs.rs/replen-labels>
-- Source repository: <https://github.com/Automata-Harness/replen-base>
+- Source repository: <https://github.com/replen-harness/replen-base>
 - Configuration reference: [docs/configuration.md](../../../replen/docs/configuration.md)
 - Workspace documentation: [replen-base README](../../README.md)
 - Umbrella documentation: [architecture](../../../replen/docs/architecture.md)

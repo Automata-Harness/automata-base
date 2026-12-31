@@ -4,15 +4,15 @@ JSON Canvas export of the graph.
 
 [![crates.io](https://img.shields.io/crates/v/replen-canvas.svg)](https://crates.io/crates/replen-canvas)
 [![docs.rs](https://img.shields.io/docsrs/replen-canvas.svg)](https://docs.rs/replen-canvas)
-[![CI](https://github.com/Automata-Harness/replen-base/actions/workflows/ci.yml/badge.svg)](https://github.com/Automata-Harness/replen-base/actions/workflows/ci.yml)
+[![CI](https://github.com/replen-harness/replen-base/actions/workflows/ci.yml/badge.svg)](https://github.com/replen-harness/replen-base/actions/workflows/ci.yml)
 [![License: MIT OR Apache-2.0](https://img.shields.io/badge/license-MIT%20OR%20Apache--2.0-blue.svg)](../../LICENSE-MIT)
-[![MSRV 1.100](https://img.shields.io/badge/MSRV-1.100-blue.svg)](https://github.com/Automata-Harness/replen-base)
+[![MSRV 1.100](https://img.shields.io/badge/MSRV-1.100-blue.svg)](https://github.com/replen-harness/replen-base)
 
 ## Status
 
 Published `0.x` crate. The API is pre-1.0 and may change in minor releases until
 `1.0`. See the [replen-base README](../../README.md) and the
-[Replen umbrella](https://github.com/Automata-Harness/replen).
+[Replen umbrella](https://github.com/replen-harness/replen).
 
 ## Install
 
@@ -76,10 +76,10 @@ platform-independent.
 ## Documentation
 
 - [API documentation](https://docs.rs/replen-canvas)
-- [Repository](https://github.com/Automata-Harness/replen-base)
+- [Repository](https://github.com/replen-harness/replen-base)
 - [replen-base README](../../README.md)
 - [Client protocol and graph methods](../../docs/protocol.md)
-- [Umbrella architecture](https://github.com/Automata-Harness/replen/blob/dev/docs/architecture.md)
+- [Umbrella architecture](https://github.com/replen-harness/replen/blob/dev/docs/architecture.md)
 
 ## Contributing and security
 

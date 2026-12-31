@@ -4,7 +4,7 @@ Keyless paper and citation lookup.
 
 [![crates.io](https://img.shields.io/crates/v/replen-research.svg)](https://crates.io/crates/replen-research)
 [![docs.rs](https://docs.rs/replen-research/badge.svg)](https://docs.rs/replen-research)
-[![CI](https://github.com/Automata-Harness/replen-base/actions/workflows/ci.yml/badge.svg?branch=dev)](https://github.com/Automata-Harness/replen-base/actions/workflows/ci.yml)
+[![CI](https://github.com/replen-harness/replen-base/actions/workflows/ci.yml/badge.svg?branch=dev)](https://github.com/replen-harness/replen-base/actions/workflows/ci.yml)
 [![license](https://img.shields.io/badge/license-MIT%20OR%20Apache--2.0-blue.svg)](#license)
 [![MSRV](https://img.shields.io/badge/MSRV-1.100-blue.svg)](#msrv)
 
@@ -12,7 +12,7 @@ Keyless paper and citation lookup.
 
 0.x (currently 0.1.0). The API is pre-1.0 and may change between minor
 releases. This crate is part of the published `replen-base` crate set; see
-the [umbrella docs](https://github.com/Automata-Harness/replen/tree/dev/docs)
+the [umbrella docs](https://github.com/replen-harness/replen/tree/dev/docs)
 for the wider architecture.
 
 ## Install
@@ -82,8 +82,8 @@ Rust 1.100, edition 2024.
 ## Documentation
 
 - API reference: [docs.rs/replen-research](https://docs.rs/replen-research)
-- Repository: [Automata-Harness/replen-base](https://github.com/Automata-Harness/replen-base)
-- Umbrella docs: [replen/docs](https://github.com/Automata-Harness/replen/tree/dev/docs)
+- Repository: [replen-harness/replen-base](https://github.com/replen-harness/replen-base)
+- Umbrella docs: [replen/docs](https://github.com/replen-harness/replen/tree/dev/docs)
 - Client protocol: [docs/protocol.md](../../docs/protocol.md)
 - Permissions and network policy: [docs/permissions.md](../../docs/permissions.md)
 

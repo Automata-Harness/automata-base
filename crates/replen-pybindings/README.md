@@ -4,7 +4,7 @@ Internal Rust extension bindings exposed behind Python REPL modules.
 
 [![crates.io](https://img.shields.io/crates/v/replen-pybindings.svg)](https://crates.io/crates/replen-pybindings)
 [![docs.rs](https://img.shields.io/docsrs/replen-pybindings)](https://docs.rs/replen-pybindings)
-[![CI](https://github.com/Automata-Harness/replen-base/actions/workflows/ci.yml/badge.svg?branch=dev)](https://github.com/Automata-Harness/replen-base/actions/workflows/ci.yml)
+[![CI](https://github.com/replen-harness/replen-base/actions/workflows/ci.yml/badge.svg?branch=dev)](https://github.com/replen-harness/replen-base/actions/workflows/ci.yml)
 [![license](https://img.shields.io/badge/license-MIT%20OR%20Apache--2.0-blue.svg)](../../LICENSE-MIT)
 [![MSRV](https://img.shields.io/badge/MSRV-1.100-blue.svg)](Cargo.toml)
 
@@ -63,7 +63,7 @@ PyO3 0.30.1 with the `extension-module` and `abi3-py310` features.
 ## Documentation
 
 - API reference: <https://docs.rs/replen-pybindings>
-- Repository: <https://github.com/Automata-Harness/replen-base>
+- Repository: <https://github.com/replen-harness/replen-base>
 - Extensions and REPL-Tools: [docs/extensions.md](../../docs/extensions.md)
 - Python terminal API: [docs/repl-terminal-api.md](../../docs/repl-terminal-api.md)
 - Workspace overview: [README.md](../../README.md)

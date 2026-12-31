@@ -2,11 +2,11 @@
 
 Discovery, watching and incremental indexing.
 
-[![crates.io](https://img.shields.io/crates/v/replen-index)](https://crates.io/crates/replen-index) [![docs.rs](https://img.shields.io/docsrs/replen-index)](https://docs.rs/replen-index) [![CI](https://github.com/Automata-Harness/replen-base/actions/workflows/ci.yml/badge.svg)](https://github.com/Automata-Harness/replen-base/actions/workflows/ci.yml) [![License: MIT OR Apache-2.0](https://img.shields.io/badge/license-MIT%20OR%20Apache--2.0-blue.svg)](https://github.com/Automata-Harness/replen-base#license) [![MSRV](https://img.shields.io/badge/MSRV-1.100-blue.svg)](https://github.com/Automata-Harness/replen-base/blob/dev/Cargo.toml)
+[![crates.io](https://img.shields.io/crates/v/replen-index)](https://crates.io/crates/replen-index) [![docs.rs](https://img.shields.io/docsrs/replen-index)](https://docs.rs/replen-index) [![CI](https://github.com/replen-harness/replen-base/actions/workflows/ci.yml/badge.svg)](https://github.com/replen-harness/replen-base/actions/workflows/ci.yml) [![License: MIT OR Apache-2.0](https://img.shields.io/badge/license-MIT%20OR%20Apache--2.0-blue.svg)](https://github.com/replen-harness/replen-base#license) [![MSRV](https://img.shields.io/badge/MSRV-1.100-blue.svg)](https://github.com/replen-harness/replen-base/blob/dev/Cargo.toml)
 
 ## Status
 
-`0.x` (currently `0.1.0`): APIs may change before 1.0. This crate is part of the 65-crate `replen-base` crates.io publication set. `dev` is the default integration branch and `main` is release-only; see the [umbrella repository](https://github.com/Automata-Harness/replen). GitHub Actions workflows are currently disabled; run the local gates.
+`0.x` (currently `0.1.0`): APIs may change before 1.0. This crate is part of the 65-crate `replen-base` crates.io publication set. `dev` is the default integration branch and `main` is release-only; see the [umbrella repository](https://github.com/replen-harness/replen). GitHub Actions workflows are currently disabled; run the local gates.
 
 ## Install
 
@@ -59,9 +59,9 @@ No optional Cargo features are declared. MSRV is Rust 1.100 (edition 2024).
 ## Documentation
 
 - API reference: [docs.rs/replen-index](https://docs.rs/replen-index)
-- Source repository: [Automata-Harness/replen-base](https://github.com/Automata-Harness/replen-base)
+- Source repository: [replen-harness/replen-base](https://github.com/replen-harness/replen-base)
 - Local docs: [Rust lint policy](../../docs/clippy.md)
-- Umbrella docs: [architecture](https://github.com/Automata-Harness/replen/blob/dev/docs/architecture.md), [Replen repository](https://github.com/Automata-Harness/replen)
+- Umbrella docs: [architecture](https://github.com/replen-harness/replen/blob/dev/docs/architecture.md), [Replen repository](https://github.com/replen-harness/replen)
 
 ## Contributing and security
 

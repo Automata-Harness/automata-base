@@ -4,7 +4,7 @@ The merge queue and its conflict handling.
 
 [![crates.io](https://img.shields.io/crates/v/replen-merge.svg)](https://crates.io/crates/replen-merge)
 [![docs.rs](https://img.shields.io/docsrs/replen-merge)](https://docs.rs/replen-merge)
-[![CI](https://github.com/Automata-Harness/replen-base/actions/workflows/ci.yml/badge.svg?branch=dev)](https://github.com/Automata-Harness/replen-base/actions/workflows/ci.yml)
+[![CI](https://github.com/replen-harness/replen-base/actions/workflows/ci.yml/badge.svg?branch=dev)](https://github.com/replen-harness/replen-base/actions/workflows/ci.yml)
 [![license](https://img.shields.io/badge/license-MIT%20OR%20Apache--2.0-blue.svg)](../../LICENSE-MIT)
 [![MSRV](https://img.shields.io/badge/MSRV-1.100-blue.svg)](Cargo.toml)
 
@@ -69,7 +69,7 @@ its own.
 ## Documentation
 
 - API reference: <https://docs.rs/replen-merge>
-- Repository: <https://github.com/Automata-Harness/replen-base>
+- Repository: <https://github.com/replen-harness/replen-base>
 - Coordinator runbook: [docs/runbook-coordinator.md](../../docs/runbook-coordinator.md)
 - Workspace overview: [README.md](../../README.md)
 - Umbrella documentation: [architecture](../../../replen/docs/architecture.md)

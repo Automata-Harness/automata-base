@@ -1,6 +1,6 @@
 # replen-sandbox-exec
 
-[![crates.io](https://img.shields.io/crates/v/replen-sandbox-exec.svg)](https://crates.io/crates/replen-sandbox-exec) [![docs.rs](https://img.shields.io/docsrs/replen-sandbox-exec.svg)](https://docs.rs/replen-sandbox-exec) [![CI](https://github.com/Automata-Harness/replen-base/actions/workflows/ci.yml/badge.svg?branch=dev)](https://github.com/Automata-Harness/replen-base/actions/workflows/ci.yml) [![License: MIT OR Apache-2.0](https://img.shields.io/badge/license-MIT%20OR%20Apache--2.0-blue.svg)](../../LICENSE-MIT) [![MSRV: 1.100](https://img.shields.io/badge/MSRV-1.100-blue.svg)](https://github.com/Automata-Harness/replen-base/blob/dev/Cargo.toml)
+[![crates.io](https://img.shields.io/crates/v/replen-sandbox-exec.svg)](https://crates.io/crates/replen-sandbox-exec) [![docs.rs](https://img.shields.io/docsrs/replen-sandbox-exec.svg)](https://docs.rs/replen-sandbox-exec) [![CI](https://github.com/replen-harness/replen-base/actions/workflows/ci.yml/badge.svg?branch=dev)](https://github.com/replen-harness/replen-base/actions/workflows/ci.yml) [![License: MIT OR Apache-2.0](https://img.shields.io/badge/license-MIT%20OR%20Apache--2.0-blue.svg)](../../LICENSE-MIT) [![MSRV: 1.100](https://img.shields.io/badge/MSRV-1.100-blue.svg)](https://github.com/replen-harness/replen-base/blob/dev/Cargo.toml)
 
 Applies a landlock ruleset, then execs.
 
@@ -9,7 +9,7 @@ Applies a landlock ruleset, then execs.
 Pre-1.0 (`0.x`). The API may change before 1.0. This crate is part of the
 crates.io publication set of [replen-base](../../README.md); `dev` is the
 integration branch and `main` is release-only. See the
-[umbrella project](https://github.com/Automata-Harness/replen) for overall
+[umbrella project](https://github.com/replen-harness/replen) for overall
 status and component relationships.
 
 ## Install
@@ -73,13 +73,13 @@ namespace syscall bindings with item-level exemptions.
 ## Documentation
 
 - API reference: [docs.rs/replen-sandbox-exec](https://docs.rs/replen-sandbox-exec)
-- Source repository: [Automata-Harness/replen-base](https://github.com/Automata-Harness/replen-base)
+- Source repository: [replen-harness/replen-base](https://github.com/replen-harness/replen-base)
 - Profile model: [docs/permissions.md](../../docs/permissions.md)
 - Security model: [docs/security.md](../../docs/security.md)
 - Refusal codes: [docs/errors.md](../../docs/errors.md)
 - Companion crate: [replen-sandbox](../replen-sandbox/README.md)
-- Umbrella docs: [security](https://github.com/Automata-Harness/replen/blob/dev/docs/security.md),
-  [terminal sandbox](https://github.com/Automata-Harness/replen/blob/dev/docs/security/terminal-sandbox.md)
+- Umbrella docs: [security](https://github.com/replen-harness/replen/blob/dev/docs/security.md),
+  [terminal sandbox](https://github.com/replen-harness/replen/blob/dev/docs/security/terminal-sandbox.md)
 
 ## License and contributing
 
