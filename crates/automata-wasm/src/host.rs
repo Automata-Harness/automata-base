@@ -34,7 +34,7 @@ use crate::tool::ToolHost;
 /// linker generated here is the one every kind is instantiated through.
 mod bindings {
     wasmtime::component::bindgen!({
-        path: "../../wit",
+        path: "wit",
         world: "tool-addon",
     });
 }
@@ -44,21 +44,21 @@ mod bindings {
 // are the part these modules are for.
 mod command_world {
     wasmtime::component::bindgen!({
-        path: "../../wit",
+        path: "wit",
         world: "command-addon",
     });
 }
 
 mod render_world {
     wasmtime::component::bindgen!({
-        path: "../../wit",
+        path: "wit",
         world: "render-addon",
     });
 }
 
 mod event_world {
     wasmtime::component::bindgen!({
-        path: "../../wit",
+        path: "wit",
         world: "event-addon",
     });
 }

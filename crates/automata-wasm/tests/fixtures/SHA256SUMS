@@ -12,4 +12,4 @@ ec2613c8eb90074dfe41a0ada2731b8db5f9c191aca2c42a24d3237cfb9388cd  render-upper.w
 # The guest source and its lock; a change here needs the binaries rebuilt too.
 f1f30341e56a8bc43e039e6c99c63fb4252b547e2f7fbcb91b1f143b111cf72e  ../guests/Cargo.toml
 c782e41b5a7afeb812e2491c9a41725a571402f5badf98017b522c030b347d75  ../guests/Cargo.lock
-375f9eb757c397614624e5315d382eeda1406903de645027baca13dd9eae8edf  ../guests/src/lib.rs
+770c5d6ebc46774fd0100377a2c54c95eea8d7586c7c3ba9531f0bdf2ed64b65  ../guests/src/lib.rs

@@ -5,7 +5,6 @@ edition.workspace = true
 rust-version.workspace = true
 publish.workspace = true
 license = "MIT OR Apache-2.0"
-exclude = ["tests/fixtures"]
 description = "Dependency documentation: lockfile, ingester, staleness."
 
 [dependencies]

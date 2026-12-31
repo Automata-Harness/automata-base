@@ -819,7 +819,7 @@ mod tests {
     /// is a parse failure and the caller asserts against it rather than
     /// panicking here: the workspace lints refuse `expect` and `unwrap`.
     fn when_not_to_markers() -> Vec<String> {
-        const SOURCE: &str = include_str!("../../../scripts/gates/prompts.py");
+        const SOURCE: &str = include_str!("../tests/fixtures/prompts.py");
         let Some(start) = SOURCE.find("WHEN_NOT_TO_MARKERS = (") else {
             return Vec::new();
         };

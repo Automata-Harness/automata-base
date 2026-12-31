@@ -1349,7 +1349,7 @@ pub mod sealed {
         /// at run time and the crate's promise that no transition opens one still
         /// holds. The script is the second implementation of these three rules;
         /// reading it here is what stops the two from drifting apart in silence.
-        const SCRIPT: &str = include_str!("../../../scripts/coord/dispatch.py");
+        const SCRIPT: &str = include_str!("../tests/fixtures/coord/dispatch.py");
 
         fn item_in(state: ItemState) -> Result<WorkItem, Box<dyn std::error::Error>> {
             let id = ItemId::parse("item_0000000000000000000000000a")?;

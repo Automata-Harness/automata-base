@@ -955,7 +955,7 @@ max_retries = 1
 }
 
 /// The dispatch script the executor's done guard is written against.
-const DISPATCH: &str = include_str!("../../../../scripts/coord/dispatch.py");
+const DISPATCH: &str = include_str!("../fixtures/coord/dispatch.py");
 
 /// What one `cmd_*` body does with `outcome`.
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]

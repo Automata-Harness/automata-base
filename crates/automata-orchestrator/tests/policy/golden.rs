@@ -172,22 +172,22 @@ impl Fixture {
         let root = self.root();
         write(
             &root.join("scripts/coord/dispatch.py"),
-            include_str!("../../../../scripts/coord/dispatch.py"),
+            include_str!("../fixtures/coord/dispatch.py"),
         );
         // `dispatch.py` imports `workspace`, the one runtime resolver, and
         // `brief.py` imports `dispatch`; the fixture runs them from this
         // directory, so the module must sit beside them.
         write(
             &root.join("scripts/coord/workspace.py"),
-            include_str!("../../../../scripts/coord/workspace.py"),
+            include_str!("../fixtures/coord/workspace.py"),
         );
         write(
             &root.join("scripts/coord/brief.py"),
-            include_str!("../../../../scripts/coord/brief.py"),
+            include_str!("../fixtures/coord/brief.py"),
         );
         write(
             &root.join("scripts/coord/evidence.py"),
-            include_str!("../../../../scripts/coord/evidence.py"),
+            include_str!("../fixtures/coord/evidence.py"),
         );
         // The message checker is part of the repository the coordinator runs
         // in, not a test-only extra: `dispatch.py` commits a transition's row
@@ -195,10 +195,7 @@ impl Fixture {
         // takes the skip branch. Copy it here so the golden's transitions are
         // commits whose messages a gate judged, as the real board's are.
         let checker = root.join("scripts/check-commit-msg");
-        write(
-            &checker,
-            include_str!("../../../../scripts/check-commit-msg"),
-        );
+        write(&checker, include_str!("../fixtures/check-commit-msg"));
         make_executable(&checker);
         let gate = root.join("scripts/gates/offline.sh");
         write(&gate, "#!/bin/sh\nexit 0\n");

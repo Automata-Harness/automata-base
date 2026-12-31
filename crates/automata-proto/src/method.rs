@@ -3524,7 +3524,7 @@ mod tests {
         // The document's table is the contract a client author reads; the
         // enum is what the daemon answers. A method added to one and not the
         // other is the drift this test exists to catch, in both directions.
-        let document = include_str!("../../../docs/protocol.md");
+        let document = include_str!("../tests/fixtures/protocol.md");
         let mut rows = Vec::new();
         let mut in_table = false;
         for line in document.lines() {

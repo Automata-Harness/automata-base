@@ -1601,7 +1601,7 @@ mod tests {
     /// it passed on the shapes it was written to require.
     #[test]
     fn skill_mcp_the_document_names_every_key_the_reader_accepts() {
-        let document = include_str!("../../../docs/skills.md");
+        let document = include_str!("../tests/fixtures/skills.md");
         let block = mcp_block(document);
         assert!(
             !block.is_empty(),

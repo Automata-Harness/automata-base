@@ -118,7 +118,7 @@
 //!
 //! # What is not here
 //!
-//! The prompt text is in `prompts/`, embedded by [`prompt`] with its version and
+//! The prompt text is in this crate's `prompts/`, embedded by [`prompt`] with its version and
 //! fingerprint; a run is meant to record both through [`Role::record`]. The
 //! broker is `automata-permissions`' and the sandbox is `automata-sandbox`'s: this crate
 //! says what a run may reach, and those two are what make reaching it impossible

@@ -2460,7 +2460,7 @@ mod tests {
 
         assert_eq!(
             updated.source(),
-            include_str!("../../../python/tests/fixtures/emitted_frontmatter.md"),
+            include_str!("../tests/fixtures/emitted_frontmatter.md"),
             "the fixture `python/tests/test_vault.py` parses is no longer what the writer emits"
         );
         Ok(())
@@ -2489,7 +2489,7 @@ mod tests {
 
         assert_eq!(
             updated.source(),
-            include_str!("../../../python/tests/fixtures/emitted_frontmatter_crlf.md"),
+            include_str!("../tests/fixtures/emitted_frontmatter_crlf.md"),
             "the CRLF fixture `python/tests/test_vault.py` parses is no longer what the writer emits"
         );
         Ok(())

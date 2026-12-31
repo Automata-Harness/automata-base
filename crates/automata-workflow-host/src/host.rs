@@ -2000,7 +2000,7 @@ mod tests {
         std::fs::create_dir_all(&scripts).unwrap_or_else(|error| panic!("{error}"));
         std::fs::write(
             scripts.join("dispatch.py"),
-            include_str!("../../../scripts/coord/dispatch.py"),
+            include_str!("../tests/fixtures/coord/dispatch.py"),
         )
         .unwrap_or_else(|error| panic!("{error}"));
         // `dispatch.py` imports `workspace`, the one runtime resolver. The
@@ -2008,12 +2008,12 @@ mod tests {
         // beside them; it is the repository's own file, embedded the same way.
         std::fs::write(
             scripts.join("workspace.py"),
-            include_str!("../../../scripts/coord/workspace.py"),
+            include_str!("../tests/fixtures/coord/workspace.py"),
         )
         .unwrap_or_else(|error| panic!("{error}"));
         std::fs::write(
             scripts.join("evidence.py"),
-            include_str!("../../../scripts/coord/evidence.py"),
+            include_str!("../tests/fixtures/coord/evidence.py"),
         )
         .unwrap_or_else(|error| panic!("{error}"));
         std::fs::create_dir_all(path.join(WORKSPACE_MARKER).join("todo"))

@@ -10,14 +10,14 @@
 //! read a different file than the one a run started with. Its version and
 //! fingerprint are pinned here; `scripts/gates/prompts.py` checks the pin.
 
-/// The file the shared instructions live in, relative to the repository root.
+/// The prompt's stable file name, recorded with its version in run records.
 pub const FILE: &str = "prompts/harness.md";
 
 /// The version and fingerprint the prompt gate pins.
 pub const HARNESS_PIN: (u32, &str) = (28, "1c6669222566841d");
 
 /// The shared harness instructions, including their header line.
-pub const HARNESS: &str = include_str!("../../../prompts/harness.md");
+pub const HARNESS: &str = include_str!("../prompts/harness.md");
 
 /// Compose the shared harness instructions with one role's prompt.
 ///

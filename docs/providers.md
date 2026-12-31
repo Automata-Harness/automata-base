@@ -527,7 +527,8 @@ Two external provider-config shapes are parsed into the same internal
 
 Unknown document keys, provider fields, model fields, adapter packages and
 inline keys are refused naming the field path. Fixtures and shipped presets live
-in `fixtures/providers/` (`opencode.json`, `pi-models.json`, `workspace.toml`)
+in `crates/automata-config/fixtures/providers/` (`opencode.json`,
+`pi-models.json`, `workspace.toml`)
 and cover `refuseless`; parity tests prove all three resolve to identical
 catalog entries, context windows, efforts and vision flags, and deleting a
 model from one fixture fails parity.

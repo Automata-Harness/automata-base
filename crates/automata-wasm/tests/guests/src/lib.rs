@@ -11,7 +11,7 @@
 #[cfg(feature = "host-functions")]
 mod host_functions {
     wit_bindgen::generate!({
-        path: "../../../../wit",
+        path: "../../wit",
         world: "tool-addon",
     });
 
@@ -42,7 +42,7 @@ mod host_functions {
 #[cfg(feature = "granted-tool")]
 mod granted_tool {
     wit_bindgen::generate!({
-        path: "../../../../wit",
+        path: "../../wit",
         world: "tool-addon",
     });
 
@@ -62,7 +62,7 @@ mod granted_tool {
 #[cfg(feature = "granted-read")]
 mod granted_read {
     wit_bindgen::generate!({
-        path: "../../../../wit",
+        path: "../../wit",
         world: "tool-addon",
     });
 
@@ -84,7 +84,7 @@ mod granted_read {
 #[cfg(feature = "denied-read")]
 mod denied_read {
     wit_bindgen::generate!({
-        path: "../../../../wit",
+        path: "../../wit",
         world: "tool-addon",
     });
 
@@ -105,7 +105,7 @@ mod denied_read {
 #[cfg(feature = "fuel-loop")]
 mod fuel_loop {
     wit_bindgen::generate!({
-        path: "../../../../wit",
+        path: "../../wit",
         world: "tool-addon",
     });
 
@@ -127,7 +127,7 @@ mod fuel_loop {
 #[cfg(feature = "output-flood")]
 mod output_flood {
     wit_bindgen::generate!({
-        path: "../../../../wit",
+        path: "../../wit",
         world: "tool-addon",
     });
 
@@ -149,7 +149,7 @@ mod output_flood {
 #[cfg(feature = "command-echo")]
 mod command_echo {
     wit_bindgen::generate!({
-        path: "../../../../wit",
+        path: "../../wit",
         world: "command-addon",
     });
 
@@ -167,7 +167,7 @@ mod command_echo {
 #[cfg(feature = "render-upper")]
 mod render_upper {
     wit_bindgen::generate!({
-        path: "../../../../wit",
+        path: "../../wit",
         world: "render-addon",
     });
 
@@ -185,7 +185,7 @@ mod render_upper {
 #[cfg(feature = "event-record")]
 mod event_record {
     wit_bindgen::generate!({
-        path: "../../../../wit",
+        path: "../../wit",
         world: "event-addon",
     });
 
