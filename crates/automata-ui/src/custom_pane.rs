@@ -952,28 +952,16 @@ mod tests {
         Ok(())
     }
 
-    #[test]
-    #[allow(clippy::too_many_lines)]
-    fn bridge_refuses_forged_actions_spoofed_messages_and_floods() -> Result<(), PaneError> {
-        let spec = parse_custom_pane(&chart_spec())?;
-        let mut bridge = PaneBridge::new(&spec, "host-nonce");
-        let now = Instant::now();
-        let valid = json!({
-            "type": "automata.pane.action",
-            "pane": "sample.chart",
-            "action": "toggle",
-            "nonce": "host-nonce",
-            "sequence": 1
-        });
+    fn assert_spoofed_messages_refused(bridge: &mut PaneBridge, valid: &Value, now: Instant) {
         assert_eq!(
             bridge
-                .accept_message(&valid, false, "null", "null", now)
+                .accept_message(valid, false, "null", "null", now)
                 .expect_err("source"),
             PaneError::SourceRefused("message did not originate from the pane iframe")
         );
         assert_eq!(
             bridge
-                .accept_message(&valid, true, "https://evil.test", "null", now)
+                .accept_message(valid, true, "https://evil.test", "null", now)
                 .expect_err("origin")
                 .code(),
             "pane.origin_refused"
@@ -1014,6 +1002,21 @@ mod tests {
                 .code(),
             "pane.message_refused"
         );
+    }
+
+    #[test]
+    fn bridge_refuses_forged_actions_spoofed_messages_and_floods() -> Result<(), PaneError> {
+        let spec = parse_custom_pane(&chart_spec())?;
+        let mut bridge = PaneBridge::new(&spec, "host-nonce");
+        let now = Instant::now();
+        let valid = json!({
+            "type": "automata.pane.action",
+            "pane": "sample.chart",
+            "action": "toggle",
+            "nonce": "host-nonce",
+            "sequence": 1
+        });
+        assert_spoofed_messages_refused(&mut bridge, &valid, now);
         assert_eq!(
             bridge
                 .accept_message(&valid, true, "null", "null", now)

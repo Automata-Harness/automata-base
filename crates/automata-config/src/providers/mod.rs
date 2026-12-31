@@ -18,11 +18,14 @@ pub mod presets;
 /// One template parsing refusal naming the field that was refused.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct TemplateError {
+    /// The refused field, or empty when the refusal names no field.
     pub field: String,
+    /// The refusal reason shown to the operator.
     pub message: String,
 }
 
 impl TemplateError {
+    /// A refusal that names no single field.
     #[must_use]
     pub fn new(message: impl Into<String>) -> Self {
         Self {
@@ -31,6 +34,7 @@ impl TemplateError {
         }
     }
 
+    /// A refusal naming the field that was refused.
     #[must_use]
     pub fn field(field: impl Into<String>, message: impl Into<String>) -> Self {
         Self {
@@ -55,32 +59,49 @@ impl std::error::Error for TemplateError {}
 /// One parsed model from an external template.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct TemplateModel {
+    /// The model id the template declares.
     pub id: String,
+    /// The display name, when the template provides one.
     pub name: Option<String>,
+    /// The context window in tokens, when declared.
     pub context: Option<u32>,
+    /// The maximum output tokens, when declared.
     pub output: Option<u32>,
+    /// The reasoning effort labels the model accepts.
     pub efforts: Option<Vec<String>>,
+    /// Whether the model accepts image input.
     pub vision: Option<bool>,
+    /// Whether the model supports tool calls.
     pub tools: Option<bool>,
+    /// Whether the model exposes a reasoning effort.
     pub reasoning: Option<bool>,
 }
 
 /// One parsed provider from an external template.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct TemplateProvider {
+    /// The display name, when the template provides one.
     pub name: Option<String>,
+    /// The wire protocol the provider speaks.
     pub kind: ProviderKind,
+    /// The endpoint base URL, when declared.
     pub base_url: Option<String>,
+    /// The provider's default model id, when declared.
     pub default_model: Option<String>,
+    /// Environment variables the template requires.
     pub env: Vec<String>,
+    /// Extra request headers sent to the provider.
     pub headers: BTreeMap<String, String>,
+    /// A JSON body fragment merged into every request.
     pub body: Option<Value>,
+    /// The provider's models keyed by template key.
     pub models: BTreeMap<String, TemplateModel>,
 }
 
 /// A complete parsed provider template document.
 #[derive(Debug, Clone, PartialEq, Eq, Default)]
 pub struct ProviderTemplate {
+    /// The providers keyed by their catalog name.
     pub providers: BTreeMap<String, TemplateProvider>,
     /// Top-level default model reference (`provider/model`).
     pub default_model: Option<String>,

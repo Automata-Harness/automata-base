@@ -376,9 +376,70 @@ fn normalise(vector: &mut [f32]) {
 ///
 /// An `f32` division moves component 37 of the category/retrieval document text
 /// by 8.94e-8, which is enough to cross a rank tie.
-#[allow(clippy::cast_possible_truncation)] // version 1 rounds the f64 quotient to f32
 fn rounded_quotient(value: f32, norm: f64) -> f32 {
-    (f64::from(value) / norm) as f32
+    narrow(f64::from(value) / norm)
+}
+
+/// Round `value` to the nearest `f32`, ties to even.
+///
+/// This is the conversion `as f32` performs, written out in integer
+/// arithmetic. `normalise` needs exactly that conversion, and
+/// `cast_possible_truncation` cannot distinguish it from an accidental
+/// narrowing, so the versioned vector space stays explicit here instead of
+/// behind an allowance.
+fn narrow(value: f64) -> f32 {
+    let bits = value.to_bits();
+    let sign = u32::from((bits >> 63) != 0) << 31;
+    let raw_exponent = u32::try_from((bits >> 52) & 0x7ff).unwrap_or(0);
+    let fraction = bits & 0x000f_ffff_ffff_ffff;
+    if raw_exponent == 0x7ff {
+        if fraction == 0 {
+            return f32::from_bits(sign | 0x7f80_0000);
+        }
+        return f32::from_bits(sign | 0x7fc0_0000);
+    }
+    if raw_exponent == 0 {
+        // Zero and f64 subnormals are below half of the smallest f32
+        // subnormal, so they round to signed zero.
+        return f32::from_bits(sign);
+    }
+    let exponent = i32::try_from(raw_exponent).unwrap_or(0) - 1023;
+    if exponent > 127 {
+        return f32::from_bits(sign | 0x7f80_0000);
+    }
+    let significand = (1_u64 << 52) | fraction;
+    if exponent >= -126 {
+        let kept = u32::try_from(significand >> 29).unwrap_or(0);
+        let rest = significand & ((1_u64 << 29) - 1);
+        let half = 1_u64 << 28;
+        let mut kept = kept;
+        if rest > half || (rest == half && kept & 1 == 1) {
+            kept += 1;
+        }
+        let mut biased = u32::try_from(exponent + 127).unwrap_or(0);
+        if kept == 1 << 24 {
+            kept = 0;
+            biased += 1;
+        }
+        if biased >= 0xff {
+            return f32::from_bits(sign | 0x7f80_0000);
+        }
+        return f32::from_bits(sign | (biased << 23) | (kept & 0x007f_ffff));
+    }
+    // A subnormal f32, or zero below half of the smallest one.
+    let shift = -exponent - 97;
+    if shift >= 54 {
+        return f32::from_bits(sign);
+    }
+    let kept = u32::try_from(significand >> shift).unwrap_or(0);
+    let rest = significand & ((1_u64 << shift) - 1);
+    let half = 1_u64 << (shift - 1);
+    let kept = if rest > half || (rest == half && kept & 1 == 1) {
+        kept + 1
+    } else {
+        kept
+    };
+    f32::from_bits(sign | kept)
 }
 
 /// FNV-1a over a seed and a feature.
@@ -401,6 +462,31 @@ mod tests {
             .map(|value| f64::from(*value) * f64::from(*value))
             .sum::<f64>()
             .sqrt()
+    }
+
+    #[test]
+    fn narrow_matches_ieee_rounding() -> Result<(), Box<dyn std::error::Error>> {
+        let cases = [
+            -1.0,
+            0.0,
+            -0.0,
+            0.1,
+            1.0 / 3.0,
+            f64::from(f32::MAX),
+            f64::MIN_POSITIVE,
+            2.0f64.powi(-149),
+            2.0f64.powi(-150) + 2.0f64.powi(-200),
+        ];
+        for value in cases {
+            let expected: f32 = value.to_string().parse()?;
+            assert_eq!(narrow(value).to_bits(), expected.to_bits(), "{value:e}");
+        }
+        // Exactly half the smallest subnormal is a tie; ties go to even zero.
+        assert_eq!(narrow(2.0f64.powi(-150)).to_bits(), 0);
+        assert_eq!(narrow(2.0f64.powi(-150) + 2.0f64.powi(-200)).to_bits(), 1);
+        assert!(narrow(f64::NAN).is_nan());
+        assert_eq!(narrow(f64::MAX), f32::INFINITY);
+        Ok(())
     }
 
     #[test]

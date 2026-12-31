@@ -467,7 +467,6 @@ impl NotificationSettings {
     ///
     /// Returns [`NotifyError::Invalid`] naming the first bad field, or
     /// [`NotifyError::UnsupportedVersion`].
-    #[allow(clippy::too_many_lines)]
     pub fn validate(&self) -> Result<(), NotifyError> {
         if self.schema_version != NOTIFICATION_SCHEMA_VERSION {
             return Err(NotifyError::UnsupportedVersion(self.schema_version));
@@ -476,110 +475,125 @@ impl NotificationSettings {
             validate_hours(hours).map_err(NotifyError::Invalid)?;
         }
         for (id, channel) in &self.channels {
-            if !valid_id(id) {
-                return Err(NotifyError::Invalid(format!(
-                    "channel id '{id}' must match [A-Za-z0-9_.-]{{1,64}}"
-                )));
-            }
-            validate_url(&channel.url)
-                .map_err(|message| NotifyError::Invalid(format!("channel '{id}': {message}")))?;
-            if let Some(name) = &channel.credential
-                && (name.is_empty() || name.len() > 128)
-            {
-                return Err(NotifyError::Invalid(format!(
-                    "channel '{id}': credential reference is empty or too long"
-                )));
-            }
-            if let Some(header) = &channel.credential_header
-                && !valid_header_name(header)
-            {
-                return Err(NotifyError::Invalid(format!(
-                    "channel '{id}': credential_header '{header}' is not a valid HTTP header name"
-                )));
-            }
-            if let Some(prefix) = &channel.credential_prefix
-                && (prefix.len() > 64 || prefix.bytes().any(|byte| byte.is_ascii_control()))
-            {
-                return Err(NotifyError::Invalid(format!(
-                    "channel '{id}': credential_prefix is malformed or too long"
-                )));
-            }
-            if let Some(env) = &channel.credential_env
-                && (env.is_empty()
-                    || env.len() > 128
-                    || !env.bytes().all(|b| b.is_ascii_alphanumeric() || b == b'_'))
-            {
-                return Err(NotifyError::Invalid(format!(
-                    "channel '{id}': credential_env is not an environment variable name"
-                )));
-            }
-            if !(100..=60_000).contains(&channel.timeout_ms) {
-                return Err(NotifyError::Invalid(format!(
-                    "channel '{id}': timeout_ms must be between 100 and 60000"
-                )));
-            }
+            Self::validate_channel(id, channel)?;
         }
         let mut seen = std::collections::BTreeSet::new();
         for rule in &self.rules {
-            if !valid_id(&rule.id) {
-                return Err(NotifyError::Invalid(format!(
-                    "rule id '{}' must match [A-Za-z0-9_.-]{{1,64}}",
-                    rule.id
-                )));
-            }
-            if !seen.insert(rule.id.as_str()) {
-                return Err(NotifyError::Invalid(format!(
-                    "duplicate rule id '{}'",
-                    rule.id
-                )));
-            }
-            if rule.events.is_empty() {
-                return Err(NotifyError::Invalid(format!(
-                    "rule '{}' must select at least one event kind",
-                    rule.id
-                )));
-            }
-            let mut kinds = std::collections::BTreeSet::new();
-            if !rule.events.iter().all(|kind| kinds.insert(*kind)) {
-                return Err(NotifyError::Invalid(format!(
-                    "rule '{}' repeats an event kind",
-                    rule.id
-                )));
-            }
-            if !self.channels.contains_key(&rule.channel) {
-                return Err(NotifyError::Invalid(format!(
-                    "rule '{}' references unknown channel '{}'",
-                    rule.id, rule.channel
-                )));
-            }
-            if let Some(session) = &rule.session_filter
-                && (session.is_empty() || session.len() > 128)
-            {
-                return Err(NotifyError::Invalid(format!(
-                    "rule '{}': session_filter is empty or too long",
-                    rule.id
-                )));
-            }
-            validate_template(&rule.template).map_err(|message| {
+            Self::validate_rule(rule, &self.channels, &mut seen)?;
+        }
+        Ok(())
+    }
+
+    /// Validate one channel's id, URL and credential references.
+    fn validate_channel(id: &str, channel: &ChannelConfig) -> Result<(), NotifyError> {
+        if !valid_id(id) {
+            return Err(NotifyError::Invalid(format!(
+                "channel id '{id}' must match [A-Za-z0-9_.-]{{1,64}}"
+            )));
+        }
+        validate_url(&channel.url)
+            .map_err(|message| NotifyError::Invalid(format!("channel '{id}': {message}")))?;
+        if let Some(name) = &channel.credential
+            && (name.is_empty() || name.len() > 128)
+        {
+            return Err(NotifyError::Invalid(format!(
+                "channel '{id}': credential reference is empty or too long"
+            )));
+        }
+        if let Some(header) = &channel.credential_header
+            && !valid_header_name(header)
+        {
+            return Err(NotifyError::Invalid(format!(
+                "channel '{id}': credential_header '{header}' is not a valid HTTP header name"
+            )));
+        }
+        if let Some(prefix) = &channel.credential_prefix
+            && (prefix.len() > 64 || prefix.bytes().any(|byte| byte.is_ascii_control()))
+        {
+            return Err(NotifyError::Invalid(format!(
+                "channel '{id}': credential_prefix is malformed or too long"
+            )));
+        }
+        if let Some(env) = &channel.credential_env
+            && (env.is_empty()
+                || env.len() > 128
+                || !env.bytes().all(|b| b.is_ascii_alphanumeric() || b == b'_'))
+        {
+            return Err(NotifyError::Invalid(format!(
+                "channel '{id}': credential_env is not an environment variable name"
+            )));
+        }
+        if !(100..=60_000).contains(&channel.timeout_ms) {
+            return Err(NotifyError::Invalid(format!(
+                "channel '{id}': timeout_ms must be between 100 and 60000"
+            )));
+        }
+        Ok(())
+    }
+
+    /// Validate one rule's id, event selection, channel and delivery policy.
+    fn validate_rule<'a>(
+        rule: &'a Rule,
+        channels: &BTreeMap<String, ChannelConfig>,
+        seen: &mut std::collections::BTreeSet<&'a str>,
+    ) -> Result<(), NotifyError> {
+        if !valid_id(&rule.id) {
+            return Err(NotifyError::Invalid(format!(
+                "rule id '{}' must match [A-Za-z0-9_.-]{{1,64}}",
+                rule.id
+            )));
+        }
+        if !seen.insert(rule.id.as_str()) {
+            return Err(NotifyError::Invalid(format!(
+                "duplicate rule id '{}'",
+                rule.id
+            )));
+        }
+        if rule.events.is_empty() {
+            return Err(NotifyError::Invalid(format!(
+                "rule '{}' must select at least one event kind",
+                rule.id
+            )));
+        }
+        let mut kinds = std::collections::BTreeSet::new();
+        if !rule.events.iter().all(|kind| kinds.insert(*kind)) {
+            return Err(NotifyError::Invalid(format!(
+                "rule '{}' repeats an event kind",
+                rule.id
+            )));
+        }
+        if !channels.contains_key(&rule.channel) {
+            return Err(NotifyError::Invalid(format!(
+                "rule '{}' references unknown channel '{}'",
+                rule.id, rule.channel
+            )));
+        }
+        if let Some(session) = &rule.session_filter
+            && (session.is_empty() || session.len() > 128)
+        {
+            return Err(NotifyError::Invalid(format!(
+                "rule '{}': session_filter is empty or too long",
+                rule.id
+            )));
+        }
+        validate_template(&rule.template)
+            .map_err(|message| NotifyError::Invalid(format!("rule '{}': {message}", rule.id)))?;
+        if rule.rate_limit_per_minute > 600 {
+            return Err(NotifyError::Invalid(format!(
+                "rule '{}': rate_limit_per_minute must be at most 600",
+                rule.id
+            )));
+        }
+        if !(1..=5).contains(&rule.max_attempts) {
+            return Err(NotifyError::Invalid(format!(
+                "rule '{}': max_attempts must be between 1 and 5",
+                rule.id
+            )));
+        }
+        if let Some(hours) = rule.quiet_hours {
+            validate_hours(hours).map_err(|message| {
                 NotifyError::Invalid(format!("rule '{}': {message}", rule.id))
             })?;
-            if rule.rate_limit_per_minute > 600 {
-                return Err(NotifyError::Invalid(format!(
-                    "rule '{}': rate_limit_per_minute must be at most 600",
-                    rule.id
-                )));
-            }
-            if !(1..=5).contains(&rule.max_attempts) {
-                return Err(NotifyError::Invalid(format!(
-                    "rule '{}': max_attempts must be between 1 and 5",
-                    rule.id
-                )));
-            }
-            if let Some(hours) = rule.quiet_hours {
-                validate_hours(hours).map_err(|message| {
-                    NotifyError::Invalid(format!("rule '{}': {message}", rule.id))
-                })?;
-            }
         }
         Ok(())
     }
@@ -1033,6 +1047,101 @@ impl fmt::Debug for Dispatcher {
     }
 }
 
+/// The fields of one delivery report and its audit row.
+struct ReportFields<'a> {
+    event: &'a NotificationEvent,
+    rule: &'a Rule,
+    outcome: &'a str,
+    attempts: u8,
+    status: Option<u16>,
+    reason: String,
+}
+
+impl<'a> ReportFields<'a> {
+    /// A delivery that was never attempted.
+    fn refused(event: &'a NotificationEvent, rule: &'a Rule, reason: impl Into<String>) -> Self {
+        Self {
+            event,
+            rule,
+            outcome: "refused",
+            attempts: 0,
+            status: None,
+            reason: reason.into(),
+        }
+    }
+
+    /// A delivery skipped by a quiet window.
+    fn quiet_hours(event: &'a NotificationEvent, rule: &'a Rule) -> Self {
+        Self {
+            event,
+            rule,
+            outcome: "quiet_hours",
+            attempts: 0,
+            status: None,
+            reason: String::from("quiet_hours"),
+        }
+    }
+
+    /// A delivery skipped by the rate limit.
+    fn rate_limited(event: &'a NotificationEvent, rule: &'a Rule) -> Self {
+        Self {
+            event,
+            rule,
+            outcome: "rate_limited",
+            attempts: 0,
+            status: None,
+            reason: String::from("rate_limit_per_minute"),
+        }
+    }
+
+    /// A delivery that the channel accepted.
+    fn delivered(
+        event: &'a NotificationEvent,
+        rule: &'a Rule,
+        attempts: u8,
+        status: Option<u16>,
+    ) -> Self {
+        Self {
+            event,
+            rule,
+            outcome: "delivered",
+            attempts,
+            status,
+            reason: String::from("http_ok"),
+        }
+    }
+
+    /// A delivery attempt that ended in a refusal.
+    fn attempted(
+        event: &'a NotificationEvent,
+        rule: &'a Rule,
+        outcome: &'a str,
+        attempts: u8,
+        status: Option<u16>,
+        reason: impl Into<String>,
+    ) -> Self {
+        Self {
+            event,
+            rule,
+            outcome,
+            attempts,
+            status,
+            reason: reason.into(),
+        }
+    }
+}
+
+/// Whether the rule is enabled and selects this event.
+fn rule_matches(rule: &Rule, event: &NotificationEvent) -> bool {
+    rule.enabled
+        && rule.events.contains(&event.kind)
+        && event.severity.rank() >= rule.severity_min.rank()
+        && rule
+            .session_filter
+            .as_deref()
+            .is_none_or(|wanted| wanted == event.session)
+}
+
 impl Dispatcher {
     /// Build a dispatcher for validated settings and a state directory.
     ///
@@ -1146,24 +1255,21 @@ impl Dispatcher {
         let _ = append_audit(&self.state_dir, entry);
     }
 
-    #[allow(clippy::too_many_arguments)]
-    fn report(
-        &self,
-        event: &NotificationEvent,
-        rule: &Rule,
-        channel: &str,
-        outcome: &str,
-        attempts: u8,
-        status: Option<u16>,
-        reason: impl Into<String>,
-    ) -> DeliveryReport {
-        let reason = reason.into();
+    fn report(&self, fields: ReportFields<'_>) -> DeliveryReport {
+        let ReportFields {
+            event,
+            rule,
+            outcome,
+            attempts,
+            status,
+            reason,
+        } = fields;
         self.record(&AuditEntry {
             ts_ms: event.ts_ms,
             event_id: event.id.clone(),
             event: event.kind.as_str().to_owned(),
             rule: rule.id.clone(),
-            channel: channel.to_owned(),
+            channel: rule.channel.clone(),
             outcome: outcome.to_owned(),
             status,
             attempts,
@@ -1171,7 +1277,7 @@ impl Dispatcher {
         });
         DeliveryReport {
             rule: rule.id.clone(),
-            channel: channel.to_owned(),
+            channel: rule.channel.clone(),
             outcome: outcome.to_owned(),
             attempts,
             status,
@@ -1181,7 +1287,6 @@ impl Dispatcher {
 
     /// Dispatch one event to every matching rule.
     #[must_use]
-    #[allow(clippy::too_many_lines)]
     pub fn dispatch(
         &self,
         event: &NotificationEvent,
@@ -1196,226 +1301,26 @@ impl Dispatcher {
             };
         }
         for rule in &self.settings.rules {
-            if !rule.enabled
-                || !rule.events.contains(&event.kind)
-                || event.severity.rank() < rule.severity_min.rank()
-                || rule
-                    .session_filter
-                    .as_deref()
-                    .is_some_and(|wanted| wanted != event.session)
-            {
+            if !rule_matches(rule, event) {
                 continue;
             }
             let Some(channel) = self.settings.channels.get(&rule.channel) else {
-                deliveries.push(self.report(
-                    event,
-                    rule,
-                    &rule.channel,
-                    "refused",
-                    0,
-                    None,
-                    "unknown_channel",
-                ));
+                deliveries.push(self.report(ReportFields::refused(event, rule, "unknown_channel")));
                 continue;
             };
             if !channel.enabled {
-                deliveries.push(self.report(
+                deliveries.push(self.report(ReportFields::refused(
                     event,
                     rule,
-                    &rule.channel,
-                    "refused",
-                    0,
-                    None,
                     "channel_disabled",
-                ));
+                )));
                 continue;
             }
-            if self
-                .settings
-                .quiet_hours
-                .is_some_and(|hours| hours.active_at(event.ts_ms))
-                || rule
-                    .quiet_hours
-                    .is_some_and(|hours| hours.active_at(event.ts_ms))
-            {
-                deliveries.push(self.report(
-                    event,
-                    rule,
-                    &rule.channel,
-                    "quiet_hours",
-                    0,
-                    None,
-                    "quiet_hours",
-                ));
+            if let Some(report) = self.skip_report(event, rule) {
+                deliveries.push(report);
                 continue;
             }
-            if !self.allow_rate(rule, event) {
-                deliveries.push(self.report(
-                    event,
-                    rule,
-                    &rule.channel,
-                    "rate_limited",
-                    0,
-                    None,
-                    "rate_limit_per_minute",
-                ));
-                continue;
-            }
-            let message = render_message(rule, event);
-            let credential = if let Some(name) = &channel.credential {
-                match credentials(name, channel.credential_env.as_deref()) {
-                    Ok(secret) => Some(secret),
-                    Err(reason) => {
-                        deliveries.push(self.report(
-                            event,
-                            rule,
-                            &rule.channel,
-                            "refused",
-                            0,
-                            None,
-                            format!("credential:{reason}"),
-                        ));
-                        continue;
-                    }
-                }
-            } else {
-                None
-            };
-            let (content_type, body) = match payload_for(channel, rule, event, &message) {
-                Ok(payload) => payload,
-                Err(error) => {
-                    deliveries.push(self.report(
-                        event,
-                        rule,
-                        &rule.channel,
-                        "refused",
-                        0,
-                        None,
-                        error.code(),
-                    ));
-                    continue;
-                }
-            };
-            let mut request = Request::new(Method::Post, &channel.url)
-                .header("Content-Type", content_type)
-                .header("User-Agent", "automata-notify/0.1")
-                .header("Idempotency-Key", &idempotency_key(rule, event))
-                .body(body);
-            if let Some(secret) = &credential {
-                let name = channel
-                    .credential_header
-                    .as_deref()
-                    .unwrap_or("Authorization");
-                let prefix = channel.credential_prefix.as_deref().unwrap_or("Bearer ");
-                let mut value = String::with_capacity(prefix.len() + secret.len());
-                value.push_str(prefix);
-                value.push_str(secret.expose());
-                request = request.header(name, &value);
-            }
-            if request.refused_headers() > 0 {
-                deliveries.push(self.report(
-                    event,
-                    rule,
-                    &rule.channel,
-                    "refused",
-                    0,
-                    None,
-                    "invalid_header",
-                ));
-                continue;
-            }
-            let client = match self.build_client(channel, credential.as_ref()) {
-                Ok(client) => client,
-                Err(error) => {
-                    deliveries.push(self.report(
-                        event,
-                        rule,
-                        &rule.channel,
-                        "refused",
-                        0,
-                        None,
-                        error.code(),
-                    ));
-                    continue;
-                }
-            };
-            let mut attempts = 0u8;
-            let mut final_report: Option<DeliveryReport> = None;
-            while attempts < rule.max_attempts {
-                attempts = attempts.saturating_add(1);
-                match client.send(&request) {
-                    Ok(response) => {
-                        let status = response.status();
-                        let _ = std::fs::remove_file(response.body().path());
-                        if (200..300).contains(&status) {
-                            final_report = Some(self.report(
-                                event,
-                                rule,
-                                &rule.channel,
-                                "delivered",
-                                attempts,
-                                Some(status),
-                                "http_ok",
-                            ));
-                            break;
-                        }
-                        let retryable = status == 429 || (500..600).contains(&status);
-                        if retryable && attempts < rule.max_attempts {
-                            self.record(&AuditEntry {
-                                ts_ms: event.ts_ms,
-                                event_id: event.id.clone(),
-                                event: event.kind.as_str().to_owned(),
-                                rule: rule.id.clone(),
-                                channel: rule.channel.clone(),
-                                outcome: "retry".to_owned(),
-                                status: Some(status),
-                                attempts,
-                                reason: format!("http_{status}"),
-                            });
-                            self.backoff(attempts);
-                            continue;
-                        }
-                        final_report = Some(self.report(
-                            event,
-                            rule,
-                            &rule.channel,
-                            "refused",
-                            attempts,
-                            Some(status),
-                            format!("http_{status}"),
-                        ));
-                        break;
-                    }
-                    Err(error) => {
-                        if error.is_retryable() && attempts < rule.max_attempts {
-                            self.record(&AuditEntry {
-                                ts_ms: event.ts_ms,
-                                event_id: event.id.clone(),
-                                event: event.kind.as_str().to_owned(),
-                                rule: rule.id.clone(),
-                                channel: rule.channel.clone(),
-                                outcome: "retry".to_owned(),
-                                status: None,
-                                attempts,
-                                reason: error.code().to_owned(),
-                            });
-                            self.backoff(attempts);
-                            continue;
-                        }
-                        final_report = Some(self.report(
-                            event,
-                            rule,
-                            &rule.channel,
-                            "refused",
-                            attempts,
-                            None,
-                            error.code(),
-                        ));
-                        break;
-                    }
-                }
-            }
-            if let Some(report) = final_report {
+            if let Some(report) = self.deliver(event, rule, channel, credentials) {
                 deliveries.push(report);
             }
         }
@@ -1424,6 +1329,167 @@ impl Dispatcher {
             enabled: true,
             deliveries,
         }
+    }
+
+    /// The quiet-hours or rate-limit report that skips this rule, if any.
+    fn skip_report(&self, event: &NotificationEvent, rule: &Rule) -> Option<DeliveryReport> {
+        let quiet = self
+            .settings
+            .quiet_hours
+            .is_some_and(|hours| hours.active_at(event.ts_ms))
+            || rule
+                .quiet_hours
+                .is_some_and(|hours| hours.active_at(event.ts_ms));
+        if quiet {
+            return Some(self.report(ReportFields::quiet_hours(event, rule)));
+        }
+        if !self.allow_rate(rule, event) {
+            return Some(self.report(ReportFields::rate_limited(event, rule)));
+        }
+        None
+    }
+
+    /// Deliver one event to one matching rule.
+    fn deliver(
+        &self,
+        event: &NotificationEvent,
+        rule: &Rule,
+        channel: &ChannelConfig,
+        credentials: CredentialResolver<'_>,
+    ) -> Option<DeliveryReport> {
+        let message = render_message(rule, event);
+        let credential = if let Some(name) = &channel.credential {
+            match credentials(name, channel.credential_env.as_deref()) {
+                Ok(secret) => Some(secret),
+                Err(reason) => {
+                    return Some(self.report(ReportFields::refused(
+                        event,
+                        rule,
+                        format!("credential:{reason}"),
+                    )));
+                }
+            }
+        } else {
+            None
+        };
+        let (content_type, body) = match payload_for(channel, rule, event, &message) {
+            Ok(payload) => payload,
+            Err(error) => {
+                return Some(self.report(ReportFields::refused(event, rule, error.code())));
+            }
+        };
+        let mut request = Request::new(Method::Post, &channel.url)
+            .header("Content-Type", content_type)
+            .header("User-Agent", "automata-notify/0.1")
+            .header("Idempotency-Key", &idempotency_key(rule, event))
+            .body(body);
+        if let Some(secret) = &credential {
+            let name = channel
+                .credential_header
+                .as_deref()
+                .unwrap_or("Authorization");
+            let prefix = channel.credential_prefix.as_deref().unwrap_or("Bearer ");
+            let mut value = String::with_capacity(prefix.len() + secret.len());
+            value.push_str(prefix);
+            value.push_str(secret.expose());
+            request = request.header(name, &value);
+        }
+        if request.refused_headers() > 0 {
+            return Some(self.report(ReportFields::refused(event, rule, "invalid_header")));
+        }
+        let client = match self.build_client(channel, credential.as_ref()) {
+            Ok(client) => client,
+            Err(error) => {
+                return Some(self.report(ReportFields::refused(event, rule, error.code())));
+            }
+        };
+        self.deliver_with_retries(event, rule, &client, &request)
+    }
+
+    /// Send one request, retrying the statuses and errors the rule permits.
+    fn deliver_with_retries(
+        &self,
+        event: &NotificationEvent,
+        rule: &Rule,
+        client: &Client,
+        request: &Request,
+    ) -> Option<DeliveryReport> {
+        let mut attempts = 0u8;
+        while attempts < rule.max_attempts {
+            attempts = attempts.saturating_add(1);
+            match client.send(request) {
+                Ok(response) => {
+                    let status = response.status();
+                    let _ = std::fs::remove_file(response.body().path());
+                    if (200..300).contains(&status) {
+                        return Some(self.report(ReportFields::delivered(
+                            event,
+                            rule,
+                            attempts,
+                            Some(status),
+                        )));
+                    }
+                    let retryable = status == 429 || (500..600).contains(&status);
+                    if retryable && attempts < rule.max_attempts {
+                        self.record_retry(
+                            event,
+                            rule,
+                            Some(status),
+                            attempts,
+                            format!("http_{status}"),
+                        );
+                        self.backoff(attempts);
+                        continue;
+                    }
+                    return Some(self.report(ReportFields::attempted(
+                        event,
+                        rule,
+                        "refused",
+                        attempts,
+                        Some(status),
+                        format!("http_{status}"),
+                    )));
+                }
+                Err(error) => {
+                    if error.is_retryable() && attempts < rule.max_attempts {
+                        self.record_retry(event, rule, None, attempts, error.code().to_owned());
+                        self.backoff(attempts);
+                        continue;
+                    }
+                    return Some(self.report(ReportFields::attempted(
+                        event,
+                        rule,
+                        "refused",
+                        attempts,
+                        None,
+                        error.code(),
+                    )));
+                }
+            }
+        }
+        None
+    }
+
+    /// Record one retry without producing a delivery report.
+    fn record_retry(
+        &self,
+        event: &NotificationEvent,
+        rule: &Rule,
+        status: Option<u16>,
+        attempts: u8,
+        reason: String,
+    ) {
+        self.record(&AuditEntry {
+            ts_ms: event.ts_ms,
+            event_id: event.id.clone(),
+            event: event.kind.as_str().to_owned(),
+            rule: rule.id.clone(),
+            channel: rule.channel.clone(),
+            outcome: "retry".to_owned(),
+            status,
+            attempts,
+            reason,
+        });
     }
 
     fn backoff(&self, attempts: u8) {
@@ -1665,8 +1731,10 @@ mod tests {
     }
 
     #[test]
-    #[allow(clippy::literal_string_with_formatting_args)]
     fn redaction_removes_secrets_and_strict_omits_summary() {
+        // Rendered by `render_message`; the braces are template placeholders,
+        // not `format!` arguments.
+        const TEMPLATE: &str = "{event} {session} {summary}";
         let mut strict = rule("strict", "hook", vec![EventKind::PermissionAsked]);
         strict.redaction = RedactionLevel::Strict;
         let rendered = render_message(&strict, &event(1_700_000_000_000));
@@ -1677,7 +1745,7 @@ mod tests {
 
         let mut summary = strict;
         summary.redaction = RedactionLevel::Summary;
-        summary.template = String::from("{event} {session} {summary}");
+        summary.template = String::from(TEMPLATE);
         let rendered = render_message(&summary, &event(1_700_000_000_000));
         assert!(!rendered.contains("canary"), "{rendered}");
         assert!(!rendered.contains("hunter2"), "{rendered}");

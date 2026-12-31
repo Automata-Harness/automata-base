@@ -97,5 +97,6 @@ pub use network::{Endpoint, NetworkMode};
 pub use profile::{Absorbed, Profile, Verdict};
 pub use terminal::{
     DENIED_PROCESS_SYSCALLS, SHELL_BINARIES, SHELL_FORBIDDEN, TERMINAL_UNAVAILABLE,
-    TerminalHostCapabilities, TerminalResourceLimits, TerminalSandboxError, TerminalSandboxProfile,
+    TerminalHostCapabilities, TerminalProcessControls, TerminalResourceLimits,
+    TerminalSandboxError, TerminalSandboxProfile,
 };

@@ -285,11 +285,15 @@ fn validate_dotted_field(field: &str) -> bool {
 ///
 /// Returns [`AutomationError::Invalid`] for malformed identifiers, triggers,
 /// conditions, actions or policy bounds.
-#[expect(
-    clippy::too_many_lines,
-    reason = "atomic schema validation checks every trigger, condition, action and policy field"
-)]
 pub fn validate_automation(automation: &Automation) -> Result<(), AutomationError> {
+    validate_automation_identity(automation)?;
+    validate_automation_trigger(&automation.trigger)?;
+    validate_automation_conditions(&automation.conditions)?;
+    validate_automation_action(&automation.action)?;
+    validate_automation_policy(&automation.policy)
+}
+
+fn validate_automation_identity(automation: &Automation) -> Result<(), AutomationError> {
     let invalid = |message: String| AutomationError::Invalid(message);
     if !safe_id(&automation.id, 64) {
         return Err(invalid(String::from(
@@ -306,7 +310,12 @@ pub fn validate_automation(automation: &Automation) -> Result<(), AutomationErro
             "automation description exceeds 1024 bytes or contains NUL",
         )));
     }
-    match &automation.trigger {
+    Ok(())
+}
+
+fn validate_automation_trigger(trigger: &Trigger) -> Result<(), AutomationError> {
+    let invalid = |message: String| AutomationError::Invalid(message);
+    match trigger {
         Trigger::Manual => {}
         Trigger::Interval { seconds } => {
             if !(60..=31_536_000).contains(seconds) {
@@ -350,12 +359,17 @@ pub fn validate_automation(automation: &Automation) -> Result<(), AutomationErro
             }
         }
     }
-    if automation.conditions.len() > MAX_CONDITIONS {
+    Ok(())
+}
+
+fn validate_automation_conditions(conditions: &[Condition]) -> Result<(), AutomationError> {
+    let invalid = |message: String| AutomationError::Invalid(message);
+    if conditions.len() > MAX_CONDITIONS {
         return Err(invalid(format!(
             "automation allows at most {MAX_CONDITIONS} conditions"
         )));
     }
-    for condition in &automation.conditions {
+    for condition in conditions {
         let Condition::FieldEquals { field, value } = condition;
         if !validate_dotted_field(field) {
             return Err(invalid(format!("invalid condition field '{field}'")));
@@ -366,7 +380,12 @@ pub fn validate_automation(automation: &Automation) -> Result<(), AutomationErro
             )));
         }
     }
-    match &automation.action {
+    Ok(())
+}
+
+fn validate_automation_action(action: &Action) -> Result<(), AutomationError> {
+    let invalid = |message: String| AutomationError::Invalid(message);
+    match action {
         Action::PluginCommand { id, context } | Action::PluginAction { id, context } => {
             if !safe_id(id, 64) {
                 return Err(invalid(String::from(
@@ -406,7 +425,11 @@ pub fn validate_automation(automation: &Automation) -> Result<(), AutomationErro
                 .map_err(|error| invalid(format!("host effect: {error}")))?;
         }
     }
-    let policy = &automation.policy;
+    Ok(())
+}
+
+fn validate_automation_policy(policy: &AutomationPolicy) -> Result<(), AutomationError> {
+    let invalid = |message: String| AutomationError::Invalid(message);
     if !(1..=8).contains(&policy.max_concurrency) {
         return Err(invalid(String::from("max_concurrency must be in 1..=8")));
     }
@@ -1107,10 +1130,6 @@ impl AutomationEngine {
         self.prune_occurrences();
     }
 
-    #[expect(
-        clippy::too_many_lines,
-        reason = "cron and interval catch-up policies stay together for deterministic schedule evaluation"
-    )]
     fn collect_due(
         &mut self,
         automation: &Automation,
@@ -1127,137 +1146,160 @@ impl AutomationEngine {
                 expression,
                 timezone,
             } => {
-                let Ok(spec) = CronSpec::parse(expression) else {
-                    return Vec::new();
-                };
-                let Some(zone) = Zone::parse(timezone) else {
-                    return Vec::new();
-                };
-                let mut all = Vec::new();
-                let start_min = i64::try_from(last_check / 60_000).unwrap_or(0);
-                let end_min = i64::try_from(now_ms / 60_000).unwrap_or(start_min);
-                let capped_end = end_min.min(start_min.saturating_add(366 * 24 * 60));
-                let mut seen = std::collections::BTreeSet::new();
-                for minute in start_min..=capped_end {
-                    let Some(minute_ms) = u64::try_from(minute.saturating_mul(60_000)).ok() else {
-                        continue;
-                    };
-                    if minute_ms <= last_check || minute_ms > now_ms {
-                        continue;
-                    }
-                    if !spec.matches(minute, zone) {
-                        continue;
-                    }
-                    let wall = time::local_wall_key(minute, zone);
-                    let key = format!("{}@cron@{}", automation.id, wall.replace('/', "_"));
-                    if seen.insert(key.clone()) {
-                        all.push((key, minute_ms));
-                    }
-                }
-                let count = u32::try_from(all.len()).unwrap_or(u32::MAX);
-                let selected = match automation.catch_up {
-                    CatchUpPolicy::Skip => {
-                        if count > 1 {
-                            report.skipped_missed = report.skipped_missed.saturating_add(count);
-                            Vec::new()
-                        } else {
-                            all
-                        }
-                    }
-                    CatchUpPolicy::RunOnce => {
-                        report.skipped_missed = report
-                            .skipped_missed
-                            .saturating_add(count.saturating_sub(1));
-                        all.last().cloned().into_iter().collect()
-                    }
-                    CatchUpPolicy::All => {
-                        if all.len() > MAX_CATCH_UP_PER_TICK {
-                            report.skipped_missed = report.skipped_missed.saturating_add(
-                                u32::try_from(all.len() - MAX_CATCH_UP_PER_TICK).unwrap_or(0),
-                            );
-                            all.truncate(MAX_CATCH_UP_PER_TICK);
-                        }
-                        all
-                    }
-                };
-                self.state.schedule.insert(
-                    automation.id.clone(),
-                    ScheduleState {
-                        last_check_ms: now_ms,
-                    },
-                );
-                selected
+                self.collect_due_cron(automation, now_ms, last_check, expression, timezone, report)
             }
             Trigger::Interval { seconds } => {
-                let interval_ms = seconds.saturating_mul(1_000);
-                if interval_ms == 0 {
-                    return Vec::new();
-                }
-                let anchor = automation.created_ms;
-                if now_ms < anchor {
-                    return Vec::new();
-                }
-                let start_k = if last_check < anchor {
-                    1
-                } else {
-                    (last_check - anchor) / interval_ms + 1
-                };
-                let last_k = (now_ms - anchor) / interval_ms;
-                if last_k < start_k {
-                    self.state.schedule.insert(
-                        automation.id.clone(),
-                        ScheduleState {
-                            last_check_ms: now_ms,
-                        },
-                    );
-                    return Vec::new();
-                }
-                let count = last_k - start_k + 1;
-                let make = |k: u64| {
-                    let due_ms = anchor + k * interval_ms;
-                    (format!("{}@interval@{due_ms}", automation.id), due_ms)
-                };
-                let selected = match automation.catch_up {
-                    CatchUpPolicy::Skip => {
-                        if count > 1 {
-                            report.skipped_missed = report
-                                .skipped_missed
-                                .saturating_add(u32::try_from(count).unwrap_or(u32::MAX));
-                            Vec::new()
-                        } else {
-                            vec![make(start_k)]
-                        }
-                    }
-                    CatchUpPolicy::RunOnce => {
-                        report.skipped_missed = report
-                            .skipped_missed
-                            .saturating_add(u32::try_from(count - 1).unwrap_or(u32::MAX));
-                        vec![make(last_k)]
-                    }
-                    CatchUpPolicy::All => {
-                        let take = usize::try_from(count)
-                            .unwrap_or(usize::MAX)
-                            .min(MAX_CATCH_UP_PER_TICK);
-                        if count > MAX_CATCH_UP_PER_TICK as u64 {
-                            report.skipped_missed = report.skipped_missed.saturating_add(
-                                u32::try_from(count - MAX_CATCH_UP_PER_TICK as u64).unwrap_or(0),
-                            );
-                        }
-                        (start_k..start_k.saturating_add(take as u64))
-                            .map(make)
-                            .collect()
-                    }
-                };
-                self.state.schedule.insert(
-                    automation.id.clone(),
-                    ScheduleState {
-                        last_check_ms: now_ms,
-                    },
-                );
-                selected
+                self.collect_due_interval(automation, now_ms, last_check, *seconds, report)
             }
             Trigger::Manual | Trigger::Event { .. } => Vec::new(),
         }
+    }
+
+    fn collect_due_cron(
+        &mut self,
+        automation: &Automation,
+        now_ms: u64,
+        last_check: u64,
+        expression: &str,
+        timezone: &str,
+        report: &mut TickReport,
+    ) -> Vec<(String, u64)> {
+        let Ok(spec) = CronSpec::parse(expression) else {
+            return Vec::new();
+        };
+        let Some(zone) = Zone::parse(timezone) else {
+            return Vec::new();
+        };
+        let mut all = Vec::new();
+        let start_min = i64::try_from(last_check / 60_000).unwrap_or(0);
+        let end_min = i64::try_from(now_ms / 60_000).unwrap_or(start_min);
+        let capped_end = end_min.min(start_min.saturating_add(366 * 24 * 60));
+        let mut seen = std::collections::BTreeSet::new();
+        for minute in start_min..=capped_end {
+            let Some(minute_ms) = u64::try_from(minute.saturating_mul(60_000)).ok() else {
+                continue;
+            };
+            if minute_ms <= last_check || minute_ms > now_ms {
+                continue;
+            }
+            if !spec.matches(minute, zone) {
+                continue;
+            }
+            let wall = time::local_wall_key(minute, zone);
+            let key = format!("{}@cron@{}", automation.id, wall.replace('/', "_"));
+            if seen.insert(key.clone()) {
+                all.push((key, minute_ms));
+            }
+        }
+        let count = u32::try_from(all.len()).unwrap_or(u32::MAX);
+        let selected = match automation.catch_up {
+            CatchUpPolicy::Skip => {
+                if count > 1 {
+                    report.skipped_missed = report.skipped_missed.saturating_add(count);
+                    Vec::new()
+                } else {
+                    all
+                }
+            }
+            CatchUpPolicy::RunOnce => {
+                report.skipped_missed = report
+                    .skipped_missed
+                    .saturating_add(count.saturating_sub(1));
+                all.last().cloned().into_iter().collect()
+            }
+            CatchUpPolicy::All => {
+                if all.len() > MAX_CATCH_UP_PER_TICK {
+                    report.skipped_missed = report.skipped_missed.saturating_add(
+                        u32::try_from(all.len() - MAX_CATCH_UP_PER_TICK).unwrap_or(0),
+                    );
+                    all.truncate(MAX_CATCH_UP_PER_TICK);
+                }
+                all
+            }
+        };
+        self.state.schedule.insert(
+            automation.id.clone(),
+            ScheduleState {
+                last_check_ms: now_ms,
+            },
+        );
+        selected
+    }
+
+    fn collect_due_interval(
+        &mut self,
+        automation: &Automation,
+        now_ms: u64,
+        last_check: u64,
+        seconds: u64,
+        report: &mut TickReport,
+    ) -> Vec<(String, u64)> {
+        let interval_ms = seconds.saturating_mul(1_000);
+        if interval_ms == 0 {
+            return Vec::new();
+        }
+        let anchor = automation.created_ms;
+        if now_ms < anchor {
+            return Vec::new();
+        }
+        let start_k = if last_check < anchor {
+            1
+        } else {
+            (last_check - anchor) / interval_ms + 1
+        };
+        let last_k = (now_ms - anchor) / interval_ms;
+        if last_k < start_k {
+            self.state.schedule.insert(
+                automation.id.clone(),
+                ScheduleState {
+                    last_check_ms: now_ms,
+                },
+            );
+            return Vec::new();
+        }
+        let count = last_k - start_k + 1;
+        let make = |k: u64| {
+            let due_ms = anchor + k * interval_ms;
+            (format!("{}@interval@{due_ms}", automation.id), due_ms)
+        };
+        let selected = match automation.catch_up {
+            CatchUpPolicy::Skip => {
+                if count > 1 {
+                    report.skipped_missed = report
+                        .skipped_missed
+                        .saturating_add(u32::try_from(count).unwrap_or(u32::MAX));
+                    Vec::new()
+                } else {
+                    vec![make(start_k)]
+                }
+            }
+            CatchUpPolicy::RunOnce => {
+                report.skipped_missed = report
+                    .skipped_missed
+                    .saturating_add(u32::try_from(count - 1).unwrap_or(u32::MAX));
+                vec![make(last_k)]
+            }
+            CatchUpPolicy::All => {
+                let take = usize::try_from(count)
+                    .unwrap_or(usize::MAX)
+                    .min(MAX_CATCH_UP_PER_TICK);
+                if count > MAX_CATCH_UP_PER_TICK as u64 {
+                    report.skipped_missed = report.skipped_missed.saturating_add(
+                        u32::try_from(count - MAX_CATCH_UP_PER_TICK as u64).unwrap_or(0),
+                    );
+                }
+                (start_k..start_k.saturating_add(take as u64))
+                    .map(make)
+                    .collect()
+            }
+        };
+        self.state.schedule.insert(
+            automation.id.clone(),
+            ScheduleState {
+                last_check_ms: now_ms,
+            },
+        );
+        selected
     }
 
     /// Evaluate due schedules and pending occurrences at a fake/real clock time.
@@ -1320,10 +1362,6 @@ impl AutomationEngine {
     /// # Errors
     ///
     /// Refuses invalid event ids/topics/payloads and storage failures.
-    #[expect(
-        clippy::needless_pass_by_value,
-        reason = "the public event API accepts an owned payload shared with occurrence records"
-    )]
     pub fn fire_event(
         &mut self,
         event_id: &str,
@@ -1343,7 +1381,8 @@ impl AutomationEngine {
                 "event id must be 1..=128 non-control bytes",
             )));
         }
-        let encoded = serde_json::to_vec(&payload)
+        let payload = std::sync::Arc::new(payload);
+        let encoded = serde_json::to_vec(payload.as_ref())
             .map_err(|error| AutomationError::Invalid(error.to_string()))?;
         if encoded.len() > MAX_EVENT_PAYLOAD_BYTES {
             return Err(AutomationError::Invalid(format!(
@@ -1369,8 +1408,8 @@ impl AutomationEngine {
                     filters,
                 } => {
                     trigger_topic == topic
-                        && Self::payload_matches(filters, &payload)
-                        && Self::conditions_match(&automation.conditions, &payload)
+                        && Self::payload_matches(filters, payload.as_ref())
+                        && Self::conditions_match(&automation.conditions, payload.as_ref())
                 }
                 _ => false,
             })
@@ -1393,7 +1432,7 @@ impl AutomationEngine {
                     approved_by: None,
                     error: None,
                     trigger: format!("event:{topic}"),
-                    event_payload: Some(payload.clone()),
+                    event_payload: Some(payload.as_ref().clone()),
                 },
             );
             report.queued = report.queued.saturating_add(1);
@@ -1405,10 +1444,6 @@ impl AutomationEngine {
         Ok(report)
     }
 
-    #[expect(
-        clippy::too_many_lines,
-        reason = "pending execution keeps approval, quota, budget, retry and crash-durable run accounting together"
-    )]
     fn process_pending(
         &mut self,
         now_ms: u64,
@@ -1434,348 +1469,374 @@ impl AutomationEngine {
             if executed >= MAX_RUNS_PER_TICK {
                 break;
             }
-            let Some(occurrence) = self.state.occurrences.get(&occurrence_id).cloned() else {
-                continue;
-            };
-            if !matches!(
-                occurrence.state,
-                OccurrenceState::Pending | OccurrenceState::Retry
-            ) {
-                continue;
-            }
-            let Some(automation) = self
-                .state
-                .automations
-                .get(&occurrence.automation_id)
-                .cloned()
-            else {
-                if let Some(slot) = self.state.occurrences.get_mut(&occurrence_id) {
-                    slot.state = OccurrenceState::Failed;
-                    slot.error = Some(String::from("automation_missing"));
-                }
-                let run = AutomationRun {
-                    id: occurrence_id.clone(),
-                    automation_id: occurrence.automation_id.clone(),
-                    occurrence_id: occurrence_id.clone(),
-                    scheduled_ms: occurrence.scheduled_ms,
-                    started_ms: None,
-                    finished_ms: Some(now_ms),
-                    status: String::from("failed"),
-                    attempts: occurrence.attempts,
-                    trigger: occurrence.trigger,
-                    output: None,
-                    error: Some(String::from("automation_missing")),
-                    tokens_used: 0,
-                };
-                self.upsert_run(run);
-                report.failed = report.failed.saturating_add(1);
-                self.save()?;
-                continue;
-            };
-            if !automation.enabled {
-                if let Some(slot) = self.state.occurrences.get_mut(&occurrence_id) {
-                    slot.state = OccurrenceState::Disabled;
-                    slot.error = Some(String::from("automation_disabled"));
-                }
-                let run = AutomationRun {
-                    id: occurrence_id.clone(),
-                    automation_id: automation.id.clone(),
-                    occurrence_id: occurrence_id.clone(),
-                    scheduled_ms: occurrence.scheduled_ms,
-                    started_ms: None,
-                    finished_ms: Some(now_ms),
-                    status: String::from("disabled"),
-                    attempts: occurrence.attempts,
-                    trigger: occurrence.trigger,
-                    output: None,
-                    error: Some(String::from("automation_disabled")),
-                    tokens_used: 0,
-                };
-                self.upsert_run(run);
-                report.disabled = report.disabled.saturating_add(1);
-                self.save()?;
-                continue;
-            }
-            if automation.policy.requires_approval && !occurrence.approved {
-                if let Some(slot) = self.state.occurrences.get_mut(&occurrence_id) {
-                    slot.state = OccurrenceState::PendingApproval;
-                    slot.error = None;
-                }
-                let run = AutomationRun {
-                    id: occurrence_id.clone(),
-                    automation_id: automation.id.clone(),
-                    occurrence_id: occurrence_id.clone(),
-                    scheduled_ms: occurrence.scheduled_ms,
-                    started_ms: None,
-                    finished_ms: None,
-                    status: String::from("awaiting_approval"),
-                    attempts: occurrence.attempts,
-                    trigger: occurrence.trigger,
-                    output: None,
-                    error: None,
-                    tokens_used: 0,
-                };
-                self.upsert_run(run);
-                report.awaiting_approval = report.awaiting_approval.saturating_add(1);
-                self.save()?;
-                continue;
-            }
-            let hour_start = (now_ms / 3_600_000) * 3_600_000;
-            if automation.policy.max_runs_per_hour > 0 {
-                let current = self
-                    .state
-                    .rates
-                    .get(&automation.id)
-                    .filter(|window| window.hour_start_ms == hour_start)
-                    .map_or(0, |window| window.count);
-                if current >= automation.policy.max_runs_per_hour {
-                    if let Some(slot) = self.state.occurrences.get_mut(&occurrence_id) {
-                        slot.state = OccurrenceState::Denied;
-                        slot.error = Some(String::from("quota_exceeded"));
-                    }
-                    let run = AutomationRun {
-                        id: occurrence_id.clone(),
-                        automation_id: automation.id.clone(),
-                        occurrence_id: occurrence_id.clone(),
-                        scheduled_ms: occurrence.scheduled_ms,
-                        started_ms: None,
-                        finished_ms: Some(now_ms),
-                        status: String::from("denied"),
-                        attempts: occurrence.attempts,
-                        trigger: occurrence.trigger,
-                        output: None,
-                        error: Some(String::from("quota_exceeded")),
-                        tokens_used: 0,
-                    };
-                    self.upsert_run(run);
-                    report.refused = report.refused.saturating_add(1);
-                    self.save()?;
-                    continue;
-                }
-            }
-            let running = self
-                .state
-                .occurrences
-                .values()
-                .filter(|item| {
-                    item.automation_id == automation.id && item.state == OccurrenceState::Running
-                })
-                .count();
-            if running >= automation.policy.max_concurrency as usize {
-                continue;
-            }
-            let max_tokens = automation.policy.max_tokens_per_run;
-            if max_tokens > 0
-                && let Some(remaining) = budget.as_mut()
-            {
-                if *remaining < max_tokens {
-                    if let Some(slot) = self.state.occurrences.get_mut(&occurrence_id) {
-                        slot.state = OccurrenceState::Denied;
-                        slot.error = Some(String::from("budget_exceeded"));
-                    }
-                    let run = AutomationRun {
-                        id: occurrence_id.clone(),
-                        automation_id: automation.id.clone(),
-                        occurrence_id: occurrence_id.clone(),
-                        scheduled_ms: occurrence.scheduled_ms,
-                        started_ms: None,
-                        finished_ms: Some(now_ms),
-                        status: String::from("denied"),
-                        attempts: occurrence.attempts,
-                        trigger: occurrence.trigger,
-                        output: None,
-                        error: Some(String::from("budget_exceeded")),
-                        tokens_used: 0,
-                    };
-                    self.upsert_run(run);
-                    report.refused = report.refused.saturating_add(1);
-                    self.save()?;
-                    continue;
-                }
-                *remaining -= max_tokens;
-                report.tokens_reserved = report.tokens_reserved.saturating_add(max_tokens);
-            }
-            if automation.policy.max_runs_per_hour > 0 {
-                let window = self
-                    .state
-                    .rates
-                    .entry(automation.id.clone())
-                    .or_insert_with(|| RateWindow {
-                        hour_start_ms: hour_start,
-                        count: 0,
-                    });
-                if window.hour_start_ms != hour_start {
-                    window.hour_start_ms = hour_start;
-                    window.count = 0;
-                }
-                window.count = window.count.saturating_add(1);
-            }
-            let attempts = occurrence.attempts.saturating_add(1);
-            if let Some(slot) = self.state.occurrences.get_mut(&occurrence_id) {
-                slot.state = OccurrenceState::Running;
-                slot.attempts = attempts;
-                slot.error = None;
-            }
-            let run = AutomationRun {
-                id: occurrence_id.clone(),
-                automation_id: automation.id.clone(),
-                occurrence_id: occurrence_id.clone(),
-                scheduled_ms: occurrence.scheduled_ms,
-                started_ms: Some(now_ms),
-                finished_ms: None,
-                status: String::from("running"),
-                attempts,
-                trigger: occurrence.trigger.clone(),
-                output: None,
-                error: None,
-                tokens_used: 0,
-            };
-            self.upsert_run(run);
-            self.save()?;
-            let context = AutomationContext {
-                automation_id: automation.id.clone(),
-                occurrence_id: occurrence_id.clone(),
-                run_id: occurrence_id.clone(),
-                scheduled_ms: occurrence.scheduled_ms,
-                trigger: occurrence.trigger.clone(),
-                event_payload: occurrence.event_payload.clone(),
-            };
-            executed = executed.saturating_add(1);
-            let outcome = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
-                executor.execute(&automation, &context)
-            }));
-            match outcome {
-                Ok(Ok(outcome)) => {
-                    let used = outcome.tokens_used;
-                    if max_tokens > 0
-                        && let Some(remaining) = budget.as_mut()
-                    {
-                        let refund = max_tokens.saturating_sub(used.min(max_tokens));
-                        *remaining = remaining.saturating_add(refund);
-                    }
-                    if let Some(slot) = self.state.occurrences.get_mut(&occurrence_id) {
-                        slot.state = OccurrenceState::Succeeded;
-                        slot.error = None;
-                    }
-                    let output = bounded(&outcome.output.to_string(), 1_024);
-                    self.upsert_run(AutomationRun {
-                        id: occurrence_id.clone(),
-                        automation_id: automation.id.clone(),
-                        occurrence_id: occurrence_id.clone(),
-                        scheduled_ms: occurrence.scheduled_ms,
-                        started_ms: Some(now_ms),
-                        finished_ms: Some(now_ms),
-                        status: String::from("succeeded"),
-                        attempts,
-                        trigger: occurrence.trigger,
-                        output: Some(output),
-                        error: None,
-                        tokens_used: used,
-                    });
-                    report.fired = report.fired.saturating_add(1);
-                    report.succeeded = report.succeeded.saturating_add(1);
-                    report.tokens_used = report.tokens_used.saturating_add(used);
-                    self.save()?;
-                }
-                Ok(Err(error)) => {
-                    if max_tokens > 0
-                        && let Some(remaining) = budget.as_mut()
-                    {
-                        *remaining = remaining.saturating_add(max_tokens);
-                    }
-                    let error = bounded(&error, 512);
-                    let retrying = attempts <= automation.policy.max_retries;
-                    if retrying {
-                        if let Some(slot) = self.state.occurrences.get_mut(&occurrence_id) {
-                            slot.state = OccurrenceState::Retry;
-                            slot.error = Some(error.clone());
-                        }
-                        report.retried = report.retried.saturating_add(1);
-                    } else {
-                        if let Some(slot) = self.state.occurrences.get_mut(&occurrence_id) {
-                            slot.state = OccurrenceState::Failed;
-                            slot.error = Some(error.clone());
-                        }
-                        if automation.policy.on_failure == FailureAction::Disable
-                            && let Some(entry) = self.state.automations.get_mut(&automation.id)
-                        {
-                            entry.enabled = false;
-                            report.disabled = report.disabled.saturating_add(1);
-                        }
-                        report.failed = report.failed.saturating_add(1);
-                    }
-                    self.upsert_run(AutomationRun {
-                        id: occurrence_id.clone(),
-                        automation_id: automation.id.clone(),
-                        occurrence_id: occurrence_id.clone(),
-                        scheduled_ms: occurrence.scheduled_ms,
-                        started_ms: Some(now_ms),
-                        finished_ms: Some(now_ms),
-                        status: if retrying {
-                            String::from("retrying")
-                        } else {
-                            String::from("failed")
-                        },
-                        attempts,
-                        trigger: occurrence.trigger,
-                        output: None,
-                        error: Some(error),
-                        tokens_used: 0,
-                    });
-                    report.fired = report.fired.saturating_add(1);
-                    self.save()?;
-                }
-                Err(_panic) => {
-                    if max_tokens > 0
-                        && let Some(remaining) = budget.as_mut()
-                    {
-                        *remaining = remaining.saturating_add(max_tokens);
-                    }
-                    let error = String::from("executor panicked");
-                    let retrying = attempts <= automation.policy.max_retries;
-                    if let Some(slot) = self.state.occurrences.get_mut(&occurrence_id) {
-                        slot.state = if retrying {
-                            OccurrenceState::Retry
-                        } else {
-                            OccurrenceState::Failed
-                        };
-                        slot.error = Some(error.clone());
-                    }
-                    if retrying {
-                        report.retried = report.retried.saturating_add(1);
-                    } else {
-                        if automation.policy.on_failure == FailureAction::Disable
-                            && let Some(entry) = self.state.automations.get_mut(&automation.id)
-                        {
-                            entry.enabled = false;
-                            report.disabled = report.disabled.saturating_add(1);
-                        }
-                        report.failed = report.failed.saturating_add(1);
-                    }
-                    self.upsert_run(AutomationRun {
-                        id: occurrence_id.clone(),
-                        automation_id: automation.id.clone(),
-                        occurrence_id: occurrence_id.clone(),
-                        scheduled_ms: occurrence.scheduled_ms,
-                        started_ms: Some(now_ms),
-                        finished_ms: Some(now_ms),
-                        status: if retrying {
-                            String::from("retrying")
-                        } else {
-                            String::from("failed")
-                        },
-                        attempts,
-                        trigger: occurrence.trigger,
-                        output: None,
-                        error: Some(error),
-                        tokens_used: 0,
-                    });
-                    report.fired = report.fired.saturating_add(1);
-                    self.save()?;
-                }
+            if self.process_pending_occurrence(&occurrence_id, now_ms, executor, budget, report)? {
+                executed = executed.saturating_add(1);
             }
         }
         Ok(())
+    }
+
+    fn process_pending_occurrence(
+        &mut self,
+        occurrence_id: &str,
+        now_ms: u64,
+        executor: &dyn AutomationExecutor,
+        budget: &mut Option<u64>,
+        report: &mut TickReport,
+    ) -> Result<bool, AutomationError> {
+        let Some(occurrence) = self.state.occurrences.get(occurrence_id).cloned() else {
+            return Ok(false);
+        };
+        if !matches!(
+            occurrence.state,
+            OccurrenceState::Pending | OccurrenceState::Retry
+        ) {
+            return Ok(false);
+        }
+        let Some(automation) = self.occurrence_automation(&occurrence, now_ms, report)? else {
+            return Ok(false);
+        };
+        if !self.admit_occurrence(&automation, &occurrence, now_ms, budget, report)? {
+            return Ok(false);
+        }
+        self.start_run(&automation, &occurrence, now_ms)?;
+        let attempts = occurrence.attempts.saturating_add(1);
+        let context = AutomationContext {
+            automation_id: automation.id.clone(),
+            occurrence_id: occurrence.id.clone(),
+            run_id: occurrence.id.clone(),
+            scheduled_ms: occurrence.scheduled_ms,
+            trigger: occurrence.trigger.clone(),
+            event_payload: occurrence.event_payload.clone(),
+        };
+        let outcome = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
+            executor.execute(&automation, &context)
+        }));
+        match outcome {
+            Ok(Ok(outcome)) => {
+                self.record_successful_attempt(
+                    &automation,
+                    &occurrence,
+                    &outcome,
+                    now_ms,
+                    budget,
+                    report,
+                )?;
+            }
+            Ok(Err(error)) => {
+                let max_tokens = automation.policy.max_tokens_per_run;
+                if max_tokens > 0
+                    && let Some(remaining) = budget.as_mut()
+                {
+                    *remaining = remaining.saturating_add(max_tokens);
+                }
+                let error = bounded(&error, 512);
+                self.record_failed_attempt(
+                    &automation,
+                    &occurrence,
+                    attempts,
+                    error,
+                    now_ms,
+                    report,
+                )?;
+            }
+            Err(_panic) => {
+                let max_tokens = automation.policy.max_tokens_per_run;
+                if max_tokens > 0
+                    && let Some(remaining) = budget.as_mut()
+                {
+                    *remaining = remaining.saturating_add(max_tokens);
+                }
+                self.record_failed_attempt(
+                    &automation,
+                    &occurrence,
+                    attempts,
+                    String::from("executor panicked"),
+                    now_ms,
+                    report,
+                )?;
+            }
+        }
+        Ok(true)
+    }
+
+    fn occurrence_automation(
+        &mut self,
+        occurrence: &OccurrenceRecord,
+        now_ms: u64,
+        report: &mut TickReport,
+    ) -> Result<Option<Automation>, AutomationError> {
+        let Some(automation) = self
+            .state
+            .automations
+            .get(&occurrence.automation_id)
+            .cloned()
+        else {
+            self.settle_occurrence(
+                occurrence,
+                now_ms,
+                OccurrenceState::Failed,
+                "failed",
+                Some("automation_missing"),
+            )?;
+            report.failed = report.failed.saturating_add(1);
+            return Ok(None);
+        };
+        if !automation.enabled {
+            self.settle_occurrence(
+                occurrence,
+                now_ms,
+                OccurrenceState::Disabled,
+                "disabled",
+                Some("automation_disabled"),
+            )?;
+            report.disabled = report.disabled.saturating_add(1);
+            return Ok(None);
+        }
+        if automation.policy.requires_approval && !occurrence.approved {
+            self.settle_occurrence(
+                occurrence,
+                now_ms,
+                OccurrenceState::PendingApproval,
+                "awaiting_approval",
+                None,
+            )?;
+            report.awaiting_approval = report.awaiting_approval.saturating_add(1);
+            return Ok(None);
+        }
+        Ok(Some(automation))
+    }
+
+    fn admit_occurrence(
+        &mut self,
+        automation: &Automation,
+        occurrence: &OccurrenceRecord,
+        now_ms: u64,
+        budget: &mut Option<u64>,
+        report: &mut TickReport,
+    ) -> Result<bool, AutomationError> {
+        let hour_start = (now_ms / 3_600_000) * 3_600_000;
+        if automation.policy.max_runs_per_hour > 0 {
+            let current = self
+                .state
+                .rates
+                .get(&automation.id)
+                .filter(|window| window.hour_start_ms == hour_start)
+                .map_or(0, |window| window.count);
+            if current >= automation.policy.max_runs_per_hour {
+                self.settle_occurrence(
+                    occurrence,
+                    now_ms,
+                    OccurrenceState::Denied,
+                    "denied",
+                    Some("quota_exceeded"),
+                )?;
+                report.refused = report.refused.saturating_add(1);
+                return Ok(false);
+            }
+        }
+        let running = self
+            .state
+            .occurrences
+            .values()
+            .filter(|item| {
+                item.automation_id == automation.id && item.state == OccurrenceState::Running
+            })
+            .count();
+        if running >= automation.policy.max_concurrency as usize {
+            return Ok(false);
+        }
+        let max_tokens = automation.policy.max_tokens_per_run;
+        if max_tokens > 0
+            && let Some(remaining) = budget.as_mut()
+        {
+            if *remaining < max_tokens {
+                self.settle_occurrence(
+                    occurrence,
+                    now_ms,
+                    OccurrenceState::Denied,
+                    "denied",
+                    Some("budget_exceeded"),
+                )?;
+                report.refused = report.refused.saturating_add(1);
+                return Ok(false);
+            }
+            *remaining -= max_tokens;
+            report.tokens_reserved = report.tokens_reserved.saturating_add(max_tokens);
+        }
+        if automation.policy.max_runs_per_hour > 0 {
+            let window = self
+                .state
+                .rates
+                .entry(automation.id.clone())
+                .or_insert_with(|| RateWindow {
+                    hour_start_ms: hour_start,
+                    count: 0,
+                });
+            if window.hour_start_ms != hour_start {
+                window.hour_start_ms = hour_start;
+                window.count = 0;
+            }
+            window.count = window.count.saturating_add(1);
+        }
+        Ok(true)
+    }
+
+    fn start_run(
+        &mut self,
+        automation: &Automation,
+        occurrence: &OccurrenceRecord,
+        now_ms: u64,
+    ) -> Result<(), AutomationError> {
+        let attempts = occurrence.attempts.saturating_add(1);
+        if let Some(slot) = self.state.occurrences.get_mut(&occurrence.id) {
+            slot.state = OccurrenceState::Running;
+            slot.attempts = attempts;
+            slot.error = None;
+        }
+        self.upsert_run(AutomationRun {
+            id: occurrence.id.clone(),
+            automation_id: automation.id.clone(),
+            occurrence_id: occurrence.id.clone(),
+            scheduled_ms: occurrence.scheduled_ms,
+            started_ms: Some(now_ms),
+            finished_ms: None,
+            status: String::from("running"),
+            attempts,
+            trigger: occurrence.trigger.clone(),
+            output: None,
+            error: None,
+            tokens_used: 0,
+        });
+        self.save()
+    }
+
+    fn record_successful_attempt(
+        &mut self,
+        automation: &Automation,
+        occurrence: &OccurrenceRecord,
+        outcome: &AttemptOutcome,
+        now_ms: u64,
+        budget: &mut Option<u64>,
+        report: &mut TickReport,
+    ) -> Result<(), AutomationError> {
+        let attempts = occurrence.attempts.saturating_add(1);
+        let used = outcome.tokens_used;
+        let max_tokens = automation.policy.max_tokens_per_run;
+        if max_tokens > 0
+            && let Some(remaining) = budget.as_mut()
+        {
+            let refund = max_tokens.saturating_sub(used.min(max_tokens));
+            *remaining = remaining.saturating_add(refund);
+        }
+        if let Some(slot) = self.state.occurrences.get_mut(&occurrence.id) {
+            slot.state = OccurrenceState::Succeeded;
+            slot.error = None;
+        }
+        let output = bounded(&outcome.output.to_string(), 1_024);
+        self.upsert_run(AutomationRun {
+            id: occurrence.id.clone(),
+            automation_id: automation.id.clone(),
+            occurrence_id: occurrence.id.clone(),
+            scheduled_ms: occurrence.scheduled_ms,
+            started_ms: Some(now_ms),
+            finished_ms: Some(now_ms),
+            status: String::from("succeeded"),
+            attempts,
+            trigger: occurrence.trigger.clone(),
+            output: Some(output),
+            error: None,
+            tokens_used: used,
+        });
+        report.fired = report.fired.saturating_add(1);
+        report.succeeded = report.succeeded.saturating_add(1);
+        report.tokens_used = report.tokens_used.saturating_add(used);
+        self.save()
+    }
+
+    fn record_failed_attempt(
+        &mut self,
+        automation: &Automation,
+        occurrence: &OccurrenceRecord,
+        attempts: u32,
+        error: String,
+        now_ms: u64,
+        report: &mut TickReport,
+    ) -> Result<(), AutomationError> {
+        let retrying = attempts <= automation.policy.max_retries;
+        if retrying {
+            if let Some(slot) = self.state.occurrences.get_mut(&occurrence.id) {
+                slot.state = OccurrenceState::Retry;
+                slot.error = Some(error.clone());
+            }
+            report.retried = report.retried.saturating_add(1);
+        } else {
+            if let Some(slot) = self.state.occurrences.get_mut(&occurrence.id) {
+                slot.state = OccurrenceState::Failed;
+                slot.error = Some(error.clone());
+            }
+            if automation.policy.on_failure == FailureAction::Disable
+                && let Some(entry) = self.state.automations.get_mut(&automation.id)
+            {
+                entry.enabled = false;
+                report.disabled = report.disabled.saturating_add(1);
+            }
+            report.failed = report.failed.saturating_add(1);
+        }
+        self.upsert_run(AutomationRun {
+            id: occurrence.id.clone(),
+            automation_id: automation.id.clone(),
+            occurrence_id: occurrence.id.clone(),
+            scheduled_ms: occurrence.scheduled_ms,
+            started_ms: Some(now_ms),
+            finished_ms: Some(now_ms),
+            status: if retrying {
+                String::from("retrying")
+            } else {
+                String::from("failed")
+            },
+            attempts,
+            trigger: occurrence.trigger.clone(),
+            output: None,
+            error: Some(error),
+            tokens_used: 0,
+        });
+        report.fired = report.fired.saturating_add(1);
+        self.save()
+    }
+
+    fn settle_occurrence(
+        &mut self,
+        occurrence: &OccurrenceRecord,
+        now_ms: u64,
+        state: OccurrenceState,
+        status: &str,
+        error: Option<&str>,
+    ) -> Result<(), AutomationError> {
+        if let Some(slot) = self.state.occurrences.get_mut(&occurrence.id) {
+            slot.state = state;
+            slot.error = error.map(str::to_owned);
+        }
+        let finished_ms = if state == OccurrenceState::PendingApproval {
+            None
+        } else {
+            Some(now_ms)
+        };
+        self.upsert_run(AutomationRun {
+            id: occurrence.id.clone(),
+            automation_id: occurrence.automation_id.clone(),
+            occurrence_id: occurrence.id.clone(),
+            scheduled_ms: occurrence.scheduled_ms,
+            started_ms: None,
+            finished_ms,
+            status: String::from(status),
+            attempts: occurrence.attempts,
+            trigger: occurrence.trigger.clone(),
+            output: None,
+            error: error.map(str::to_owned),
+            tokens_used: 0,
+        });
+        self.save()
     }
 
     /// Compute the next scheduled timestamp after one point in time.

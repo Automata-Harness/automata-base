@@ -635,7 +635,6 @@ impl WorkflowHost {
     }
 
     /// The same host with a process deadline.
-    #[allow(dead_code)]
     #[must_use]
     pub const fn with_timeout(mut self, timeout: Duration) -> Self {
         self.timeout = timeout;
@@ -715,7 +714,6 @@ impl WorkflowHost {
     }
 
     /// The item's fields as the host last read them.
-    #[allow(dead_code)]
     #[must_use]
     pub const fn facts(&self) -> &BTreeMap<String, String> {
         &self.facts
@@ -1838,7 +1836,6 @@ impl Questions {
     }
 
     /// The facts the log holds, in order.
-    #[allow(dead_code)]
     #[must_use]
     pub fn events(&self) -> Vec<QuestionEvent> {
         self.lock().log.clone()

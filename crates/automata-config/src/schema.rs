@@ -729,7 +729,6 @@ pub struct Effective {
 
 /// The resolved managed policy controls.
 #[derive(Debug, Clone, PartialEq, Eq)]
-#[allow(clippy::struct_excessive_bools)]
 pub struct EffectiveManaged {
     /// Provider allowlist; None means open.
     pub allowed_providers: Option<Vec<String>>,
@@ -745,12 +744,19 @@ pub struct EffectiveManaged {
     pub blocked_interceptors: Vec<String>,
     /// Whether operator auto-answer mode may be enabled.
     pub allow_bypass: bool,
-    /// Whether source plugins may auto-build.
-    pub allow_auto_build: bool,
     /// Whether a sandboxed launcher is required.
     pub require_sandbox: bool,
     /// Whether kernel audit logging is required.
     pub require_audit: bool,
+    /// Optional runtime behaviours the managed policy permits.
+    pub optional: ManagedOptional,
+}
+
+/// Optional runtime behaviours the managed policy permits.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct ManagedOptional {
+    /// Whether source plugins may build automatically when no prebuilt exists.
+    pub allow_auto_build: bool,
     /// Whether opt-in telemetry is allowed.
     pub allow_telemetry: bool,
 }
@@ -952,95 +958,32 @@ impl Effective {
     ///
     /// [`MissingDefault`] naming the table or field the built-in defaults did
     /// not set.
-    #[allow(clippy::too_many_lines)]
     pub fn from_config(config: Config) -> Result<Self, MissingDefault> {
-        let workspace = config.workspace.ok_or(MissingDefault("workspace"))?;
-        let tools = config.tools.ok_or(MissingDefault("tools"))?;
-        let coverage = config.coverage.ok_or(MissingDefault("coverage"))?;
-        let permissions = config.permissions.ok_or(MissingDefault("permissions"))?;
-        let git = config.git.ok_or(MissingDefault("git"))?;
-        let providers = config.providers.ok_or(MissingDefault("providers"))?;
-        let routing = config.routing.ok_or(MissingDefault("routing"))?;
+        let workspace = effective_workspace(config.workspace.ok_or(MissingDefault("workspace"))?)?;
+        let tools = effective_tools(config.tools.ok_or(MissingDefault("tools"))?)?;
+        let coverage = effective_coverage(&config.coverage.ok_or(MissingDefault("coverage"))?)?;
+        let permissions =
+            effective_permissions(config.permissions.ok_or(MissingDefault("permissions"))?)?;
+        let git = effective_git(config.git.ok_or(MissingDefault("git"))?)?;
+        let providers = effective_providers(config.providers.ok_or(MissingDefault("providers"))?)?;
+        let routing = effective_routing(config.routing.ok_or(MissingDefault("routing"))?)?;
         let browser = config.browser.ok_or(MissingDefault("browser"))?;
         let network = config.network.ok_or(MissingDefault("network"))?;
-        let extensions = config.extensions.ok_or(MissingDefault("extensions"))?;
-        let plugin_settings = extensions
-            .plugins
-            .ok_or(MissingDefault("extensions.plugins"))?;
-        let tool_settings = extensions.tools.ok_or(MissingDefault("extensions.tools"))?;
-        let managed = config.managed.ok_or(MissingDefault("managed"))?;
-
+        let extensions =
+            effective_extensions(config.extensions.ok_or(MissingDefault("extensions"))?)?;
+        let managed = effective_managed(config.managed.ok_or(MissingDefault("managed"))?)?;
         Ok(Self {
             version: config.version.ok_or(MissingDefault("version"))?,
             schema_version: config
                 .schema_version
                 .ok_or(MissingDefault("schema_version"))?,
-            workspace: EffectiveWorkspace {
-                name: workspace.name.ok_or(MissingDefault("workspace.name"))?,
-                state_dir: workspace
-                    .state_dir
-                    .ok_or(MissingDefault("workspace.state_dir"))?,
-                cache_dir: workspace
-                    .cache_dir
-                    .ok_or(MissingDefault("workspace.cache_dir"))?,
-                projects: workspace
-                    .projects
-                    .ok_or(MissingDefault("workspace.projects"))?,
-            },
-            tools: EffectiveTools {
-                default_timeout_ms: tools
-                    .default_timeout_ms
-                    .ok_or(MissingDefault("tools.default_timeout_ms"))?,
-                max_output_bytes: tools
-                    .max_output_bytes
-                    .ok_or(MissingDefault("tools.max_output_bytes"))?,
-                backends: tools.backends.ok_or(MissingDefault("tools.backends"))?,
-            },
-            coverage: EffectiveCoverage {
-                enabled: coverage.enabled.ok_or(MissingDefault("coverage.enabled"))?,
-                require_evidence: coverage
-                    .require_evidence
-                    .ok_or(MissingDefault("coverage.require_evidence"))?,
-                minimum_percent: coverage
-                    .minimum_percent
-                    .ok_or(MissingDefault("coverage.minimum_percent"))?,
-            },
-            permissions: EffectivePermissions {
-                mode: permissions.mode.ok_or(MissingDefault("permissions.mode"))?,
-                allow: permissions
-                    .allow
-                    .ok_or(MissingDefault("permissions.allow"))?,
-                deny: permissions.deny.ok_or(MissingDefault("permissions.deny"))?,
-            },
-            git: EffectiveGit {
-                history: git.history.ok_or(MissingDefault("git.history"))?,
-                lane_prefix: git.lane_prefix.ok_or(MissingDefault("git.lane_prefix"))?,
-                commit_subject_limit: git
-                    .commit_subject_limit
-                    .ok_or(MissingDefault("git.commit_subject_limit"))?,
-                commit_body_width: git
-                    .commit_body_width
-                    .ok_or(MissingDefault("git.commit_body_width"))?,
-            },
-            providers: EffectiveProviders {
-                timeout_ms: providers
-                    .timeout_ms
-                    .ok_or(MissingDefault("providers.timeout_ms"))?,
-                max_retries: providers
-                    .max_retries
-                    .ok_or(MissingDefault("providers.max_retries"))?,
-                network: providers
-                    .network
-                    .ok_or(MissingDefault("providers.network"))?,
-                catalog: providers
-                    .catalog
-                    .ok_or(MissingDefault("providers.catalog"))?,
-            },
-            routing: EffectiveRouting {
-                approved: routing.approved.ok_or(MissingDefault("routing.approved"))?,
-                roles: routing.roles.ok_or(MissingDefault("routing.roles"))?,
-                models: routing.models.ok_or(MissingDefault("routing.models"))?,
-            },
+            workspace,
+            tools,
+            coverage,
+            permissions,
+            git,
+            providers,
+            routing,
             browser: EffectiveBrowser {
                 net_allow: browser
                     .net_allow
@@ -1049,35 +992,122 @@ impl Effective {
             network: EffectiveNetworkGrant {
                 allow: network.allow.ok_or(MissingDefault("network.allow"))?,
             },
-            extensions: EffectiveExtensions {
-                tools: resolve_extensions(tool_settings),
-                plugins: resolve_extensions(plugin_settings),
-            },
-            managed: EffectiveManaged {
-                allowed_providers: managed.allowed_providers,
-                allowed_models: managed.allowed_models,
-                allowed_tools: managed.allowed_tools,
-                allowed_plugins: managed.allowed_plugins,
-                allowed_mcp_servers: managed.allowed_mcp_servers,
-                blocked_interceptors: managed.blocked_interceptors.unwrap_or_default(),
-                allow_bypass: managed
-                    .allow_bypass
-                    .ok_or(MissingDefault("managed.allow_bypass"))?,
-                allow_auto_build: managed
-                    .allow_auto_build
-                    .ok_or(MissingDefault("managed.allow_auto_build"))?,
-                require_sandbox: managed
-                    .require_sandbox
-                    .ok_or(MissingDefault("managed.require_sandbox"))?,
-                require_audit: managed
-                    .require_audit
-                    .ok_or(MissingDefault("managed.require_audit"))?,
-                allow_telemetry: managed
-                    .allow_telemetry
-                    .ok_or(MissingDefault("managed.allow_telemetry"))?,
-            },
+            extensions,
+            managed,
         })
     }
+}
+
+fn effective_workspace(raw: Workspace) -> Result<EffectiveWorkspace, MissingDefault> {
+    Ok(EffectiveWorkspace {
+        name: raw.name.ok_or(MissingDefault("workspace.name"))?,
+        state_dir: raw.state_dir.ok_or(MissingDefault("workspace.state_dir"))?,
+        cache_dir: raw.cache_dir.ok_or(MissingDefault("workspace.cache_dir"))?,
+        projects: raw.projects.ok_or(MissingDefault("workspace.projects"))?,
+    })
+}
+
+fn effective_tools(raw: Tools) -> Result<EffectiveTools, MissingDefault> {
+    Ok(EffectiveTools {
+        default_timeout_ms: raw
+            .default_timeout_ms
+            .ok_or(MissingDefault("tools.default_timeout_ms"))?,
+        max_output_bytes: raw
+            .max_output_bytes
+            .ok_or(MissingDefault("tools.max_output_bytes"))?,
+        backends: raw.backends.ok_or(MissingDefault("tools.backends"))?,
+    })
+}
+
+fn effective_coverage(raw: &Coverage) -> Result<EffectiveCoverage, MissingDefault> {
+    Ok(EffectiveCoverage {
+        enabled: raw.enabled.ok_or(MissingDefault("coverage.enabled"))?,
+        require_evidence: raw
+            .require_evidence
+            .ok_or(MissingDefault("coverage.require_evidence"))?,
+        minimum_percent: raw
+            .minimum_percent
+            .ok_or(MissingDefault("coverage.minimum_percent"))?,
+    })
+}
+
+fn effective_permissions(raw: Permissions) -> Result<EffectivePermissions, MissingDefault> {
+    Ok(EffectivePermissions {
+        mode: raw.mode.ok_or(MissingDefault("permissions.mode"))?,
+        allow: raw.allow.ok_or(MissingDefault("permissions.allow"))?,
+        deny: raw.deny.ok_or(MissingDefault("permissions.deny"))?,
+    })
+}
+
+fn effective_git(raw: Git) -> Result<EffectiveGit, MissingDefault> {
+    Ok(EffectiveGit {
+        history: raw.history.ok_or(MissingDefault("git.history"))?,
+        lane_prefix: raw.lane_prefix.ok_or(MissingDefault("git.lane_prefix"))?,
+        commit_subject_limit: raw
+            .commit_subject_limit
+            .ok_or(MissingDefault("git.commit_subject_limit"))?,
+        commit_body_width: raw
+            .commit_body_width
+            .ok_or(MissingDefault("git.commit_body_width"))?,
+    })
+}
+
+fn effective_providers(raw: Providers) -> Result<EffectiveProviders, MissingDefault> {
+    Ok(EffectiveProviders {
+        timeout_ms: raw
+            .timeout_ms
+            .ok_or(MissingDefault("providers.timeout_ms"))?,
+        max_retries: raw
+            .max_retries
+            .ok_or(MissingDefault("providers.max_retries"))?,
+        network: raw.network.ok_or(MissingDefault("providers.network"))?,
+        catalog: raw.catalog.ok_or(MissingDefault("providers.catalog"))?,
+    })
+}
+
+fn effective_routing(raw: Routing) -> Result<EffectiveRouting, MissingDefault> {
+    Ok(EffectiveRouting {
+        approved: raw.approved.ok_or(MissingDefault("routing.approved"))?,
+        roles: raw.roles.ok_or(MissingDefault("routing.roles"))?,
+        models: raw.models.ok_or(MissingDefault("routing.models"))?,
+    })
+}
+
+fn effective_extensions(raw: Extensions) -> Result<EffectiveExtensions, MissingDefault> {
+    let plugin_settings = raw.plugins.ok_or(MissingDefault("extensions.plugins"))?;
+    let tool_settings = raw.tools.ok_or(MissingDefault("extensions.tools"))?;
+    Ok(EffectiveExtensions {
+        tools: resolve_extensions(tool_settings),
+        plugins: resolve_extensions(plugin_settings),
+    })
+}
+
+fn effective_managed(raw: Managed) -> Result<EffectiveManaged, MissingDefault> {
+    Ok(EffectiveManaged {
+        allowed_providers: raw.allowed_providers,
+        allowed_models: raw.allowed_models,
+        allowed_tools: raw.allowed_tools,
+        allowed_plugins: raw.allowed_plugins,
+        allowed_mcp_servers: raw.allowed_mcp_servers,
+        blocked_interceptors: raw.blocked_interceptors.unwrap_or_default(),
+        allow_bypass: raw
+            .allow_bypass
+            .ok_or(MissingDefault("managed.allow_bypass"))?,
+        require_sandbox: raw
+            .require_sandbox
+            .ok_or(MissingDefault("managed.require_sandbox"))?,
+        require_audit: raw
+            .require_audit
+            .ok_or(MissingDefault("managed.require_audit"))?,
+        optional: ManagedOptional {
+            allow_auto_build: raw
+                .allow_auto_build
+                .ok_or(MissingDefault("managed.allow_auto_build"))?,
+            allow_telemetry: raw
+                .allow_telemetry
+                .ok_or(MissingDefault("managed.allow_telemetry"))?,
+        },
+    })
 }
 
 /// A value the built-in defaults failed to provide.

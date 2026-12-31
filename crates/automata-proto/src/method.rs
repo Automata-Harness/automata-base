@@ -2614,43 +2614,124 @@ pub struct TrustArtifactView {
 /// The flags are `true` when at least one artifact of that kind is pending or
 /// declined. A timeout does not flip them: silence leaves the workspace
 /// restricted, and only an acceptance narrows the set.
-// The bools are the wire shape and public fields a client reads; grouping
-// them would break the protocol without changing the JSON.
-#[allow(clippy::struct_excessive_bools)]
-#[derive(Clone, Copy, PartialEq, Eq, Debug, Default, Serialize, Deserialize)]
-#[serde(deny_unknown_fields)]
+///
+/// The JSON is one flat object of seven booleans; the Rust fields are grouped
+/// by what the artifact is, and each group flattens into that object.
+#[derive(Clone, Copy, PartialEq, Eq, Debug, Default, Serialize)]
 pub struct TrustRestriction {
+    /// Document kinds that can be restricted.
+    #[serde(flatten)]
+    pub documents: RestrictedDocuments,
+    /// Extension surfaces that can be restricted.
+    #[serde(flatten)]
+    pub extensions: RestrictedExtensions,
+    /// Provider and routing overrides that can be restricted.
+    #[serde(flatten)]
+    pub overrides: RestrictedOverrides,
+}
+
+/// Document kinds a checkout can leave restricted.
+#[derive(Clone, Copy, PartialEq, Eq, Debug, Default, Serialize)]
+pub struct RestrictedDocuments {
     /// Workflows from the checkout.
     pub workflows: bool,
     /// Skills with a Python `tools` section.
     pub skills: bool,
     /// Prompt documents.
     pub prompts: bool,
+}
+
+/// Extension surfaces a checkout can leave restricted.
+#[derive(Clone, Copy, PartialEq, Eq, Debug, Default, Serialize)]
+pub struct RestrictedExtensions {
     /// A workspace `lsp.toml` under the marker, as a server entry.
-    #[serde(default)]
     pub servers: bool,
     /// A checkout Go plugin manifest awaiting acceptance.
-    #[serde(default)]
     pub plugins: bool,
+}
+
+/// Provider and routing overrides a checkout can leave restricted.
+#[derive(Clone, Copy, PartialEq, Eq, Debug, Default, Serialize)]
+pub struct RestrictedOverrides {
     /// A checkout provider endpoint override awaiting acceptance.
-    #[serde(default)]
     pub providers: bool,
     /// A checkout routing override awaiting acceptance.
-    #[serde(default)]
     pub routes: bool,
 }
+
+/// The seven restriction keys, in wire order.
+const RESTRICTION_FIELDS: [&str; 7] = [
+    "workflows",
+    "skills",
+    "prompts",
+    "servers",
+    "plugins",
+    "providers",
+    "routes",
+];
 
 impl TrustRestriction {
     /// Whether any kind is restricted.
     #[must_use]
     pub const fn any(self) -> bool {
-        self.workflows
-            || self.skills
-            || self.prompts
-            || self.servers
-            || self.plugins
-            || self.providers
-            || self.routes
+        self.documents.workflows
+            || self.documents.skills
+            || self.documents.prompts
+            || self.extensions.servers
+            || self.extensions.plugins
+            || self.overrides.providers
+            || self.overrides.routes
+    }
+}
+
+impl<'de> Deserialize<'de> for TrustRestriction {
+    /// Parse the flat wire object, refusing unknown and duplicate keys.
+    fn deserialize<D>(deserializer: D) -> Result<Self, D::Error>
+    where
+        D: serde::Deserializer<'de>,
+    {
+        struct RestrictionVisitor;
+
+        impl<'de> serde::de::Visitor<'de> for RestrictionVisitor {
+            type Value = TrustRestriction;
+
+            fn expecting(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+                formatter.write_str("a trust restriction object")
+            }
+
+            fn visit_map<A>(self, mut map: A) -> Result<Self::Value, A::Error>
+            where
+                A: serde::de::MapAccess<'de>,
+            {
+                let mut value = TrustRestriction::default();
+                let mut seen = [false; 7];
+                while let Some(key) = map.next_key::<String>()? {
+                    let index = RESTRICTION_FIELDS
+                        .iter()
+                        .position(|field| *field == key)
+                        .ok_or_else(|| {
+                            serde::de::Error::unknown_field(&key, &RESTRICTION_FIELDS)
+                        })?;
+                    if seen[index] {
+                        return Err(serde::de::Error::duplicate_field(RESTRICTION_FIELDS[index]));
+                    }
+                    seen[index] = true;
+                    let flag: bool = map.next_value()?;
+                    match index {
+                        0 => value.documents.workflows = flag,
+                        1 => value.documents.skills = flag,
+                        2 => value.documents.prompts = flag,
+                        3 => value.extensions.servers = flag,
+                        4 => value.extensions.plugins = flag,
+                        5 => value.overrides.providers = flag,
+                        _ => value.overrides.routes = flag,
+                    }
+                }
+                Ok(value)
+            }
+        }
+
+        deserializer.deserialize_map(RestrictionVisitor)
     }
 }
 
@@ -3829,7 +3910,10 @@ mod tests {
         // language-server entry is one of them. Serialise and parse the same
         // value, because a field that only serialises is half a wire field.
         let servers = TrustRestriction {
-            servers: true,
+            extensions: RestrictedExtensions {
+                servers: true,
+                ..RestrictedExtensions::default()
+            },
             ..TrustRestriction::default()
         };
         let rendered = serde_json::to_value(servers);
@@ -3869,31 +3953,52 @@ mod tests {
         // restricting, so each flag is true on its own and makes `any` true.
         let kinds = [
             TrustRestriction {
-                workflows: true,
+                documents: RestrictedDocuments {
+                    workflows: true,
+                    ..RestrictedDocuments::default()
+                },
                 ..TrustRestriction::default()
             },
             TrustRestriction {
-                skills: true,
+                documents: RestrictedDocuments {
+                    skills: true,
+                    ..RestrictedDocuments::default()
+                },
                 ..TrustRestriction::default()
             },
             TrustRestriction {
-                prompts: true,
+                documents: RestrictedDocuments {
+                    prompts: true,
+                    ..RestrictedDocuments::default()
+                },
                 ..TrustRestriction::default()
             },
             TrustRestriction {
-                servers: true,
+                extensions: RestrictedExtensions {
+                    servers: true,
+                    ..RestrictedExtensions::default()
+                },
                 ..TrustRestriction::default()
             },
             TrustRestriction {
-                plugins: true,
+                extensions: RestrictedExtensions {
+                    plugins: true,
+                    ..RestrictedExtensions::default()
+                },
                 ..TrustRestriction::default()
             },
             TrustRestriction {
-                providers: true,
+                overrides: RestrictedOverrides {
+                    providers: true,
+                    ..RestrictedOverrides::default()
+                },
                 ..TrustRestriction::default()
             },
             TrustRestriction {
-                routes: true,
+                overrides: RestrictedOverrides {
+                    routes: true,
+                    ..RestrictedOverrides::default()
+                },
                 ..TrustRestriction::default()
             },
         ];

@@ -116,10 +116,180 @@ fn is_type_word(word: &str) -> bool {
     )
 }
 
-#[expect(
-    clippy::too_many_lines,
-    reason = "single-pass lexer with AST role mapping"
-)]
+fn consume_line_comment(
+    chars: &[char],
+    index: usize,
+    lines: &mut [Line],
+    current: &mut String,
+) -> usize {
+    let mut end = index;
+    while end < chars.len() && chars[end] != '\n' {
+        end += 1;
+    }
+    let text: String = chars[index..end].iter().collect();
+    push_span(lines, current, "comment");
+    current.push_str(&text);
+    push_span(lines, current, "comment");
+    end
+}
+
+fn consume_block_comment(
+    chars: &[char],
+    index: usize,
+    lines: &mut [Line],
+    current: &mut String,
+) -> usize {
+    let start = index;
+    let mut end = index + 2;
+    while end + 1 < chars.len() && !(chars[end] == '*' && chars[end + 1] == '/') {
+        end += 1;
+    }
+    end = (end + 2).min(chars.len());
+    let text: String = chars[start..end].iter().collect();
+    push_span(lines, current, "comment");
+    current.push_str(&text);
+    push_span(lines, current, "comment");
+    end
+}
+
+fn consume_string(chars: &[char], index: usize, lines: &mut [Line], current: &mut String) -> usize {
+    let quote = chars[index];
+    let start = index;
+    let mut end = index + 1;
+    let mut escaped = false;
+    while end < chars.len() {
+        let c = chars[end];
+        if escaped {
+            escaped = false;
+        } else if c == '\\' {
+            escaped = true;
+        } else if c == quote {
+            end += 1;
+            break;
+        }
+        end += 1;
+    }
+    let text: String = chars[start..end].iter().collect();
+    let role = if quote == '`' {
+        "string.regex"
+    } else {
+        "string"
+    };
+    push_span(lines, current, role);
+    current.push_str(&text);
+    push_span(lines, current, role);
+    end
+}
+
+fn consume_number(chars: &[char], index: usize, lines: &mut [Line], current: &mut String) -> usize {
+    let start = index;
+    let mut end = index;
+    let mut float = false;
+    while end < chars.len() && (chars[end].is_alphanumeric() || chars[end] == '_') {
+        end += 1;
+    }
+    if end < chars.len()
+        && chars[end] == '.'
+        && chars.get(end + 1).is_some_and(char::is_ascii_digit)
+    {
+        float = true;
+        end += 1;
+        while end < chars.len() && chars[end].is_ascii_digit() {
+            end += 1;
+        }
+    }
+    let text: String = chars[start..end].iter().collect();
+    let role = if float { "number.float" } else { "number" };
+    push_span(lines, current, role);
+    current.push_str(&text);
+    push_span(lines, current, role);
+    end
+}
+
+fn consume_identifier(
+    chars: &[char],
+    index: usize,
+    lines: &mut [Line],
+    current: &mut String,
+    definition_role: &mut Option<&'static str>,
+    in_decorator: bool,
+) -> usize {
+    let start = index;
+    let mut end = index + 1;
+    while end < chars.len() && is_ident(chars[end]) {
+        end += 1;
+    }
+    let word: String = chars[start..end].iter().collect();
+    let mut look = end;
+    while look < chars.len() && chars[look].is_whitespace() {
+        look += 1;
+    }
+    let prev_non_space = chars[..start]
+        .iter()
+        .rev()
+        .find(|c| !c.is_whitespace())
+        .copied();
+    let role = if in_decorator {
+        "decorator"
+    } else if let Some(keyword) = keyword_role(&word) {
+        keyword
+    } else if let Some(definition) = definition_role.take() {
+        definition
+    } else if is_type_word(&word) {
+        "type.builtin"
+    } else if prev_non_space == Some('.') {
+        "variable.member"
+    } else if chars.get(look) == Some(&'(') {
+        "function.call"
+    } else if word
+        .chars()
+        .all(|c| c.is_uppercase() || c == '_' || c.is_ascii_digit())
+        && word.len() > 1
+    {
+        "constant"
+    } else {
+        "variable"
+    };
+    if role == "keyword.function" {
+        *definition_role = Some("function.definition");
+    } else if role == "keyword.type" {
+        *definition_role = Some("type.definition");
+    }
+    push_span(lines, current, role);
+    current.push_str(&word);
+    push_span(lines, current, role);
+    end
+}
+
+fn consume_operator(
+    chars: &[char],
+    index: usize,
+    lines: &mut [Line],
+    current: &mut String,
+) -> usize {
+    let start = index;
+    let mut end = index;
+    while end < chars.len() && "+-*/%=<>!&|^~?".contains(chars[end]) {
+        end += 1;
+    }
+    let text: String = chars[start..end].iter().collect();
+    push_span(lines, current, "operator");
+    current.push_str(&text);
+    push_span(lines, current, "operator");
+    end
+}
+
+fn consume_punctuation(ch: char, lines: &mut [Line], current: &mut String) {
+    let role = if "()[]{}".contains(ch) {
+        "delimiter"
+    } else {
+        "punctuation"
+    };
+    push_span(lines, current, role);
+    current.push(ch);
+    push_span(lines, current, role);
+}
+
 fn highlight_code(source: &str, _language: &str) -> Vec<Line> {
     let chars: Vec<char> = source.chars().collect();
     let mut lines: Vec<Line> = vec![Vec::new()];
@@ -138,28 +308,11 @@ fn highlight_code(source: &str, _language: &str) -> Vec<Line> {
             continue;
         }
         if (ch == '/' && next == Some('/')) || ch == '#' {
-            let mut end = index;
-            while end < chars.len() && chars[end] != '\n' {
-                end += 1;
-            }
-            let text: String = chars[index..end].iter().collect();
-            push_span(&mut lines, &mut current, "comment");
-            current.push_str(&text);
-            push_span(&mut lines, &mut current, "comment");
-            index = end;
+            index = consume_line_comment(&chars, index, &mut lines, &mut current);
             continue;
         }
         if ch == '/' && next == Some('*') {
-            let start = index;
-            index += 2;
-            while index + 1 < chars.len() && !(chars[index] == '*' && chars[index + 1] == '/') {
-                index += 1;
-            }
-            index = (index + 2).min(chars.len());
-            let text: String = chars[start..index].iter().collect();
-            push_span(&mut lines, &mut current, "comment");
-            current.push_str(&text);
-            push_span(&mut lines, &mut current, "comment");
+            index = consume_block_comment(&chars, index, &mut lines, &mut current);
             continue;
         }
         if ch == '@' {
@@ -171,123 +324,30 @@ fn highlight_code(source: &str, _language: &str) -> Vec<Line> {
             continue;
         }
         if matches!(ch, '"' | '\'' | '`') {
-            let quote = ch;
-            let start = index;
-            index += 1;
-            let mut escaped = false;
-            while index < chars.len() {
-                let c = chars[index];
-                if escaped {
-                    escaped = false;
-                } else if c == '\\' {
-                    escaped = true;
-                } else if c == quote {
-                    index += 1;
-                    break;
-                }
-                index += 1;
-            }
-            let text: String = chars[start..index].iter().collect();
-            let role = if quote == '`' {
-                "string.regex"
-            } else {
-                "string"
-            };
-            push_span(&mut lines, &mut current, role);
-            current.push_str(&text);
-            push_span(&mut lines, &mut current, role);
+            index = consume_string(&chars, index, &mut lines, &mut current);
             continue;
         }
         if ch.is_ascii_digit() {
-            let start = index;
-            let mut float = false;
-            while index < chars.len() && (chars[index].is_alphanumeric() || chars[index] == '_') {
-                index += 1;
-            }
-            if index < chars.len()
-                && chars[index] == '.'
-                && chars.get(index + 1).is_some_and(char::is_ascii_digit)
-            {
-                float = true;
-                index += 1;
-                while index < chars.len() && chars[index].is_ascii_digit() {
-                    index += 1;
-                }
-            }
-            let text: String = chars[start..index].iter().collect();
-            let role = if float { "number.float" } else { "number" };
-            push_span(&mut lines, &mut current, role);
-            current.push_str(&text);
-            push_span(&mut lines, &mut current, role);
+            index = consume_number(&chars, index, &mut lines, &mut current);
             continue;
         }
         if is_ident_start(ch) {
-            let start = index;
-            index += 1;
-            while index < chars.len() && is_ident(chars[index]) {
-                index += 1;
-            }
-            let word: String = chars[start..index].iter().collect();
-            let mut look = index;
-            while look < chars.len() && chars[look].is_whitespace() {
-                look += 1;
-            }
-            let prev_non_space = chars[..start]
-                .iter()
-                .rev()
-                .find(|c| !c.is_whitespace())
-                .copied();
-            let role = if in_decorator {
-                "decorator"
-            } else if let Some(keyword) = keyword_role(&word) {
-                keyword
-            } else if let Some(definition) = definition_role.take() {
-                definition
-            } else if is_type_word(&word) {
-                "type.builtin"
-            } else if prev_non_space == Some('.') {
-                "variable.member"
-            } else if chars.get(look) == Some(&'(') {
-                "function.call"
-            } else if word
-                .chars()
-                .all(|c| c.is_uppercase() || c == '_' || c.is_ascii_digit())
-                && word.len() > 1
-            {
-                "constant"
-            } else {
-                "variable"
-            };
-            if role == "keyword.function" {
-                definition_role = Some("function.definition");
-            } else if role == "keyword.type" {
-                definition_role = Some("type.definition");
-            }
-            push_span(&mut lines, &mut current, role);
-            current.push_str(&word);
-            push_span(&mut lines, &mut current, role);
+            index = consume_identifier(
+                &chars,
+                index,
+                &mut lines,
+                &mut current,
+                &mut definition_role,
+                in_decorator,
+            );
             continue;
         }
         if "+-*/%=<>!&|^~?".contains(ch) {
-            let start = index;
-            while index < chars.len() && "+-*/%=<>!&|^~?".contains(chars[index]) {
-                index += 1;
-            }
-            let text: String = chars[start..index].iter().collect();
-            push_span(&mut lines, &mut current, "operator");
-            current.push_str(&text);
-            push_span(&mut lines, &mut current, "operator");
+            index = consume_operator(&chars, index, &mut lines, &mut current);
             continue;
         }
         if "()[]{}.,;:".contains(ch) {
-            let role = if "()[]{}".contains(ch) {
-                "delimiter"
-            } else {
-                "punctuation"
-            };
-            push_span(&mut lines, &mut current, role);
-            current.push(ch);
-            push_span(&mut lines, &mut current, role);
+            consume_punctuation(ch, &mut lines, &mut current);
             index += 1;
             continue;
         }

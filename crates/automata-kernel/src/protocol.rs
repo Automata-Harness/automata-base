@@ -393,7 +393,7 @@ pub struct RestoreRequest {
 /// stream. `R2.4`'s bridge is the only producer, and `Bridge::call` is the only
 /// consumer: a capability a cell reaches by another route is a capability whose
 /// determinism declaration nobody proved.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Eq, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct CallEvent {
     /// The cell that asked. A call from a cell that is not the running one is a
@@ -414,13 +414,29 @@ pub struct CallEvent {
     pub background: bool,
 }
 
-/// Whether a boolean field is at its default, so serde leaves it out.
-///
-/// `serde`'s `skip_serializing_if` calls this with a reference; the one-byte
-/// copy is the macro's signature, not a second choice.
-#[allow(clippy::trivially_copy_pass_by_ref)]
-const fn is_false(value: &bool) -> bool {
-    !*value
+impl Serialize for CallEvent {
+    /// Serialize the five documented fields, omitting `background` at its
+    /// default.
+    ///
+    /// This is written by hand because `skip_serializing_if` would require a
+    /// predicate that takes `&bool`, and a one-byte copy passed by reference is
+    /// exactly what `trivially_copy_pass_by_ref` refuses.
+    fn serialize<S>(&self, serializer: S) -> Result<S::Ok, S::Error>
+    where
+        S: serde::Serializer,
+    {
+        use serde::ser::SerializeStruct as _;
+        let fields = if self.background { 5 } else { 4 };
+        let mut state = serializer.serialize_struct("CallEvent", fields)?;
+        state.serialize_field("id", &self.id)?;
+        state.serialize_field("call", &self.call)?;
+        state.serialize_field("capability", &self.capability)?;
+        state.serialize_field("arguments", &self.arguments)?;
+        if self.background {
+            state.serialize_field("background", &self.background)?;
+        }
+        state.end()
+    }
 }
 
 /// `return`: the host's answer to one [`CallEvent`].

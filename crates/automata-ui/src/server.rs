@@ -18,7 +18,7 @@
 use std::fs::{self, File, OpenOptions};
 use std::net::TcpListener;
 use std::path::{Path, PathBuf};
-use std::process::{Command, Stdio};
+use std::process::{Child, Command, Stdio};
 use std::time::{Duration, Instant};
 
 use automata_core::{DAEMON_API, PROTOCOL, Version};
@@ -749,72 +749,46 @@ fn probe_spawned_health(
     Ok(None)
 }
 
-/// Resolve a backend for a UI client.
-///
-/// With `--backend` (or `AUTOMATA_BACKEND`) the URL is used as given and is
-/// never killed. Otherwise the function probes the published discovery URL and
-/// the configured loopback port, replaces a stale or mismatched local daemon
-/// when it is idle, and starts `automatad serve` detached when none is
-/// listening. A single cooperative lock serializes startup and replacement
-/// across clients.
-///
-/// # Errors
-///
-/// Returns a message naming the refused URL, the missing server, a busy
-/// incompatible daemon, or the daemon's log when startup fails.
-#[expect(
-    clippy::too_many_lines,
-    reason = "ensure_backend keeps backend selection, discovery and startup in one documented sequence"
-)]
-pub fn ensure_backend(options: &BackendOptions) -> Result<BackendClient, String> {
-    if let Some(url) = options.backend.as_deref().map(str::to_owned).or_else(|| {
+fn explicit_backend(options: &BackendOptions) -> Result<Option<BackendClient>, String> {
+    let Some(url) = options.backend.as_deref().map(str::to_owned).or_else(|| {
         std::env::var(BACKEND_ENV)
             .ok()
             .filter(|value| !value.is_empty())
-    }) {
-        let client = BackendClient::parse(&url).map_err(|error| error.to_string())?;
-        if let Ok(health) = client.health()
-            && health.get("daemon").is_some_and(Value::is_object)
-            && !health_versions_compatible(&health)
-        {
-            return Err(explicit_backend_incompatible_error(&url, &health));
-        }
-        return Ok(client);
+    }) else {
+        return Ok(None);
+    };
+    let client = BackendClient::parse(&url).map_err(|error| error.to_string())?;
+    if let Ok(health) = client.health()
+        && health.get("daemon").is_some_and(Value::is_object)
+        && !health_versions_compatible(&health)
+    {
+        return Err(explicit_backend_incompatible_error(&url, &health));
     }
+    Ok(Some(client))
+}
 
-    let state_dir = options.state_dir.clone().unwrap_or_else(state_dir);
-    let _lock = acquire_daemon_lock(&state_dir)?;
-    let workspace = resolve_workspace(options);
-    let discovery = discovery_path_in(&state_dir);
-    if let Some(info) = read_discovery_from(&discovery) {
-        match resolve_local_probe(&info.url, Some(info.pid), &workspace, &discovery) {
-            Ok(Some(client)) => return Ok(client),
+fn probe_running_daemon(
+    workspace: &Path,
+    discovery: &Path,
+    fallback_url: &str,
+) -> Result<Option<BackendClient>, String> {
+    if let Some(info) = read_discovery_from(discovery) {
+        match resolve_local_probe(&info.url, Some(info.pid), workspace, discovery) {
+            Ok(Some(client)) => return Ok(Some(client)),
             Ok(None) => {}
             Err(error) => return Err(error),
         }
     }
+    resolve_local_probe(fallback_url, None, workspace, discovery)
+}
 
-    let requested = requested_port(options.port);
-    let probe_port = requested.unwrap_or(DEFAULT_PORT);
-    let fallback_url = format!("http://127.0.0.1:{probe_port}");
-    match resolve_local_probe(&fallback_url, None, &workspace, &discovery) {
-        Ok(Some(client)) => return Ok(client),
-        Ok(None) => {}
-        Err(error) => return Err(error),
-    }
-
-    let no_start =
-        options.no_start || std::env::var_os(NO_START_ENV).is_some_and(|value| value != "0");
-    if no_start {
-        return Err(format!(
-            "no automata daemon is listening at {fallback_url}; start one with `automatad serve` or pass --backend URL"
-        ));
-    }
-
-    let program = daemon_program(options.daemon_binary.as_deref())?;
-    let port = select_daemon_port(requested, DEFAULT_PORT)?;
-    let fallback_url = format!("http://127.0.0.1:{port}");
-    fs::create_dir_all(&workspace)
+fn spawn_daemon(
+    state_dir: &Path,
+    workspace: &Path,
+    program: &Path,
+    port: u16,
+) -> Result<(Child, PathBuf), String> {
+    fs::create_dir_all(workspace)
         .map_err(|error| format!("cannot create workspace {}: {error}", workspace.display()))?;
     let run_dir = state_dir.join("run");
     fs::create_dir_all(&run_dir)
@@ -830,14 +804,14 @@ pub fn ensure_backend(options: &BackendOptions) -> Result<BackendClient, String>
         .try_clone()
         .map_err(|error| format!("cannot clone daemon log: {error}"))?;
 
-    let mut command = Command::new(&program);
+    let mut command = Command::new(program);
     command
         .arg("serve")
         .arg("--root")
-        .arg(&workspace)
+        .arg(workspace)
         .arg("--socket")
         .arg(&socket)
-        .env(STATE_DIR_ENV, &state_dir)
+        .env(STATE_DIR_ENV, state_dir)
         .env(PORT_ENV, port.to_string())
         .env(DETACH_MARKER, "1")
         .stdin(Stdio::null())
@@ -846,29 +820,40 @@ pub fn ensure_backend(options: &BackendOptions) -> Result<BackendClient, String>
     if std::env::var_os("AUTOMATA_PYTHON_PATH").is_none() {
         let manifest = Path::new(env!("CARGO_MANIFEST_DIR"));
         if let Some(repo) = manifest.parent().and_then(Path::parent)
-            && let Some(runtime) = daemon_runtime(repo, &workspace, &state_dir)?
+            && let Some(runtime) = daemon_runtime(repo, workspace, state_dir)?
         {
             command.env("AUTOMATA_PYTHON_PATH", runtime);
         }
     }
-    let mut child = command
+    let child = command
         .spawn()
         .map_err(|error| format!("cannot start {}: {error}", program.display()))?;
+    Ok((child, log_path))
+}
+
+fn wait_for_spawned_daemon(
+    child: &mut Child,
+    program: &Path,
+    workspace: &Path,
+    discovery: &Path,
+    fallback_url: &str,
+    log_path: &Path,
+) -> Result<BackendClient, String> {
     let child_pid = child.id();
     let deadline = Instant::now() + Duration::from_secs(15);
     let mut exited: Option<(std::process::ExitStatus, Instant)> = None;
     loop {
-        if let Some(info) = read_discovery_from(&discovery)
+        if let Some(info) = read_discovery_from(discovery)
             && let Ok(client) = BackendClient::parse(&info.url)
             && let Ok(health) = client.health()
         {
             match probe_spawned_health(
                 client,
                 &health,
-                &workspace,
+                workspace,
                 child_pid,
                 Some(info.pid),
-                &program,
+                program,
             ) {
                 Ok(Some(client)) => return Ok(client),
                 Ok(None) => {}
@@ -879,10 +864,10 @@ pub fn ensure_backend(options: &BackendOptions) -> Result<BackendClient, String>
                 }
             }
         }
-        if let Ok(client) = BackendClient::parse(&fallback_url)
+        if let Ok(client) = BackendClient::parse(fallback_url)
             && let Ok(health) = client.health()
         {
-            match probe_spawned_health(client, &health, &workspace, child_pid, None, &program) {
+            match probe_spawned_health(client, &health, workspace, child_pid, None, program) {
                 Ok(Some(client)) => return Ok(client),
                 Ok(None) => {}
                 Err(error) => {
@@ -904,7 +889,7 @@ pub fn ensure_backend(options: &BackendOptions) -> Result<BackendClient, String>
                 return Err(format!(
                     "automata daemon exited ({status}) before its web surface became healthy; log {}: {}",
                     log_path.display(),
-                    log_tail(&log_path)
+                    log_tail(log_path)
                 ));
             }
             std::thread::sleep(Duration::from_millis(25));
@@ -913,12 +898,63 @@ pub fn ensure_backend(options: &BackendOptions) -> Result<BackendClient, String>
             return Err(format!(
                 "automata daemon did not publish a healthy web surface within 15s; log {}: {}",
                 log_path.display(),
-                log_tail(&log_path)
+                log_tail(log_path)
             ));
         } else {
             std::thread::sleep(Duration::from_millis(25));
         }
     }
+}
+
+/// Resolve a backend for a UI client.
+///
+/// With `--backend` (or `AUTOMATA_BACKEND`) the URL is used as given and is
+/// never killed. Otherwise the function probes the published discovery URL and
+/// the configured loopback port, replaces a stale or mismatched local daemon
+/// when it is idle, and starts `automatad serve` detached when none is
+/// listening. A single cooperative lock serializes startup and replacement
+/// across clients.
+///
+/// # Errors
+///
+/// Returns a message naming the refused URL, the missing server, a busy
+/// incompatible daemon, or the daemon's log when startup fails.
+pub fn ensure_backend(options: &BackendOptions) -> Result<BackendClient, String> {
+    if let Some(client) = explicit_backend(options)? {
+        return Ok(client);
+    }
+
+    let state_dir = options.state_dir.clone().unwrap_or_else(state_dir);
+    let _lock = acquire_daemon_lock(&state_dir)?;
+    let workspace = resolve_workspace(options);
+    let discovery = discovery_path_in(&state_dir);
+    let requested = requested_port(options.port);
+    let probe_port = requested.unwrap_or(DEFAULT_PORT);
+    let fallback_url = format!("http://127.0.0.1:{probe_port}");
+    if let Some(client) = probe_running_daemon(&workspace, &discovery, &fallback_url)? {
+        return Ok(client);
+    }
+
+    let no_start =
+        options.no_start || std::env::var_os(NO_START_ENV).is_some_and(|value| value != "0");
+    if no_start {
+        return Err(format!(
+            "no automata daemon is listening at {fallback_url}; start one with `automatad serve` or pass --backend URL"
+        ));
+    }
+
+    let program = daemon_program(options.daemon_binary.as_deref())?;
+    let port = select_daemon_port(requested, DEFAULT_PORT)?;
+    let fallback_url = format!("http://127.0.0.1:{port}");
+    let (mut child, log_path) = spawn_daemon(&state_dir, &workspace, &program, port)?;
+    wait_for_spawned_daemon(
+        &mut child,
+        &program,
+        &workspace,
+        &discovery,
+        &fallback_url,
+        &log_path,
+    )
 }
 
 #[cfg(test)]

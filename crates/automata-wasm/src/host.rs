@@ -42,7 +42,6 @@ mod bindings {
 // The other three worlds export their own interface. Each bindgen expansion
 // also generates an import trait, which only the tool world uses; the exports
 // are the part these modules are for.
-#[allow(dead_code)]
 mod command_world {
     wasmtime::component::bindgen!({
         path: "../../wit",
@@ -50,7 +49,6 @@ mod command_world {
     });
 }
 
-#[allow(dead_code)]
 mod render_world {
     wasmtime::component::bindgen!({
         path: "../../wit",
@@ -58,7 +56,6 @@ mod render_world {
     });
 }
 
-#[allow(dead_code)]
 mod event_world {
     wasmtime::component::bindgen!({
         path: "../../wit",

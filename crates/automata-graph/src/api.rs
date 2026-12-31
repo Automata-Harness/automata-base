@@ -35,7 +35,7 @@
 //! one edge away. [`GraphQuery::plain`] does not walk at all, and its envelope
 //! reports depth zero: the canvas export is a lens over the selection rather
 //! than a walk from it. A depth or limit the budget was not built for is
-//! clamped and [`Summary::clamped`] says so.
+//! clamped and [`SummaryCuts::clamped`] says so.
 //!
 //! Expansion follows every edge kind in both directions, exactly as
 //! `neighbourhood` does. The node filters apply to the reached nodes too, so a
@@ -77,7 +77,7 @@ use crate::queries::{self, Budget};
 /// The graph is stated to hold a hundred thousand nodes; twice that is a graph
 /// the query answers by refusing to pretend it read it all. A cap is not a
 /// budget the caller can raise: it protects the process from a table that grew
-/// past the design, and [`Summary::scan_capped`] is how the caller learns it
+/// past the design, and [`SummaryCaps::scan_capped`] is how the caller learns it
 /// did.
 pub const MAX_SCAN: usize = 200_000;
 
@@ -87,7 +87,7 @@ pub const MAX_SCAN: usize = 200_000;
 /// selects a hundred thousand symbols and then asks for depth eight is not a
 /// question a person asked; it is a query that should be narrowed. The first
 /// [`MAX_SEEDS`] seeds in identity order are walked, and
-/// [`Summary::roots_capped`] says the rest were not.
+/// [`SummaryCaps::roots_capped`] says the rest were not.
 pub const MAX_SEEDS: usize = 1_000;
 
 /// The most edges a subgraph carries before it reports a cut.
@@ -638,7 +638,6 @@ impl Closure {
 /// [`MAX_SCAN`], and `roots_capped` is a walk that reached [`MAX_SEEDS`].
 // The bools are the wire shape, and `automata-canvas` constructs them by name:
 // grouping them would break the public Rust API without changing the JSON.
-#[allow(clippy::struct_excessive_bools)]
 #[derive(Clone, Copy, PartialEq, Eq, Debug, Default, Serialize)]
 pub struct Summary {
     /// The depth the envelope reports: zero for a plain selection, the
@@ -654,11 +653,27 @@ pub struct Summary {
     pub edges: usize,
     /// How many edges the selection induced, counted before [`MAX_EDGES`].
     pub edges_total: usize,
+    /// The cuts the answer carries.
+    #[serde(flatten)]
+    pub cuts: SummaryCuts,
+    /// The caps the answer reached.
+    #[serde(flatten)]
+    pub caps: SummaryCaps,
+}
+
+/// The cuts one query answer carries.
+#[derive(Clone, Copy, PartialEq, Eq, Debug, Default, Serialize)]
+pub struct SummaryCuts {
     /// Whether rows, edges, seeds, the scan or a walk were cut.
     pub truncated: bool,
     /// Whether the caller's depth or limit was clamped to what this crate will
     /// run.
     pub clamped: bool,
+}
+
+/// The caps one query answer reached.
+#[derive(Clone, Copy, PartialEq, Eq, Debug, Default, Serialize)]
+pub struct SummaryCaps {
     /// Whether the candidate scan reached [`MAX_SCAN`].
     pub scan_capped: bool,
     /// Whether the walk seed set reached [`MAX_SEEDS`].
@@ -904,10 +919,14 @@ fn subgraph_parts(
                 returned,
                 edges: edge_count,
                 edges_total,
-                truncated,
-                clamped: query.budget.clamped(),
-                scan_capped,
-                roots_capped,
+                cuts: SummaryCuts {
+                    truncated,
+                    clamped: query.budget.clamped(),
+                },
+                caps: SummaryCaps {
+                    scan_capped,
+                    roots_capped,
+                },
             },
         },
         closure,
@@ -954,7 +973,7 @@ pub const TOO_LARGE_TOPIC: &str = "graph_too_large";
 ///
 /// The number is a **row cap**, not a scan cap: the query still reads the
 /// first page in the API's order and reports how many nodes matched in
-/// [`Summary::matched`], with [`Summary::truncated`] set when the selection
+/// [`Summary::matched`], with [`SummaryCuts::truncated`] set when the selection
 /// was larger. A thousand nodes is already far past what one pane draws - the
 /// TUI aggregates above its own 120.
 ///
@@ -995,7 +1014,7 @@ pub fn workspace_subgraph(
 /// One scope-seeded reverse closure and its completeness fact.
 ///
 /// The subgraph alone cannot say whether the walk ran out of graph or out of
-/// budget: [`Summary::truncated`] is shared with edge and scan caps. This type
+/// budget: [`SummaryCuts::truncated`] is shared with edge and scan caps. This type
 /// carries the answer as a [`Closure`], so a caller that needs to prove two
 /// scopes disjoint matches on a typed fact instead of interpreting a boolean.
 #[derive(Clone, PartialEq, Eq, Debug)]
@@ -2728,7 +2747,7 @@ mod tests {
         assert_eq!(answer.nodes.len(), 2);
         assert_eq!(answer.summary.returned, 2);
         assert_eq!(answer.summary.matched, 7);
-        assert!(answer.summary.truncated);
+        assert!(answer.summary.cuts.truncated);
         assert_eq!(answer.summary.limit, 2);
         Ok(())
     }
@@ -2814,7 +2833,7 @@ mod tests {
         query.budget = Budget::walk(99, 10);
         query.expand = true;
         let answer = run(&fixture, &query)?;
-        assert!(answer.summary.clamped);
+        assert!(answer.summary.cuts.clamped);
         assert_eq!(answer.summary.depth, Budget::MAX_DEPTH);
         Ok(())
     }
@@ -2906,7 +2925,7 @@ mod tests {
             assert_eq!(bounded.edges, full.edges, "limit {limit}");
             assert_eq!(bounded.summary.matched, full.summary.matched);
             assert_eq!(bounded.summary.returned, full.summary.returned);
-            assert_eq!(bounded.summary.truncated, full.summary.truncated);
+            assert_eq!(bounded.summary.cuts.truncated, full.summary.cuts.truncated);
         }
         Ok(())
     }
@@ -2939,7 +2958,7 @@ mod tests {
         );
         assert_eq!(answer.summary.returned, 10);
         assert_eq!(answer.nodes.len(), 10);
-        assert!(answer.summary.truncated);
+        assert!(answer.summary.cuts.truncated);
         Ok(())
     }
     #[test]
@@ -2975,7 +2994,7 @@ mod tests {
         assert_eq!(answer.summary.limit, WORKSPACE_LIMIT);
         assert_eq!(answer.summary.matched, 7, "two files, four symbols, a note");
         assert_eq!(answer.summary.returned, 7);
-        assert!(!answer.summary.truncated);
+        assert!(!answer.summary.cuts.truncated);
         assert_ne!(answer.nodes, Vec::new());
         Ok(())
     }
@@ -3010,7 +3029,7 @@ mod tests {
         assert_eq!(answer.summary.returned, WORKSPACE_LIMIT);
         assert_eq!(answer.nodes.len(), WORKSPACE_LIMIT);
         assert_eq!(answer.summary.limit, WORKSPACE_LIMIT);
-        assert!(answer.summary.truncated);
+        assert!(answer.summary.cuts.truncated);
         assert!(
             answer.nodes.len() < answer.summary.matched,
             "the fact must not carry every matched node"

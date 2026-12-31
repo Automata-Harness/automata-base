@@ -117,14 +117,14 @@ impl Usage {
     /// Attach an endpoint-reported charge given in USD (for example `OpenRouter`
     /// `usage.cost`), rounding to millionths of a dollar.
     #[must_use]
-    #[expect(
-        clippy::cast_possible_truncation,
-        clippy::cast_sign_loss,
-        reason = "finite non-negative USD is rounded to whole micros"
-    )]
     pub fn with_reported_cost_usd(mut self, cost: Option<f64>) -> Self {
         if let Some(cost) = cost.filter(|cost| cost.is_finite() && *cost >= 0.0) {
-            self.reported_cost_micros = Some((cost * 1_000_000.0).round() as u64);
+            let micros = (cost * 1_000_000.0).round();
+            self.reported_cost_micros = Some(
+                serde_json::Number::from_f64(micros)
+                    .and_then(|number| number.as_u64())
+                    .unwrap_or(u64::MAX),
+            );
         }
         self
     }

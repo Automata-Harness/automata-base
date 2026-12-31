@@ -6,47 +6,63 @@ use automata_plugins::{PluginError, PluginHost, example_manifest_path};
 use serde_json::json;
 use std::time::Duration;
 
-#[expect(
-    clippy::expect_used,
-    reason = "integration test helper needs a UTF-8 path and the Go toolchain"
-)]
-fn build_plugin() -> PathBuf {
-    static BINARY: std::sync::OnceLock<PathBuf> = std::sync::OnceLock::new();
+type TestResult = Result<(), Box<dyn std::error::Error>>;
+
+fn build_plugin() -> Result<PathBuf, String> {
+    static BINARY: std::sync::OnceLock<Result<PathBuf, String>> = std::sync::OnceLock::new();
     BINARY
-        .get_or_init(|| {
-            let dir = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../plugins/automata-ui");
-            let binary = dir.join("automata-plugin-ui-panels");
-            let status = Command::new("go")
-                .env("GOWORK", "off")
-                .args(["build", "-o", binary.to_str().expect("utf8 path"), "."])
-                .current_dir(&dir)
-                .status()
-                .expect("go build must run (Go toolchain is required for plugin tests)");
-            assert!(status.success(), "go build failed");
-            binary
-        })
+        .get_or_init(|| try_build_plugin().map_err(|error| error.to_string()))
         .clone()
 }
 
-#[test]
-#[expect(
-    clippy::too_many_lines,
-    reason = "one end-to-end test exercises the complete Go plugin surface"
-)]
-fn go_ui_plugin_registers_tools_panes_hooks_and_renders_scene() {
-    let binary = build_plugin();
-    assert!(binary.is_file());
-    let manifest = example_manifest_path();
-    let mut host = PluginHost::spawn(&manifest).expect("plugin spawns");
-    let registration = host.registration().clone();
+fn try_build_plugin() -> Result<PathBuf, Box<dyn std::error::Error>> {
+    let dir = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../plugins/automata-ui");
+    let binary = dir.join("automata-plugin-ui-panels");
+    let path = binary.to_str().ok_or("plugin binary path must be UTF-8")?;
+    let status = Command::new("go")
+        .env("GOWORK", "off")
+        .args(["build", "-o", path, "."])
+        .current_dir(&dir)
+        .status()?;
+    if !status.success() {
+        return Err(format!("go build failed: {status}").into());
+    }
+    Ok(binary)
+}
+
+fn assert_plugin_registration(registration: &automata_plugins::PluginRegistration) {
     assert_eq!(registration.name, "automata-ui");
     assert!(registration.tools.iter().any(|tool| tool.name == "echo"));
     assert!(registration.panes.iter().any(|pane| pane.id == "ui-panels"));
-    let echoed = host
-        .call_tool("echo", json!({"text": "hello from rust"}))
-        .expect("tool call");
-    assert_eq!(echoed["output"], "echo:hello from rust");
-    let scene = host.pane_scene("ui-panels").expect("pane scene");
+    assert!(
+        registration
+            .controls
+            .iter()
+            .any(|control| control.id == "tui")
+    );
+    assert_eq!(registration.keybindings.len(), 3);
+    assert!(
+        registration
+            .keybindings
+            .iter()
+            .any(|binding| binding.id == "automata-ui.cycle-theme" && binding.keys == vec!["alt+g"])
+    );
+    assert!(
+        registration
+            .commands
+            .iter()
+            .any(|command| command.id == "automata-ui.status"
+                && command.palette
+                && command.slash.as_deref() == Some("/status")
+                && command.keys == vec!["alt+y"])
+    );
+    assert!(registration.event_subscriptions.iter().any(|subscription| {
+        subscription.topic == "session.finished"
+            && subscription.delivery == automata_plugins::EventDelivery::Ordered
+    }));
+}
+
+fn assert_scene(scene: &serde_json::Value) {
     assert_eq!(scene["scene"]["nodes"][0]["role"], "region");
     assert!(
         scene["scene"]["nodes"][0]["name"]
@@ -54,15 +70,9 @@ fn go_ui_plugin_registers_tools_panes_hooks_and_renders_scene() {
             .unwrap_or("")
             .contains("Automata UI")
     );
-    assert!(
-        registration
-            .controls
-            .iter()
-            .any(|control| control.id == "tui")
-    );
-    let control = host
-        .ui_control(json!({"type": "describe"}))
-        .expect("control describe");
+}
+
+fn assert_control_catalog(control: &serde_json::Value) -> TestResult {
     assert_eq!(control["version"], 2);
     assert!(
         control["styles"]
@@ -88,7 +98,7 @@ fn go_ui_plugin_registers_tools_panes_hooks_and_renders_scene() {
     );
     let style_names: Vec<&str> = control["styles"]
         .as_array()
-        .expect("styles")
+        .ok_or("styles array")?
         .iter()
         .filter_map(|style| style["name"].as_str())
         .collect();
@@ -114,7 +124,7 @@ fn go_ui_plugin_registers_tools_panes_hooks_and_renders_scene() {
     assert_eq!(style_names, expected);
     let theme_names: Vec<&str> = control["themes"]
         .as_array()
-        .expect("themes")
+        .ok_or("themes array")?
         .iter()
         .filter_map(|theme| theme["name"].as_str())
         .collect();
@@ -138,15 +148,16 @@ fn go_ui_plugin_registers_tools_panes_hooks_and_renders_scene() {
         "rose-pine",
     ];
     assert_eq!(theme_names, expected_themes);
-    let bundled: serde_json::Value =
-        serde_json::from_str(include_str!("bundled_skins.json")).expect("bundled skins json");
+    let bundled: serde_json::Value = serde_json::from_str(include_str!("bundled_skins.json"))?;
     assert_eq!(
-        control, bundled,
+        control, &bundled,
         "bundled_skins.json drifted from the Go design catalogue; regenerate with go run ./cmd/emit"
     );
-    let preview = host
-        .ui_control(json!({"type": "preview", "skin": "rose-dusk"}))
-        .expect("control preview");
+    Ok(())
+}
+
+fn assert_control_preview_and_apply(host: &mut PluginHost) -> TestResult {
+    let preview = host.ui_control(json!({"type": "preview", "skin": "rose-dusk"}))?;
     assert_eq!(preview["skin"], "rose-dusk");
     assert!(
         preview["swatch"]
@@ -162,23 +173,17 @@ fn go_ui_plugin_registers_tools_panes_hooks_and_renders_scene() {
         host.ui_control(json!({"type": "preview", "skin": "nope"}))
             .is_err()
     );
-    let applied = host
-        .ui_control(
-            json!({"type": "apply", "style": "paper-editorial", "theme": "paper-editorial"}),
-        )
-        .expect("control apply");
+    let applied = host.ui_control(
+        json!({"type": "apply", "style": "paper-editorial", "theme": "paper-editorial"}),
+    )?;
     assert_eq!(applied["applied"]["style"], "paper-editorial");
     assert_eq!(applied["applied"]["theme"], "paper-editorial");
-    assert_eq!(registration.keybindings.len(), 3);
-    assert!(
-        registration
-            .keybindings
-            .iter()
-            .any(|binding| binding.id == "automata-ui.cycle-theme" && binding.keys == vec!["alt+g"])
-    );
-    let effects = host
-        .invoke_keybinding("automata-ui.cycle-theme", json!({"tab": "conversation"}))
-        .expect("plugin keybinding action");
+    Ok(())
+}
+
+fn assert_plugin_actions_and_hooks(host: &mut PluginHost) -> TestResult {
+    let effects =
+        host.invoke_keybinding("automata-ui.cycle-theme", json!({"tab": "conversation"}))?;
     assert!(
         matches!(
             effects.as_slice(),
@@ -186,9 +191,8 @@ fn go_ui_plugin_registers_tools_panes_hooks_and_renders_scene() {
         ),
         "unexpected effects: {effects:?}"
     );
-    let status_effects = host
-        .invoke_keybinding("automata-ui.status", json!({"tab": "conversation"}))
-        .expect("plugin status action");
+    let status_effects =
+        host.invoke_keybinding("automata-ui.status", json!({"tab": "conversation"}))?;
     assert!(
         matches!(
             status_effects.as_slice(),
@@ -200,22 +204,8 @@ fn go_ui_plugin_registers_tools_panes_hooks_and_renders_scene() {
         host.invoke_keybinding("automata-ui.missing", json!({})),
         Err(PluginError::CapabilityDenied(_))
     ));
-    assert!(
-        registration
-            .commands
-            .iter()
-            .any(|command| command.id == "automata-ui.status"
-                && command.palette
-                && command.slash.as_deref() == Some("/status")
-                && command.keys == vec!["alt+y"])
-    );
-    assert!(registration.event_subscriptions.iter().any(|subscription| {
-        subscription.topic == "session.finished"
-            && subscription.delivery == automata_plugins::EventDelivery::Ordered
-    }));
-    let command_effects = host
-        .invoke_command("automata-ui.status", json!({"tab": "conversation"}))
-        .expect("plugin command action");
+    let command_effects =
+        host.invoke_command("automata-ui.status", json!({"tab": "conversation"}))?;
     assert!(
         matches!(
             command_effects.as_slice(),
@@ -227,9 +217,8 @@ fn go_ui_plugin_registers_tools_panes_hooks_and_renders_scene() {
         host.invoke_command("automata-ui.missing", json!({})),
         Err(PluginError::CapabilityDenied(_))
     ));
-    let legacy_effects = host
-        .invoke_keybinding("ui-panels.cycle-theme", json!({"tab": "conversation"}))
-        .expect("legacy action id still resolves");
+    let legacy_effects =
+        host.invoke_keybinding("ui-panels.cycle-theme", json!({"tab": "conversation"}))?;
     assert!(
         matches!(
             legacy_effects.as_slice(),
@@ -237,20 +226,42 @@ fn go_ui_plugin_registers_tools_panes_hooks_and_renders_scene() {
         ),
         "unexpected legacy effects: {legacy_effects:?}"
     );
-    let hook = host
-        .observe_hook("tool.after", json!({"tool": "echo", "ok": true}))
-        .expect("observer hook");
+    let hook = host.observe_hook("tool.after", json!({"tool": "echo", "ok": true}))?;
     assert_eq!(hook["observed"], "tool.after");
     assert!(matches!(
         host.call_tool("missing", json!({})),
         Err(PluginError::CapabilityDenied(_))
     ));
+    Ok(())
+}
+
+#[test]
+fn go_ui_plugin_registers_tools_panes_hooks_and_renders_scene() -> TestResult {
+    let binary = build_plugin().expect("plugin builds");
+    assert!(binary.is_file());
+    let manifest = example_manifest_path();
+    let mut host = PluginHost::spawn(&manifest).expect("plugin spawns");
+    let registration = host.registration().clone();
+    assert_plugin_registration(&registration);
+    let echoed = host
+        .call_tool("echo", json!({"text": "hello from rust"}))
+        .expect("tool call");
+    assert_eq!(echoed["output"], "echo:hello from rust");
+    let scene = host.pane_scene("ui-panels").expect("pane scene");
+    assert_scene(&scene);
+    let control = host
+        .ui_control(json!({"type": "describe"}))
+        .expect("control describe");
+    assert_control_catalog(&control)?;
+    assert_control_preview_and_apply(&mut host)?;
+    assert_plugin_actions_and_hooks(&mut host)?;
     host.shutdown();
+    Ok(())
 }
 
 #[test]
 fn manifest_capability_gating_refuses_undeclared_ui_panes() {
-    let _binary = build_plugin();
+    let _binary = build_plugin().expect("plugin builds");
     let dir = std::path::PathBuf::from("/tmp/opencode")
         .join(format!("automata-plugin-cap-{}", std::process::id()));
     std::fs::create_dir_all(&dir).unwrap();
@@ -272,7 +283,7 @@ fn manifest_capability_gating_refuses_undeclared_ui_panes() {
 
 #[test]
 fn crashed_plugin_restarts_with_backoff_and_serves_again() {
-    let _binary = build_plugin();
+    let _binary = build_plugin().expect("plugin builds");
     let manifest = example_manifest_path();
     let mut host = PluginHost::spawn_with_timeout(&manifest, 400).expect("plugin starts");
     let first_pid = host.pid();

@@ -53,7 +53,7 @@ pub const MAX_CLUSTERS: usize = 200;
 /// The most nodes an L1 cluster draws before the rest aggregate.
 ///
 /// It is the query model's page (`Budget::MAX_LIMIT`): a larger request is
-/// clamped by the budget and reported in `Summary::clamped`, so the map asks
+/// clamped by the budget and reported in `SummaryCuts::clamped`, so the map asks
 /// for the largest page the one query model will serve.
 pub const MAX_CLUSTER_NODES: usize = crate::queries::Budget::MAX_LIMIT;
 
@@ -254,7 +254,6 @@ impl Vocabulary {
 /// The L0 answer: the clusters, their order and what was cut.
 // The bools are the map's wire shape and public fields, read by the daemon;
 // grouping them would break the public Rust API without changing the JSON.
-#[allow(clippy::struct_excessive_bools)]
 #[derive(Clone, PartialEq, Eq, Debug, Serialize)]
 pub struct Overview {
     /// The clusters, in the similarity order.
@@ -273,12 +272,9 @@ pub struct Overview {
     pub matched: usize,
     /// The depth the query used.
     pub depth: u32,
-    /// Whether the cluster cap, the scan or the row cap cut the answer.
-    pub truncated: bool,
-    /// Whether the caller's budget was clamped.
-    pub clamped: bool,
-    /// Whether a table scan reached [`api::MAX_SCAN`].
-    pub scan_capped: bool,
+    /// The cuts the answer carries.
+    #[serde(flatten)]
+    pub cuts: OverviewCuts,
     /// Whether the graph index exists and was readable.
     pub available: bool,
     /// Why the map has no data, when it has none.
@@ -300,14 +296,23 @@ impl Overview {
             coverage: CoverageCounts::default(),
             matched: 0,
             depth: 0,
-            truncated: false,
-            clamped: false,
-            scan_capped: false,
+            cuts: OverviewCuts::default(),
             available: false,
             reason: Some(reason.into()),
             vocabulary: Vocabulary::default(),
         }
     }
+}
+
+/// The cuts one map overview carries.
+#[derive(Clone, Copy, PartialEq, Eq, Debug, Default, Serialize)]
+pub struct OverviewCuts {
+    /// Whether the cluster cap, the scan or the row cap cut the answer.
+    pub truncated: bool,
+    /// Whether the caller's budget was clamped.
+    pub clamped: bool,
+    /// Whether a table scan reached [`api::MAX_SCAN`].
+    pub scan_capped: bool,
 }
 
 /// One L1 subcluster: a directory or node kind inside the cluster.
@@ -500,9 +505,11 @@ pub fn overview(
         // depth it reports is the depth it used: zero. `depth` is a
         // `graph.view`/`graph.node` radius and is documented there.
         depth: 0,
-        truncated,
-        clamped: cluster_cap > MAX_CLUSTERS,
-        scan_capped,
+        cuts: OverviewCuts {
+            truncated,
+            clamped: cluster_cap > MAX_CLUSTERS,
+            scan_capped,
+        },
         available: true,
         reason: None,
         vocabulary: Vocabulary::all(),

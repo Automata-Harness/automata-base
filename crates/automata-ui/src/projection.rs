@@ -226,10 +226,6 @@ pub fn rewind_targets(snapshot: &Value) -> Vec<(usize, String)> {
 
 /// Move transcript messages after the kept prefix into the hidden archive.
 pub fn hide_rewound_suffix(
-    #[allow(
-        clippy::ptr_arg,
-        reason = "the transcript is a growing Vec; slicing it here would remove the push and drain the fold needs"
-    )]
     transcript: &mut Vec<Value>,
     hidden_transcript: &mut Vec<Value>,
     keep: usize,
@@ -241,10 +237,6 @@ pub fn hide_rewound_suffix(
 
 /// Restore the latest archived rewind batch to the active transcript.
 pub fn restore_rewound_suffix(
-    #[allow(
-        clippy::ptr_arg,
-        reason = "the transcript is a growing Vec; slicing it here would remove the push and drain the fold needs"
-    )]
     transcript: &mut Vec<Value>,
     hidden_transcript: &mut Vec<Value>,
     rewind_note_id: &mut Option<String>,
@@ -332,10 +324,6 @@ fn reasoning_seconds(data: &Value) -> Option<f64> {
 /// the call/attempt key matches. Any intervening cell, answer or system block
 /// closes it, so thoughts always render in call order and split per thought.
 pub fn apply_reasoning_delta(
-    #[allow(
-        clippy::ptr_arg,
-        reason = "the transcript is a growing Vec; slicing it here would remove the push and drain the fold needs"
-    )]
     transcript: &mut Vec<Value>,
     thought_block: &mut Option<usize>,
     reasoning_run: &mut Option<String>,
@@ -391,10 +379,6 @@ pub fn apply_reasoning_delta(
 
 /// Project an opaque/encrypted reasoning block as an unavailable thought block.
 pub fn apply_reasoning_block(
-    #[allow(
-        clippy::ptr_arg,
-        reason = "the transcript is a growing Vec; slicing it here would remove the push and drain the fold needs"
-    )]
     transcript: &mut Vec<Value>,
     thought_block: &mut Option<usize>,
     reasoning_run: &mut Option<String>,
@@ -446,11 +430,7 @@ pub fn apply_reasoning_block(
 /// true duration and still be corrected here. A finished event for a block
 /// that is already closed is a no-op.
 pub fn apply_reasoning_finished(
-    #[allow(
-        clippy::ptr_arg,
-        reason = "the transcript is a growing Vec; slicing it here would remove the push and drain the fold needs"
-    )]
-    transcript: &mut Vec<Value>,
+    transcript: &mut [Value],
     thought_block: &mut Option<usize>,
     reasoning_run: &mut Option<String>,
     data: &Value,
@@ -472,10 +452,6 @@ pub fn apply_reasoning_finished(
 
 /// Replace an open raw JSON say block with the authoritative closing display.
 pub fn apply_closing_display(
-    #[allow(
-        clippy::ptr_arg,
-        reason = "the transcript is a growing Vec; slicing it here would remove the push and drain the fold needs"
-    )]
     transcript: &mut Vec<Value>,
     delta_block: &mut Option<usize>,
     seq: u64,

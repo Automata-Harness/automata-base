@@ -174,13 +174,40 @@ pub fn flow(
     result
 }
 
+fn nonnegative_i32_to_f32(value: i32) -> f32 {
+    // Every terminal coordinate fits u16, and `f32` represents every u16
+    // exactly, so the common path is a lossless widening. The fallback keeps
+    // the round-to-nearest conversion for a total outside that range.
+    u16::try_from(value).map_or_else(
+        |_| value.to_string().parse::<f32>().unwrap_or(f32::MAX),
+        f32::from,
+    )
+}
+
+fn floor_f32_to_i32(value: f32) -> i32 {
+    let value = f64::from(value);
+    if value.is_nan() || value <= 0.0 {
+        return 0;
+    }
+    if value >= f64::from(i32::MAX) {
+        return i32::MAX;
+    }
+    let mut low = 0i32;
+    let mut high = i32::MAX;
+    while low < high {
+        let span = high - low;
+        let mid = low + span / 2 + span % 2;
+        if f64::from(mid) <= value {
+            low = mid;
+        } else {
+            high = mid - 1;
+        }
+    }
+    low
+}
+
 /// Distribute available space among growing children.
 #[must_use]
-#[expect(
-    clippy::cast_possible_truncation,
-    clippy::cast_precision_loss,
-    reason = "the share is floored back to whole cells and remaining is non-negative"
-)]
 pub fn distribute(total: i32, weights: &[f32], minimum: &[i32]) -> Vec<i32> {
     let count = weights.len().min(minimum.len());
     let mut sizes: Vec<i32> = (0..count).map(|index| minimum[index].max(0)).collect();
@@ -192,10 +219,11 @@ pub fn distribute(total: i32, weights: &[f32], minimum: &[i32]) -> Vec<i32> {
         .filter(|weight| *weight > 0.0)
         .sum();
     if weight_sum > 0.0 {
+        let remaining_f = nonnegative_i32_to_f32(remaining);
         let mut distributed = 0;
         for index in 0..count {
             if weights[index] > 0.0 {
-                let share = (remaining as f32 * weights[index] / weight_sum).floor() as i32;
+                let share = floor_f32_to_i32((remaining_f * weights[index] / weight_sum).floor());
                 sizes[index] += share;
                 distributed += share;
             }

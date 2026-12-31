@@ -30,7 +30,6 @@ pub mod bootstrap;
 pub mod document;
 pub mod error;
 pub mod permission_policy;
-#[allow(missing_docs)]
 pub mod providers;
 pub mod resolve;
 pub mod schema;

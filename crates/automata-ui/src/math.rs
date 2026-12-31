@@ -409,8 +409,7 @@ fn map_script(value: &str, superscript: bool) -> Option<String> {
     (!out.is_empty()).then_some(out)
 }
 
-#[allow(clippy::too_many_lines)]
-fn latex_symbol(name: &str) -> Option<&'static str> {
+fn latex_greek_symbol(name: &str) -> Option<&'static str> {
     Some(match name {
         "alpha" => "\u{03b1}",
         "beta" => "\u{03b2}",
@@ -446,6 +445,12 @@ fn latex_symbol(name: &str) -> Option<&'static str> {
         "Phi" => "\u{03a6}",
         "Psi" => "\u{03a8}",
         "Omega" => "\u{03a9}",
+        _ => return None,
+    })
+}
+
+fn latex_operator_symbol(name: &str) -> Option<&'static str> {
+    Some(match name {
         "cdot" => "\u{00b7}",
         "times" => "\u{00d7}",
         "div" => "\u{00f7}",
@@ -499,6 +504,12 @@ fn latex_symbol(name: &str) -> Option<&'static str> {
         "rfloor" => "\u{230b}",
         "lceil" => "\u{2308}",
         "rceil" => "\u{2309}",
+        _ => return None,
+    })
+}
+
+fn latex_function_symbol(name: &str) -> Option<&'static str> {
+    Some(match name {
         "{" => "{",
         "}" => "}",
         "_" => "_",
@@ -522,6 +533,12 @@ fn latex_symbol(name: &str) -> Option<&'static str> {
         "mod" => "mod",
         _ => return None,
     })
+}
+
+fn latex_symbol(name: &str) -> Option<&'static str> {
+    latex_greek_symbol(name)
+        .or_else(|| latex_operator_symbol(name))
+        .or_else(|| latex_function_symbol(name))
 }
 
 #[cfg(test)]

@@ -1196,9 +1196,11 @@ mod tests {
         // instead of sitting until the cell deadline.
         use automata_kernel::capability::JobBackend;
 
+        type JobSignal = (Arc<Job>, bool);
+        type JobSender = std::sync::mpsc::Sender<JobSignal>;
+
         #[derive(Debug, Default)]
-        #[allow(clippy::type_complexity)] // one test mailbox, not an API shape
-        struct Track(std::sync::Mutex<Option<std::sync::mpsc::Sender<(Arc<Job>, bool)>>>);
+        struct Track(std::sync::Mutex<Option<JobSender>>);
 
         impl JobTracker for Track {
             fn started(&self, job: Arc<Job>, cancellable: bool) {

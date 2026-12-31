@@ -178,7 +178,7 @@ impl ImpactIndex {
         Self {
             paths,
             incoming,
-            complete: !subgraph.summary.truncated,
+            complete: !subgraph.summary.cuts.truncated,
         }
     }
 
@@ -223,7 +223,7 @@ impl ImpactIndex {
 #[cfg(test)]
 mod tests {
     use automata_graph::ProjectKey;
-    use automata_graph::api::{EdgeRow, NodeKind, NodeRow, Subgraph, Summary};
+    use automata_graph::api::{EdgeRow, NodeKind, NodeRow, Subgraph, Summary, SummaryCuts};
 
     use super::*;
 
@@ -284,7 +284,10 @@ mod tests {
                 returned: 3,
                 edges: 2,
                 edges_total: 2,
-                truncated,
+                cuts: SummaryCuts {
+                    truncated,
+                    ..SummaryCuts::default()
+                },
                 ..Summary::default()
             },
         }

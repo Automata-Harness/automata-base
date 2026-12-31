@@ -58,7 +58,7 @@
 //! (`<marker>/project.toml`, a typo) is still read as settings and still refused for
 //! its unknown keys. Nothing here becomes silent.
 
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 use std::path::{Path, PathBuf};
 
 use toml::{Table, Value};
@@ -1011,7 +1011,6 @@ fn read_directory(source: Source<'_>) -> Result<Vec<(PathBuf, String)>, ConfigEr
 /// owned by root on Unix. Files must be regular, non-symlink and not
 /// group/other writable. A missing production directory means no managed
 /// policy; a missing explicitly configured directory is an error.
-#[allow(clippy::too_many_lines)]
 fn read_managed_directory(
     dir: &Path,
     default_location: bool,
@@ -1039,40 +1038,7 @@ fn read_managed_directory(
             });
         }
     };
-    if metadata.file_type().is_symlink() || !metadata.is_dir() {
-        return Err(ConfigError::Invalid {
-            origin,
-            line: crate::error::Line::unknown(),
-            message: String::from("managed policy must be a real directory, not a symlink or file"),
-        });
-    }
-    #[cfg(unix)]
-    {
-        use std::os::unix::fs::{MetadataExt as _, PermissionsExt as _};
-        let mode = metadata.permissions().mode();
-        if mode & 0o022 != 0 {
-            return Err(ConfigError::Invalid {
-                origin,
-                line: crate::error::Line::unknown(),
-                message: format!(
-                    "managed policy directory {} is group/other writable (mode {:o}); make it read-only to non-admins (for example 0555)",
-                    dir.display(),
-                    mode & 0o777
-                ),
-            });
-        }
-        if default_location && metadata.uid() != 0 {
-            return Err(ConfigError::Invalid {
-                origin,
-                line: crate::error::Line::unknown(),
-                message: format!(
-                    "managed policy directory {} is not owned by root (uid {}); only an administrator may control it",
-                    dir.display(),
-                    metadata.uid()
-                ),
-            });
-        }
-    }
+    check_managed_directory(dir, &metadata, default_location, &origin)?;
     let entries = std::fs::read_dir(dir).map_err(|source| ConfigError::Read {
         origin: origin.clone(),
         line: crate::error::Line::unknown(),
@@ -1097,47 +1063,7 @@ fn read_managed_directory(
     let mut documents = Vec::new();
     for path in paths {
         let origin = Origin::managed(&path);
-        let metadata = std::fs::symlink_metadata(&path).map_err(|source| ConfigError::Read {
-            origin: origin.clone(),
-            line: crate::error::Line::unknown(),
-            source,
-        })?;
-        if metadata.file_type().is_symlink() || !metadata.is_file() {
-            return Err(ConfigError::Invalid {
-                origin,
-                line: crate::error::Line::unknown(),
-                message: String::from(
-                    "managed policy files must be regular files, not symlinks or directories",
-                ),
-            });
-        }
-        #[cfg(unix)]
-        {
-            use std::os::unix::fs::{MetadataExt as _, PermissionsExt as _};
-            let mode = metadata.permissions().mode();
-            if mode & 0o022 != 0 {
-                return Err(ConfigError::Invalid {
-                    origin,
-                    line: crate::error::Line::unknown(),
-                    message: format!(
-                        "managed policy file {} is group/other writable (mode {:o}); make it read-only to non-admins (for example 0444)",
-                        path.display(),
-                        mode & 0o777
-                    ),
-                });
-            }
-            if default_location && metadata.uid() != 0 {
-                return Err(ConfigError::Invalid {
-                    origin,
-                    line: crate::error::Line::unknown(),
-                    message: format!(
-                        "managed policy file {} is not owned by root (uid {})",
-                        path.display(),
-                        metadata.uid()
-                    ),
-                });
-            }
-        }
+        check_managed_file(&path, default_location, &origin)?;
         let text = std::fs::read_to_string(&path).map_err(|source| ConfigError::Read {
             origin,
             line: crate::error::Line::unknown(),
@@ -1146,6 +1072,100 @@ fn read_managed_directory(
         documents.push((path, text));
     }
     Ok(documents)
+}
+
+/// Check that the managed directory is a real, non-writable directory.
+fn check_managed_directory(
+    dir: &Path,
+    metadata: &std::fs::Metadata,
+    default_location: bool,
+    origin: &Origin,
+) -> Result<(), ConfigError> {
+    if metadata.file_type().is_symlink() || !metadata.is_dir() {
+        return Err(ConfigError::Invalid {
+            origin: origin.clone(),
+            line: crate::error::Line::unknown(),
+            message: String::from("managed policy must be a real directory, not a symlink or file"),
+        });
+    }
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::{MetadataExt as _, PermissionsExt as _};
+        let mode = metadata.permissions().mode();
+        if mode & 0o022 != 0 {
+            return Err(ConfigError::Invalid {
+                origin: origin.clone(),
+                line: crate::error::Line::unknown(),
+                message: format!(
+                    "managed policy directory {} is group/other writable (mode {:o}); make it read-only to non-admins (for example 0555)",
+                    dir.display(),
+                    mode & 0o777
+                ),
+            });
+        }
+        if default_location && metadata.uid() != 0 {
+            return Err(ConfigError::Invalid {
+                origin: origin.clone(),
+                line: crate::error::Line::unknown(),
+                message: format!(
+                    "managed policy directory {} is not owned by root (uid {}); only an administrator may control it",
+                    dir.display(),
+                    metadata.uid()
+                ),
+            });
+        }
+    }
+    Ok(())
+}
+
+/// Check that a managed TOML file is a regular, non-writable file.
+fn check_managed_file(
+    path: &Path,
+    default_location: bool,
+    origin: &Origin,
+) -> Result<(), ConfigError> {
+    let metadata = std::fs::symlink_metadata(path).map_err(|source| ConfigError::Read {
+        origin: origin.clone(),
+        line: crate::error::Line::unknown(),
+        source,
+    })?;
+    if metadata.file_type().is_symlink() || !metadata.is_file() {
+        return Err(ConfigError::Invalid {
+            origin: origin.clone(),
+            line: crate::error::Line::unknown(),
+            message: String::from(
+                "managed policy files must be regular files, not symlinks or directories",
+            ),
+        });
+    }
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::{MetadataExt as _, PermissionsExt as _};
+        let mode = metadata.permissions().mode();
+        if mode & 0o022 != 0 {
+            return Err(ConfigError::Invalid {
+                origin: origin.clone(),
+                line: crate::error::Line::unknown(),
+                message: format!(
+                    "managed policy file {} is group/other writable (mode {:o}); make it read-only to non-admins (for example 0444)",
+                    path.display(),
+                    mode & 0o777
+                ),
+            });
+        }
+        if default_location && metadata.uid() != 0 {
+            return Err(ConfigError::Invalid {
+                origin: origin.clone(),
+                line: crate::error::Line::unknown(),
+                message: format!(
+                    "managed policy file {} is not owned by root (uid {})",
+                    path.display(),
+                    metadata.uid()
+                ),
+            });
+        }
+    }
+    Ok(())
 }
 
 fn managed_name_allowed(allowed: &[String], name: &str) -> bool {
@@ -1276,37 +1296,86 @@ fn apply_managed_limits(
 /// [`ConfigError::Version`] when a layer names a schema version this build
 /// cannot read, and [`ConfigError::Incomplete`] when the built-in defaults are
 /// missing a table or a field.
-#[allow(clippy::too_many_lines)]
 pub fn resolve(layers: &Layers) -> Result<Resolved, ConfigError> {
     let builtin = defaults_table()?;
     let known = known_paths(&builtin);
 
-    let mut merged = builtin.clone();
-    let mut settings: BTreeMap<String, Vec<Setting>> = BTreeMap::new();
-    let mut consulted = Vec::new();
-    let mut permission_layers: Vec<PermissionLayer> = Vec::new();
-    let mut warnings = Vec::new();
+    let mut state = ResolveState {
+        merged: builtin.clone(),
+        settings: BTreeMap::new(),
+        consulted: Vec::new(),
+        permission_layers: Vec::new(),
+        warnings: Vec::new(),
+    };
     if let Some(legacy) = layers
         .legacy_global
         .as_deref()
         .filter(|legacy| layers.global.as_deref() != Some(legacy))
     {
-        warnings.push(format!(
+        state.warnings.push(format!(
             "legacy global config {} is deprecated; run `automata config migrate --legacy-global` to move it into the canonical global layer",
             legacy.display()
         ));
     }
 
     // The built-in layer first, so every key has a value and a provenance.
-    record(&builtin, &Origin::Builtin, &mut settings);
-    consulted.push(Origin::Builtin);
+    record(&builtin, &Origin::Builtin, &mut state.settings);
+    state.consulted.push(Origin::Builtin);
     if let Some(permissions) = defaults()?.permissions {
-        permission_layers.push(PermissionLayer {
+        state.permission_layers.push(PermissionLayer {
             origin: Origin::Builtin,
             permissions,
         });
     }
 
+    merge_layer_sources(layers, &known, &mut state)?;
+    merge_flag_documents(&layers.flags, &known, &mut state)?;
+    merge_managed_layer(layers, &known, &mut state)?;
+
+    let managed_source = layers.managed.clone();
+    let mut fragment: Config =
+        Value::Table(state.merged)
+            .try_into()
+            .map_err(|error| ConfigError::Invalid {
+                origin: Origin::Builtin,
+                line: crate::error::Line::unknown(),
+                message: error.message().to_owned(),
+            })?;
+    apply_managed_limits(&mut fragment, managed_source.as_deref())?;
+
+    check_schema_bounds(&fragment, &state.settings)?;
+    validate_secret_fields(&fragment, &state.settings)?;
+
+    let config =
+        Effective::from_config(fragment).map_err(|source| ConfigError::Incomplete { source })?;
+    validate_model_efforts(&config, &state.settings)?;
+    validate_extension_targets(&config, &state.settings)?;
+
+    Ok(Resolved {
+        config,
+        settings: state.settings,
+        consulted: state.consulted,
+        permission_layers: state.permission_layers,
+        managed_source,
+        warnings: state.warnings,
+    })
+}
+
+/// The mutable tables and provenance collected while resolving layers.
+struct ResolveState {
+    merged: Table,
+    settings: BTreeMap<String, Vec<Setting>>,
+    consulted: Vec<Origin>,
+    permission_layers: Vec<PermissionLayer>,
+    warnings: Vec<String>,
+}
+
+/// Merge every user, workspace and project source into the state.
+fn merge_layer_sources(
+    layers: &Layers,
+    known: &BTreeSet<String>,
+    state: &mut ResolveState,
+) -> Result<(), ConfigError> {
     for source in layers.sources() {
         // One layer is one policy, so its documents merge first and the typed
         // table is taken from that merge. `Setting.value` is a display string;
@@ -1315,7 +1384,7 @@ pub fn resolve(layers: &Layers) -> Result<Resolved, ConfigError> {
         let mut layer_origin: Option<Origin> = None;
         for (path, text) in read_directory(source)? {
             let origin = Origin::file(path);
-            let document = Document::parse(origin.clone(), &text, &known)?;
+            let document = Document::parse(origin.clone(), &text, known)?;
             reject_secret_values(&origin, &document.table)?;
             check_version(&document, &origin)?;
             if document.table.contains_key("managed") {
@@ -1330,31 +1399,39 @@ pub fn resolve(layers: &Layers) -> Result<Resolved, ConfigError> {
             if document.table.contains_key("permissions") {
                 layer_origin = Some(origin.clone());
             }
-            record(&document.table, &origin, &mut settings);
+            record(&document.table, &origin, &mut state.settings);
             merge_into(&mut layer_table, &document.table);
-            merge_into(&mut merged, &document.table);
-            consulted.push(origin);
+            merge_into(&mut state.merged, &document.table);
+            state.consulted.push(origin);
         }
         for (path, template_table) in read_provider_documents(source.directory)? {
             let origin = Origin::file(path);
-            record(&template_table, &origin, &mut settings);
+            record(&template_table, &origin, &mut state.settings);
             merge_into(&mut layer_table, &template_table);
-            merge_into(&mut merged, &template_table);
-            consulted.push(origin);
+            merge_into(&mut state.merged, &template_table);
+            state.consulted.push(origin);
         }
         if let Some(origin) = layer_origin
             && let Some(permissions) = permissions_of(&origin, &layer_table)?
         {
-            permission_layers.push(PermissionLayer {
+            state.permission_layers.push(PermissionLayer {
                 origin,
                 permissions,
             });
         }
     }
+    Ok(())
+}
 
+/// Merge the session flag documents into the state.
+fn merge_flag_documents(
+    flags: &[(String, String)],
+    known: &BTreeSet<String>,
+    state: &mut ResolveState,
+) -> Result<(), ConfigError> {
     let mut flag_table = Table::new();
     let mut flag_origin: Option<Origin> = None;
-    for document in flag_documents(&layers.flags, &known)? {
+    for document in flag_documents(flags, known)? {
         reject_secret_values(&document.origin, &document.table)?;
         check_version(&document, &document.origin)?;
         if document.table.contains_key("managed") {
@@ -1369,73 +1446,55 @@ pub fn resolve(layers: &Layers) -> Result<Resolved, ConfigError> {
         if document.table.contains_key("permissions") {
             flag_origin = Some(document.origin.clone());
         }
-        record(&document.table, &document.origin, &mut settings);
+        record(&document.table, &document.origin, &mut state.settings);
         merge_into(&mut flag_table, &document.table);
-        merge_into(&mut merged, &document.table);
-        consulted.push(document.origin);
+        merge_into(&mut state.merged, &document.table);
+        state.consulted.push(document.origin);
     }
     if let Some(origin) = flag_origin
         && let Some(permissions) = permissions_of(&origin, &flag_table)?
     {
-        permission_layers.push(PermissionLayer {
+        state.permission_layers.push(PermissionLayer {
             origin,
             permissions,
         });
     }
+    Ok(())
+}
 
-    let managed_source = layers.managed.clone();
-    if let Some(directory) = layers.managed.as_deref() {
-        let mut layer_table = Table::new();
-        let mut layer_origin: Option<Origin> = None;
-        for (path, text) in read_managed_directory(directory, layers.managed_default)? {
-            let origin = Origin::managed(path);
-            let document = Document::parse(origin.clone(), &text, &known)?;
-            reject_secret_values(&origin, &document.table)?;
-            check_version(&document, &origin)?;
-            if document.table.contains_key("permissions") {
-                layer_origin = Some(origin.clone());
-            }
-            record(&document.table, &origin, &mut settings);
-            merge_into(&mut layer_table, &document.table);
-            merge_into(&mut merged, &document.table);
-            consulted.push(origin);
+/// Merge the managed policy directory into the state.
+fn merge_managed_layer(
+    layers: &Layers,
+    known: &BTreeSet<String>,
+    state: &mut ResolveState,
+) -> Result<(), ConfigError> {
+    let Some(directory) = layers.managed.as_deref() else {
+        return Ok(());
+    };
+    let mut layer_table = Table::new();
+    let mut layer_origin: Option<Origin> = None;
+    for (path, text) in read_managed_directory(directory, layers.managed_default)? {
+        let origin = Origin::managed(path);
+        let document = Document::parse(origin.clone(), &text, known)?;
+        reject_secret_values(&origin, &document.table)?;
+        check_version(&document, &origin)?;
+        if document.table.contains_key("permissions") {
+            layer_origin = Some(origin.clone());
         }
-        if let Some(origin) = layer_origin
-            && let Some(permissions) = permissions_of(&origin, &layer_table)?
-        {
-            permission_layers.push(PermissionLayer {
-                origin,
-                permissions,
-            });
-        }
+        record(&document.table, &origin, &mut state.settings);
+        merge_into(&mut layer_table, &document.table);
+        merge_into(&mut state.merged, &document.table);
+        state.consulted.push(origin);
     }
-
-    let mut fragment: Config =
-        Value::Table(merged)
-            .try_into()
-            .map_err(|error| ConfigError::Invalid {
-                origin: Origin::Builtin,
-                line: crate::error::Line::unknown(),
-                message: error.message().to_owned(),
-            })?;
-    apply_managed_limits(&mut fragment, managed_source.as_deref())?;
-
-    check_schema_bounds(&fragment, &settings)?;
-    validate_secret_fields(&fragment, &settings)?;
-
-    let config =
-        Effective::from_config(fragment).map_err(|source| ConfigError::Incomplete { source })?;
-    validate_model_efforts(&config, &settings)?;
-    validate_extension_targets(&config, &settings)?;
-
-    Ok(Resolved {
-        config,
-        settings,
-        consulted,
-        permission_layers,
-        managed_source,
-        warnings,
-    })
+    if let Some(origin) = layer_origin
+        && let Some(permissions) = permissions_of(&origin, &layer_table)?
+    {
+        state.permission_layers.push(PermissionLayer {
+            origin,
+            permissions,
+        });
+    }
+    Ok(())
 }
 
 fn check_schema_bounds(
@@ -3302,6 +3361,12 @@ env = ["HOME"]
         layers.set("git.history", "merge");
         layers.set("providers.network", "on");
         let resolved = resolve(&layers)?;
+        assert_managed_precedence(&resolved, managed.path())?;
+        Ok(())
+    }
+
+    /// Assert that the managed policy wins and cannot be widened.
+    fn assert_managed_precedence(resolved: &Resolved, managed: &Path) -> TestResult {
         let explanation = resolved.explain("git.history")?;
         assert_eq!(explanation.value, "squash");
         assert!(
@@ -3329,21 +3394,78 @@ env = ["HOME"]
         assert!(policy.allows_model("m1"));
         assert!(!policy.allows_model("m2"));
         assert!(!policy.allow_bypass);
-        assert!(!policy.allow_auto_build);
+        assert!(!policy.optional.allow_auto_build);
         assert!(policy.require_sandbox);
         assert!(policy.require_audit);
-        assert!(!policy.allow_telemetry);
+        assert!(!policy.optional.allow_telemetry);
         assert_eq!(
             resolved.managed_source(),
-            Some(managed.path()),
+            Some(managed),
             "explain can name the managed source"
         );
         Ok(())
     }
 
     #[test]
-    #[allow(clippy::too_many_lines)]
     fn managed_allowlists_prune_effective_providers_models_tools_plugins_and_mcp() -> TestResult {
+        let (root, managed) = managed_allowlist_fixtures()?;
+        let workspace = root.path().join("workspace");
+        let resolved = resolve(&managed_layers(&workspace, managed.path(), &[]))?;
+        let catalog = &resolved.config().providers.catalog;
+        assert!(catalog.contains_key("allowed"));
+        assert!(!catalog.contains_key("blocked"));
+        assert_eq!(
+            resolved.config().routing.approved,
+            vec![String::from("allowed")]
+        );
+        assert_eq!(
+            resolved.config().routing.models.keys().collect::<Vec<_>>(),
+            vec![&String::from("m1")]
+        );
+        assert_eq!(
+            resolved.config().tools.backends.keys().collect::<Vec<_>>(),
+            vec![&String::from("search")]
+        );
+        assert!(
+            resolved
+                .config()
+                .extensions
+                .plugins
+                .contains_key("allowed-plugin")
+        );
+        assert!(
+            !resolved
+                .config()
+                .extensions
+                .plugins
+                .contains_key("blocked-plugin")
+        );
+        let mcp = resolved.config().managed.allows_mcp_server("allowed-mcp");
+        assert!(mcp);
+        assert!(!resolved.config().managed.allows_mcp_server("blocked-mcp"));
+        assert!(
+            resolved
+                .config()
+                .managed
+                .blocks_interceptor("blocked.id", "session_naming")
+        );
+        assert!(
+            resolved
+                .config()
+                .managed
+                .blocks_interceptor("other", "prompt_augmentation")
+        );
+        assert!(
+            !resolved
+                .config()
+                .managed
+                .blocks_interceptor("ok", "session_naming")
+        );
+        Ok(())
+    }
+
+    /// Write the workspace and managed policy fixtures for the allowlist test.
+    fn managed_allowlist_fixtures() -> Result<(TempDir, TempDir), Box<dyn std::error::Error>> {
         let root = temp_dir("managed-allowlists");
         let workspace = root.path().join("workspace");
         let marker = workspace.join(WORKSPACE_MARKER);
@@ -3415,58 +3537,7 @@ blocked_interceptors = ["blocked.id", "prompt_augmentation"]
 "#,
             )],
         )?;
-        let resolved = resolve(&managed_layers(&workspace, managed.path(), &[]))?;
-        let catalog = &resolved.config().providers.catalog;
-        assert!(catalog.contains_key("allowed"));
-        assert!(!catalog.contains_key("blocked"));
-        assert_eq!(
-            resolved.config().routing.approved,
-            vec![String::from("allowed")]
-        );
-        assert_eq!(
-            resolved.config().routing.models.keys().collect::<Vec<_>>(),
-            vec![&String::from("m1")]
-        );
-        assert_eq!(
-            resolved.config().tools.backends.keys().collect::<Vec<_>>(),
-            vec![&String::from("search")]
-        );
-        assert!(
-            resolved
-                .config()
-                .extensions
-                .plugins
-                .contains_key("allowed-plugin")
-        );
-        assert!(
-            !resolved
-                .config()
-                .extensions
-                .plugins
-                .contains_key("blocked-plugin")
-        );
-        let mcp = resolved.config().managed.allows_mcp_server("allowed-mcp");
-        assert!(mcp);
-        assert!(!resolved.config().managed.allows_mcp_server("blocked-mcp"));
-        assert!(
-            resolved
-                .config()
-                .managed
-                .blocks_interceptor("blocked.id", "session_naming")
-        );
-        assert!(
-            resolved
-                .config()
-                .managed
-                .blocks_interceptor("other", "prompt_augmentation")
-        );
-        assert!(
-            !resolved
-                .config()
-                .managed
-                .blocks_interceptor("ok", "session_naming")
-        );
-        Ok(())
+        Ok((root, managed))
     }
 
     #[test]

@@ -334,8 +334,7 @@ pub fn format_rfc3339(seconds: u64) -> String {
 ///
 /// The casts are bounded by construction: the day is 1..=31 and the month
 /// 1..=12, so narrowing them to `u32` cannot truncate.
-#[allow(clippy::cast_possible_truncation, clippy::cast_sign_loss)]
-const fn civil_from_days(days: i64) -> (i64, u32, u32) {
+fn civil_from_days(days: i64) -> (i64, u32, u32) {
     let z = days + 719_468;
     let era = if z >= 0 { z } else { z - 146_096 } / 146_097;
     let day_of_era = z - era * 146_097;
@@ -344,12 +343,13 @@ const fn civil_from_days(days: i64) -> (i64, u32, u32) {
     let mut year = year_of_era + era * 400;
     let day_of_year = day_of_era - (365 * year_of_era + year_of_era / 4 - year_of_era / 100);
     let month_prime = (5 * day_of_year + 2) / 153;
-    let day = (day_of_year - (153 * month_prime + 2) / 5 + 1) as u32;
-    let month = if month_prime < 10 {
+    let day = u32::try_from(day_of_year - (153 * month_prime + 2) / 5 + 1).unwrap_or(1);
+    let month = u32::try_from(if month_prime < 10 {
         month_prime + 3
     } else {
         month_prime - 9
-    } as u32;
+    })
+    .unwrap_or(1);
     if month <= 2 {
         year += 1;
     }

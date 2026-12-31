@@ -384,7 +384,6 @@ impl<M: Meter> Compiler<M> {
     /// [`ContextError::DoesNotFit`] when a required section cannot be included,
     /// either because its own share is too small or because the pool is
     /// exhausted before its turn.
-    #[allow(clippy::too_many_lines)]
     pub fn compile(&self, input: &Input) -> Result<Compiled, ContextError> {
         let total = self.limits.total();
         let (allowances, mut placed) = self.allocate(input)?;
@@ -442,57 +441,15 @@ impl<M: Meter> Compiler<M> {
         let mut messages: Vec<Message> = Vec::new();
         let mut outline: Vec<ContextBlock> = Vec::new();
 
-        let stable = stable_parts
-            .iter()
-            .map(|(_, text)| text.as_str())
-            .collect::<Vec<_>>()
-            .join("\n");
-        if !stable.is_empty() {
-            let mut line = 0usize;
-            for (index, (kind, text)) in stable_parts.iter().enumerate() {
-                let lines = text.lines().count().max(1);
-                push_outline_blocks(
-                    &mut outline,
-                    format!("stable-{}", kind.index()),
-                    *kind,
-                    "system",
-                    0,
-                    line,
-                    text,
-                    index,
-                );
-                line += lines;
-            }
-            messages.push(Message::system(stable));
+        if let Some(stable) = stable_prefix(&stable_parts, &mut outline) {
+            messages.push(stable);
         }
 
         // The transcript follows the stable prefix directly. It is the part a
         // later turn extends, so the boundary after its last message is the
         // place a write on this turn becomes a read on the next.
         let transcript_start = messages.len();
-        for message in transcript {
-            let index = messages.len();
-            let role = message.role.label();
-            let text = message_text(&message);
-            let (label, kind) = match message.role {
-                Role::System => ("System context", "system"),
-                Role::User => ("User context", "user"),
-                Role::Assistant => ("Agent context", "assistant"),
-                Role::Tool => ("Tool result", "tool"),
-            };
-            outline.push(ContextBlock {
-                id: format!("message-{index}"),
-                label: label.to_owned(),
-                kind: kind.to_owned(),
-                role: role.to_owned(),
-                message: index,
-                start_line: 0,
-                end_line: text.lines().count().saturating_sub(1),
-                chars: text.chars().count(),
-                preview: preview_of(&text),
-            });
-            messages.push(message);
-        }
+        append_transcript(transcript, &mut messages, &mut outline);
         let transcript_end = messages.len();
 
         // The volatile tail goes last. Retrieval, the activated bodies, shown
@@ -500,27 +457,16 @@ impl<M: Meter> Compiler<M> {
         // would end the longest common prefix at the first of them and cap the
         // hit at the system message. After the transcript they can only
         // invalidate themselves.
-        for (kind, part) in [
-            (SectionKind::Retrieval, retrieval),
-            (SectionKind::Activated, activated),
-            (SectionKind::Context, context),
-            (SectionKind::Artifacts, artifacts),
-        ] {
-            if let Some(text) = part {
-                let index = messages.len();
-                push_outline_blocks(
-                    &mut outline,
-                    format!("volatile-{}", kind.index()),
-                    kind,
-                    "user",
-                    index,
-                    0,
-                    &text,
-                    0,
-                );
-                messages.push(Message::user(text));
-            }
-        }
+        append_volatile(
+            &mut messages,
+            &mut outline,
+            [
+                (SectionKind::Retrieval, retrieval),
+                (SectionKind::Activated, activated),
+                (SectionKind::Context, context),
+                (SectionKind::Artifacts, artifacts),
+            ],
+        );
 
         let breakpoints = cache_plan(&messages, transcript_start..transcript_end);
         let repl = sections[SectionKind::Repl.index()].outcome;
@@ -540,6 +486,90 @@ impl<M: Meter> Compiler<M> {
             report,
             outline,
         })
+    }
+}
+
+/// Append the transcript messages and their outline entries.
+fn append_transcript(
+    transcript: Vec<Message>,
+    messages: &mut Vec<Message>,
+    outline: &mut Vec<ContextBlock>,
+) {
+    for message in transcript {
+        let index = messages.len();
+        let role = message.role.label();
+        let text = message_text(&message);
+        let (label, kind) = match message.role {
+            Role::System => ("System context", "system"),
+            Role::User => ("User context", "user"),
+            Role::Assistant => ("Agent context", "assistant"),
+            Role::Tool => ("Tool result", "tool"),
+        };
+        outline.push(ContextBlock {
+            id: format!("message-{index}"),
+            label: label.to_owned(),
+            kind: kind.to_owned(),
+            role: role.to_owned(),
+            message: index,
+            start_line: 0,
+            end_line: text.lines().count().saturating_sub(1),
+            chars: text.chars().count(),
+            preview: preview_of(&text),
+        });
+        messages.push(message);
+    }
+}
+
+/// The stable system prefix and its outline entries, when there is one.
+fn stable_prefix(
+    parts: &[(SectionKind, String)],
+    outline: &mut Vec<ContextBlock>,
+) -> Option<Message> {
+    let stable = parts
+        .iter()
+        .map(|(_, text)| text.as_str())
+        .collect::<Vec<_>>()
+        .join("\n");
+    if stable.is_empty() {
+        return None;
+    }
+    let mut line = 0usize;
+    for (kind, text) in parts {
+        let lines = text.lines().count().max(1);
+        push_outline_blocks(
+            outline,
+            format!("stable-{}", kind.index()),
+            *kind,
+            "system",
+            0,
+            line,
+            text,
+        );
+        line += lines;
+    }
+    Some(Message::system(stable))
+}
+
+/// Append the volatile tail messages and their outline entries.
+fn append_volatile(
+    messages: &mut Vec<Message>,
+    outline: &mut Vec<ContextBlock>,
+    parts: [(SectionKind, Option<String>); 4],
+) {
+    for (kind, part) in parts {
+        if let Some(text) = part {
+            let index = messages.len();
+            push_outline_blocks(
+                outline,
+                format!("volatile-{}", kind.index()),
+                kind,
+                "user",
+                index,
+                0,
+                &text,
+            );
+            messages.push(Message::user(text));
+        }
     }
 }
 
@@ -943,7 +973,6 @@ const fn section_label(kind: SectionKind) -> (&'static str, &'static str) {
 }
 
 /// Push the outline entries for one section (or its data blocks).
-#[allow(clippy::too_many_arguments)]
 fn push_outline_blocks(
     outline: &mut Vec<ContextBlock>,
     id_prefix: String,
@@ -952,7 +981,6 @@ fn push_outline_blocks(
     message: usize,
     start_line: usize,
     text: &str,
-    _index: usize,
 ) {
     let (base_label, kind_word) = section_label(kind);
     let lines: Vec<&str> = text.lines().collect();

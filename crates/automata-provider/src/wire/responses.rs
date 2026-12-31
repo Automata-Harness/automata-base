@@ -36,7 +36,6 @@ use crate::sse::SseEvent;
 use crate::usage::{Reported, Usage};
 
 /// Decode one event.
-#[allow(clippy::too_many_lines)]
 pub(super) fn decode(event: &SseEvent) -> Result<Decoded, Error> {
     let (name, data) = match event {
         // The sentinel belongs to the other protocol, but a server that serves
@@ -61,39 +60,8 @@ pub(super) fn decode(event: &SseEvent) -> Result<Decoded, Error> {
                 fragment: event.delta,
             }]))
         }
-        "response.output_item.added" => {
-            let event: ItemEvent = parse(data)?;
-            event
-                .item
-                .and_then(|item| function_call(item, event.output_index))
-                .map_or(Ok(Decoded::Ignored), |start| {
-                    Ok(Decoded::Frames(vec![start]))
-                })
-        }
-        "response.output_item.done" => {
-            let event: ItemEvent = parse(data)?;
-            if event.item.as_ref().and_then(|item| item.kind.as_deref()) == Some("reasoning") {
-                let raw = raw_item(data);
-                let index = event.output_index;
-                return Ok(Decoded::Frames(vec![
-                    Frame::ReasoningStart {
-                        index,
-                        kind: String::from("responses_reasoning"),
-                        payload: raw,
-                    },
-                    Frame::ReasoningEnd { index },
-                ]));
-            }
-            match event
-                .item
-                .and_then(|item| function_call(item, event.output_index))
-            {
-                Some(Frame::ToolCallStart { index, id, .. }) => {
-                    Ok(Decoded::Frames(vec![Frame::ToolCallEnd { index, id }]))
-                }
-                _ => Ok(Decoded::Ignored),
-            }
-        }
+        "response.output_item.added" => decode_item_added(data),
+        "response.output_item.done" => decode_item_done(data),
         "response.reasoning_summary_text.delta" | "response.reasoning_text.delta" => {
             let event: TextDelta = parse(data)?;
             if event.delta.is_empty() {
@@ -120,51 +88,95 @@ pub(super) fn decode(event: &SseEvent) -> Result<Decoded, Error> {
                 id: None,
             }]))
         }
-        "response.completed" => {
-            let event: Terminal = parse(data)?;
-            let mut frames = Vec::new();
-            if let Some(usage) = event.response.as_ref().and_then(|r| r.usage.as_ref()) {
-                frames.push(Frame::Usage(usage.normalised()));
-            }
-            if let Some(finish) = event.response.as_ref().and_then(ResponseBody::finish) {
-                frames.push(Frame::Finish(finish));
-            }
-            Ok(Decoded::Done(frames))
-        }
-        "response.incomplete" => {
-            // The model ran out of output, which is this protocol's word for a
-            // cut turn and therefore the truncation path.
-            let event: Terminal = parse(data)?;
-            let mut frames = Vec::new();
-            if let Some(usage) = event.response.as_ref().and_then(|r| r.usage.as_ref()) {
-                frames.push(Frame::Usage(usage.normalised()));
-            }
-            frames.push(Frame::Finish(WireFinish::Length));
-            Ok(Decoded::Done(frames))
-        }
-        "response.failed" | "error" => {
-            let message = serde_json::from_str::<Value>(data).map_or_else(
-                |_| error_message(data),
-                |value| {
-                    value
-                        .get("response")
-                        .and_then(|response| response.get("error"))
-                        .or_else(|| value.get("error"))
-                        .and_then(|error| error.get("message"))
-                        .and_then(Value::as_str)
-                        .map_or_else(|| error_message(data), str::to_owned)
-                },
-            );
-            Ok(Decoded::Frames(vec![Frame::Error {
-                status: 500,
-                message: crate::error::excerpt(&message),
-            }]))
-        }
+        "response.completed" => decode_completed(data),
+        "response.incomplete" => decode_incomplete(data),
+        "response.failed" | "error" => decode_failed(data),
         // Every other event this protocol defines - the lifecycle ones, the
         // reasoning summaries, the content-part bookkeeping - is not part of
         // what a caller needs, and ignoring it is not the same as failing.
         _ => Ok(Decoded::Ignored),
     }
+}
+
+/// Decode `response.output_item.added` into a tool-call start frame.
+fn decode_item_added(data: &str) -> Result<Decoded, Error> {
+    let event: ItemEvent = parse(data)?;
+    event
+        .item
+        .and_then(|item| function_call(item, event.output_index))
+        .map_or(Ok(Decoded::Ignored), |start| {
+            Ok(Decoded::Frames(vec![start]))
+        })
+}
+
+/// Decode `response.output_item.done` into a reasoning or tool-call close.
+fn decode_item_done(data: &str) -> Result<Decoded, Error> {
+    let event: ItemEvent = parse(data)?;
+    if event.item.as_ref().and_then(|item| item.kind.as_deref()) == Some("reasoning") {
+        let raw = raw_item(data);
+        let index = event.output_index;
+        return Ok(Decoded::Frames(vec![
+            Frame::ReasoningStart {
+                index,
+                kind: String::from("responses_reasoning"),
+                payload: raw,
+            },
+            Frame::ReasoningEnd { index },
+        ]));
+    }
+    match event
+        .item
+        .and_then(|item| function_call(item, event.output_index))
+    {
+        Some(Frame::ToolCallStart { index, id, .. }) => {
+            Ok(Decoded::Frames(vec![Frame::ToolCallEnd { index, id }]))
+        }
+        _ => Ok(Decoded::Ignored),
+    }
+}
+
+/// Decode a completed response into its usage and finish frames.
+fn decode_completed(data: &str) -> Result<Decoded, Error> {
+    let event: Terminal = parse(data)?;
+    let mut frames = Vec::new();
+    if let Some(usage) = event.response.as_ref().and_then(|r| r.usage.as_ref()) {
+        frames.push(Frame::Usage(usage.normalised()));
+    }
+    if let Some(finish) = event.response.as_ref().and_then(ResponseBody::finish) {
+        frames.push(Frame::Finish(finish));
+    }
+    Ok(Decoded::Done(frames))
+}
+
+/// Decode an incomplete response as a cut turn.
+fn decode_incomplete(data: &str) -> Result<Decoded, Error> {
+    let event: Terminal = parse(data)?;
+    let mut frames = Vec::new();
+    if let Some(usage) = event.response.as_ref().and_then(|r| r.usage.as_ref()) {
+        frames.push(Frame::Usage(usage.normalised()));
+    }
+    frames.push(Frame::Finish(WireFinish::Length));
+    Ok(Decoded::Done(frames))
+}
+
+/// Decode `response.failed` or `error` into the turn's refusal.
+fn decode_failed(data: &str) -> Result<Decoded, Error> {
+    let message = serde_json::from_str::<Value>(data).map_or_else(
+        |_| error_message(data),
+        |value| {
+            value
+                .get("response")
+                .and_then(|response| response.get("error"))
+                .or_else(|| value.get("error"))
+                .and_then(|error| error.get("message"))
+                .and_then(Value::as_str)
+                .map_or_else(|| error_message(data), str::to_owned)
+        },
+    );
+    Ok(Decoded::Frames(vec![Frame::Error {
+        status: 500,
+        message: crate::error::excerpt(&message),
+    }]))
 }
 
 /// The raw reasoning item from an `output_item` event, so it can be echoed

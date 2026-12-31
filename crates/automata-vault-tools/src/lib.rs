@@ -175,144 +175,179 @@ Limits and refusals:
 /// arguments do not name the file's current bytes. A deterministic declaration
 /// would let the registry memoise a read past the edit that changed it, which
 /// is the one place a stale answer would be believed.
-#[allow(clippy::too_many_lines)]
 fn schemas() -> Result<Vec<CapabilitySchema>, SchemaError> {
     Ok(vec![
-        CapabilitySchema::new(
-            "vault.note_read",
-            Determinism::Nondeterministic,
-            "Read one vault note and the content hash its next write must carry.",
-        )?
-        .described(
-            "Read one vault note and return its bytes with the blake3 hash the next write \
-             must carry. `path` is vault-relative and a missing note is refused with \
-             `path.not_found`. Not for listing notes or rendering the vault; this is the raw \
-             note read a later write quotes.",
-        )
-        .parameter("path", ValueKind::String, "The note path, vault-relative.")?
-        .returns("dict", "`path`, `source` and `hash`."),
-        CapabilitySchema::new(
-            "vault.note_create",
-            Determinism::Nondeterministic,
-            "Create a note, marked with the agent origin and the session.",
-        )?
-        .described(
-            "Create a note with `source` as its exact bytes, recording the agent origin \
-             and the session that wrote it. A path that already holds a note is refused \
-             rather than overwritten. Not for changing an existing note; `vault.note_update` \
-             is the write that checks the hash it read.",
-        )
-        .parameter("path", ValueKind::String, "The note path, vault-relative.")?
-        .parameter("source", ValueKind::String, "The whole note to create.")?
-        .parameter("session", ValueKind::String, "The session that wrote it.")?
-        .returns("dict", "The created snapshot: `path`, `source` and `hash`."),
-        CapabilitySchema::new(
-            "vault.note_update",
-            Determinism::Nondeterministic,
-            "Replace a note's bytes if it still has the hash the caller read.",
-        )?
-        .described(
-            "Replace a note's bytes only when its current hash equals `hash`, the value \
-             `vault.note_read` returned. A note that changed since that read is refused \
-             instead of overwritten. Not for a partial edit inside one note; \
-             `vault.section_update` and `vault.frontmatter_update` keep the other bytes.",
-        )
-        .parameter("path", ValueKind::String, "The note path, vault-relative.")?
-        .parameter("hash", ValueKind::String, "The hash `note_read` returned.")?
-        .parameter("source", ValueKind::String, "The exact bytes to write.")?
-        .returns("dict", "The new snapshot: `path`, `source` and `hash`."),
-        CapabilitySchema::new(
-            "vault.section_update",
-            Determinism::Nondeterministic,
-            "Replace one section's content, keeping every other byte of the note.",
-        )?
-        .described(
-            "Replace one `path#anchor` section's body and return the new note snapshot \
-             and hash. Every byte outside that section is preserved and a stale hash or \
-             unknown anchor is refused. Not for changing frontmatter or adding a link; \
-             each has its own verb on this namespace.",
-        )
-        .parameter("path", ValueKind::String, "The note path, vault-relative.")?
-        .parameter("hash", ValueKind::String, "The hash `note_read` returned.")?
-        .parameter(
-            "section",
-            ValueKind::String,
-            "The `path#anchor` section address.",
-        )?
-        .parameter("body", ValueKind::String, "The body, without the heading.")?
-        .returns("dict", "The new snapshot: `path`, `source` and `hash`."),
-        CapabilitySchema::new(
-            "vault.frontmatter_update",
-            Determinism::Nondeterministic,
-            "Merge keys into the note's frontmatter, keeping every other key.",
-        )?
-        .described(
-            "Merge `keys` into the note's YAML frontmatter and return the new snapshot and \
-             hash. Keys that are not named are kept, and the body and other bytes are \
-             unchanged. Not for replacing the whole note; `vault.note_update` writes exact \
-             bytes after checking the hash.",
-        )
-        .parameter("path", ValueKind::String, "The note path, vault-relative.")?
-        .parameter("hash", ValueKind::String, "The hash `note_read` returned.")?
-        .parameter("keys", ValueKind::Object, "The keys to set, as strings.")?
-        .returns("dict", "The new snapshot: `path`, `source` and `hash`."),
-        CapabilitySchema::new(
-            "vault.note_link",
-            Determinism::Nondeterministic,
-            "Append `[[target]]` to the note, keeping every other byte.",
-        )?
-        .described(
-            "Append one `[[target]]` wikilink to the note and return the new snapshot and \
-             hash. The rest of the note is kept byte for byte and a stale hash is refused. \
-             Not for removing links; `vault.note_unlink` is the removal verb.",
-        )
-        .parameter("path", ValueKind::String, "The note path, vault-relative.")?
-        .parameter("hash", ValueKind::String, "The hash `note_read` returned.")?
-        .parameter("target", ValueKind::String, "The inside of the wikilink.")?
-        .returns("dict", "The new snapshot: `path`, `source` and `hash`."),
-        CapabilitySchema::new(
-            "vault.note_unlink",
-            Determinism::Nondeterministic,
-            "Remove every wikilink to `target`, keeping every other byte.",
-        )?
-        .described(
-            "Remove every wikilink to `target` from the note and return the new snapshot and \
-             hash. Other bytes are unchanged and a stale hash is refused. Not for deleting \
-             the target note; `vault.note_delete` removes a note file.",
-        )
-        .parameter("path", ValueKind::String, "The note path, vault-relative.")?
-        .parameter("hash", ValueKind::String, "The hash `note_read` returned.")?
-        .parameter("target", ValueKind::String, "The destination to remove.")?
-        .returns("dict", "The new snapshot: `path`, `source` and `hash`."),
-        CapabilitySchema::new(
-            "vault.note_move",
-            Determinism::Nondeterministic,
-            "Move a note, keeping its bytes, if it still has the hash the caller read.",
-        )?
-        .described(
-            "Move a note to `to`, keeping its bytes, only when its current hash equals \
-             `hash`. A destination that already exists is refused; the snapshot at the new \
-             path is returned. Not for changing a heading; `vault.section_update` owns \
-             section bodies.",
-        )
-        .parameter("path", ValueKind::String, "The note path, vault-relative.")?
-        .parameter("hash", ValueKind::String, "The hash `note_read` returned.")?
-        .parameter("to", ValueKind::String, "The destination note path.")?
-        .returns("dict", "The snapshot at `to`: `path`, `source` and `hash`."),
-        CapabilitySchema::new(
-            "vault.note_delete",
-            Determinism::Nondeterministic,
-            "Delete a note if it still has the hash the caller read.",
-        )?
-        .described(
-            "Delete a note only when its current hash equals `hash` and return the deleted \
-             snapshot. A stale hash or a missing note is refused. Not for removing one link \
-             to the note; `vault.note_unlink` edits references and keeps the file.",
-        )
-        .parameter("path", ValueKind::String, "The note path, vault-relative.")?
-        .parameter("hash", ValueKind::String, "The hash `note_read` returned.")?
-        .returns("dict", "The deleted snapshot: `path`, `source` and `hash`."),
+        vault_note_read_schema()?,
+        vault_note_create_schema()?,
+        vault_note_update_schema()?,
+        vault_section_update_schema()?,
+        vault_frontmatter_update_schema()?,
+        vault_note_link_schema()?,
+        vault_note_unlink_schema()?,
+        vault_note_move_schema()?,
+        vault_note_delete_schema()?,
     ])
+}
+
+fn vault_note_read_schema() -> Result<CapabilitySchema, SchemaError> {
+    Ok(CapabilitySchema::new(
+        "vault.note_read",
+        Determinism::Nondeterministic,
+        "Read one vault note and the content hash its next write must carry.",
+    )?
+    .described(
+        "Read one vault note and return its bytes with the blake3 hash the next write \
+         must carry. `path` is vault-relative and a missing note is refused with \
+         `path.not_found`. Not for listing notes or rendering the vault; this is the raw \
+         note read a later write quotes.",
+    )
+    .parameter("path", ValueKind::String, "The note path, vault-relative.")?
+    .returns("dict", "`path`, `source` and `hash`."))
+}
+
+fn vault_note_create_schema() -> Result<CapabilitySchema, SchemaError> {
+    Ok(CapabilitySchema::new(
+        "vault.note_create",
+        Determinism::Nondeterministic,
+        "Create a note, marked with the agent origin and the session.",
+    )?
+    .described(
+        "Create a note with `source` as its exact bytes, recording the agent origin \
+         and the session that wrote it. A path that already holds a note is refused \
+         rather than overwritten. Not for changing an existing note; `vault.note_update` \
+         is the write that checks the hash it read.",
+    )
+    .parameter("path", ValueKind::String, "The note path, vault-relative.")?
+    .parameter("source", ValueKind::String, "The whole note to create.")?
+    .parameter("session", ValueKind::String, "The session that wrote it.")?
+    .returns("dict", "The created snapshot: `path`, `source` and `hash`."))
+}
+
+fn vault_note_update_schema() -> Result<CapabilitySchema, SchemaError> {
+    Ok(CapabilitySchema::new(
+        "vault.note_update",
+        Determinism::Nondeterministic,
+        "Replace a note's bytes if it still has the hash the caller read.",
+    )?
+    .described(
+        "Replace a note's bytes only when its current hash equals `hash`, the value \
+         `vault.note_read` returned. A note that changed since that read is refused \
+         instead of overwritten. Not for a partial edit inside one note; \
+         `vault.section_update` and `vault.frontmatter_update` keep the other bytes.",
+    )
+    .parameter("path", ValueKind::String, "The note path, vault-relative.")?
+    .parameter("hash", ValueKind::String, "The hash `note_read` returned.")?
+    .parameter("source", ValueKind::String, "The exact bytes to write.")?
+    .returns("dict", "The new snapshot: `path`, `source` and `hash`."))
+}
+
+fn vault_section_update_schema() -> Result<CapabilitySchema, SchemaError> {
+    Ok(CapabilitySchema::new(
+        "vault.section_update",
+        Determinism::Nondeterministic,
+        "Replace one section's content, keeping every other byte of the note.",
+    )?
+    .described(
+        "Replace one `path#anchor` section's body and return the new note snapshot \
+         and hash. Every byte outside that section is preserved and a stale hash or \
+         unknown anchor is refused. Not for changing frontmatter or adding a link; \
+         each has its own verb on this namespace.",
+    )
+    .parameter("path", ValueKind::String, "The note path, vault-relative.")?
+    .parameter("hash", ValueKind::String, "The hash `note_read` returned.")?
+    .parameter(
+        "section",
+        ValueKind::String,
+        "The `path#anchor` section address.",
+    )?
+    .parameter("body", ValueKind::String, "The body, without the heading.")?
+    .returns("dict", "The new snapshot: `path`, `source` and `hash`."))
+}
+
+fn vault_frontmatter_update_schema() -> Result<CapabilitySchema, SchemaError> {
+    Ok(CapabilitySchema::new(
+        "vault.frontmatter_update",
+        Determinism::Nondeterministic,
+        "Merge keys into the note's frontmatter, keeping every other key.",
+    )?
+    .described(
+        "Merge `keys` into the note's YAML frontmatter and return the new snapshot and \
+         hash. Keys that are not named are kept, and the body and other bytes are \
+         unchanged. Not for replacing the whole note; `vault.note_update` writes exact \
+         bytes after checking the hash.",
+    )
+    .parameter("path", ValueKind::String, "The note path, vault-relative.")?
+    .parameter("hash", ValueKind::String, "The hash `note_read` returned.")?
+    .parameter("keys", ValueKind::Object, "The keys to set, as strings.")?
+    .returns("dict", "The new snapshot: `path`, `source` and `hash`."))
+}
+
+fn vault_note_link_schema() -> Result<CapabilitySchema, SchemaError> {
+    Ok(CapabilitySchema::new(
+        "vault.note_link",
+        Determinism::Nondeterministic,
+        "Append `[[target]]` to the note, keeping every other byte.",
+    )?
+    .described(
+        "Append one `[[target]]` wikilink to the note and return the new snapshot and \
+         hash. The rest of the note is kept byte for byte and a stale hash is refused. \
+         Not for removing links; `vault.note_unlink` is the removal verb.",
+    )
+    .parameter("path", ValueKind::String, "The note path, vault-relative.")?
+    .parameter("hash", ValueKind::String, "The hash `note_read` returned.")?
+    .parameter("target", ValueKind::String, "The inside of the wikilink.")?
+    .returns("dict", "The new snapshot: `path`, `source` and `hash`."))
+}
+
+fn vault_note_unlink_schema() -> Result<CapabilitySchema, SchemaError> {
+    Ok(CapabilitySchema::new(
+        "vault.note_unlink",
+        Determinism::Nondeterministic,
+        "Remove every wikilink to `target`, keeping every other byte.",
+    )?
+    .described(
+        "Remove every wikilink to `target` from the note and return the new snapshot and \
+         hash. Other bytes are unchanged and a stale hash is refused. Not for deleting \
+         the target note; `vault.note_delete` removes a note file.",
+    )
+    .parameter("path", ValueKind::String, "The note path, vault-relative.")?
+    .parameter("hash", ValueKind::String, "The hash `note_read` returned.")?
+    .parameter("target", ValueKind::String, "The destination to remove.")?
+    .returns("dict", "The new snapshot: `path`, `source` and `hash`."))
+}
+
+fn vault_note_move_schema() -> Result<CapabilitySchema, SchemaError> {
+    Ok(CapabilitySchema::new(
+        "vault.note_move",
+        Determinism::Nondeterministic,
+        "Move a note, keeping its bytes, if it still has the hash the caller read.",
+    )?
+    .described(
+        "Move a note to `to`, keeping its bytes, only when its current hash equals \
+         `hash`. A destination that already exists is refused; the snapshot at the new \
+         path is returned. Not for changing a heading; `vault.section_update` owns \
+         section bodies.",
+    )
+    .parameter("path", ValueKind::String, "The note path, vault-relative.")?
+    .parameter("hash", ValueKind::String, "The hash `note_read` returned.")?
+    .parameter("to", ValueKind::String, "The destination note path.")?
+    .returns("dict", "The snapshot at `to`: `path`, `source` and `hash`."))
+}
+
+fn vault_note_delete_schema() -> Result<CapabilitySchema, SchemaError> {
+    Ok(CapabilitySchema::new(
+        "vault.note_delete",
+        Determinism::Nondeterministic,
+        "Delete a note if it still has the hash the caller read.",
+    )?
+    .described(
+        "Delete a note only when its current hash equals `hash` and return the deleted \
+         snapshot. A stale hash or a missing note is refused. Not for removing one link \
+         to the note; `vault.note_unlink` edits references and keeps the file.",
+    )
+    .parameter("path", ValueKind::String, "The note path, vault-relative.")?
+    .parameter("hash", ValueKind::String, "The hash `note_read` returned.")?
+    .returns("dict", "The deleted snapshot: `path`, `source` and `hash`."))
 }
 
 /// The handler that answers one capability name.

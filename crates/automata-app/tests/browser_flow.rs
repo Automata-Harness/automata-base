@@ -201,13 +201,22 @@ fn the_committed_fixture_is_readable_names_its_version_and_holds_no_password()
 }
 
 #[test]
-#[allow(
-    clippy::too_many_lines,
-    reason = "one recorded flow read in order: connect, inspect, act, the fallback, the observations, the wait and the snapshot"
-)]
 fn connect_inspect_act_postcondition_and_artifacts() -> Result<(), Box<dyn std::error::Error>> {
     let (workspace, adapter, session, window_bus) = harness("browser-flow", true, true)?;
+    assert_connect(&adapter)?;
+    assert_inspect(&adapter)?;
+    assert_actions(&adapter)?;
+    let bus = window_bus.as_ref().ok_or("the window bus")?;
+    bus.finish()?;
+    assert_artifacts(&adapter, &workspace)?;
+    assert_values(&adapter)?;
+    assert_refusals(&adapter)?;
+    session.finish()?;
+    Ok(())
+}
 
+/// Connect: the adapter says what it is and what it can do.
+fn assert_connect(adapter: &BrowserAdapter) -> Result<(), Box<dyn std::error::Error>> {
     // Connect: the adapter says what it is, where its profile is, and how its
     // target advances.
     let hello = adapter.hello();
@@ -242,7 +251,11 @@ fn connect_inspect_act_postcondition_and_artifacts() -> Result<(), Box<dyn std::
         ["app.control", "browser.net"],
         "driving the page and reaching the network are two classes"
     );
+    Ok(())
+}
 
+/// Inspect: the page tree is primary, and a canvas names its fallback.
+fn assert_inspect(adapter: &BrowserAdapter) -> Result<(), Box<dyn std::error::Error>> {
     // Inspect: the page's own tree, with references the act will use.
     let tree = adapter
         .inspect(&inspect())
@@ -270,7 +283,32 @@ fn connect_inspect_act_postcondition_and_artifacts() -> Result<(), Box<dyn std::
         "the recorded page is under the bounds: {} nodes",
         count(&tree.nodes)
     );
+    // The page tree is primary: a whole inspect still answers the page, not the
+    // desktop window, even when a fallback is attached.
+    let whole = adapter
+        .inspect(&inspect())
+        .map_err(|error| error.to_string())?;
+    assert!(whole.fallback.is_none(), "a whole page read is the page's");
 
+    // A canvas is unreachable from the page tree, so a read of it falls back to
+    // the desktop adapter on the browser window and says so.
+    let fallen = adapter
+        .inspect(&AppInspect {
+            target: String::from("browser"),
+            path: Some(String::from("r6")),
+            ..AppInspect::default()
+        })
+        .map_err(|error| error.to_string())?;
+    assert_eq!(fallen.fallback.as_deref(), Some("chromium-window"));
+    assert_eq!(fallen.target, "browser", "the answer is for this target");
+    let window = fallen.nodes.first().ok_or("the window has a tree")?;
+    assert_eq!(window.role, "frame", "the desktop adapter answered");
+    assert_eq!(window.node, "/");
+    Ok(())
+}
+
+/// Act by name, by reference, by key, by URL and by coordinates.
+fn assert_actions(adapter: &BrowserAdapter) -> Result<(), Box<dyn std::error::Error>> {
     // Act by role and name: the reference is looked up in the page tree, and
     // the postcondition is the value the page holds afterwards.
     let mut args = BTreeMap::new();
@@ -333,29 +371,6 @@ fn connect_inspect_act_postcondition_and_artifacts() -> Result<(), Box<dyn std::
         .map_err(|error| error.to_string())?;
     assert_eq!(navigated.post.check, "url");
     assert!(navigated.ok, "{:?}", navigated.post);
-
-    // The page tree is primary: a whole inspect still answers the page, not the
-    // desktop window, even when a fallback is attached.
-    let whole = adapter
-        .inspect(&inspect())
-        .map_err(|error| error.to_string())?;
-    assert!(whole.fallback.is_none(), "a whole page read is the page's");
-
-    // A canvas is unreachable from the page tree, so a read of it falls back to
-    // the desktop adapter on the browser window and says so.
-    let fallen = adapter
-        .inspect(&AppInspect {
-            target: String::from("browser"),
-            path: Some(String::from("r6")),
-            ..AppInspect::default()
-        })
-        .map_err(|error| error.to_string())?;
-    assert_eq!(fallen.fallback.as_deref(), Some("chromium-window"));
-    assert_eq!(fallen.target, "browser", "the answer is for this target");
-    let window = fallen.nodes.first().ok_or("the window has a tree")?;
-    assert_eq!(window.role, "frame", "the desktop adapter answered");
-    assert_eq!(window.node, "/");
-
     // An action on the canvas goes through the desktop's coordinate route, and
     // the answer says which route it used.
     let mut args = BTreeMap::new();
@@ -375,9 +390,14 @@ fn connect_inspect_act_postcondition_and_artifacts() -> Result<(), Box<dyn std::
         "the desktop fallback met its check: {:?}",
         point.post
     );
-    let bus = window_bus.as_ref().ok_or("the window bus")?;
-    bus.finish()?;
+    Ok(())
+}
 
+/// The screenshot, DOM and snapshot are files, never turn content.
+fn assert_artifacts(
+    adapter: &BrowserAdapter,
+    workspace: &automata_testkit::TempDir,
+) -> Result<(), Box<dyn std::error::Error>> {
     // The screenshot is an artifact: a path, a digest and a length.
     let shot = adapter
         .observe(&AppObserve {
@@ -423,7 +443,20 @@ fn connect_inspect_act_postcondition_and_artifacts() -> Result<(), Box<dyn std::
     );
     let document = std::fs::read_to_string(workspace.path().join(&artifact.path))?;
     assert!(document.starts_with("<html"), "the artifact holds the DOM");
+    // A snapshot is a replayable record of the page's state.
+    let snapshot = adapter
+        .snapshot(&AppSnapshot {
+            target: String::from("browser"),
+        })
+        .map_err(|error| error.to_string())?;
+    assert_eq!(snapshot.artifact.kind, "snapshot");
+    let taken = std::fs::read_to_string(workspace.path().join(&snapshot.artifact.path))?;
+    assert!(taken.contains("http://127.0.0.1:8080/form"), "{taken}");
+    Ok(())
+}
 
+/// The tree, console and network values, and the three waits.
+fn assert_values(adapter: &BrowserAdapter) -> Result<(), Box<dyn std::error::Error>> {
     // The page tree as a value, and the two Chromium extras.
     let tree_value = adapter
         .observe(&AppObserve {
@@ -487,17 +520,11 @@ fn connect_inspect_act_postcondition_and_artifacts() -> Result<(), Box<dyn std::
         })
         .map_err(|error| error.to_string())?;
     assert!(dom_wait.satisfied);
+    Ok(())
+}
 
-    // A snapshot is a replayable record of the page's state.
-    let snapshot = adapter
-        .snapshot(&AppSnapshot {
-            target: String::from("browser"),
-        })
-        .map_err(|error| error.to_string())?;
-    assert_eq!(snapshot.artifact.kind, "snapshot");
-    let taken = std::fs::read_to_string(workspace.path().join(&snapshot.artifact.path))?;
-    assert!(taken.contains("http://127.0.0.1:8080/form"), "{taken}");
-
+/// Step and redirect refusals are named, not swallowed.
+fn assert_refusals(adapter: &BrowserAdapter) -> Result<(), Box<dyn std::error::Error>> {
     // A browser runs in real time: step refuses and names the mode.
     let stepped = adapter.step(&AppStep {
         target: String::from("browser"),
@@ -513,7 +540,6 @@ fn connect_inspect_act_postcondition_and_artifacts() -> Result<(), Box<dyn std::
         ),
         "unexpected: {stepped:?}"
     );
-
     // A redirect to a host outside the allowlist is refused after the session
     // has already left the granted host: the final URL is checked, not only the
     // requested one.
@@ -535,8 +561,6 @@ fn connect_inspect_act_postcondition_and_artifacts() -> Result<(), Box<dyn std::
         }
         other => panic!("a redirect escaped the allowlist: {other:?}"),
     }
-    // Every recorded action was asked for.
-    session.finish()?;
     Ok(())
 }
 

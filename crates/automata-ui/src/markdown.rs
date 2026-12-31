@@ -97,7 +97,153 @@ fn trim_range(source: &str, range: Range<usize>) -> Range<usize> {
     start..end
 }
 
-#[allow(clippy::too_many_lines)]
+fn parse_code_block(
+    source: &str,
+    events: &[(Event<'_>, Range<usize>)],
+    index: &mut usize,
+    range: &Range<usize>,
+    kind: &CodeBlockKind<'_>,
+) -> MarkdownBlock {
+    let start = range.start;
+    let language = match kind {
+        CodeBlockKind::Fenced(info) => info
+            .split_whitespace()
+            .next()
+            .filter(|lang| !lang.is_empty())
+            .map(str::to_owned),
+        CodeBlockKind::Indented => None,
+    };
+    *index += 1;
+    let mut text = String::new();
+    let mut end = range.end;
+    while *index < events.len() {
+        match &events[*index] {
+            (Event::Text(value), _) => {
+                text.push_str(value);
+                end = events[*index].1.end;
+            }
+            (Event::End(TagEnd::CodeBlock), _) => {
+                end = events[*index].1.end;
+                *index += 1;
+                break;
+            }
+            _ => {
+                end = events[*index].1.end;
+            }
+        }
+        *index += 1;
+    }
+    MarkdownBlock {
+        kind: MarkdownBlockKind::CodeBlock { language, text },
+        range: trim_range(source, start..end.max(start)),
+    }
+}
+
+fn parse_html_block(
+    source: &str,
+    events: &[(Event<'_>, Range<usize>)],
+    index: &mut usize,
+    range: &Range<usize>,
+) -> MarkdownBlock {
+    let start = range.start;
+    *index += 1;
+    let mut text = String::new();
+    let mut end = range.end;
+    while *index < events.len() {
+        match &events[*index] {
+            (Event::Html(value) | Event::Text(value), _) => {
+                text.push_str(value);
+                end = events[*index].1.end;
+            }
+            (Event::End(TagEnd::HtmlBlock), _) => {
+                end = events[*index].1.end;
+                *index += 1;
+                break;
+            }
+            _ => {}
+        }
+        *index += 1;
+    }
+    MarkdownBlock {
+        kind: MarkdownBlockKind::Paragraph(vec![InlineSpan {
+            text: neutralise_controls(text.trim_end()),
+            kind: InlineKind::Text,
+            range: trim_range(source, start..end.max(start)),
+        }]),
+        range: trim_range(source, start..end.max(start)),
+    }
+}
+
+fn parse_block_quote(
+    source: &str,
+    events: &[(Event<'_>, Range<usize>)],
+    index: &mut usize,
+    range: &Range<usize>,
+) -> MarkdownBlock {
+    let start = range.start;
+    *index += 1;
+    let inner = parse_blocks(source, events, index, range.end);
+    let end = events
+        .get(*index)
+        .map_or(range.end, |(_, closing)| closing.end);
+    if matches!(
+        events.get(*index),
+        Some((Event::End(TagEnd::BlockQuote(_)), _))
+    ) {
+        *index += 1;
+    }
+    MarkdownBlock {
+        kind: MarkdownBlockKind::BlockQuote(inner),
+        range: trim_range(source, start..end.max(start)),
+    }
+}
+
+fn parse_list_block(
+    source: &str,
+    events: &[(Event<'_>, Range<usize>)],
+    index: &mut usize,
+    range: &Range<usize>,
+    ordered_start: Option<u64>,
+) -> MarkdownBlock {
+    let start = range.start;
+    *index += 1;
+    let items = parse_items(source, events, index, ordered_start);
+    let end = events
+        .get(*index)
+        .map_or(range.end, |(_, closing)| closing.end);
+    if matches!(events.get(*index), Some((Event::End(TagEnd::List(_)), _))) {
+        *index += 1;
+    }
+    MarkdownBlock {
+        kind: MarkdownBlockKind::List {
+            ordered_start,
+            items,
+        },
+        range: trim_range(source, start..end.max(start)),
+    }
+}
+
+fn parse_table_block(
+    source: &str,
+    events: &[(Event<'_>, Range<usize>)],
+    index: &mut usize,
+    range: &Range<usize>,
+) -> MarkdownBlock {
+    let start = range.start;
+    *index += 1;
+    let (header, rows) = parse_table(events, index);
+    let end = events
+        .get(*index)
+        .map_or(range.end, |(_, closing)| closing.end);
+    if matches!(events.get(*index), Some((Event::End(TagEnd::Table), _))) {
+        *index += 1;
+    }
+    MarkdownBlock {
+        kind: MarkdownBlockKind::Table { header, rows },
+        range: trim_range(source, start..end.max(start)),
+    }
+}
+
 fn parse_blocks(
     source: &str,
     events: &[(Event<'_>, Range<usize>)],
@@ -147,39 +293,7 @@ fn parse_blocks(
                 });
             }
             Event::Start(Tag::CodeBlock(kind)) => {
-                let start = range.start;
-                let language = match kind {
-                    CodeBlockKind::Fenced(info) => info
-                        .split_whitespace()
-                        .next()
-                        .filter(|lang| !lang.is_empty())
-                        .map(str::to_owned),
-                    CodeBlockKind::Indented => None,
-                };
-                *index += 1;
-                let mut text = String::new();
-                let mut end = range.end;
-                while *index < events.len() {
-                    match &events[*index] {
-                        (Event::Text(value), _) => {
-                            text.push_str(value);
-                            end = events[*index].1.end;
-                        }
-                        (Event::End(TagEnd::CodeBlock), _) => {
-                            end = events[*index].1.end;
-                            *index += 1;
-                            break;
-                        }
-                        _ => {
-                            end = events[*index].1.end;
-                        }
-                    }
-                    *index += 1;
-                }
-                blocks.push(MarkdownBlock {
-                    kind: MarkdownBlockKind::CodeBlock { language, text },
-                    range: trim_range(source, start..end.max(start)),
-                });
+                blocks.push(parse_code_block(source, events, index, range, kind));
             }
             Event::Rule => {
                 blocks.push(MarkdownBlock {
@@ -189,84 +303,22 @@ fn parse_blocks(
                 *index += 1;
             }
             Event::Start(Tag::BlockQuote(_)) => {
-                let start = range.start;
-                *index += 1;
-                let inner = parse_blocks(source, events, index, range.end);
-                let end = events
-                    .get(*index)
-                    .map_or(range.end, |(_, closing)| closing.end);
-                if matches!(
-                    events.get(*index),
-                    Some((Event::End(TagEnd::BlockQuote(_)), _))
-                ) {
-                    *index += 1;
-                }
-                blocks.push(MarkdownBlock {
-                    kind: MarkdownBlockKind::BlockQuote(inner),
-                    range: trim_range(source, start..end.max(start)),
-                });
+                blocks.push(parse_block_quote(source, events, index, range));
             }
             Event::Start(Tag::List(ordered_start)) => {
-                let start = range.start;
-                *index += 1;
-                let items = parse_items(source, events, index, *ordered_start);
-                let end = events
-                    .get(*index)
-                    .map_or(range.end, |(_, closing)| closing.end);
-                if matches!(events.get(*index), Some((Event::End(TagEnd::List(_)), _))) {
-                    *index += 1;
-                }
-                blocks.push(MarkdownBlock {
-                    kind: MarkdownBlockKind::List {
-                        ordered_start: *ordered_start,
-                        items,
-                    },
-                    range: trim_range(source, start..end.max(start)),
-                });
+                blocks.push(parse_list_block(
+                    source,
+                    events,
+                    index,
+                    range,
+                    *ordered_start,
+                ));
             }
             Event::Start(Tag::Table(_)) => {
-                let start = range.start;
-                *index += 1;
-                let (header, rows) = parse_table(events, index);
-                let end = events
-                    .get(*index)
-                    .map_or(range.end, |(_, closing)| closing.end);
-                if matches!(events.get(*index), Some((Event::End(TagEnd::Table), _))) {
-                    *index += 1;
-                }
-                blocks.push(MarkdownBlock {
-                    kind: MarkdownBlockKind::Table { header, rows },
-                    range: trim_range(source, start..end.max(start)),
-                });
+                blocks.push(parse_table_block(source, events, index, range));
             }
             Event::Start(Tag::HtmlBlock) => {
-                let start = range.start;
-                *index += 1;
-                let mut text = String::new();
-                let mut end = range.end;
-                while *index < events.len() {
-                    match &events[*index] {
-                        (Event::Html(value) | Event::Text(value), _) => {
-                            text.push_str(value);
-                            end = events[*index].1.end;
-                        }
-                        (Event::End(TagEnd::HtmlBlock), _) => {
-                            end = events[*index].1.end;
-                            *index += 1;
-                            break;
-                        }
-                        _ => {}
-                    }
-                    *index += 1;
-                }
-                blocks.push(MarkdownBlock {
-                    kind: MarkdownBlockKind::Paragraph(vec![InlineSpan {
-                        text: neutralise_controls(text.trim_end()),
-                        kind: InlineKind::Text,
-                        range: trim_range(source, start..end.max(start)),
-                    }]),
-                    range: trim_range(source, start..end.max(start)),
-                });
+                blocks.push(parse_html_block(source, events, index, range));
             }
             _ => {
                 *index += 1;
@@ -339,7 +391,158 @@ const fn is_block_event(event: &Event<'_>) -> bool {
     )
 }
 
-#[allow(clippy::too_many_lines)]
+struct InlineState {
+    strong: usize,
+    emphasis: usize,
+    strikethrough: usize,
+    link: Option<String>,
+    link_start: usize,
+}
+
+impl InlineState {
+    const fn new(fallback_start: usize) -> Self {
+        Self {
+            strong: 0,
+            emphasis: 0,
+            strikethrough: 0,
+            link: None,
+            link_start: fallback_start,
+        }
+    }
+
+    fn span_kind(&self) -> InlineKind {
+        span_kind(
+            self.strong,
+            self.emphasis,
+            self.strikethrough,
+            self.link.as_ref(),
+        )
+    }
+}
+
+fn apply_inline_tag_event(
+    event: &Event<'_>,
+    range: &Range<usize>,
+    state: &mut InlineState,
+    spans: &mut Vec<InlineSpan>,
+) -> bool {
+    match event {
+        Event::Start(Tag::Strong) => {
+            state.strong += 1;
+        }
+        Event::End(TagEnd::Strong) => {
+            state.strong = state.strong.saturating_sub(1);
+        }
+        Event::Start(Tag::Emphasis) => {
+            state.emphasis += 1;
+        }
+        Event::End(TagEnd::Emphasis) => {
+            state.emphasis = state.emphasis.saturating_sub(1);
+        }
+        Event::Start(Tag::Strikethrough) => {
+            state.strikethrough += 1;
+        }
+        Event::End(TagEnd::Strikethrough) => {
+            state.strikethrough = state.strikethrough.saturating_sub(1);
+        }
+        Event::Start(Tag::Link { dest_url, .. }) => {
+            state.link = Some(dest_url.to_string());
+            state.link_start = range.start;
+        }
+        Event::End(TagEnd::Link) => {
+            if let Some(destination) = state.link.take()
+                && !destination.is_empty()
+            {
+                spans.push(InlineSpan {
+                    text: format!(" ({destination})"),
+                    kind: InlineKind::Muted,
+                    range: state.link_start..range.end,
+                });
+            }
+        }
+        _ => return false,
+    }
+    true
+}
+
+fn apply_inline_content_event(
+    event: &Event<'_>,
+    range: &Range<usize>,
+    state: &InlineState,
+    spans: &mut Vec<InlineSpan>,
+    fallback_start: usize,
+    end: &mut usize,
+) {
+    match event {
+        Event::Text(value) => {
+            let text = neutralise_controls(value);
+            if !text.is_empty() {
+                spans.push(InlineSpan {
+                    kind: state.span_kind(),
+                    text,
+                    range: nonempty_range(range, fallback_start),
+                });
+            }
+        }
+        Event::Code(value) => {
+            spans.push(InlineSpan {
+                kind: InlineKind::Code,
+                text: neutralise_controls(value),
+                range: nonempty_range(range, fallback_start),
+            });
+        }
+        Event::InlineMath(value) | Event::DisplayMath(value) => {
+            spans.push(InlineSpan {
+                kind: InlineKind::Math,
+                text: crate::math::render_latex(value),
+                range: nonempty_range(range, fallback_start),
+            });
+        }
+        Event::Html(value) | Event::InlineHtml(value) => {
+            spans.push(InlineSpan {
+                kind: InlineKind::Text,
+                text: neutralise_controls(value),
+                range: nonempty_range(range, fallback_start),
+            });
+        }
+        Event::SoftBreak => {
+            spans.push(InlineSpan {
+                kind: InlineKind::Text,
+                text: String::from(" "),
+                range: nonempty_range(range, fallback_start),
+            });
+        }
+        Event::HardBreak => {
+            spans.push(InlineSpan {
+                kind: InlineKind::Text,
+                text: String::from("\n"),
+                range: nonempty_range(range, fallback_start),
+            });
+        }
+        Event::Rule => {
+            spans.push(InlineSpan {
+                kind: InlineKind::Text,
+                text: String::from("\u{2500}"),
+                range: range.clone(),
+            });
+        }
+        Event::TaskListMarker(checked) => {
+            spans.push(InlineSpan {
+                kind: InlineKind::Text,
+                text: if *checked {
+                    String::from("[x] ")
+                } else {
+                    String::from("[ ] ")
+                },
+                range: nonempty_range(range, fallback_start),
+            });
+        }
+        _ => {
+            *end = range.end;
+        }
+    }
+}
+
 fn collect_inline(
     events: &[(Event<'_>, Range<usize>)],
     index: &mut usize,
@@ -347,11 +550,7 @@ fn collect_inline(
     fallback_start: usize,
 ) -> (Vec<InlineSpan>, usize) {
     let mut spans: Vec<InlineSpan> = Vec::new();
-    let mut strong = 0usize;
-    let mut emphasis = 0usize;
-    let mut strikethrough = 0usize;
-    let mut link: Option<String> = None;
-    let mut link_start = fallback_start;
+    let mut state = InlineState::new(fallback_start);
     let mut end = fallback_start;
     while *index < events.len() {
         let (event, range) = &events[*index];
@@ -361,129 +560,17 @@ fn collect_inline(
         if range.end > end {
             end = range.end;
         }
-        match event {
-            Event::End(tag) if end_tag.as_ref() == Some(tag) => {
-                end = range.end;
-                *index += 1;
-                break;
-            }
-            Event::Start(Tag::Strong) => {
-                strong += 1;
-                *index += 1;
-            }
-            Event::End(TagEnd::Strong) => {
-                strong = strong.saturating_sub(1);
-                *index += 1;
-            }
-            Event::Start(Tag::Emphasis) => {
-                emphasis += 1;
-                *index += 1;
-            }
-            Event::End(TagEnd::Emphasis) => {
-                emphasis = emphasis.saturating_sub(1);
-                *index += 1;
-            }
-            Event::Start(Tag::Strikethrough) => {
-                strikethrough += 1;
-                *index += 1;
-            }
-            Event::End(TagEnd::Strikethrough) => {
-                strikethrough = strikethrough.saturating_sub(1);
-                *index += 1;
-            }
-            Event::Start(Tag::Link { dest_url, .. }) => {
-                link = Some(dest_url.to_string());
-                link_start = range.start;
-                *index += 1;
-            }
-            Event::End(TagEnd::Link) => {
-                if let Some(destination) = link.take()
-                    && !destination.is_empty()
-                {
-                    spans.push(InlineSpan {
-                        text: format!(" ({destination})"),
-                        kind: InlineKind::Muted,
-                        range: link_start..range.end,
-                    });
-                }
-                *index += 1;
-            }
-            Event::Text(value) => {
-                let text = neutralise_controls(value);
-                if !text.is_empty() {
-                    spans.push(InlineSpan {
-                        kind: span_kind(strong, emphasis, strikethrough, link.as_ref()),
-                        text,
-                        range: nonempty_range(range, fallback_start),
-                    });
-                }
-                *index += 1;
-            }
-            Event::Code(value) => {
-                spans.push(InlineSpan {
-                    kind: InlineKind::Code,
-                    text: neutralise_controls(value),
-                    range: nonempty_range(range, fallback_start),
-                });
-                *index += 1;
-            }
-            Event::InlineMath(value) | Event::DisplayMath(value) => {
-                spans.push(InlineSpan {
-                    kind: InlineKind::Math,
-                    text: crate::math::render_latex(value),
-                    range: nonempty_range(range, fallback_start),
-                });
-                *index += 1;
-            }
-            Event::Html(value) | Event::InlineHtml(value) => {
-                spans.push(InlineSpan {
-                    kind: InlineKind::Text,
-                    text: neutralise_controls(value),
-                    range: nonempty_range(range, fallback_start),
-                });
-                *index += 1;
-            }
-            Event::SoftBreak => {
-                spans.push(InlineSpan {
-                    kind: InlineKind::Text,
-                    text: String::from(" "),
-                    range: nonempty_range(range, fallback_start),
-                });
-                *index += 1;
-            }
-            Event::HardBreak => {
-                spans.push(InlineSpan {
-                    kind: InlineKind::Text,
-                    text: String::from("\n"),
-                    range: nonempty_range(range, fallback_start),
-                });
-                *index += 1;
-            }
-            Event::Rule => {
-                spans.push(InlineSpan {
-                    kind: InlineKind::Text,
-                    text: String::from("\u{2500}"),
-                    range: range.clone(),
-                });
-                *index += 1;
-            }
-            Event::TaskListMarker(checked) => {
-                spans.push(InlineSpan {
-                    kind: InlineKind::Text,
-                    text: if *checked {
-                        String::from("[x] ")
-                    } else {
-                        String::from("[ ] ")
-                    },
-                    range: nonempty_range(range, fallback_start),
-                });
-                *index += 1;
-            }
-            _ => {
-                end = range.end;
-                *index += 1;
-            }
+        if let Event::End(tag) = event
+            && end_tag.as_ref() == Some(tag)
+        {
+            end = range.end;
+            *index += 1;
+            break;
         }
+        if !apply_inline_tag_event(event, range, &mut state, &mut spans) {
+            apply_inline_content_event(event, range, &state, &mut spans, fallback_start, &mut end);
+        }
+        *index += 1;
     }
     (spans, end)
 }

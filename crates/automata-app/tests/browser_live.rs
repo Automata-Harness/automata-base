@@ -36,7 +36,7 @@ use automata_app::artifact::ArtifactStore;
 use automata_app::browser::BrowserAdapter;
 use automata_app::browser::bidi::BidiSession;
 use automata_app::browser::cdp::CdpClient;
-use automata_app::browser::launch::Launch;
+use automata_app::browser::launch::{Browser, Launch};
 use automata_app::browser::policy::NetworkPolicy;
 use automata_app::browser::profile::Profile;
 use automata_app::browser::session::{BrowserSession, CdpExtras};
@@ -130,11 +130,27 @@ fn browser() -> Option<String> {
 
 #[test]
 #[ignore = "needs a real browser; set AUTOMATA_BIDI_URL or AUTOMATA_BROWSER"]
-#[allow(
-    clippy::too_many_lines,
-    reason = "one live flow: serve, launch or connect, drive, observe"
-)]
 fn a_live_browser_drives_a_local_page() -> Result<(), Box<dyn std::error::Error>> {
+    let (server, workspace, adapter, mut launched) = live_browser()?;
+    drive_live_page(&adapter, &server)?;
+    observe_live_page(&adapter, &workspace)?;
+    if let Some(browser) = launched.take() {
+        browser.stop()?;
+    }
+    Ok(())
+}
+
+/// The page server, workspace, adapter and a launched browser when one was
+/// started.
+type LiveBrowser = (
+    PageServer,
+    automata_testkit::TempDir,
+    BrowserAdapter,
+    Option<Browser>,
+);
+
+/// Start the page server, the browser (when needed) and the adapter.
+fn live_browser() -> Result<LiveBrowser, Box<dyn std::error::Error>> {
     let server = PageServer::start()?;
     let workspace = automata_testkit::TempDir::new("browser-live")?;
     let profile = Profile::fresh(&workspace.path().join("profiles"), "live")?;
@@ -184,7 +200,14 @@ fn a_live_browser_drives_a_local_page() -> Result<(), Box<dyn std::error::Error>
         profile,
         NetworkPolicy::new([server.authority()])?,
     )?;
+    Ok((server, workspace, adapter, launched))
+}
 
+/// Navigate, read the tree, type, click and wait for the page's mutation.
+fn drive_live_page(
+    adapter: &BrowserAdapter,
+    server: &PageServer,
+) -> Result<(), Box<dyn std::error::Error>> {
     // Navigate to the page this test serves, then read it.
     let mut args = std::collections::BTreeMap::new();
     args.insert(String::from("url"), Value::String(server.url()));
@@ -246,7 +269,14 @@ fn a_live_browser_drives_a_local_page() -> Result<(), Box<dyn std::error::Error>
         deadline_ms: 5_000,
     })?;
     assert!(waited.satisfied, "the page reached `Done`");
+    Ok(())
+}
 
+/// A screenshot and a DOM read are artifacts under the workspace.
+fn observe_live_page(
+    adapter: &BrowserAdapter,
+    workspace: &automata_testkit::TempDir,
+) -> Result<(), Box<dyn std::error::Error>> {
     // A screenshot is an artifact, and the DOM is a file rather than a turn.
     let shot = adapter.observe(&AppObserve {
         target: String::from("browser"),
@@ -263,8 +293,5 @@ fn a_live_browser_drives_a_local_page() -> Result<(), Box<dyn std::error::Error>
         String::from_utf8_lossy(&document).contains("Live page"),
         "the artifact holds the served page"
     );
-    if let Some(browser) = launched.take() {
-        browser.stop()?;
-    }
     Ok(())
 }

@@ -9,6 +9,7 @@
 
 use std::collections::{BTreeMap, BTreeSet};
 
+use serde::ser::{SerializeStruct, Serializer};
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 use thiserror::Error;
@@ -1095,16 +1096,7 @@ impl UiDocument {
     }
 }
 
-#[expect(
-    clippy::too_many_lines,
-    reason = "the raw walker reports deterministic field-path diagnostics before typed deserialization"
-)]
-fn validate_raw_node(
-    value: &Value,
-    path: &str,
-    depth: usize,
-    state: &mut WalkState,
-) -> Result<(), DocumentError> {
+const fn validate_raw_node_depth(depth: usize) -> Result<(), DocumentError> {
     if depth > MAX_DOCUMENT_DEPTH {
         return Err(DocumentError::LimitExceeded {
             kind: "depth",
@@ -1112,29 +1104,14 @@ fn validate_raw_node(
             actual: depth,
         });
     }
-    let Some(object) = value.as_object() else {
-        return Err(DocumentError::InvalidField {
-            path: path.to_owned(),
-            field: String::from("node"),
-            reason: String::from("node must be a JSON object"),
-        });
-    };
-    for field in object.keys() {
-        if !NODE_FIELD_SET.contains(&field.as_str()) {
-            return Err(DocumentError::UnknownField {
-                path: path.to_owned(),
-                field: field.clone(),
-            });
-        }
-    }
-    state.nodes += 1;
-    if state.nodes > MAX_DOCUMENT_NODES {
-        return Err(DocumentError::LimitExceeded {
-            kind: "nodes",
-            limit: MAX_DOCUMENT_NODES,
-            actual: state.nodes,
-        });
-    }
+    Ok(())
+}
+
+fn validate_raw_node_identity<'a>(
+    object: &'a serde_json::Map<String, Value>,
+    path: &str,
+    state: &mut WalkState,
+) -> Result<&'a str, DocumentError> {
     let Some(id_value) = object.get("id") else {
         return Err(DocumentError::MissingField {
             path: path.to_owned(),
@@ -1168,6 +1145,13 @@ fn validate_raw_node(
             id: id.to_owned(),
         });
     }
+    Ok(id)
+}
+
+fn validate_raw_node_kind(
+    object: &serde_json::Map<String, Value>,
+    path: &str,
+) -> Result<(), DocumentError> {
     let Some(kind_value) = object.get("kind") else {
         return Err(DocumentError::MissingField {
             path: path.to_owned(),
@@ -1187,6 +1171,14 @@ fn validate_raw_node(
             kind: kind.to_owned(),
         });
     }
+    Ok(())
+}
+
+fn validate_raw_node_texts(
+    object: &serde_json::Map<String, Value>,
+    path: &str,
+    id: &str,
+) -> Result<(), DocumentError> {
     for (field, limit) in [
         ("text", MAX_TEXT_BYTES),
         ("title", MAX_TITLE_BYTES),
@@ -1204,35 +1196,108 @@ fn validate_raw_node(
             check_authority_label(text, path, id, field)?;
         }
     }
-    if let Some(action) = object.get("action") {
-        let Some(action) = action.as_str() else {
-            return Err(DocumentError::InvalidField {
+    Ok(())
+}
+
+fn validate_raw_node_action(
+    object: &serde_json::Map<String, Value>,
+    path: &str,
+    id: &str,
+) -> Result<(), DocumentError> {
+    let Some(action) = object.get("action") else {
+        return Ok(());
+    };
+    let Some(action) = action.as_str() else {
+        return Err(DocumentError::InvalidField {
+            path: path.to_owned(),
+            field: String::from("action"),
+            reason: String::from("action must be a string"),
+        });
+    };
+    if is_protected_action_name(action) {
+        return Err(DocumentError::ProtectedRegion {
+            path: path.to_owned(),
+            id: id.to_owned(),
+            reason: format!("authority action '{action}' is host-owned"),
+        });
+    }
+    let Some(parsed) = ActionId::parse(action) else {
+        return Err(DocumentError::InvalidAction {
+            path: path.to_owned(),
+            action: action.to_owned(),
+        });
+    };
+    if parsed.is_protected_authority() {
+        return Err(DocumentError::ProtectedRegion {
+            path: path.to_owned(),
+            id: id.to_owned(),
+            reason: format!("authority action '{}' is host-owned", parsed.as_str()),
+        });
+    }
+    Ok(())
+}
+
+fn validate_raw_node_children(
+    object: &serde_json::Map<String, Value>,
+    path: &str,
+    depth: usize,
+    state: &mut WalkState,
+) -> Result<(), DocumentError> {
+    let Some(children) = object.get("children") else {
+        return Ok(());
+    };
+    let Some(children) = children.as_array() else {
+        return Err(DocumentError::InvalidField {
+            path: path.to_owned(),
+            field: String::from("children"),
+            reason: String::from("children must be an array"),
+        });
+    };
+    for (index, child) in children.iter().enumerate() {
+        validate_raw_node(
+            child,
+            &format!("{path}.children[{index}]"),
+            depth + 1,
+            state,
+        )?;
+    }
+    Ok(())
+}
+
+fn validate_raw_node(
+    value: &Value,
+    path: &str,
+    depth: usize,
+    state: &mut WalkState,
+) -> Result<(), DocumentError> {
+    validate_raw_node_depth(depth)?;
+    let Some(object) = value.as_object() else {
+        return Err(DocumentError::InvalidField {
+            path: path.to_owned(),
+            field: String::from("node"),
+            reason: String::from("node must be a JSON object"),
+        });
+    };
+    for field in object.keys() {
+        if !NODE_FIELD_SET.contains(&field.as_str()) {
+            return Err(DocumentError::UnknownField {
                 path: path.to_owned(),
-                field: String::from("action"),
-                reason: String::from("action must be a string"),
-            });
-        };
-        if is_protected_action_name(action) {
-            return Err(DocumentError::ProtectedRegion {
-                path: path.to_owned(),
-                id: id.to_owned(),
-                reason: format!("authority action '{action}' is host-owned"),
-            });
-        }
-        let Some(parsed) = ActionId::parse(action) else {
-            return Err(DocumentError::InvalidAction {
-                path: path.to_owned(),
-                action: action.to_owned(),
-            });
-        };
-        if parsed.is_protected_authority() {
-            return Err(DocumentError::ProtectedRegion {
-                path: path.to_owned(),
-                id: id.to_owned(),
-                reason: format!("authority action '{}' is host-owned", parsed.as_str()),
+                field: field.clone(),
             });
         }
     }
+    state.nodes += 1;
+    if state.nodes > MAX_DOCUMENT_NODES {
+        return Err(DocumentError::LimitExceeded {
+            kind: "nodes",
+            limit: MAX_DOCUMENT_NODES,
+            actual: state.nodes,
+        });
+    }
+    let id = validate_raw_node_identity(object, path, state)?;
+    validate_raw_node_kind(object, path)?;
+    validate_raw_node_texts(object, path, id)?;
+    validate_raw_node_action(object, path, id)?;
     if let Some(hints) = object.get("hints") {
         validate_raw_hints(hints, path)?;
     }
@@ -1242,24 +1307,7 @@ fn validate_raw_node(
     if let Some(binding) = object.get("bind") {
         validate_raw_binding(binding, &format!("{path}.bind"))?;
     }
-    if let Some(children) = object.get("children") {
-        let Some(children) = children.as_array() else {
-            return Err(DocumentError::InvalidField {
-                path: path.to_owned(),
-                field: String::from("children"),
-                reason: String::from("children must be an array"),
-            });
-        };
-        for (index, child) in children.iter().enumerate() {
-            validate_raw_node(
-                child,
-                &format!("{path}.children[{index}]"),
-                depth + 1,
-                state,
-            )?;
-        }
-    }
-    Ok(())
+    validate_raw_node_children(object, path, depth, state)
 }
 
 fn validate_typed_node(
@@ -1627,25 +1675,10 @@ fn validate_raw_scalar(value: &Value, path: &str, field: &str) -> Result<(), Doc
     }
 }
 
-#[expect(
-    clippy::too_many_lines,
-    reason = "the binding walker gives named diagnostics for each binding field before typed deserialization"
-)]
-fn validate_raw_binding(value: &Value, path: &str) -> Result<(), DocumentError> {
-    let Some(object) = value.as_object() else {
-        return Err(DocumentError::InvalidBinding {
-            path: path.to_owned(),
-            reason: String::from("binding must be an object"),
-        });
-    };
-    for field in object.keys() {
-        if !BINDING_FIELDS.contains(&field.as_str()) {
-            return Err(DocumentError::InvalidBinding {
-                path: path.to_owned(),
-                reason: format!("unknown binding field '{field}'"),
-            });
-        }
-    }
+fn validate_raw_binding_source(
+    object: &serde_json::Map<String, Value>,
+    path: &str,
+) -> Result<BindingSource, DocumentError> {
     let Some(source_value) = object.get("source") else {
         return Err(DocumentError::InvalidBinding {
             path: path.to_owned(),
@@ -1664,112 +1697,178 @@ fn validate_raw_binding(value: &Value, path: &str) -> Result<(), DocumentError> 
             reason: format!("unknown binding source '{source_str}'"),
         });
     };
-    if let Some(field) = object.get("field") {
-        let Some(field) = field.as_str() else {
-            return Err(DocumentError::InvalidBinding {
-                path: path.to_owned(),
-                reason: String::from("binding field must be a string"),
-            });
-        };
+    Ok(source)
+}
+
+fn validate_raw_binding_field(
+    object: &serde_json::Map<String, Value>,
+    path: &str,
+    source: BindingSource,
+) -> Result<(), DocumentError> {
+    let Some(field) = object.get("field") else {
+        return Ok(());
+    };
+    let Some(field) = field.as_str() else {
+        return Err(DocumentError::InvalidBinding {
+            path: path.to_owned(),
+            reason: String::from("binding field must be a string"),
+        });
+    };
+    validate_field_path(source, field).map_err(|reason| DocumentError::InvalidBinding {
+        path: path.to_owned(),
+        reason,
+    })
+}
+
+fn validate_raw_binding_filter(
+    object: &serde_json::Map<String, Value>,
+    path: &str,
+    source: BindingSource,
+) -> Result<(), DocumentError> {
+    let Some(filter) = object.get("filter") else {
+        return Ok(());
+    };
+    let Some(filter) = filter.as_object() else {
+        return Err(DocumentError::InvalidBinding {
+            path: path.to_owned(),
+            reason: String::from("binding filter must be an object"),
+        });
+    };
+    if filter.len() > MAX_BINDING_FIELDS {
+        return Err(DocumentError::InvalidBinding {
+            path: path.to_owned(),
+            reason: format!("binding filter exceeds {MAX_BINDING_FIELDS} entries"),
+        });
+    }
+    for (field, value) in filter {
         validate_field_path(source, field).map_err(|reason| DocumentError::InvalidBinding {
             path: path.to_owned(),
             reason,
         })?;
-    }
-    if let Some(filter) = object.get("filter") {
-        let Some(filter) = filter.as_object() else {
-            return Err(DocumentError::InvalidBinding {
+        validate_raw_scalar(value, path, &format!("filter.{field}")).map_err(|_| {
+            DocumentError::InvalidBinding {
                 path: path.to_owned(),
-                reason: String::from("binding filter must be an object"),
-            });
-        };
-        if filter.len() > MAX_BINDING_FIELDS {
-            return Err(DocumentError::InvalidBinding {
-                path: path.to_owned(),
-                reason: format!("binding filter exceeds {MAX_BINDING_FIELDS} entries"),
-            });
-        }
-        for (field, value) in filter {
-            validate_field_path(source, field).map_err(|reason| DocumentError::InvalidBinding {
-                path: path.to_owned(),
-                reason,
-            })?;
-            validate_raw_scalar(value, path, &format!("filter.{field}")).map_err(|_| {
-                DocumentError::InvalidBinding {
-                    path: path.to_owned(),
-                    reason: format!("filter value for '{field}' must be a scalar"),
-                }
-            })?;
-        }
-    }
-    if let Some(format) = object.get("format") {
-        let Some(format) = format.as_str() else {
-            return Err(DocumentError::InvalidBinding {
-                path: path.to_owned(),
-                reason: String::from("binding format must be a string"),
-            });
-        };
-        validate_format(source, format).map_err(|reason| DocumentError::InvalidBinding {
-            path: path.to_owned(),
-            reason,
-        })?;
-    }
-    if let Some(condition) = object.get("when") {
-        let Some(condition) = condition.as_object() else {
-            return Err(DocumentError::InvalidBinding {
-                path: path.to_owned(),
-                reason: String::from("binding condition must be an object"),
-            });
-        };
-        for field in condition.keys() {
-            if !CONDITION_FIELDS.contains(&field.as_str()) {
-                return Err(DocumentError::InvalidBinding {
-                    path: path.to_owned(),
-                    reason: format!("unknown condition field '{field}'"),
-                });
+                reason: format!("filter value for '{field}' must be a scalar"),
             }
-        }
-        let Some(field) = condition.get("field").and_then(Value::as_str) else {
-            return Err(DocumentError::InvalidBinding {
-                path: path.to_owned(),
-                reason: String::from("condition needs a string field"),
-            });
-        };
-        validate_field_path(source, field).map_err(|reason| DocumentError::InvalidBinding {
-            path: path.to_owned(),
-            reason,
         })?;
-        if let Some(equals) = condition.get("equals") {
-            validate_raw_scalar(equals, path, "when.equals").map_err(|_| {
-                DocumentError::InvalidBinding {
-                    path: path.to_owned(),
-                    reason: String::from("condition equals must be a scalar"),
-                }
-            })?;
-        }
-        if let Some(truthy) = condition.get("truthy")
-            && !truthy.is_boolean()
-        {
+    }
+    Ok(())
+}
+
+fn validate_raw_binding_format(
+    object: &serde_json::Map<String, Value>,
+    path: &str,
+    source: BindingSource,
+) -> Result<(), DocumentError> {
+    let Some(format) = object.get("format") else {
+        return Ok(());
+    };
+    let Some(format) = format.as_str() else {
+        return Err(DocumentError::InvalidBinding {
+            path: path.to_owned(),
+            reason: String::from("binding format must be a string"),
+        });
+    };
+    validate_format(source, format).map_err(|reason| DocumentError::InvalidBinding {
+        path: path.to_owned(),
+        reason,
+    })
+}
+
+fn validate_raw_binding_condition(
+    object: &serde_json::Map<String, Value>,
+    path: &str,
+    source: BindingSource,
+) -> Result<(), DocumentError> {
+    let Some(condition) = object.get("when") else {
+        return Ok(());
+    };
+    let Some(condition) = condition.as_object() else {
+        return Err(DocumentError::InvalidBinding {
+            path: path.to_owned(),
+            reason: String::from("binding condition must be an object"),
+        });
+    };
+    for field in condition.keys() {
+        if !CONDITION_FIELDS.contains(&field.as_str()) {
             return Err(DocumentError::InvalidBinding {
                 path: path.to_owned(),
-                reason: String::from("condition truthy must be a boolean"),
+                reason: format!("unknown condition field '{field}'"),
             });
         }
     }
-    if let Some(take) = object.get("take") {
-        let Some(take) = take.as_u64() else {
+    let Some(field) = condition.get("field").and_then(Value::as_str) else {
+        return Err(DocumentError::InvalidBinding {
+            path: path.to_owned(),
+            reason: String::from("condition needs a string field"),
+        });
+    };
+    validate_field_path(source, field).map_err(|reason| DocumentError::InvalidBinding {
+        path: path.to_owned(),
+        reason,
+    })?;
+    if let Some(equals) = condition.get("equals") {
+        validate_raw_scalar(equals, path, "when.equals").map_err(|_| {
+            DocumentError::InvalidBinding {
+                path: path.to_owned(),
+                reason: String::from("condition equals must be a scalar"),
+            }
+        })?;
+    }
+    if let Some(truthy) = condition.get("truthy")
+        && !truthy.is_boolean()
+    {
+        return Err(DocumentError::InvalidBinding {
+            path: path.to_owned(),
+            reason: String::from("condition truthy must be a boolean"),
+        });
+    }
+    Ok(())
+}
+
+fn validate_raw_binding_take(
+    object: &serde_json::Map<String, Value>,
+    path: &str,
+) -> Result<(), DocumentError> {
+    let Some(take) = object.get("take") else {
+        return Ok(());
+    };
+    let Some(take) = take.as_u64() else {
+        return Err(DocumentError::InvalidBinding {
+            path: path.to_owned(),
+            reason: String::from("binding take must be a positive integer"),
+        });
+    };
+    if take == 0 || take > u64::from(MAX_BINDING_TAKE) {
+        return Err(DocumentError::InvalidBinding {
+            path: path.to_owned(),
+            reason: format!("binding take must be 1..={MAX_BINDING_TAKE}"),
+        });
+    }
+    Ok(())
+}
+
+fn validate_raw_binding(value: &Value, path: &str) -> Result<(), DocumentError> {
+    let Some(object) = value.as_object() else {
+        return Err(DocumentError::InvalidBinding {
+            path: path.to_owned(),
+            reason: String::from("binding must be an object"),
+        });
+    };
+    for field in object.keys() {
+        if !BINDING_FIELDS.contains(&field.as_str()) {
             return Err(DocumentError::InvalidBinding {
                 path: path.to_owned(),
-                reason: String::from("binding take must be a positive integer"),
-            });
-        };
-        if take == 0 || take > u64::from(MAX_BINDING_TAKE) {
-            return Err(DocumentError::InvalidBinding {
-                path: path.to_owned(),
-                reason: format!("binding take must be 1..={MAX_BINDING_TAKE}"),
+                reason: format!("unknown binding field '{field}'"),
             });
         }
     }
+    let source = validate_raw_binding_source(object, path)?;
+    validate_raw_binding_field(object, path, source)?;
+    validate_raw_binding_filter(object, path, source)?;
+    validate_raw_binding_format(object, path, source)?;
+    validate_raw_binding_condition(object, path, source)?;
+    validate_raw_binding_take(object, path)?;
     Ok(())
 }
 
@@ -1907,20 +2006,28 @@ impl ResolvedNode {
 }
 
 /// One resolved binding item available to list and tab adapters.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Eq, Deserialize)]
 pub struct ResolvedItem {
     pub id: String,
     pub text: String,
-    #[serde(default, skip_serializing_if = "is_false")]
+    #[serde(default)]
     pub active: bool,
 }
 
-#[expect(
-    clippy::trivially_copy_pass_by_ref,
-    reason = "serde skip_serializing_if passes the field by reference"
-)]
-const fn is_false(value: &bool) -> bool {
-    !*value
+impl Serialize for ResolvedItem {
+    fn serialize<S>(&self, serializer: S) -> Result<S::Ok, S::Error>
+    where
+        S: Serializer,
+    {
+        let field_count = if self.active { 3 } else { 2 };
+        let mut state = serializer.serialize_struct("ResolvedItem", field_count)?;
+        state.serialize_field("id", &self.id)?;
+        state.serialize_field("text", &self.text)?;
+        if self.active {
+            state.serialize_field("active", &self.active)?;
+        }
+        state.end()
+    }
 }
 
 fn resolve_item(binding: &Binding, item: &Value) -> ResolvedItem {

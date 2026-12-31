@@ -128,7 +128,6 @@ impl Error for SettingsError {
 ///
 /// Returns [`SettingsError`] when a rule entry cannot be parsed or the child
 /// permission tree cannot be read.
-#[allow(clippy::too_many_lines)]
 pub fn policies(resolved: &Resolved, layers: &Layers) -> Result<Vec<Policy>, SettingsError> {
     let mut policies = Vec::new();
     for layer in resolved.permission_layers() {

@@ -10,7 +10,8 @@ use std::path::PathBuf;
 
 use automata_sandbox::{
     DENIED_PROCESS_SYSCALLS, Need, NetworkMode, SHELL_BINARIES, TERMINAL_UNAVAILABLE,
-    TerminalHostCapabilities, TerminalResourceLimits, TerminalSandboxError, TerminalSandboxProfile,
+    TerminalHostCapabilities, TerminalProcessControls, TerminalResourceLimits,
+    TerminalSandboxError, TerminalSandboxProfile,
 };
 use automata_testkit::TempDir;
 
@@ -75,14 +76,20 @@ fn missing_sandbox_primitive_refuses_terminal_creation_without_fallback() {
         (
             "seccomp",
             TerminalHostCapabilities {
-                seccomp: false,
+                process: TerminalProcessControls {
+                    seccomp: false,
+                    ..TerminalProcessControls::COMPLETE
+                },
                 ..TerminalHostCapabilities::complete()
             },
         ),
         (
             "cgroup",
             TerminalHostCapabilities {
-                cgroup: false,
+                process: TerminalProcessControls {
+                    cgroup: false,
+                    ..TerminalProcessControls::COMPLETE
+                },
                 ..TerminalHostCapabilities::complete()
             },
         ),
@@ -111,8 +118,10 @@ fn missing_sandbox_primitive_refuses_terminal_creation_without_fallback() {
     }
     let none = TerminalHostCapabilities {
         landlock: false,
-        seccomp: false,
-        cgroup: false,
+        process: TerminalProcessControls {
+            seccomp: false,
+            cgroup: false,
+        },
         network_namespace: false,
     };
     assert_eq!(

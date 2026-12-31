@@ -74,7 +74,6 @@ impl Default for RegistryState {
     }
 }
 
-#[allow(clippy::too_many_arguments)]
 fn record_audit(
     state: &mut RegistryState,
     action: &str,

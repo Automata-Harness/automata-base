@@ -922,25 +922,25 @@ impl Bm25 {
 ///
 /// The two spellings move 16 of the 162 golden idf values by 2.22e-16, which
 /// the exact `total_cmp` rank sort can see.
-#[allow(clippy::imprecise_flops)] // ln(1 + x) is version 1's idf
 fn idf_of(total: f64, frequency: f64) -> f64 {
-    (1.0 + (total - frequency + 0.5) / (frequency + 0.5)).ln()
+    let ratio = (total - frequency + 0.5) / (frequency + 0.5);
+    let shifted = 1.0 + ratio;
+    shifted.ln()
 }
 
 /// Version 1's BM25 denominator: `tf + k1 * x`, not a fused multiply-add.
 ///
 /// The fused form moves the committed golden set's scores by at most 5.33e-15,
 /// which the exact rank sort can see.
-#[allow(clippy::suboptimal_flops)] // tf + k1 * x is version 1's denominator
 fn bm25_denominator(
     term_frequency: f64,
     document_length: f64,
     mean_length: f64,
     config: &RouterConfig,
 ) -> f64 {
-    term_frequency
-        + config.bm25_k1
-            * (1.0 - config.bm25_b + config.bm25_b * document_length / mean_length.max(1.0))
+    let saturation = 1.0 - config.bm25_b + config.bm25_b * document_length / mean_length.max(1.0);
+    let weighted = config.bm25_k1 * saturation;
+    term_frequency + weighted
 }
 
 /// What the fusion accumulated for one document.

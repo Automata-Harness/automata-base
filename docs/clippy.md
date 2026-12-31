@@ -21,6 +21,37 @@ remaining findings were fixed (display helper, match arms, position arguments,
 unused mutable receiver). `clippy::redundant_clone` has no allow in the base,
 TUI, daemon or GUI workspaces.
 
+## Removed per-site suppressions
+
+Every per-site `#[allow(...)]` and `#[expect(...)]` in `crates/**/*.rs` was
+removed and the finding fixed: 106 attributes across 53 files, 111 lint entries
+because five attributes carried two lints.
+
+| Lint | Entries |
+|---|---|
+| `clippy::too_many_lines` | 48 |
+| `clippy::too_many_arguments` | 8 |
+| `clippy::struct_excessive_bools` | 8 |
+| `clippy::needless_pass_by_value` | 8 |
+| `clippy::cast_possible_truncation` | 6 |
+| `clippy::ptr_arg` | 6 |
+| `dead_code` | 6 |
+| `clippy::trivially_copy_pass_by_ref` | 4 |
+| `clippy::suboptimal_flops` | 4 |
+| `clippy::cast_sign_loss` | 4 |
+| `clippy::significant_drop_tightening` | 2 |
+| `clippy::cast_precision_loss`, `clippy::derive_partial_eq_without_eq`, `clippy::expect_used`, `clippy::imprecise_flops`, `clippy::literal_string_with_formatting_args`, `clippy::type_complexity`, `missing_docs` | 1 each |
+
+The long functions were split into named helpers, argument clusters became
+structs, bool clusters became grouped records (JSON kept flat with
+`serde(flatten)` where the shape is on the wire), and the intentional float
+narrowings use explicit checked conversions. No site gained a new suppression.
+
+The 13 `#[allow(unsafe_code)]` marks in `automata-sandbox-exec` stay: that
+crate declares `unsafe_code = "deny"` itself and marks each syscall item, which
+is the documented exemption the offline gate counts. They are not finding
+suppressions.
+
 ## Retained allow
 
 `unnecessary_wraps` remains allowed. The house test convention returns

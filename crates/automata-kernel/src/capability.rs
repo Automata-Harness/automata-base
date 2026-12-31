@@ -568,11 +568,9 @@ pub trait CallHost {
 
 /// How one deferred call ended.
 ///
-/// `Eq` is not derived: a [`serde_json::Value`] can hold an `f64`, which is not
-/// `Eq`. The comparison a caller needs is `PartialEq`, and the two outcomes are
-/// compared in tests only.
-#[allow(clippy::derive_partial_eq_without_eq)]
-#[derive(Debug, Clone, PartialEq)]
+/// Equality is structural and total: `serde_json::Value` and the refusal object
+/// are both `Eq`, and the two outcomes are compared in tests only.
+#[derive(Debug, Clone, PartialEq, Eq)]
 pub enum JobOutcome {
     /// The capability returned a value.
     Returned(Value),

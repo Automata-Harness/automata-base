@@ -496,7 +496,7 @@ pub fn export(subgraph: &Subgraph, options: &Options) -> Export {
         aggregated: aggregate,
         omitted_nodes: drawn.omitted_nodes,
         omitted_edges: drawn.omitted_edges,
-        truncated: subgraph.summary.truncated,
+        truncated: subgraph.summary.cuts.truncated,
     };
     Export {
         canvas,
@@ -994,7 +994,9 @@ fn valid_color(color: &str) -> Result<(), Error> {
 mod tests {
     use std::error::Error;
 
-    use automata_graph::api::{EdgeRow, NodeId, NodeKind, NodeRow, Subgraph, Summary};
+    use automata_graph::api::{
+        EdgeRow, NodeId, NodeKind, NodeRow, Subgraph, Summary, SummaryCaps, SummaryCuts,
+    };
     use automata_graph::{CoverageStatus, SymbolKind, Visibility};
 
     use super::*;
@@ -1095,10 +1097,14 @@ mod tests {
                 returned: 4,
                 edges: 4,
                 edges_total: 4,
-                truncated: false,
-                clamped: false,
-                scan_capped: false,
-                roots_capped: false,
+                cuts: SummaryCuts {
+                    truncated: false,
+                    clamped: false,
+                },
+                caps: SummaryCaps {
+                    scan_capped: false,
+                    roots_capped: false,
+                },
             },
         })
     }

@@ -669,7 +669,6 @@ pub fn migrate_legacy_global() -> Result<Report, BootstrapError> {
 /// # Errors
 ///
 /// Returns [`BootstrapError`] for malformed TOML or a read/write/lock failure.
-#[allow(clippy::too_many_lines)]
 pub fn migrate_legacy_global_at(legacy: &Path, target: &Path) -> Result<Report, BootstrapError> {
     if !has_config_files(legacy) {
         return Err(BootstrapError::Invalid {
@@ -680,88 +679,37 @@ pub fn migrate_legacy_global_at(legacy: &Path, target: &Path) -> Result<Report, 
     let mut report = ensure_global_at(target)?;
     let config_path = target.join(CONFIG_FILE);
     let permissions_path = target.join(PERMISSIONS_FILE);
-    let config_text = fs::read_to_string(&config_path).map_err(|source| BootstrapError::Io {
-        path: config_path.clone(),
-        source,
-    })?;
-    let permissions_text =
-        fs::read_to_string(&permissions_path).map_err(|source| BootstrapError::Io {
-            path: permissions_path.clone(),
-            source,
-        })?;
-    let mut config =
-        config_text
-            .parse::<DocumentMut>()
-            .map_err(|error| BootstrapError::Invalid {
-                path: config_path.clone(),
-                reason: format!("invalid TOML: {error}"),
-            })?;
-    let mut permissions =
-        permissions_text
-            .parse::<DocumentMut>()
-            .map_err(|error| BootstrapError::Invalid {
-                path: permissions_path.clone(),
-                reason: format!("invalid TOML: {error}"),
-            })?;
+    let mut config = read_document(&config_path)?;
+    let mut permissions = read_document(&permissions_path)?;
     let mut config_changed = false;
     let mut permissions_changed = false;
     let mut migrated = Vec::new();
-    let mut candidates: Vec<PathBuf> = vec![
-        legacy.join(CONFIG_FILE),
-        legacy.join(PERMISSIONS_FILE),
-        legacy.join("repl-mcp.toml"),
-    ];
-    for name in LEGACY_CONFIG_FILES {
-        candidates.push(legacy.join(name));
-    }
-    for path in candidates {
+    for path in legacy_candidates(legacy) {
         if !path.is_file() {
             continue;
         }
-        let text = fs::read_to_string(&path).map_err(|source| BootstrapError::Io {
-            path: path.clone(),
-            source,
-        })?;
-        let mut document =
-            text.parse::<DocumentMut>()
-                .map_err(|error| BootstrapError::Invalid {
-                    path: path.clone(),
-                    reason: format!("invalid TOML: {error}"),
-                })?;
+        let mut document = read_document(&path)?;
         let name = path
             .file_name()
             .and_then(|name| name.to_str())
             .unwrap_or("");
         if name == "repl-mcp.toml" {
-            if config.contains_key("mcp") {
-                report.warnings.push(format!(
-                    "{}: canonical [mcp] exists in {}; legacy file left untouched",
-                    path.display(),
-                    config_path.display()
-                ));
-                continue;
+            if migrate_mcp_file(
+                &path,
+                &document,
+                &mut config,
+                &config_path,
+                &mut report.warnings,
+            ) {
+                config_changed = true;
+                migrated.push(path);
             }
-            let Some(servers) = document.get("servers").and_then(Item::as_table) else {
-                report.warnings.push(format!(
-                    "{}: no [servers] table to migrate; legacy file left untouched",
-                    path.display()
-                ));
-                continue;
-            };
-            let mut mcp = toml_edit::Table::new();
-            mcp.set_implicit(true);
-            let mut servers_table = toml_edit::Table::new();
-            servers_table.set_implicit(true);
-            merge_missing(&mut servers_table, servers);
-            mcp.insert("servers", Item::Table(servers_table));
-            config.insert("mcp", Item::Table(mcp));
-            config_changed = true;
-        } else {
-            let (config_edit, permissions_edit) =
-                merge_legacy_document(&mut document, &mut config, &mut permissions);
-            config_changed |= config_edit;
-            permissions_changed |= permissions_edit;
+            continue;
         }
+        let (config_edit, permissions_edit) =
+            merge_legacy_document(&mut document, &mut config, &mut permissions);
+        config_changed |= config_edit;
+        permissions_changed |= permissions_edit;
         migrated.push(path);
     }
     if config_changed {
@@ -786,6 +734,68 @@ pub fn migrate_legacy_global_at(legacy: &Path, target: &Path) -> Result<Report, 
         target.display()
     ));
     Ok(report)
+}
+
+/// The legacy files to consider, in migration order.
+fn legacy_candidates(legacy: &Path) -> Vec<PathBuf> {
+    let mut candidates: Vec<PathBuf> = vec![
+        legacy.join(CONFIG_FILE),
+        legacy.join(PERMISSIONS_FILE),
+        legacy.join("repl-mcp.toml"),
+    ];
+    for name in LEGACY_CONFIG_FILES {
+        candidates.push(legacy.join(name));
+    }
+    candidates
+}
+
+/// Parse one TOML document, naming the file in the refusal.
+fn read_document(path: &Path) -> Result<DocumentMut, BootstrapError> {
+    let text = fs::read_to_string(path).map_err(|source| BootstrapError::Io {
+        path: path.to_path_buf(),
+        source,
+    })?;
+    text.parse::<DocumentMut>()
+        .map_err(|error| BootstrapError::Invalid {
+            path: path.to_path_buf(),
+            reason: format!("invalid TOML: {error}"),
+        })
+}
+
+/// Merge a legacy `repl-mcp.toml` into the canonical document.
+///
+/// Returns `true` when the canonical document gained an `[mcp]` table; a
+/// refusal is recorded in `warnings` and leaves the legacy file untouched.
+fn migrate_mcp_file(
+    path: &Path,
+    document: &DocumentMut,
+    config: &mut DocumentMut,
+    config_path: &Path,
+    warnings: &mut Vec<String>,
+) -> bool {
+    if config.contains_key("mcp") {
+        warnings.push(format!(
+            "{}: canonical [mcp] exists in {}; legacy file left untouched",
+            path.display(),
+            config_path.display()
+        ));
+        return false;
+    }
+    let Some(servers) = document.get("servers").and_then(Item::as_table) else {
+        warnings.push(format!(
+            "{}: no [servers] table to migrate; legacy file left untouched",
+            path.display()
+        ));
+        return false;
+    };
+    let mut mcp = toml_edit::Table::new();
+    mcp.set_implicit(true);
+    let mut servers_table = toml_edit::Table::new();
+    servers_table.set_implicit(true);
+    merge_missing(&mut servers_table, servers);
+    mcp.insert("servers", Item::Table(servers_table));
+    config.insert("mcp", Item::Table(mcp));
+    true
 }
 
 /// Ensure the global layer at an explicit directory (creates the directory).

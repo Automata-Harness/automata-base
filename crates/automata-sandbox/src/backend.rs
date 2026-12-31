@@ -86,7 +86,6 @@ impl BackendKind {
 }
 
 /// Capability matrix row for one platform.
-#[allow(clippy::struct_excessive_bools)]
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct BackendCapabilities {
     /// Platform this row describes.
@@ -97,16 +96,39 @@ pub struct BackendCapabilities {
     pub available: bool,
     /// Whether filesystem allowlist grants are enforceable.
     pub filesystem_allowlist: bool,
-    /// Whether network mode `off` is enforceable.
-    pub network_off: bool,
-    /// Whether network mode `proxy` is enforceable.
-    pub network_proxy: bool,
-    /// Whether network mode `on` is enforceable.
-    pub network_on: bool,
+    /// The network modes this backend enforces.
+    pub network: NetworkSupport,
     /// Whether an explicit WSL host check must pass before launch.
     pub requires_host_check: bool,
     /// One-line limitation/refusal sentence for diagnostics and docs.
     pub detail: &'static str,
+}
+
+/// Which network modes one backend enforces.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct NetworkSupport {
+    /// Whether network mode `off` is enforceable.
+    pub off: bool,
+    /// Whether network mode `proxy` is enforceable.
+    pub proxy: bool,
+    /// Whether network mode `on` is enforceable.
+    pub on: bool,
+}
+
+impl NetworkSupport {
+    /// Every network mode is enforced.
+    pub const ALL: Self = Self {
+        off: true,
+        proxy: true,
+        on: true,
+    };
+
+    /// No network mode is enforced.
+    pub const NONE: Self = Self {
+        off: false,
+        proxy: false,
+        on: false,
+    };
 }
 
 impl BackendCapabilities {
@@ -114,9 +136,9 @@ impl BackendCapabilities {
     #[must_use]
     pub const fn supports_network(&self, mode: &NetworkMode) -> bool {
         match mode {
-            NetworkMode::Off => self.network_off,
-            NetworkMode::Proxy(_) => self.network_proxy,
-            NetworkMode::On => self.network_on,
+            NetworkMode::Off => self.network.off,
+            NetworkMode::Proxy(_) => self.network.proxy,
+            NetworkMode::On => self.network.on,
         }
     }
 }
@@ -130,9 +152,7 @@ pub const fn capabilities(platform: Platform) -> BackendCapabilities {
             backend: BackendKind::Landlock,
             available: true,
             filesystem_allowlist: true,
-            network_off: true,
-            network_proxy: true,
-            network_on: true,
+            network: NetworkSupport::ALL,
             requires_host_check: false,
             detail: "Linux Landlock unprivileged filesystem and TCP ruleset",
         },
@@ -141,9 +161,7 @@ pub const fn capabilities(platform: Platform) -> BackendCapabilities {
             backend: BackendKind::WslLandlock,
             available: true,
             filesystem_allowlist: true,
-            network_off: true,
-            network_proxy: true,
-            network_on: true,
+            network: NetworkSupport::ALL,
             requires_host_check: true,
             detail: "WSL2 Linux Landlock requires WSL_DISTRO_NAME or a Microsoft kernel release",
         },
@@ -152,9 +170,7 @@ pub const fn capabilities(platform: Platform) -> BackendCapabilities {
             backend: BackendKind::Seatbelt,
             available: true,
             filesystem_allowlist: true,
-            network_off: true,
-            network_proxy: true,
-            network_on: true,
+            network: NetworkSupport::ALL,
             requires_host_check: false,
             detail: "macOS Seatbelt SBPL profile via sandbox-exec; missing tool refuses without fallback",
         },
@@ -163,9 +179,7 @@ pub const fn capabilities(platform: Platform) -> BackendCapabilities {
             backend: BackendKind::WindowsAppContainer,
             available: false,
             filesystem_allowlist: false,
-            network_off: false,
-            network_proxy: false,
-            network_on: false,
+            network: NetworkSupport::NONE,
             requires_host_check: false,
             detail: "native Windows sandbox is unavailable; run inside WSL2 with the WSL host check passing",
         },
@@ -174,9 +188,7 @@ pub const fn capabilities(platform: Platform) -> BackendCapabilities {
             backend: BackendKind::Unavailable,
             available: false,
             filesystem_allowlist: false,
-            network_off: false,
-            network_proxy: false,
-            network_on: false,
+            network: NetworkSupport::NONE,
             requires_host_check: false,
             detail: "no sandbox backend is implemented for this platform",
         },
@@ -440,6 +452,8 @@ fn sbpl_quote(value: &str) -> String {
 
 #[cfg(test)]
 mod tests {
+    use std::path::Path;
+
     use super::*;
     use crate::network::Endpoint;
     use automata_testkit::TempDir;
@@ -474,11 +488,11 @@ mod tests {
             if matches!(platform, Platform::Windows | Platform::Other) {
                 assert!(!caps.available, "{}", platform.as_str());
                 assert!(!caps.filesystem_allowlist);
-                assert!(!caps.network_off && !caps.network_proxy && !caps.network_on);
+                assert!(!caps.network.off && !caps.network.proxy && !caps.network.on);
             } else {
                 assert!(caps.available, "{}", platform.as_str());
                 assert!(caps.filesystem_allowlist);
-                assert!(caps.network_off && caps.network_proxy && caps.network_on);
+                assert!(caps.network.off && caps.network.proxy && caps.network.on);
             }
         }
         assert_eq!(capabilities(Platform::Linux).backend, BackendKind::Landlock);
@@ -560,7 +574,6 @@ mod tests {
     }
 
     #[test]
-    #[allow(clippy::too_many_lines)]
     fn seatbelt_profile_covers_grants_and_all_three_network_modes() -> Result<(), SandboxError> {
         let dir = TempDir::new("sandbox-seatbelt").map_err(|error| SandboxError::Wire {
             detail: error.to_string(),
@@ -581,6 +594,18 @@ mod tests {
             .grant(&workspace, Access::ReadWrite)?
             .grant(&read_only, Access::Read)?
             .grant(&outside, Access::ReadExecute)?;
+        assert_seatbelt_grants(&profile, &workspace, &read_only, &outside)?;
+        assert_seatbelt_network_modes(&profile)?;
+        Ok(())
+    }
+
+    /// The Seatbelt profile grants exactly the requested accesses.
+    fn assert_seatbelt_grants(
+        profile: &Profile,
+        workspace: &Path,
+        read_only: &Path,
+        outside: &Path,
+    ) -> Result<(), SandboxError> {
         let off = seatbelt_profile(&profile.clone().network(NetworkMode::Off))?;
         assert!(off.starts_with("(version 1)\n(deny default)"));
         assert!(off.contains("(deny network*)"), "{off}");
@@ -598,7 +623,7 @@ mod tests {
             )),
             "{off}"
         );
-        let quoted = seatbelt_profile(&profile)?;
+        let quoted = seatbelt_profile(profile)?;
         assert!(
             quoted.contains("\\\"quoted"),
             "path quote escaped: {quoted}"
@@ -627,11 +652,7 @@ mod tests {
                 })?,
             ),
         ] {
-            let rendered = match access {
-                Access::Read | Access::ReadExecute | Access::ReadWrite => {
-                    sbpl_quote(path.to_string_lossy().as_ref())
-                }
-            };
+            let rendered = sbpl_quote(path.to_string_lossy().as_ref());
             match access {
                 Access::Read => {
                     assert!(quoted.contains(&format!("(allow file-read* (subpath {rendered}))")));
@@ -644,6 +665,11 @@ mod tests {
                 }
             }
         }
+        Ok(())
+    }
+
+    /// The Seatbelt profile renders all three network modes.
+    fn assert_seatbelt_network_modes(profile: &Profile) -> Result<(), SandboxError> {
         let proxy = NetworkMode::Proxy(Endpoint::parse("127.0.0.1:3128").map_err(|error| {
             SandboxError::Wire {
                 detail: error.to_string(),
@@ -654,7 +680,7 @@ mod tests {
             proxy_script.contains("(allow network-outbound (remote tcp \"127.0.0.1:3128\"))"),
             "{proxy_script}"
         );
-        let on_script = seatbelt_profile(&profile.network(NetworkMode::On))?;
+        let on_script = seatbelt_profile(&profile.clone().network(NetworkMode::On))?;
         assert!(on_script.contains("(allow network*)"), "{on_script}");
         let proxy_mode =
             NetworkMode::Proxy(Endpoint::parse("127.0.0.1:3128").map_err(|error| {

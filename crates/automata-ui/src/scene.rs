@@ -1,5 +1,7 @@
 //! The shared scene tree, block kinds, semantic state and actions.
 
+use std::ops::{Deref, DerefMut};
+
 use serde::{Deserialize, Serialize};
 
 /// Stable semantic identifier for a scene node.
@@ -145,25 +147,35 @@ impl Action {
     }
 }
 
-/// Observable semantic state of one node.
+/// Grouped presentation flags for a node state.
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
-#[expect(
-    clippy::struct_excessive_bools,
-    reason = "NodeState is the serialized semantic state record; each flag is an independent observable property"
-)]
-pub struct NodeState {
+pub struct NodePresentationState {
     #[serde(default)]
     pub visible: bool,
     #[serde(default)]
     pub disabled: bool,
     #[serde(default)]
     pub selected: bool,
+    #[serde(flatten)]
+    expansion: NodeExpansionState,
+}
+
+/// Grouped focus and activity flags for a node state.
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub struct NodeExpansionState {
     #[serde(default)]
     pub expanded: bool,
     #[serde(default)]
     pub focused: bool,
     #[serde(default)]
     pub busy: bool,
+}
+
+/// Observable semantic state of one node.
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub struct NodeState {
+    #[serde(flatten)]
+    core: NodePresentationState,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub value: Option<String>,
 }
@@ -172,9 +184,40 @@ impl NodeState {
     #[must_use]
     pub fn visible() -> Self {
         Self {
-            visible: true,
-            ..Self::default()
+            core: NodePresentationState {
+                visible: true,
+                ..NodePresentationState::default()
+            },
+            value: None,
         }
+    }
+}
+
+impl Deref for NodeState {
+    type Target = NodePresentationState;
+
+    fn deref(&self) -> &Self::Target {
+        &self.core
+    }
+}
+
+impl DerefMut for NodeState {
+    fn deref_mut(&mut self) -> &mut Self::Target {
+        &mut self.core
+    }
+}
+
+impl Deref for NodePresentationState {
+    type Target = NodeExpansionState;
+
+    fn deref(&self) -> &Self::Target {
+        &self.expansion
+    }
+}
+
+impl DerefMut for NodePresentationState {
+    fn deref_mut(&mut self) -> &mut Self::Target {
+        &mut self.expansion
     }
 }
 

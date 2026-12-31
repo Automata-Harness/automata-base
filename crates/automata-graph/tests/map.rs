@@ -278,8 +278,11 @@ fn the_fixture_is_the_stated_size() -> Result<(), Box<dyn Error>> {
     assert!(overview.available);
     assert_eq!(overview.clusters.len(), 23, "23 categories");
     assert_eq!(overview.nodes, 4_812);
-    assert!(!overview.clamped, "a default overview is not clamped");
-    assert!(!overview.scan_capped, "the fixture is under the scan cap");
+    assert!(!overview.cuts.clamped, "a default overview is not clamped");
+    assert!(
+        !overview.cuts.scan_capped,
+        "the fixture is under the scan cap"
+    );
     assert_eq!(overview.depth, 0, "the overview does not walk");
     let cluster = overview
         .clusters
@@ -352,11 +355,11 @@ fn a_table_past_max_scan_reports_the_scan_cap() -> Result<(), Box<dyn Error>> {
         MAX_CLUSTERS,
     )?;
     assert!(
-        overview.scan_capped,
+        overview.cuts.scan_capped,
         "the file table is past MAX_SCAN ({})",
         automata_graph::api::MAX_SCAN
     );
-    assert!(overview.truncated, "the scan cap is a cut");
+    assert!(overview.cuts.truncated, "the scan cap is a cut");
     assert!(overview.available);
     assert_eq!(overview.nodes, 0, "the symbol filter excludes the files");
     Ok(())
@@ -424,7 +427,7 @@ fn the_cluster_cap_aggregates_the_rest_and_names_it() -> Result<(), Box<dyn Erro
             + aggregated.nodes,
         overview.nodes
     );
-    assert!(overview.truncated);
+    assert!(overview.cuts.truncated);
     Ok(())
 }
 
@@ -637,7 +640,7 @@ fn the_cluster_read_is_bounded_and_carries_37_subclusters() -> Result<(), Box<dy
     assert_eq!(view.cluster, CLUSTER);
     assert_eq!(view.subgraph.summary.matched, 1_204);
     assert_eq!(view.subgraph.summary.returned, MAX_CLUSTER_NODES);
-    assert!(view.subgraph.summary.truncated);
+    assert!(view.subgraph.summary.cuts.truncated);
     assert_eq!(view.subclusters.len(), 37, "36 directories and the root");
     assert_eq!(view.subclusters_total, 37);
     assert!(!view.subclusters_capped);

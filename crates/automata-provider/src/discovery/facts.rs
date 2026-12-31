@@ -346,7 +346,6 @@ pub struct ModelProfile {
 
 impl ModelProfile {
     /// An empty profile with every fact unknown.
-    #[allow(clippy::too_many_arguments)]
     pub fn new(
         provider: impl Into<String>,
         base_url: impl Into<String>,
