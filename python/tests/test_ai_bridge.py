@@ -3,7 +3,7 @@
 Three properties are asserted here, and each of them is the reason the file
 exists rather than a bonus.
 
-* **One route.** A cell reaches Rust through :func:`automata_runtime.ai._bridge.call`
+* **One route.** A cell reaches Rust through :func:`replen_runtime.ai._bridge.call`
   and nothing else. Every public function on a public module of the package is
   parsed and refused unless its body is exactly one bridge call or a refusal, and
   no module but `_bridge.py` names the frame writer - decided by resolving every
@@ -20,7 +20,7 @@ exists rather than a bonus.
   with the manifest is a stub somebody edited by hand.
 
 Every test speaks the wire to a real child process, and the test is the host:
-it answers `call` frames the way `automata_bridge::Bridge` would. That is what makes
+it answers `call` frames the way `replen_bridge::Bridge` would. That is what makes
 the frame shape an assertion rather than a model of one.
 """
 
@@ -33,7 +33,7 @@ from pathlib import Path
 from typing import TYPE_CHECKING, cast
 
 import pytest
-from automata_runtime.ai import _stubs
+from replen_runtime.ai import _stubs
 
 if TYPE_CHECKING:
     from collections.abc import Callable
@@ -42,7 +42,7 @@ if TYPE_CHECKING:
 
 #: The `python/` directory, and the `ai` package inside it.
 PACKAGE_ROOT = Path(__file__).resolve().parent.parent
-AI_PACKAGE = PACKAGE_ROOT / "automata_runtime" / "ai"
+AI_PACKAGE = PACKAGE_ROOT / "replen_runtime" / "ai"
 
 #: The modules the generator writes.
 GENERATED = {"_stubs.py"} | {f"{name}.py" for name in _stubs.NAMESPACES}
@@ -54,22 +54,22 @@ BRIDGE = "_bridge.py"
 #: The function a stub has to reach, as a canonical path rather than a name: a
 #: module that defined its own `_call` would otherwise pass a check that compared
 #: identifiers.
-BRIDGE_CALL = "automata_runtime.ai._bridge.call"
+BRIDGE_CALL = "replen_runtime.ai._bridge.call"
 
 #: The names a frame is written or read through, by canonical path, with what
 #: naming one means. A module other than the bridge may not name any of them in
-#: any spelling: `from automata_runtime.wire import write_frame as _write` reaches the
+#: any spelling: `from replen_runtime.wire import write_frame as _write` reaches the
 #: same function as `wire.write_frame(...)`, and a guard that compared strings
 #: missed the first.
 WIRE = {
-    "automata_runtime.wire.write_frame": "writes a frame",
+    "replen_runtime.wire.write_frame": "writes a frame",
     "os.write": "writes to a descriptor",
     "sys.stdin": "reads the request stream",
 }
 
 #: The package's ancestors, for resolving a relative import: level 1 is the `ai`
-#: package itself, level 2 is `automata_runtime`, level 3 is the top level.
-_ANCESTRY = ("automata_runtime.ai", "automata_runtime", "")
+#: package itself, level 2 is `replen_runtime`, level 3 is the top level.
+_ANCESTRY = ("replen_runtime.ai", "replen_runtime", "")
 
 
 def modules() -> dict[Path, ast.Module]:
@@ -497,8 +497,8 @@ def test_the_authoring_verb_drives_its_frame_from_a_cell(
             frame,
             {
                 "name": "changelog-guard",
-                "draft": ".automata/skill-drafts/changelog-guard",
-                "manifest": ".automata/skill-drafts/changelog-guard/SKILL.toml",
+                "draft": ".replen/skill-drafts/changelog-guard",
+                "manifest": ".replen/skill-drafts/changelog-guard/SKILL.toml",
                 "state": "draft",
                 "listed": False,
             },
@@ -521,7 +521,7 @@ def test_a_cell_calls_skills_test_and_sees_the_frame(runtime: RuntimeProcess) ->
     asserts - the capability name and the one argument the schema declares - and
     the answer the cell reads back is the per-result list the host recorded. The
     Rust half, which appends one `skill.test` fact per result to the session's
-    log, is `crates/automata-cli/src/capability.rs`'s `skill_test_` tests.
+    log, is `crates/replen-cli/src/capability.rs`'s `skill_test_` tests.
     """
     host = Host(runtime)
     outcome = host.run(
@@ -584,7 +584,7 @@ def test_the_knowledge_stub_sends_no_budget_when_it_was_not_given_one(
     `R2.10` fixed is the shape all of them are written in: the key is absent
     when the argument is `None`, because `ValueKind::Integer` refuses `null`.
     The frame is what is asserted: the Rust side runs this same stub through
-    `Bridge::call` in `crates/automata-bridge/tests/knowledge_stub.rs`, and this test
+    `Bridge::call` in `crates/replen-bridge/tests/knowledge_stub.rs`, and this test
     is the Python half of the same proof - an absent key on one call and a
     present one on the next.
     """
@@ -610,10 +610,10 @@ def test_the_vault_module_reaches_the_bridge_with_its_capability(
 ) -> None:
     """The hand-written ``vault`` surface writes the frame the daemon answers.
 
-    ``python/automata_runtime/ai/vault.py`` is not generated, so the manifest test
+    ``python/replen_runtime/ai/vault.py`` is not generated, so the manifest test
     cannot see it and the AST rule only says its body is one bridge call. This
     test reaches it through the binding a cell actually has: the module itself
-    is refused by the import policy, which keeps every ``automata_runtime`` module
+    is refused by the import policy, which keeps every ``replen_runtime`` module
     out of a cell, and `ai.vault` is the same functions installed as a
     namespace. The call is the one the daemon declares as ``vault.note_read``,
     and the arguments are the note path the signature promises.
@@ -637,7 +637,7 @@ def test_the_installed_vault_namespace_is_the_typed_module(
     """A cell sees ``ai.vault`` as a module with signatures, not a fallback.
 
     ``install`` binds the hand-written vault module, so ``ai.vault.note_read``
-    is the function from ``python/automata_runtime/ai/vault.py`` and its docstring
+    is the function from ``python/replen_runtime/ai/vault.py`` and its docstring
     survives into the cell. Without the binding, ``ai.vault`` would be the
     dynamic namespace and ``note_read`` would be a ``_Dynamic`` with no
     docstring: the second call below would route but the first would fail.
@@ -749,7 +749,7 @@ def test_every_surface_function_is_one_bridge_call_or_a_refusal() -> None:
 def test_only_the_bridge_module_names_the_wire() -> None:
     """One writer, decided by the AST rather than by a substring.
 
-    A route is a name, and a name has spellings. `from automata_runtime.wire import
+    A route is a name, and a name has spellings. `from replen_runtime.wire import
     write_frame as _write` reaches the same function as `wire.write_frame(...)`;
     a guard that looked for the second string missed the first, and a mutation
     that added the import plus a public function which called it left every test
@@ -769,7 +769,7 @@ def test_only_the_bridge_module_names_the_wire() -> None:
     for path, tree in parsed.items():
         named = wire_names(tree)
         if path.name == BRIDGE:
-            assert named == {"automata_runtime.wire.write_frame"}, (
+            assert named == {"replen_runtime.wire.write_frame"}, (
                 f"{BRIDGE} writes frames through the wire writer and nothing else; "
                 f"it names {sorted(named)}"
             )
@@ -787,7 +787,7 @@ def test_every_stub_matches_the_manifest_it_was_generated_from() -> None:
 
     `_stubs.SCHEMA` is generated from the Rust schema in the same run that writes
     the modules. A stub whose parameter list, annotation, default or return type
-    disagrees with it was edited by hand; `crates/automata-bridge/tests/stub_drift.rs`
+    disagrees with it was edited by hand; `crates/replen-bridge/tests/stub_drift.rs`
     is what catches the other direction, a schema that changed without a
     regeneration.
     """

@@ -11,4 +11,4 @@ ai:
 # The kernel store
 
 The store's open and close. This note is a fixture for the generated coverage
-card: `automata vault report` must never write a status into it.
+card: `replen vault report` must never write a status into it.

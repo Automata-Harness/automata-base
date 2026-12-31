@@ -5,15 +5,15 @@ from __future__ import annotations
 import json
 from typing import TYPE_CHECKING
 
-from automata_runtime import ai
-from automata_runtime.repl_tools import install as install_tools
+from replen_runtime import ai
+from replen_runtime.repl_tools import install as install_tools
 
 if TYPE_CHECKING:
     from pathlib import Path
 
     import pytest
 
-ENV = "AUTOMATA_MODULE_PROMPTS"
+ENV = "REPLEN_MODULE_PROMPTS"
 
 
 def _clear_ai_prompt_caches() -> None:
@@ -66,7 +66,7 @@ def test_tools_namespace_exposes_the_manifest_prompt(
             ],
         }
     ]
-    monkeypatch.setenv("AUTOMATA_REPL_TOOLS", json.dumps(descriptor))
+    monkeypatch.setenv("REPLEN_REPL_TOOLS", json.dumps(descriptor))
     root = install_tools()
     assert (
         getattr(root.life, "__prompt__", None)
@@ -99,6 +99,6 @@ def test_tools_namespace_falls_back_to_the_description(
             ],
         }
     ]
-    monkeypatch.setenv("AUTOMATA_REPL_TOOLS", json.dumps(descriptor))
+    monkeypatch.setenv("REPLEN_REPL_TOOLS", json.dumps(descriptor))
     root = install_tools()
     assert getattr(root.life, "__prompt__", None) == "One-line description."

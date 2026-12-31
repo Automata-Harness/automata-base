@@ -1,6 +1,6 @@
-# automata-base
+# replen-base
 
-Headless engine and `automata-base` embedding facade for the Automata harness, including configuration, permissions, sessions, protocol/client, plugin and REPL-Tool hosts, and the CPython kernel runtime.
+Headless engine and `replen-base` embedding facade for the Replen harness, including configuration, permissions, sessions, protocol/client, plugin and REPL-Tool hosts, and the CPython kernel runtime.
 
 ## Status
 
@@ -26,19 +26,19 @@ bash scripts/ci/gates.sh
 
 All 65 crates under `crates/` are published to crates.io. The main entry points are:
 
-| Crate                                                                                                 | Purpose                                                                                                            |
-| ----------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------ |
-| `automata-base`                                                                                       | Headless embedding facade; re-exports the engine crates and owns no UI, daemon, CLI or desktop dependency          |
-| `automata-core`, `automata-config`, `automata-events`, `automata-session`, `automata-store`           | Shared identifiers, layered configuration, event vocabulary, session projection/resume and append-only event store |
-| `automata-agent`, `automata-provider`, `automata-kernel`, `automata-tools`                            | Turn loop, provider adapters, CPython supervisor and native capabilities behind the `ai` bridge                    |
-| `automata-permissions`, `automata-sandbox`, `automata-plugins`, `automata-repl-tools`, `automata-mcp` | Permission broker, sandbox profiles, plugin/REPL-Tool/MCP hosts                                                    |
-| `automata-proto`, `automata-client`                                                                   | Client protocol and reference daemon client                                                                        |
-| `automata-ui`, `automata-app`, `automata-evals`                                                       | Shared UI model, desktop adapter and behavioural evals                                                             |
-| Python runtime (`python/automata_runtime`, `python/automata`)                                         | CPython kernel runtime, REPL bridge and pre-bound `automata` package                                               |
+| Crate                                                                                       | Purpose                                                                                                            |
+| ------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------ |
+| `replen-base`                                                                               | Headless embedding facade; re-exports the engine crates and owns no UI, daemon, CLI or desktop dependency          |
+| `replen-core`, `replen-config`, `replen-events`, `replen-session`, `replen-store`           | Shared identifiers, layered configuration, event vocabulary, session projection/resume and append-only event store |
+| `replen-agent`, `replen-provider`, `replen-kernel`, `replen-tools`                          | Turn loop, provider adapters, CPython supervisor and native capabilities behind the `ai` bridge                    |
+| `replen-permissions`, `replen-sandbox`, `replen-plugins`, `replen-repl-tools`, `replen-mcp` | Permission broker, sandbox profiles, plugin/REPL-Tool/MCP hosts                                                    |
+| `replen-proto`, `replen-client`                                                             | Client protocol and reference daemon client                                                                        |
+| `replen-ui`, `replen-app`, `replen-evals`                                                   | Shared UI model, desktop adapter and behavioural evals                                                             |
+| Python runtime (`python/replen_runtime`, `python/replen`)                                   | CPython kernel runtime, REPL bridge and pre-bound `replen` package                                                 |
 
 ## Quickstart
 
-Run the embedding example, which resolves configuration, resumes a session and runs a scripted provider turn through the `automata-base` facade only:
+Run the embedding example, which resolves configuration, resumes a session and runs a scripted provider turn through the `replen-base` facade only:
 
 ```sh
 cargo run --manifest-path examples/embed/Cargo.toml --locked
@@ -54,7 +54,7 @@ cargo run --manifest-path examples/embed/Cargo.toml --locked
 - Providers and errors: [docs/providers.md](docs/providers.md), [docs/errors.md](docs/errors.md)
 - Terminal model: [docs/terminal-state-machine.md](docs/terminal-state-machine.md), [docs/terminal-snapshots.md](docs/terminal-snapshots.md)
 - Rust lint policy: [docs/clippy.md](docs/clippy.md)
-- Umbrella docs: [architecture](../automata/docs/architecture.md), [install](../automata/docs/install.md), [plugin authoring](../automata/docs/plugin-authoring.md), [clients](../automata/docs/clients.md)
+- Umbrella docs: [architecture](../replen/docs/architecture.md), [install](../replen/docs/install.md), [plugin authoring](../replen/docs/plugin-authoring.md), [clients](../replen/docs/clients.md)
 
 ## Contributing
 

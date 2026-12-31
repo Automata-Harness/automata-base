@@ -178,7 +178,7 @@ def test_a_binding_whose_module_is_gone_is_named_rather_than_raised(
     import sys
     import types
 
-    from automata_runtime import snapshot
+    from replen_runtime import snapshot
 
     doomed = types.ModuleType("doomed_module")
     exec(
@@ -318,7 +318,7 @@ def test_a_snapshot_carries_bound_skill_names_and_names_one_that_disappeared(
         (skill_root / "skillmod.py").write_text("VALUE = 1\n")
         skills = json.dumps([{"name": "demo", "paths": [str(skill_root)]}])
         snapshot_path = runtime_root / "skills.snap"
-        first = RuntimeProcess(runtime_root).start(env={"AUTOMATA_SKILLS": skills})
+        first = RuntimeProcess(runtime_root).start(env={"REPLEN_SKILLS": skills})
         try:
             done = first.execute(
                 "import skillmod\nkeep = 'this one travels'\nskillmod.VALUE"
@@ -403,7 +403,7 @@ def test_a_failed_snapshot_leaves_the_namespace_alone(
 #: A cell used to read it with `os.getcwd()`, and the cell language has no `os`
 #: any more. `bash('pwd')` asks the same question of a process whose working
 #: directory the runtime set, which is the thing this test is about.
-CWD_CELL = "where = automata.workspace.info()['root'] + '\\n'"
+CWD_CELL = "where = replen.workspace.info()['root'] + '\\n'"
 
 
 def test_a_snapshot_preserves_bindings_and_not_the_process(
@@ -453,7 +453,7 @@ def test_the_snapshot_file_is_readable_without_the_runtime(
     snapshot with the standard library alone: one magic line, then a header that
     names the format, the backend and the bindings. No runtime involved.
     """
-    from automata_runtime import snapshot
+    from replen_runtime import snapshot
 
     snapshot_path = runtime_root / "inspectable.snap"
     runtime.execute("value = 'inspect me'")

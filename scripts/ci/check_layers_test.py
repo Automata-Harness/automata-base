@@ -15,10 +15,10 @@ def fixture(root: pathlib.Path, facade_dep: str) -> None:
     """Create a minimal facade repository fixture."""
     (root / "crates").mkdir(parents=True, exist_ok=True)
     (root / "Cargo.toml").write_text('[workspace]\nmembers = ["crates/*"]\n')
-    facade = root / "crates" / "automata-base"
+    facade = root / "crates" / "replen-base"
     facade.mkdir(parents=True)
     (facade / "Cargo.toml").write_text(
-        f'[package]\nname = "automata-base"\n[dependencies]\n{facade_dep} = {{ path = "../x" }}\n'
+        f'[package]\nname = "replen-base"\n[dependencies]\n{facade_dep} = {{ path = "../x" }}\n'
     )
 
 
@@ -28,13 +28,13 @@ def main() -> int:
         root = pathlib.Path(tmp)
         clean = root / "clean"
         clean.mkdir()
-        fixture(clean, "automata-core")
+        fixture(clean, "replen-core")
         if gate.check_repo(clean):
             print("self-test failed: clean fixture refused", file=sys.stderr)
             return 1
         bad = root / "bad"
         bad.mkdir()
-        fixture(bad, "automata-ui")
+        fixture(bad, "replen-ui")
         problems = gate.check_repo(bad)
         if not any("forbidden" in problem for problem in problems):
             print("self-test failed: forbidden dependency accepted", file=sys.stderr)

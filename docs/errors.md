@@ -1,6 +1,6 @@
 # Errors
 
-`automata-errors` is the closed set of refusal codes. Every refusal carries one of the 61 codes below, one sentence, structured detail, whether a retry can help, and the catalog hint and next actions.
+`replen-errors` is the closed set of refusal codes. Every refusal carries one of the 61 codes below, one sentence, structured detail, whether a retry can help, and the catalog hint and next actions.
 
 A model-facing refusal is rendered as:
 
@@ -100,9 +100,9 @@ A code not in this set is reported as `internal.unexpected` rather than guessed.
 
 ## trust
 
-| code                 | class       | retryable | hint                                                                                                                               | next actions                                                                                                                                                                                                                           |
-| -------------------- | ----------- | --------- | ---------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `trust.not_accepted` | needs-human | no        | a checkout workflow or prompt is not accepted, or the trust request's window closed before a person answered; silence never grants | run `automata trust list` and accept the artifact with `automata trust accept <artifact>`; a checkout skill with a tools section stays refused until S5.6; do not read this as a malformed request: the artifact or the window changed |
+| code                 | class       | retryable | hint                                                                                                                               | next actions                                                                                                                                                                                                                       |
+| -------------------- | ----------- | --------- | ---------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `trust.not_accepted` | needs-human | no        | a checkout workflow or prompt is not accepted, or the trust request's window closed before a person answered; silence never grants | run `replen trust list` and accept the artifact with `replen trust accept <artifact>`; a checkout skill with a tools section stays refused until S5.6; do not read this as a malformed request: the artifact or the window changed |
 
 ## budget
 
@@ -119,9 +119,9 @@ A code not in this set is reported as `internal.unexpected` rather than guessed.
 
 ## config
 
-| code             | class       | retryable | hint                                                                                                                                                           | next actions                                                                                                              |
-| ---------------- | ----------- | --------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------- |
-| `config.invalid` | needs-human | no        | the workspace's configuration layers could not be resolved, so the launch was refused before a kernel started; the detail names the file, the line and the key | fix the configuration file the detail names, then retry the run; `automata config explain` names the layer that set a key |
+| code             | class       | retryable | hint                                                                                                                                                           | next actions                                                                                                            |
+| ---------------- | ----------- | --------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------- |
+| `config.invalid` | needs-human | no        | the workspace's configuration layers could not be resolved, so the launch was refused before a kernel started; the detail names the file, the line and the key | fix the configuration file the detail names, then retry the run; `replen config explain` names the layer that set a key |
 
 ## state
 

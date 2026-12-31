@@ -3,15 +3,15 @@
 > **Split notice (2026-12-20).** The single REPL-Module/`module.toml` design is
 > withdrawn. The forward contract is [`docs/extensions.md`](extensions.md):
 > standard Agent Skills (`SKILL.md`), REPL-Tools (`tool.toml`) and REPL-MCP
-> (`.automata/repl-mcp.toml`) are independent extension surfaces. The
+> (`.replen/repl-mcp.toml`) are independent extension surfaces. The
 > `SKILL.toml` format described on this page is kept only as the legacy
 > compatibility bridge for the existing runtime; new extensions use
-> `automata extensions`, and a legacy skill can be split with
-> `automata extensions migrate <legacy-skill-dir>`.
+> `replen extensions`, and a legacy skill can be split with
+> `replen extensions migrate <legacy-skill-dir>`.
 
-Status (legacy): the format is decided (ADR-0004) and implemented by `crates/automata-skills`
-(S5.1), and the Python overlay is implemented by the same crate (S5.2). `automata
-skills list|show|validate` reads it today; `automata run` and the daemon start the
+Status (legacy): the format is decided (ADR-0004) and implemented by `crates/replen-skills`
+(S5.1), and the Python overlay is implemented by the same crate (S5.2). `replen
+skills list|show|validate` reads it today; `replen run` and the daemon start the
 overlay at kernel start. `S5.6` owns the trust lifecycle and the install/remove
 verbs, `S5.11` the SEP-2640 render, and `R2.11` the worker and the `skill.tool`
 proxy. Level 3 is named as `skill:<name>/references/...` and
@@ -30,7 +30,7 @@ calling agent's profile (ADR-0003, rule 1). A skill that declares
 ## Layout
 
 ```
-.automata/skills/<skill-name>/
+.replen/skills/<skill-name>/
   SKILL.toml          the whole declaration, one file
   <module>.py         the Python the skill ships, if it ships any
   references/         optional level-3 prose, listed by path and read through ai.fs
@@ -227,12 +227,12 @@ cassette = "assets/browser.cassette.json"
 The `allow` list `navigate` takes is the caller's **pre-check** of the requested
 URL. The operator's allowlist is the adapter's configured `[browser] net_allow`,
 and the adapter's `NetworkPolicy`/`NetworkGuard`
-(`crates/automata-app/src/browser/policy.rs`, `crates/automata-app/src/browser/session.rs`)
+(`crates/replen-app/src/browser/policy.rs`, `crates/replen-app/src/browser/session.rs`)
 is the boundary: it fails an unlisted document, subresource or redirect hop
 before the page loads it. A skill declaration cannot move that boundary.
 
 Rules the parser enforces, all of them errors rather than warnings. Each one
-names the file and the key, so `automata skills validate` says which line to change:
+names the file and the key, so `replen skills validate` says which line to change:
 
 1. An unknown key is refused, at the top level and inside every table. A skill
    cannot smuggle a field a future version might interpret.
@@ -335,11 +335,11 @@ outside the tree or at a directory is refused.
 
 The committed fixture is `fixtures/skills/example`, which is what an author
 copies. It declares two skills and validates in the test suite:
-`fixtures/skills/example/.automata/skills/changelog-guard/SKILL.toml` is
+`fixtures/skills/example/.replen/skills/changelog-guard/SKILL.toml` is
 
 ```toml
 # document: worked-example
-# fixtures/skills/example/.automata/skills/changelog-guard/SKILL.toml, copied verbatim.
+# fixtures/skills/example/.replen/skills/changelog-guard/SKILL.toml, copied verbatim.
 [skill]
 name = "changelog-guard"
 version = "0.1.0"
@@ -382,7 +382,7 @@ def needs_entry(args):
 
 A skill's level-1 line is in every prompt; its body is not. Level 1 is the
 compiler's skills section, not the daemon's: the session hands its catalog to
-`automata_agent::Context::with_skills` and `automata_context::skills_lines` fits it to the
+`replen_agent::Context::with_skills` and `replen_context::skills_lines` fits it to the
 section's budget, so a catalog that does not fit ends with `<n> more elided`
 naming exactly how many entries were dropped. There is one renderer, one budget
 and one count.
@@ -423,7 +423,7 @@ A catalog says what exists, never what was needed and was not there. The
 coverage matrix answers the second question, and it is generated:
 `docs/_meta/skill-coverage.md` for the reader and
 `docs/_meta/skill-coverage.json` for the gate, both computed by
-`automata_skills::coverage` from four inputs - the trace set
+`replen_skills::coverage` from four inputs - the trace set
 `docs/_meta/skill-traces.jsonl`, the class rules, the installed catalog and the
 clean-room material. `scripts/coord/skill_coverage.py --write` refreshes the
 snapshot and the report; `--check` fails when the committed report is not what
@@ -478,7 +478,7 @@ level 3 (read on demand through ai.fs): skill:alpha/references/guide.md, skill:a
 The path is not workspace-relative, and that is deliberate. `ai.fs` is rooted at
 the workspace, while a skill may be installed in the project, workspace or
 global layer; a global skill lies outside the workspace entirely. Naming
-`.automata/skills/<name>/references/guide.md` would read the workspace copy and miss
+`.replen/skills/<name>/references/guide.md` would read the workspace copy and miss
 the global one, and opening the workspace root to the global directory would
 widen every read in the session. Instead `ai.fs` resolves a `skill:<name>/...`
 spec against that skill's own root: the same `fs.read` capability, one
@@ -510,18 +510,18 @@ asks for it.
 
 ## Discovery
 
-Native `.automata/skills` roots are searched in layered order: workspace,
+Native `.replen/skills` roots are searched in layered order: workspace,
 parent directories from nearest to farthest, then the global
-`$XDG_CONFIG_HOME/automata/skills` directory. Cross-client roots keep their
+`$XDG_CONFIG_HOME/replen/skills` directory. Cross-client roots keep their
 existing precedence. See `docs/extensions.md` for the shared layer table.
 
 Three layers, highest precedence first:
 
-| Layer     | Directory                                                          |
-| --------- | ------------------------------------------------------------------ |
-| project   | `<project>/.automata/skills`                                       |
-| workspace | `<workspace>/.automata/skills`                                     |
-| global    | `$XDG_CONFIG_HOME/automata/skills`, or `~/.config/automata/skills` |
+| Layer     | Directory                                                      |
+| --------- | -------------------------------------------------------------- |
+| project   | `<project>/.replen/skills`                                     |
+| workspace | `<workspace>/.replen/skills`                                   |
+| global    | `$XDG_CONFIG_HOME/replen/skills`, or `~/.config/replen/skills` |
 
 A name declared in two layers is a conflict, and it refuses the whole catalog:
 nothing in the two files decides which one is installed. The higher layer must
@@ -530,7 +530,7 @@ say `override = true` to shadow the lower one, and only the higher one may:
 
 A _malformed_ skill is not a conflict. It is dropped from the installed set and
 reported, so one bad file does not take the catalog with it - and so
-`automata skills list` can still print everything else.
+`replen skills list` can still print everything else.
 
 ## The Python overlay
 
@@ -546,7 +546,7 @@ uv pip install --python <interpreter> --target <session>/skills/<name> \
 
 The interpreter is read, never written; `--target` is the only install
 destination. This is the _install_ half of "the venv is never written": a cell
-still holds the workspace `rw`, and in this build `<workspace>/.automata/venv` is
+still holds the workspace `rw`, and in this build `<workspace>/.replen/venv` is
 inside that grant, so a cell can write the venv it will use next run. That
 residual belongs to R2.9/R2.17 and `docs/permissions.md` states it; the skill
 install never targets it.
@@ -561,7 +561,7 @@ failed boot: the session continues without that skill's tools.
 
 A fingerprint over the skill directory (paths, bytes and link targets, with
 `__pycache__` and `.pyc`/`.pyo` skipped) is written into the overlay as
-`.automata-fingerprint`. An unchanged skill costs a directory walk and no `uv`
+`.replen-fingerprint`. An unchanged skill costs a directory walk and no `uv`
 process; a changed one is reinstalled and says so.
 
 The install target is still inside the workspace, so a cell can write a file
@@ -580,7 +580,7 @@ fails.
 The session directory is inside the workspace a cell holds `rw`, so the install
 target and the skill directory are both paths a cell can write. The kernel makes
 a private copy of each bound skill's directory and overlay, grants that root
-`--ro` with landlock, and passes the copy to the runtime in `AUTOMATA_SKILLS`. The
+`--ro` with landlock, and passes the copy to the runtime in `REPLEN_SKILLS`. The
 workspace paths are never on `sys.path`.
 
 The runtime removes the working directory from `sys.path`, prepends the private
@@ -604,36 +604,36 @@ private roots.
 A namespace snapshot carries the bound skill names. A restore in a later
 process compares them with the skills it was started with and reports a name
 that disappeared in `missing_skills` rather than leaving the next cell to find a
-`NameError`. No `automata run` or daemon verb calls `Kernel::snapshot`/`restore` yet:
+`NameError`. No `replen run` or daemon verb calls `Kernel::snapshot`/`restore` yet:
 the real-runtime test is the caller that proves the frame, and a later
 session-resume or worker item owns a production caller.
 
-`AUTOMATA_UV` names another `uv` (a test or an installed layout); `AUTOMATA_OVERLAY_ROOT`
-names the private root exactly and is read by both `automata run` and the daemon.
+`REPLEN_UV` names another `uv` (a test or an installed layout); `REPLEN_OVERLAY_ROOT`
+names the private root exactly and is read by both `replen run` and the daemon.
 Neither changes what a cell may write: the private root is granted read-only
 whoever chose it.
 
 A skill name is refused when it is one of the runtime's own names (`ai`, `bash`,
 `audit`, `ui`) or a name the caller's bridge declares. Both entry points build
 the run's bridge before installing skills and pass every namespace it declares -
-`automata run` through `capability::reserved(&bridge)`, the daemon through the bridge
+`replen run` through `capability::reserved(&bridge)`, the daemon through the bridge
 `launch_environment` composes - so a skill named `fs` or `vault` is refused in
 either one rather than shadowing the native namespace. The set is read from the
 bridge, never restated: `fs`, `search`, `proc`, `knowledge`, `lsp`, `skills`,
 `vault` when the workspace has a vault, and the capability surface's own names
 (`capability`, `error`, `labels`) are in both; `mcp` and `operator` are the
-daemon's, and `skill` is `automata run`'s alone. A namespace a host does not declare
-is not reserved there, so `vault` is free in a workspace with no `.automata/vault` -
+daemon's, and `skill` is `replen run`'s alone. A namespace a host does not declare
+is not reserved there, so `vault` is free in a workspace with no `.replen/vault` -
 the same workspace where a `vault.*` call is `tool.unknown`.
 
 ## The command line
 
 ```
-automata skills list              one line per active skill: name, layer, description
-automata skills show <name>       one active skill in full: its declaration and instructions
-automata skills validate          every refusal with its file and its key; exit 1 if any
-automata skills install <path>    copy a validated package into .automata/skills/<name> and promote it
-automata skills remove <name>     deprecate an active skill, delete its package, keep the history
+replen skills list              one line per active skill: name, layer, description
+replen skills show <name>       one active skill in full: its declaration and instructions
+replen skills validate          every refusal with its file and its key; exit 1 if any
+replen skills install <path>    copy a validated package into .replen/skills/<name> and promote it
+replen skills remove <name>     deprecate an active skill, delete its package, keep the history
 ```
 
 `validate` exits 0 when every declaration the layers hold is installed, 1 when at
@@ -644,7 +644,7 @@ skill is reported, so a removed, quarantined or drafted skill is neither listed
 nor shown even while its declaration parses. A malformed declaration is still
 counted by `list` and reported by `validate`.
 
-`install <path>` copies a validated package into `<root>/.automata/skills/<name>/` and
+`install <path>` copies a validated package into `<root>/.replen/skills/<name>/` and
 asks the trust lifecycle to promote it. The lifecycle is the decision: the
 record must be `reviewed`, its trust material must still match the bytes, and a
 project-local first activation needs the operator's approval, which the install
@@ -661,20 +661,20 @@ package can be installed again under it.
 ## Authoring from a cell
 
 A cell writes a skill through four verbs in the `skills` namespace. They are
-declared by the headless host (`crates/automata-cli/src/capability.rs`) and reached
+declared by the headless host (`crates/replen-cli/src/capability.rs`) and reached
 through the dynamic namespace, like any capability with no generated stub:
 
-| Verb                 | Arguments             | What it does                                                                     |
-| -------------------- | --------------------- | -------------------------------------------------------------------------------- |
-| `ai.skills.scaffold` | `name`, `description` | writes `.automata/skill-drafts/<name>/` with a `SKILL.toml`, a module and a test |
-| `ai.skills.validate` | `name`                | runs the static checks over one draft and reports every finding                  |
-| `ai.skills.promote`  | `name`                | renames a clean, unrejected draft into `.automata/skills/<name>/`                |
-| `ai.skills.reject`   | `name`, `reason`      | records a reason and leaves the draft unlisted                                   |
+| Verb                 | Arguments             | What it does                                                                   |
+| -------------------- | --------------------- | ------------------------------------------------------------------------------ |
+| `ai.skills.scaffold` | `name`, `description` | writes `.replen/skill-drafts/<name>/` with a `SKILL.toml`, a module and a test |
+| `ai.skills.validate` | `name`                | runs the static checks over one draft and reports every finding                |
+| `ai.skills.promote`  | `name`                | renames a clean, unrejected draft into `.replen/skills/<name>/`                |
+| `ai.skills.reject`   | `name`, `reason`      | records a reason and leaves the draft unlisted                                 |
 
-The draft lives at `.automata/skill-drafts/<name>/`, beside the catalog and not
-inside it, so no session lists it: a valid `SKILL.toml` under `.automata/skills/`
-_is_ an installed skill. `automata_skills::Author` owns that directory and the
-ledger at `.automata/skill-drafts/ledger.toml`; the handler decides only the order of
+The draft lives at `.replen/skill-drafts/<name>/`, beside the catalog and not
+inside it, so no session lists it: a valid `SKILL.toml` under `.replen/skills/`
+_is_ an installed skill. `replen_skills::Author` owns that directory and the
+ledger at `.replen/skill-drafts/ledger.toml`; the handler decides only the order of
 the lookup, the broker question and the call, and adds no authoring rule.
 
 A rejection is durable. `skills.promote` refuses a rejected draft until
@@ -718,7 +718,7 @@ workflow change - written into the drafts area the four authoring verbs above
 already own.
 
 A **skill** proposal _is_ a draft, not a second kind of file the verbs cannot
-see. It lives at `.automata/skill-drafts/<name>/`: `scaffold` writes the declaration,
+see. It lives at `.replen/skill-drafts/<name>/`: `scaffold` writes the declaration,
 module and test, the proposal's summary is the description (so it names the
 situation), its body replaces the generated `instructions` page, and `reject`,
 `validate` and `promote` resolve that path through the ledger. `proposal.toml`
@@ -735,13 +735,13 @@ A **prompt revision** and a **workflow change** have no authoring verb that
 promotes them, so each waits as a proposal document:
 
 ```text
-.automata/skill-drafts/proposed/<kind>/<name>/
+.replen/skill-drafts/proposed/<kind>/<name>/
   proposal.toml    schema, kind, target, state = "draft", summary, rationale,
                    before digest, before version (prompt revisions), observations
   body.txt         the proposed text
 ```
 
-No code reads `proposed/` yet. `H9.2h`'s `improve::land` (`crates/automata-evals`)
+No code reads `proposed/` yet. `H9.2h`'s `improve::land` (`crates/replen-evals`)
 applies an `improve::Candidate` - a Config or Agent edit - not this layout,
 and no `/finish` verb and no authoring verb promotes a prompt or workflow
 proposal. A bridge that reads `proposal.toml`, applies the typed change only on
@@ -750,7 +750,7 @@ and fingerprint is a separate change; until it lands these two kinds wait as
 records, and this document says so rather than promising a reader that does
 not exist.
 
-`automata_skills::author::observe` is the only producer of the observations the
+`replen_skills::author::observe` is the only producer of the observations the
 prompt names, and each is derived from a named datum: a command called three
 times where the **registry declares** another capability answers the same
 question and that capability was not called; a typed failure code seen three
@@ -773,7 +773,7 @@ it infers. A skill proposal is promoted through `validate`, `attest` and
 build: it waits as a record, and the bridge that applies it is the separate
 change above. A proposal that fails its evaluation keeps `state = "draft"`;
 the numbers that refused it live in the verifier's report at
-`.automata/improve/verdicts/round-<n>.json`, not in `proposal.toml`. `--promote` is
+`.replen/improve/verdicts/round-<n>.json`, not in `proposal.toml`. `--promote` is
 refused by the finish verbs by name, and the test
 `finish_cannot_take_the_promotion_step` proves that a finish turn leaves the
 target prompt and the catalog byte-identical.

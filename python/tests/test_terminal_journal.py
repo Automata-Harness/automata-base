@@ -14,14 +14,14 @@ import time
 from typing import cast
 
 import pytest
-from automata_runtime.automata_api import AutomataToolError
-from automata_runtime.journal import (
+from replen_runtime.journal import (
     JournalSchemaError,
     canonical_json,
     validate_journal_dict,
     validate_journal_records,
 )
-from automata_runtime.terminal_host import TerminalHost
+from replen_runtime.replen_api import ReplenToolError
+from replen_runtime.terminal_host import TerminalHost
 
 ROOT = pathlib.Path(__file__).resolve().parents[2]
 
@@ -93,7 +93,7 @@ def test_journal_contract_intent_outcome_causal_artifacts_and_secret_absence(  #
         )
     )
     assert created["id"] == "worker"
-    code = "automata.fs.write('note.txt', 'hello world')\nprint('x' * 20000)\n21 * 2"
+    code = "replen.fs.write('note.txt', 'hello world')\nprint('x' * 20000)\n21 * 2"
     run = as_dict(
         host.call_json_tool(
             "chat",
@@ -120,7 +120,7 @@ def test_journal_contract_intent_outcome_causal_artifacts_and_secret_absence(  #
     assert intent_spans == outcome_spans
     for intent in intents:
         intent_dict = as_dict(intent)
-        assert str(intent_dict["tool"]).startswith("automata.")
+        assert str(intent_dict["tool"]).startswith("replen.")
         assert intent_dict["request_id"]
         parent = intent_dict.get("parent_seq")
         if parent is not None:
@@ -136,12 +136,12 @@ def test_journal_contract_intent_outcome_causal_artifacts_and_secret_absence(  #
     run_intent = next(
         as_dict(item)
         for item in intents
-        if as_dict(item)["tool"] == "automata.terminal.run"
+        if as_dict(item)["tool"] == "replen.terminal.run"
     )
     run_outcome = next(
         as_dict(item)
         for item in outcomes
-        if as_dict(item)["tool"] == "automata.terminal.run"
+        if as_dict(item)["tool"] == "replen.terminal.run"
     )
     assert run_intent["layer"] == 2
     assert run_outcome["layer"] == 2
@@ -160,9 +160,7 @@ def test_journal_contract_intent_outcome_causal_artifacts_and_secret_absence(  #
     assert run_outcome["transcript"]
     assert run_outcome["artifacts"]
     fs_intent = next(
-        as_dict(item)
-        for item in intents
-        if as_dict(item)["tool"] == "automata.fs.write"
+        as_dict(item) for item in intents if as_dict(item)["tool"] == "replen.fs.write"
     )
     assert fs_intent["layer"] == 3
     assert fs_intent["parent_seq"] == run_intent["seq"]
@@ -175,7 +173,7 @@ def test_journal_contract_intent_outcome_causal_artifacts_and_secret_absence(  #
     recorded_artifact_digests = {
         str(as_dict(as_list(artifact["artifacts"])[0])["sha256"])
         for artifact in artifact_records
-        if artifact["tool"] == "automata.terminal.run"
+        if artifact["tool"] == "replen.terminal.run"
     }
     assert artifact_digests <= recorded_artifact_digests
     for artifact in artifact_records:
@@ -222,7 +220,7 @@ def test_journal_contract_intent_outcome_causal_artifacts_and_secret_absence(  #
     first["unexpected"] = "field"
     persisted["journal"] = [first, *persisted_journal[1:]]
     state_file.write_text(json.dumps(persisted), encoding="utf-8")
-    with pytest.raises(AutomataToolError) as invalid_load:
+    with pytest.raises(ReplenToolError) as invalid_load:
         TerminalHost(ws, state_dir=state)
     assert invalid_load.value.code == "journal.invalid_schema"
 
@@ -236,7 +234,7 @@ def test_crash_recovery_between_intent_and_outcome_marks_interrupted_no_rerun(  
     script = tmp_path / "crash_daemon.py"
     script.write_text(
         "import pathlib, sys, threading\n"
-        "from automata_runtime.terminal_host import TerminalHost\n"
+        "from replen_runtime.terminal_host import TerminalHost\n"
         "ws = pathlib.Path(sys.argv[1])\n"
         "state = pathlib.Path(sys.argv[2])\n"
         "ready = pathlib.Path(sys.argv[3])\n"
@@ -248,7 +246,7 @@ def test_crash_recovery_between_intent_and_outcome_marks_interrupted_no_rerun(  
         "        'id': 'worker',\n"
         "        'code': (\n"
         "            \"print('started', flush=True)\\n\"\n"
-        "            \"automata.fs.write('marker.txt', 'ran')\\n\"\n"
+        "            \"replen.fs.write('marker.txt', 'ran')\\n\"\n"
         '            "while True:\\n"\n'
         '            "    pass"\n'
         "        ),\n"
@@ -301,7 +299,7 @@ def test_crash_recovery_between_intent_and_outcome_marks_interrupted_no_rerun(  
     run_intent = next(
         as_dict(item)
         for item in intents
-        if as_dict(item)["tool"] == "automata.terminal.run"
+        if as_dict(item)["tool"] == "replen.terminal.run"
     )
     run_outcomes = [
         as_dict(item)
@@ -347,7 +345,7 @@ def test_exact_review_and_recorded_fork_do_not_execute_or_mutate(  # noqa: PLR09
     host = TerminalHost(ws, state_dir=state, yield_ms=0)
     host.call_json_tool("chat", "main", "terminal_create", {"id": "worker"})
     code = (
-        "edit = automata.fs.edit('data.txt', 'original', 'changed')\n"
+        "edit = replen.fs.edit('data.txt', 'original', 'changed')\n"
         "print('edited', edit['path'])\n"
         "raise ValueError('boom')\n"
     )
@@ -397,7 +395,7 @@ def test_exact_review_and_recorded_fork_do_not_execute_or_mutate(  # noqa: PLR09
         for item in as_list(review["errors"])
     )
     assert any(
-        as_dict(item)["tool"] == "automata.fs.edit"
+        as_dict(item)["tool"] == "replen.fs.edit"
         and as_dict(item)["path"] == "data.txt"
         for item in as_list(review["diffs"])
     )
@@ -431,7 +429,7 @@ def test_exact_review_and_recorded_fork_do_not_execute_or_mutate(  # noqa: PLR09
         for record in fork_records
     )
     actions = [as_dict(item) for item in as_list(fork["actions"])]
-    edit_action = next(item for item in actions if item["tool"] == "automata.fs.edit")
+    edit_action = next(item for item in actions if item["tool"] == "replen.fs.edit")
     original_response = copy.deepcopy(edit_action["response"])
     # Change the live workspace after recording; fixed replay response must not.
     (ws / "data.txt").write_text("mutated later\n", encoding="utf-8")
@@ -439,11 +437,11 @@ def test_exact_review_and_recorded_fork_do_not_execute_or_mutate(  # noqa: PLR09
         "fork", "fork", str(edit_action["source_action_id"])
     )
     assert fixed["fixed"] is True
-    assert fixed["tool"] == "automata.fs.edit"
+    assert fixed["tool"] == "replen.fs.edit"
     assert fixed["response"] == original_response
     assert (ws / "data.txt").read_text(encoding="utf-8") == "mutated later\n"
     assert canonical_json(source_records(host, "chat")) == original_journal
-    with pytest.raises(AutomataToolError) as mismatch:
+    with pytest.raises(ReplenToolError) as mismatch:
         host.replay_recorded_tool(
             "fork",
             "fork",
@@ -470,7 +468,7 @@ def test_live_reexecution_matches_controlled_and_reports_divergence_with_action_
             {
                 "id": "worker",
                 "code": (
-                    "automata.fs.write('stable.txt', 'stable')\n"
+                    "replen.fs.write('stable.txt', 'stable')\n"
                     "print('controlled')\n"
                     "6 * 7"
                 ),
@@ -496,7 +494,7 @@ def test_live_reexecution_matches_controlled_and_reports_divergence_with_action_
         record.to_dict()
         for record in host.journal
         if record.kind == "outcome"
-        and record.canonical == "automata.terminal.run"
+        and record.canonical == "replen.terminal.run"
         and record.result_redacted == nondeterministic
     )
     report = host.live_reexecution("chat", "live")
@@ -511,7 +509,7 @@ def test_live_reexecution_matches_controlled_and_reports_divergence_with_action_
     assert len(divergences) == 1
     divergence = divergences[0]
     assert divergence["action_id"] == time_outcome["span_id"]
-    assert divergence["tool"] == "automata.terminal.run"
+    assert divergence["tool"] == "replen.terminal.run"
     assert divergence["reason"] == "output_hash_mismatch"
     assert divergence["recorded_output_digest"] != divergence["replayed_output_digest"]
     recorded_result = as_dict(divergence["recorded_result"])
@@ -552,11 +550,11 @@ def test_live_reexecution_matches_controlled_and_reports_divergence_with_action_
     outcome_index = next(
         index
         for index, record in enumerate(missing_host._journal)
-        if record.kind == "outcome" and record.canonical == "automata.terminal.run"
+        if record.kind == "outcome" and record.canonical == "replen.terminal.run"
     )
     outcome = missing_host._journal[outcome_index]
     missing_host._journal[outcome_index] = dataclasses.replace(outcome, generation="")
-    with pytest.raises(AutomataToolError) as missing_generation:
+    with pytest.raises(ReplenToolError) as missing_generation:
         missing_host.live_reexecution("chat", "missing_live")
     assert missing_generation.value.code == "journal.missing_generation"
     missing_host._journal[outcome_index] = dataclasses.replace(

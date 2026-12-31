@@ -7,7 +7,7 @@ this package still resolved a name the cell could have planted first:
 
 * the **snapshot** file, written or read on the host's instruction in a
   directory the cell's own `bash()` can write;
-* the **durable audit sink**, `AUTOMATA_AUDIT_LOG`, which `audit.install` opened by
+* the **durable audit sink**, `REPLEN_AUDIT_LOG`, which `audit.install` opened by
   path before the hook existed;
 * **`PATH`**, which the runtime did not resolve at all, so a directory the cell
   can write could supply the `python3` a `bash()` command runs.
@@ -32,8 +32,8 @@ import sys
 from typing import TYPE_CHECKING
 
 import pytest
-from automata_runtime import runtime as runtime_module
 from driver import FRAME_TIMEOUT, PACKAGE_ROOT, RuntimeProcess
+from replen_runtime import runtime as runtime_module
 
 if TYPE_CHECKING:
     from pathlib import Path
@@ -70,7 +70,7 @@ def refused_before_ready(
     and the kernel reads both.
     """
     child = subprocess.Popen(
-        [sys.executable, "-P", "-m", "automata_runtime"],
+        [sys.executable, "-P", "-m", "replen_runtime"],
         cwd=root,
         env=_environment(root, extra),
         stdin=subprocess.DEVNULL,
@@ -139,7 +139,7 @@ def test_a_cell_writable_path_entry_refuses_the_start(runtime_root: Path) -> Non
 
     served = RuntimeProcess(runtime_root).start()
     try:
-        done = served.execute("automata.workspace.info()")
+        done = served.execute("replen.workspace.info()")
         assert done["status"] == "ok", done
         assert "root" in str(done.get("result")), done
     finally:
@@ -179,7 +179,7 @@ def test_the_path_rule_refuses_a_writable_entry_and_exempts_the_installation() -
 def test_the_audit_sink_is_never_opened_through_a_planted_name(
     runtime_root: Path, tmp_path: Path, kind: str
 ) -> None:
-    """`AUTOMATA_AUDIT_LOG` is opened once, by descriptor, before the hook exists.
+    """`REPLEN_AUDIT_LOG` is opened once, by descriptor, before the hook exists.
 
     The sink is the durable copy of the record, so a name the cell can redirect
     is the one file in the session that must not be written through. The three
@@ -193,7 +193,7 @@ def test_the_audit_sink_is_never_opened_through_a_planted_name(
     log = runtime_root / "audit.jsonl"
     plant(kind, log, victim)
 
-    code, stderr = refused_before_ready(runtime_root, {"AUTOMATA_AUDIT_LOG": str(log)})
+    code, stderr = refused_before_ready(runtime_root, {"REPLEN_AUDIT_LOG": str(log)})
     assert code == 2, stderr
     assert REFUSAL in stderr, stderr
     assert str(log) in stderr, stderr
@@ -203,10 +203,10 @@ def test_the_audit_sink_is_never_opened_through_a_planted_name(
     # the cell can append to by name, which is the refusal below.
     healthy_log = tmp_path / "clean.jsonl"
     healthy = RuntimeProcess(runtime_root).start(
-        env={"AUTOMATA_AUDIT_LOG": str(healthy_log)}
+        env={"REPLEN_AUDIT_LOG": str(healthy_log)}
     )
     try:
-        assert healthy.execute("automata.workspace.info()")["status"] == "ok"
+        assert healthy.execute("replen.workspace.info()")["status"] == "ok"
     finally:
         healthy.close()
     assert healthy_log.read_text(encoding="ascii").splitlines()
@@ -222,10 +222,10 @@ def test_the_sink_inode_has_one_name_and_is_held(
     sink is a regular file with one link, held open across the session.
     """
     log = tmp_path / "audit.jsonl"
-    runtime = RuntimeProcess(runtime_root).start(env={"AUTOMATA_AUDIT_LOG": str(log)})
+    runtime = RuntimeProcess(runtime_root).start(env={"REPLEN_AUDIT_LOG": str(log)})
     try:
-        assert runtime.execute("automata.workspace.info()")["status"] == "ok"
-        assert runtime.execute("automata.workspace.info()")["status"] == "ok"
+        assert runtime.execute("replen.workspace.info()")["status"] == "ok"
+        assert runtime.execute("replen.workspace.info()")["status"] == "ok"
     finally:
         runtime.close()
     info = log.lstat()
@@ -245,7 +245,7 @@ def test_the_audit_sink_is_refused_inside_the_workspace(runtime_root: Path) -> N
     """
     sink = runtime_root / "audit.jsonl"
 
-    code, stderr = refused_before_ready(runtime_root, {"AUTOMATA_AUDIT_LOG": str(sink)})
+    code, stderr = refused_before_ready(runtime_root, {"REPLEN_AUDIT_LOG": str(sink)})
     assert code == 2, stderr
     assert REFUSAL in stderr, stderr
     assert str(sink) in stderr, stderr
@@ -333,7 +333,7 @@ def test_a_snapshot_keeps_its_identity_across_the_write(runtime_root: Path) -> N
         runtime.execute("held = 'a value'")
         report = runtime.snapshot(snap)
         assert report["status"] == "ok", report
-        assert snap.read_bytes().startswith(b"automata-namespace-1\n")
+        assert snap.read_bytes().startswith(b"replen-namespace-1\n")
         assert runtime.restore(snap)["status"] == "ok"
     finally:
         runtime.close()

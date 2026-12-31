@@ -1,6 +1,6 @@
 # Install and extension setup
 
-This page covers installing Automata into a prefix and adding Python
+This page covers installing Replen into a prefix and adding Python
 REPL-Tools, Go plugins and MCP servers at workspace, parent-folder or global
 scope. For the extension contract itself see [extensions.md](extensions.md).
 
@@ -20,40 +20,40 @@ Linux with landlock, Rust 1.100 or newer, a Python 3.14 `python3` on PATH, and
 ```
 
 Use `--prefix <dir>` to choose another absolute prefix (default
-`$AUTOMATA_PREFIX`, else `~/.local`). The install writes only under the prefix
-and cargo's build directory; it never writes a project's `.automata/` or edits
+`$REPLEN_PREFIX`, else `~/.local`). The install writes only under the prefix
+and cargo's build directory; it never writes a project's `.replen/` or edits
 a shell profile.
 
 Typical prefix layout:
 
 ```text
-<prefix>/bin/automata
-<prefix>/bin/automatad
-<prefix>/bin/automata-tui
-<prefix>/bin/automata-gui
-<prefix>/bin/automata-coord
-<prefix>/bin/automata-sandbox-exec
-<prefix>/lib/automata/python/automata_runtime/**
-<prefix>/lib/automata/repl-tools/todo/tool.toml
-<prefix>/lib/automata/repl-tools/workspace/tool.toml
-<prefix>/lib/automata/repl-tools/git/tool.toml
-<prefix>/lib/automata/plugins/automata-ui/plugin.toml
-<prefix>/lib/automata/plugins/automata-ui/automata-plugin-ui-panels
-<prefix>/lib/automata/plugins/automata-todo/plugin.toml
-<prefix>/lib/automata/plugins/automata-todo/automata-plugin-todo
-<prefix>/lib/automata/plugins/automata-goal/plugin.toml
-<prefix>/lib/automata/plugins/automata-goal/automata-plugin-goal
-<prefix>/lib/automata/install.sha256
+<prefix>/bin/replen
+<prefix>/bin/replend
+<prefix>/bin/replen-tui
+<prefix>/bin/replen-gui
+<prefix>/bin/replen-coord
+<prefix>/bin/replen-sandbox-exec
+<prefix>/lib/replen/python/replen_runtime/**
+<prefix>/lib/replen/repl-tools/todo/tool.toml
+<prefix>/lib/replen/repl-tools/workspace/tool.toml
+<prefix>/lib/replen/repl-tools/git/tool.toml
+<prefix>/lib/replen/plugins/replen-ui/plugin.toml
+<prefix>/lib/replen/plugins/replen-ui/replen-plugin-ui-panels
+<prefix>/lib/replen/plugins/replen-todo/plugin.toml
+<prefix>/lib/replen/plugins/replen-todo/replen-plugin-todo
+<prefix>/lib/replen/plugins/replen-goal/plugin.toml
+<prefix>/lib/replen/plugins/replen-goal/replen-plugin-goal
+<prefix>/lib/replen/install.sha256
 ```
 
 The bundled REPL-Tools and plugins are discovered from the installed prefix
-relative to the binary. `AUTOMATA_BUNDLED_TOOLS` and
-`AUTOMATA_BUNDLED_PLUGINS` override those roots when needed.
+relative to the binary. `REPLEN_BUNDLED_TOOLS` and
+`REPLEN_BUNDLED_PLUGINS` override those roots when needed.
 
 Add the entry printed by the installer to your shell profile:
 
 ```sh
-export AUTOMATA_PYTHON_PATH="<prefix>/lib/automata/python"
+export REPLEN_PYTHON_PATH="<prefix>/lib/replen/python"
 export PATH="<prefix>/bin:$PATH"
 ```
 
@@ -68,8 +68,8 @@ bundled Go plugins were skipped; rerun with Go on PATH to install them.
 Global user config lives under:
 
 ```text
-$XDG_CONFIG_HOME/automata/          # when XDG_CONFIG_HOME is absolute
-~/.config/automata/                 # otherwise
+$XDG_CONFIG_HOME/replen/          # when XDG_CONFIG_HOME is absolute
+~/.config/replen/                 # otherwise
 ```
 
 This same directory already holds global settings (`*.toml`), credentials
@@ -77,13 +77,13 @@ This same directory already holds global settings (`*.toml`), credentials
 Extension declarations use the same root:
 
 ```text
-$XDG_CONFIG_HOME/automata/repl-tools/<name>/tool.toml   # Python REPL-Tool + .py files
-$XDG_CONFIG_HOME/automata/plugins/<name>/plugin.toml    # Go plugin manifest + executable
-$XDG_CONFIG_HOME/automata/repl-mcp.toml                 # MCP servers
-$XDG_CONFIG_HOME/automata/skills/<name>/SKILL.md        # Agent Skill
+$XDG_CONFIG_HOME/replen/repl-tools/<name>/tool.toml   # Python REPL-Tool + .py files
+$XDG_CONFIG_HOME/replen/plugins/<name>/plugin.toml    # Go plugin manifest + executable
+$XDG_CONFIG_HOME/replen/repl-mcp.toml                 # MCP servers
+$XDG_CONFIG_HOME/replen/skills/<name>/SKILL.md        # Agent Skill
 ```
 
-Workspace and parent layers use `.automata/` under each directory instead.
+Workspace and parent layers use `.replen/` under each directory instead.
 
 ## Add a Python REPL-Tool
 
@@ -91,7 +91,7 @@ Create a directory in the layer you want, with the manifest and real Python
 source together:
 
 ```text
-.automata/repl-tools/git-review/
+.replen/repl-tools/git-review/
   tool.toml
   git_review.py
 ```
@@ -119,17 +119,17 @@ def review_range(from_ref: str, to_ref: str = "HEAD") -> dict[str, object]:
     return {"from": from_ref, "to": to_ref}
 ```
 
-Then a terminal cell calls `automata.git_review.review_range(from_ref="HEAD~1")`.
+Then a terminal cell calls `replen.git_review.review_range(from_ref="HEAD~1")`.
 Validate the manifest and see its origin/shadowing:
 
 ```sh
-automata extensions tools validate --root .
-automata extensions tools show git-review --root .
+replen extensions tools validate --root .
+replen extensions tools show git-review --root .
 ```
 
 The package directory can be copied unchanged to a parent
-`<parent>/.automata/repl-tools/` or global
-`$XDG_CONFIG_HOME/automata/repl-tools/` layer. A workspace package shadows the
+`<parent>/.replen/repl-tools/` or global
+`$XDG_CONFIG_HOME/replen/repl-tools/` layer. A workspace package shadows the
 same name at a parent or global layer; array/permission declarations are never
 widened by a lower layer.
 
@@ -141,8 +141,8 @@ with its manifest in the chosen layer:
 
 ```sh
 go build -o /tmp/my-plugin .
-mkdir -p .automata/plugins/my-plugin
-cp /tmp/my-plugin .automata/plugins/my-plugin/
+mkdir -p .replen/plugins/my-plugin
+cp /tmp/my-plugin .replen/plugins/my-plugin/
 ```
 
 ```toml
@@ -157,14 +157,14 @@ The executable may alternatively be an absolute path, or the source can live
 beside the manifest. List and validate discovered plugins:
 
 ```sh
-automata extensions plugins validate --root .
-automata extensions plugins list --root .
+replen extensions plugins validate --root .
+replen extensions plugins list --root .
 ```
 
-Go plugins are not REPL-Tools and never become `automata.*` bindings and `tools` is not bound in cells. The same
+Go plugins are not REPL-Tools and never become `replen.*` bindings and `tools` is not bound in cells. The same
 `plugin.toml` + executable can be placed under a parent
-`.automata/plugins/` directory or under
-`$XDG_CONFIG_HOME/automata/plugins/<name>/`.
+`.replen/plugins/` directory or under
+`$XDG_CONFIG_HOME/replen/plugins/<name>/`.
 
 ## Add an MCP server
 
@@ -180,8 +180,8 @@ tools = ["search"]
 ```
 
 ```sh
-automata extensions mcp validate --root .
-automata extensions mcp show notes --root .
+replen extensions mcp validate --root .
+replen extensions mcp show notes --root .
 ```
 
 A higher layer overrides a server of the same name from a lower layer; other
@@ -192,7 +192,7 @@ never literal tokens, and cleartext HTTP with a credential is refused.
 
 REPL-Tools, Go plugins and MCP servers are executable/process surfaces. A
 project, parent or global declaration is not automatically trusted: review it,
-then record the decision with the trust tooling (`automata trust`) before it
+then record the decision with the trust tooling (`replen trust`) before it
 runs. Bundled assets ship with the harness; project and user packages pass the
 trust gate. Declared permissions are needs intersected with the session
 profile, never grants; Landlock and the permission broker remain the boundary.

@@ -89,828 +89,6 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "f2032f911046de80f0a198e0901378627c33f59ea0ac00e363d481118bd70a53"
 
 [[package]]
-name = "automata-addons"
-version = "0.1.0"
-dependencies = [
- "automata-core",
- "automata-errors",
- "automata-testkit",
- "serde",
- "toml",
-]
-
-[[package]]
-name = "automata-agent"
-version = "0.1.0"
-dependencies = [
- "automata-budget",
- "automata-context",
- "automata-core",
- "automata-errors",
- "automata-provider",
- "automata-secrets",
- "serde_json",
-]
-
-[[package]]
-name = "automata-agent-skills"
-version = "0.1.0"
-dependencies = [
- "automata-core",
- "automata-testkit",
- "serde_yaml",
-]
-
-[[package]]
-name = "automata-app"
-version = "0.1.0"
-dependencies = [
- "automata-core",
- "automata-proto",
- "automata-testkit",
- "blake3",
- "serde",
- "serde_json",
-]
-
-[[package]]
-name = "automata-base"
-version = "0.1.0"
-dependencies = [
- "automata-agent",
- "automata-budget",
- "automata-client",
- "automata-config",
- "automata-core",
- "automata-errors",
- "automata-events",
- "automata-kernel",
- "automata-permissions",
- "automata-plugins",
- "automata-policy",
- "automata-proto",
- "automata-provider",
- "automata-repl-mcp",
- "automata-repl-tools",
- "automata-sandbox",
- "automata-session",
- "automata-skills",
- "automata-store",
- "automata-testkit",
- "automata-tools",
- "automata-workspace",
-]
-
-[[package]]
-name = "automata-bridge"
-version = "0.1.0"
-dependencies = [
- "automata-core",
- "automata-embed",
- "automata-errors",
- "automata-graph",
- "automata-kernel",
- "automata-knowledge",
- "automata-labels",
- "automata-research",
- "automata-testkit",
- "serde",
- "serde_json",
-]
-
-[[package]]
-name = "automata-budget"
-version = "0.1.0"
-dependencies = [
- "automata-core",
- "automata-errors",
- "serde",
-]
-
-[[package]]
-name = "automata-canvas"
-version = "0.1.0"
-dependencies = [
- "automata-core",
- "automata-graph",
- "serde",
- "serde_json",
-]
-
-[[package]]
-name = "automata-client"
-version = "0.1.0"
-dependencies = [
- "automata-config",
- "automata-core",
- "automata-proto",
- "automata-testkit",
- "nix",
- "serde",
- "serde_json",
-]
-
-[[package]]
-name = "automata-config"
-version = "0.1.0"
-dependencies = [
- "automata-core",
- "automata-errors",
- "automata-permissions",
- "automata-testkit",
- "blake3",
- "notify",
- "notify-debouncer-full",
- "serde",
- "serde_json",
- "toml",
- "toml_edit",
-]
-
-[[package]]
-name = "automata-context"
-version = "0.1.0"
-dependencies = [
- "automata-core",
- "automata-errors",
- "automata-provider",
- "sha2",
-]
-
-[[package]]
-name = "automata-core"
-version = "0.1.0"
-dependencies = [
- "serde",
-]
-
-[[package]]
-name = "automata-coverage"
-version = "0.1.0"
-dependencies = [
- "automata-core",
- "automata-errors",
- "automata-graph",
- "automata-plan",
- "automata-testkit",
- "automata-vault",
- "blake3",
- "serde",
- "serde_json",
-]
-
-[[package]]
-name = "automata-decide"
-version = "0.1.0"
-dependencies = [
- "automata-core",
- "automata-errors",
- "automata-policy",
- "serde",
- "serde_json",
-]
-
-[[package]]
-name = "automata-delegates"
-version = "0.1.0"
-dependencies = [
- "automata-core",
- "automata-errors",
- "automata-kernel",
- "automata-permissions",
- "automata-roles",
- "automata-testkit",
-]
-
-[[package]]
-name = "automata-docs"
-version = "0.1.0"
-dependencies = [
- "automata-graph",
- "automata-net",
- "automata-scip",
- "automata-testkit",
- "blake3",
- "rusqlite",
- "serde",
- "serde_json",
- "toml",
- "zstd",
-]
-
-[[package]]
-name = "automata-embed"
-version = "0.1.0"
-dependencies = [
- "automata-core",
- "automata-errors",
-]
-
-[[package]]
-name = "automata-errors"
-version = "0.1.0"
-dependencies = [
- "automata-core",
- "automata-testkit",
- "serde",
- "serde_json",
- "thiserror 2.0.21",
-]
-
-[[package]]
-name = "automata-evals"
-version = "0.1.0"
-dependencies = [
- "automata-agent",
- "automata-budget",
- "automata-core",
- "automata-errors",
- "automata-provider",
- "automata-testkit",
- "serde_json",
-]
-
-[[package]]
-name = "automata-events"
-version = "0.1.0"
-dependencies = [
- "automata-core",
- "serde",
-]
-
-[[package]]
-name = "automata-extract"
-version = "0.1.0"
-dependencies = [
- "automata-core",
- "automata-errors",
- "automata-graph",
- "automata-scip",
- "automata-testkit",
- "tree-sitter",
- "tree-sitter-bash",
- "tree-sitter-cpp",
- "tree-sitter-glsl",
- "tree-sitter-json",
- "tree-sitter-luau",
- "tree-sitter-python",
- "tree-sitter-rust",
- "tree-sitter-typescript",
-]
-
-[[package]]
-name = "automata-git"
-version = "0.1.0"
-dependencies = [
- "automata-core",
- "automata-errors",
- "automata-testkit",
-]
-
-[[package]]
-name = "automata-graph"
-version = "0.1.0"
-dependencies = [
- "automata-core",
- "automata-errors",
- "automata-plan",
- "automata-testkit",
- "rusqlite",
- "serde",
-]
-
-[[package]]
-name = "automata-index"
-version = "0.1.0"
-dependencies = [
- "automata-core",
- "automata-errors",
- "automata-extract",
- "automata-graph",
- "automata-testkit",
- "automata-workspace",
- "blake3",
- "ignore",
- "notify",
- "notify-debouncer-full",
-]
-
-[[package]]
-name = "automata-instructions"
-version = "0.1.0"
-dependencies = [
- "automata-core",
- "automata-errors",
- "serde",
-]
-
-[[package]]
-name = "automata-kernel"
-version = "0.1.0"
-dependencies = [
- "automata-core",
- "automata-errors",
- "automata-testkit",
- "nix",
- "serde",
- "serde_json",
-]
-
-[[package]]
-name = "automata-knowledge"
-version = "0.1.0"
-dependencies = [
- "automata-bridge",
- "automata-core",
- "automata-errors",
- "automata-extract",
- "automata-graph",
- "automata-index",
- "automata-kernel",
- "automata-labels",
- "automata-permissions",
- "automata-testkit",
- "automata-vault",
- "automata-workspace",
- "serde",
- "serde_json",
-]
-
-[[package]]
-name = "automata-labels"
-version = "0.1.0"
-dependencies = [
- "automata-core",
- "automata-embed",
- "automata-errors",
- "automata-graph",
- "serde",
-]
-
-[[package]]
-name = "automata-lsp"
-version = "0.1.0"
-dependencies = [
- "automata-bridge",
- "automata-config",
- "automata-core",
- "automata-errors",
- "automata-kernel",
- "automata-testkit",
- "serde",
- "serde_json",
- "toml",
-]
-
-[[package]]
-name = "automata-mcp"
-version = "0.1.0"
-dependencies = [
- "automata-core",
- "automata-errors",
- "automata-net",
- "automata-permissions",
- "automata-sandbox",
- "automata-secrets",
- "automata-testkit",
- "nix",
- "serde",
- "serde_json",
- "zeroize",
-]
-
-[[package]]
-name = "automata-merge"
-version = "0.1.0"
-dependencies = [
- "automata-core",
- "automata-errors",
- "automata-git",
- "automata-testkit",
-]
-
-[[package]]
-name = "automata-net"
-version = "0.1.0"
-dependencies = [
- "automata-core",
- "automata-errors",
- "automata-permissions",
- "automata-secrets",
- "automata-testkit",
- "nix",
- "reqwest",
- "serde",
- "serde_json",
- "toml",
- "url",
-]
-
-[[package]]
-name = "automata-orchestrator"
-version = "0.1.0"
-dependencies = [
- "automata-core",
- "automata-decide",
- "automata-errors",
- "automata-plan",
-]
-
-[[package]]
-name = "automata-permissions"
-version = "0.1.0"
-dependencies = [
- "automata-core",
- "automata-errors",
- "automata-testkit",
- "serde",
-]
-
-[[package]]
-name = "automata-plan"
-version = "0.1.0"
-dependencies = [
- "automata-core",
- "automata-errors",
- "automata-testkit",
- "serde",
- "toml",
-]
-
-[[package]]
-name = "automata-plugins"
-version = "0.1.0"
-dependencies = [
- "automata-config",
- "automata-core",
- "automata-sandbox",
- "automata-testkit",
- "blake3",
- "nix",
- "ring",
- "serde",
- "serde_json",
- "thiserror 2.0.21",
- "toml",
-]
-
-[[package]]
-name = "automata-policy"
-version = "0.1.0"
-dependencies = [
- "automata-core",
- "serde",
-]
-
-[[package]]
-name = "automata-proto"
-version = "0.1.0"
-dependencies = [
- "automata-core",
- "automata-errors",
- "base64 0.22.1",
- "blake3",
- "ring",
- "serde",
- "serde_json",
-]
-
-[[package]]
-name = "automata-provider"
-version = "0.1.0"
-dependencies = [
- "automata-core",
- "automata-errors",
- "automata-net",
- "automata-testkit",
- "serde",
- "serde_json",
-]
-
-[[package]]
-name = "automata-pybindings"
-version = "0.1.0"
-dependencies = [
- "pyo3",
-]
-
-[[package]]
-name = "automata-questions"
-version = "0.1.0"
-dependencies = [
- "automata-core",
- "automata-errors",
- "automata-roles",
- "automata-testkit",
- "serde",
- "serde_json",
-]
-
-[[package]]
-name = "automata-repl-mcp"
-version = "0.1.0"
-dependencies = [
- "automata-core",
- "automata-testkit",
- "serde",
- "toml",
-]
-
-[[package]]
-name = "automata-repl-tools"
-version = "0.1.0"
-dependencies = [
- "automata-core",
- "automata-testkit",
- "serde",
- "serde_json",
- "toml",
-]
-
-[[package]]
-name = "automata-research"
-version = "0.1.0"
-dependencies = [
- "automata-bridge",
- "automata-core",
- "automata-kernel",
- "automata-net",
- "automata-permissions",
- "automata-testkit",
- "serde",
- "serde_json",
-]
-
-[[package]]
-name = "automata-resolve"
-version = "0.1.0"
-dependencies = [
- "automata-core",
- "automata-errors",
- "automata-graph",
-]
-
-[[package]]
-name = "automata-roles"
-version = "0.1.0"
-dependencies = [
- "automata-core",
- "automata-errors",
- "serde",
- "serde_json",
-]
-
-[[package]]
-name = "automata-routing"
-version = "0.1.0"
-dependencies = [
- "automata-budget",
- "automata-config",
- "automata-core",
- "automata-errors",
- "automata-provider",
- "serde",
-]
-
-[[package]]
-name = "automata-sandbox"
-version = "0.1.0"
-dependencies = [
- "automata-core",
- "automata-errors",
- "automata-testkit",
- "serde",
-]
-
-[[package]]
-name = "automata-sandbox-exec"
-version = "0.1.0"
-dependencies = [
- "automata-sandbox",
- "automata-testkit",
-]
-
-[[package]]
-name = "automata-scheduler"
-version = "0.1.0"
-dependencies = [
- "automata-budget",
- "automata-core",
- "automata-graph",
- "automata-plan",
-]
-
-[[package]]
-name = "automata-scip"
-version = "0.1.0"
-dependencies = [
- "automata-core",
- "automata-errors",
- "automata-extract",
- "automata-graph",
- "automata-testkit",
- "nix",
- "protobuf",
- "scip",
-]
-
-[[package]]
-name = "automata-secrets"
-version = "0.1.0"
-dependencies = [
- "automata-core",
- "automata-errors",
- "automata-testkit",
- "base64 0.22.1",
- "getrandom 0.3.4",
- "secrecy",
- "serde_json",
- "sha2",
- "zeroize",
-]
-
-[[package]]
-name = "automata-session"
-version = "0.1.0"
-dependencies = [
- "automata-core",
- "automata-events",
- "automata-store",
- "serde",
- "serde_json",
-]
-
-[[package]]
-name = "automata-shell"
-version = "0.1.0"
-dependencies = [
- "automata-core",
- "automata-errors",
- "automata-testkit",
- "tree-sitter",
- "tree-sitter-bash",
-]
-
-[[package]]
-name = "automata-skills"
-version = "0.1.0"
-dependencies = [
- "automata-core",
- "automata-errors",
- "automata-events",
- "automata-testkit",
- "blake3",
- "serde",
- "toml",
- "tree-sitter",
- "tree-sitter-python",
-]
-
-[[package]]
-name = "automata-store"
-version = "0.1.0"
-dependencies = [
- "automata-core",
- "automata-errors",
- "automata-events",
- "automata-testkit",
- "rusqlite",
- "serde",
-]
-
-[[package]]
-name = "automata-telemetry"
-version = "0.1.0"
-dependencies = [
- "automata-core",
- "automata-events",
-]
-
-[[package]]
-name = "automata-testkit"
-version = "0.1.0"
-dependencies = [
- "automata-config",
- "automata-core",
- "serde",
- "serde_json",
- "toml",
-]
-
-[[package]]
-name = "automata-tools"
-version = "0.1.0"
-dependencies = [
- "ast-grep-core",
- "automata-bridge",
- "automata-core",
- "automata-errors",
- "automata-extract",
- "automata-kernel",
- "automata-lsp",
- "automata-mcp",
- "automata-net",
- "automata-permissions",
- "automata-secrets",
- "automata-shell",
- "automata-testkit",
- "automata-workspace",
- "blake3",
- "gix",
- "grep-matcher",
- "grep-regex",
- "grep-searcher",
- "ignore",
- "serde",
- "serde_json",
- "tree-sitter",
- "tree-sitter-bash",
- "tree-sitter-cpp",
- "tree-sitter-json",
- "tree-sitter-python",
- "tree-sitter-rust",
- "tree-sitter-typescript",
-]
-
-[[package]]
-name = "automata-ui"
-version = "0.1.0"
-dependencies = [
- "automata-core",
- "pulldown-cmark",
- "serde",
- "serde_json",
- "thiserror 2.0.21",
- "unicode-segmentation",
-]
-
-[[package]]
-name = "automata-vault"
-version = "0.1.0"
-dependencies = [
- "automata-core",
- "automata-errors",
- "automata-graph",
- "automata-labels",
- "automata-permissions",
- "automata-testkit",
- "serde",
-]
-
-[[package]]
-name = "automata-vault-tools"
-version = "0.1.0"
-dependencies = [
- "automata-bridge",
- "automata-kernel",
- "automata-permissions",
- "automata-testkit",
- "automata-vault",
- "serde_json",
-]
-
-[[package]]
-name = "automata-wasm"
-version = "0.1.0"
-dependencies = [
- "automata-addons",
- "automata-core",
- "automata-errors",
- "automata-testkit",
- "wasmtime",
-]
-
-[[package]]
-name = "automata-workflow-host"
-version = "0.1.0"
-dependencies = [
- "automata-agent",
- "automata-budget",
- "automata-config",
- "automata-core",
- "automata-kernel",
- "automata-orchestrator",
- "automata-plan",
- "automata-proto",
- "automata-provider",
- "automata-questions",
- "automata-roles",
- "automata-testkit",
- "nix",
-]
-
-[[package]]
-name = "automata-workspace"
-version = "0.1.0"
-dependencies = [
- "automata-core",
- "automata-errors",
- "automata-testkit",
- "serde",
- "toml",
-]
-
-[[package]]
 name = "base64"
 version = "0.22.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -3523,6 +2701,828 @@ name = "regex-syntax"
 version = "0.8.12"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "d902046e6a28a1e4c3cab97258a0ce11e994903f01c2d97a9447a0b3df85f4f6"
+
+[[package]]
+name = "replen-addons"
+version = "0.1.0"
+dependencies = [
+ "replen-core",
+ "replen-errors",
+ "replen-testkit",
+ "serde",
+ "toml",
+]
+
+[[package]]
+name = "replen-agent"
+version = "0.1.0"
+dependencies = [
+ "replen-budget",
+ "replen-context",
+ "replen-core",
+ "replen-errors",
+ "replen-provider",
+ "replen-secrets",
+ "serde_json",
+]
+
+[[package]]
+name = "replen-agent-skills"
+version = "0.1.0"
+dependencies = [
+ "replen-core",
+ "replen-testkit",
+ "serde_yaml",
+]
+
+[[package]]
+name = "replen-app"
+version = "0.1.0"
+dependencies = [
+ "blake3",
+ "replen-core",
+ "replen-proto",
+ "replen-testkit",
+ "serde",
+ "serde_json",
+]
+
+[[package]]
+name = "replen-base"
+version = "0.1.0"
+dependencies = [
+ "replen-agent",
+ "replen-budget",
+ "replen-client",
+ "replen-config",
+ "replen-core",
+ "replen-errors",
+ "replen-events",
+ "replen-kernel",
+ "replen-permissions",
+ "replen-plugins",
+ "replen-policy",
+ "replen-proto",
+ "replen-provider",
+ "replen-repl-mcp",
+ "replen-repl-tools",
+ "replen-sandbox",
+ "replen-session",
+ "replen-skills",
+ "replen-store",
+ "replen-testkit",
+ "replen-tools",
+ "replen-workspace",
+]
+
+[[package]]
+name = "replen-bridge"
+version = "0.1.0"
+dependencies = [
+ "replen-core",
+ "replen-embed",
+ "replen-errors",
+ "replen-graph",
+ "replen-kernel",
+ "replen-knowledge",
+ "replen-labels",
+ "replen-research",
+ "replen-testkit",
+ "serde",
+ "serde_json",
+]
+
+[[package]]
+name = "replen-budget"
+version = "0.1.0"
+dependencies = [
+ "replen-core",
+ "replen-errors",
+ "serde",
+]
+
+[[package]]
+name = "replen-canvas"
+version = "0.1.0"
+dependencies = [
+ "replen-core",
+ "replen-graph",
+ "serde",
+ "serde_json",
+]
+
+[[package]]
+name = "replen-client"
+version = "0.1.0"
+dependencies = [
+ "nix",
+ "replen-config",
+ "replen-core",
+ "replen-proto",
+ "replen-testkit",
+ "serde",
+ "serde_json",
+]
+
+[[package]]
+name = "replen-config"
+version = "0.1.0"
+dependencies = [
+ "blake3",
+ "notify",
+ "notify-debouncer-full",
+ "replen-core",
+ "replen-errors",
+ "replen-permissions",
+ "replen-testkit",
+ "serde",
+ "serde_json",
+ "toml",
+ "toml_edit",
+]
+
+[[package]]
+name = "replen-context"
+version = "0.1.0"
+dependencies = [
+ "replen-core",
+ "replen-errors",
+ "replen-provider",
+ "sha2",
+]
+
+[[package]]
+name = "replen-core"
+version = "0.1.0"
+dependencies = [
+ "serde",
+]
+
+[[package]]
+name = "replen-coverage"
+version = "0.1.0"
+dependencies = [
+ "blake3",
+ "replen-core",
+ "replen-errors",
+ "replen-graph",
+ "replen-plan",
+ "replen-testkit",
+ "replen-vault",
+ "serde",
+ "serde_json",
+]
+
+[[package]]
+name = "replen-decide"
+version = "0.1.0"
+dependencies = [
+ "replen-core",
+ "replen-errors",
+ "replen-policy",
+ "serde",
+ "serde_json",
+]
+
+[[package]]
+name = "replen-delegates"
+version = "0.1.0"
+dependencies = [
+ "replen-core",
+ "replen-errors",
+ "replen-kernel",
+ "replen-permissions",
+ "replen-roles",
+ "replen-testkit",
+]
+
+[[package]]
+name = "replen-docs"
+version = "0.1.0"
+dependencies = [
+ "blake3",
+ "replen-graph",
+ "replen-net",
+ "replen-scip",
+ "replen-testkit",
+ "rusqlite",
+ "serde",
+ "serde_json",
+ "toml",
+ "zstd",
+]
+
+[[package]]
+name = "replen-embed"
+version = "0.1.0"
+dependencies = [
+ "replen-core",
+ "replen-errors",
+]
+
+[[package]]
+name = "replen-errors"
+version = "0.1.0"
+dependencies = [
+ "replen-core",
+ "replen-testkit",
+ "serde",
+ "serde_json",
+ "thiserror 2.0.21",
+]
+
+[[package]]
+name = "replen-evals"
+version = "0.1.0"
+dependencies = [
+ "replen-agent",
+ "replen-budget",
+ "replen-core",
+ "replen-errors",
+ "replen-provider",
+ "replen-testkit",
+ "serde_json",
+]
+
+[[package]]
+name = "replen-events"
+version = "0.1.0"
+dependencies = [
+ "replen-core",
+ "serde",
+]
+
+[[package]]
+name = "replen-extract"
+version = "0.1.0"
+dependencies = [
+ "replen-core",
+ "replen-errors",
+ "replen-graph",
+ "replen-scip",
+ "replen-testkit",
+ "tree-sitter",
+ "tree-sitter-bash",
+ "tree-sitter-cpp",
+ "tree-sitter-glsl",
+ "tree-sitter-json",
+ "tree-sitter-luau",
+ "tree-sitter-python",
+ "tree-sitter-rust",
+ "tree-sitter-typescript",
+]
+
+[[package]]
+name = "replen-git"
+version = "0.1.0"
+dependencies = [
+ "replen-core",
+ "replen-errors",
+ "replen-testkit",
+]
+
+[[package]]
+name = "replen-graph"
+version = "0.1.0"
+dependencies = [
+ "replen-core",
+ "replen-errors",
+ "replen-plan",
+ "replen-testkit",
+ "rusqlite",
+ "serde",
+]
+
+[[package]]
+name = "replen-index"
+version = "0.1.0"
+dependencies = [
+ "blake3",
+ "ignore",
+ "notify",
+ "notify-debouncer-full",
+ "replen-core",
+ "replen-errors",
+ "replen-extract",
+ "replen-graph",
+ "replen-testkit",
+ "replen-workspace",
+]
+
+[[package]]
+name = "replen-instructions"
+version = "0.1.0"
+dependencies = [
+ "replen-core",
+ "replen-errors",
+ "serde",
+]
+
+[[package]]
+name = "replen-kernel"
+version = "0.1.0"
+dependencies = [
+ "nix",
+ "replen-core",
+ "replen-errors",
+ "replen-testkit",
+ "serde",
+ "serde_json",
+]
+
+[[package]]
+name = "replen-knowledge"
+version = "0.1.0"
+dependencies = [
+ "replen-bridge",
+ "replen-core",
+ "replen-errors",
+ "replen-extract",
+ "replen-graph",
+ "replen-index",
+ "replen-kernel",
+ "replen-labels",
+ "replen-permissions",
+ "replen-testkit",
+ "replen-vault",
+ "replen-workspace",
+ "serde",
+ "serde_json",
+]
+
+[[package]]
+name = "replen-labels"
+version = "0.1.0"
+dependencies = [
+ "replen-core",
+ "replen-embed",
+ "replen-errors",
+ "replen-graph",
+ "serde",
+]
+
+[[package]]
+name = "replen-lsp"
+version = "0.1.0"
+dependencies = [
+ "replen-bridge",
+ "replen-config",
+ "replen-core",
+ "replen-errors",
+ "replen-kernel",
+ "replen-testkit",
+ "serde",
+ "serde_json",
+ "toml",
+]
+
+[[package]]
+name = "replen-mcp"
+version = "0.1.0"
+dependencies = [
+ "nix",
+ "replen-core",
+ "replen-errors",
+ "replen-net",
+ "replen-permissions",
+ "replen-sandbox",
+ "replen-secrets",
+ "replen-testkit",
+ "serde",
+ "serde_json",
+ "zeroize",
+]
+
+[[package]]
+name = "replen-merge"
+version = "0.1.0"
+dependencies = [
+ "replen-core",
+ "replen-errors",
+ "replen-git",
+ "replen-testkit",
+]
+
+[[package]]
+name = "replen-net"
+version = "0.1.0"
+dependencies = [
+ "nix",
+ "replen-core",
+ "replen-errors",
+ "replen-permissions",
+ "replen-secrets",
+ "replen-testkit",
+ "reqwest",
+ "serde",
+ "serde_json",
+ "toml",
+ "url",
+]
+
+[[package]]
+name = "replen-orchestrator"
+version = "0.1.0"
+dependencies = [
+ "replen-core",
+ "replen-decide",
+ "replen-errors",
+ "replen-plan",
+]
+
+[[package]]
+name = "replen-permissions"
+version = "0.1.0"
+dependencies = [
+ "replen-core",
+ "replen-errors",
+ "replen-testkit",
+ "serde",
+]
+
+[[package]]
+name = "replen-plan"
+version = "0.1.0"
+dependencies = [
+ "replen-core",
+ "replen-errors",
+ "replen-testkit",
+ "serde",
+ "toml",
+]
+
+[[package]]
+name = "replen-plugins"
+version = "0.1.0"
+dependencies = [
+ "blake3",
+ "nix",
+ "replen-config",
+ "replen-core",
+ "replen-sandbox",
+ "replen-testkit",
+ "ring",
+ "serde",
+ "serde_json",
+ "thiserror 2.0.21",
+ "toml",
+]
+
+[[package]]
+name = "replen-policy"
+version = "0.1.0"
+dependencies = [
+ "replen-core",
+ "serde",
+]
+
+[[package]]
+name = "replen-proto"
+version = "0.1.0"
+dependencies = [
+ "base64 0.22.1",
+ "blake3",
+ "replen-core",
+ "replen-errors",
+ "ring",
+ "serde",
+ "serde_json",
+]
+
+[[package]]
+name = "replen-provider"
+version = "0.1.0"
+dependencies = [
+ "replen-core",
+ "replen-errors",
+ "replen-net",
+ "replen-testkit",
+ "serde",
+ "serde_json",
+]
+
+[[package]]
+name = "replen-pybindings"
+version = "0.1.0"
+dependencies = [
+ "pyo3",
+]
+
+[[package]]
+name = "replen-questions"
+version = "0.1.0"
+dependencies = [
+ "replen-core",
+ "replen-errors",
+ "replen-roles",
+ "replen-testkit",
+ "serde",
+ "serde_json",
+]
+
+[[package]]
+name = "replen-repl-mcp"
+version = "0.1.0"
+dependencies = [
+ "replen-core",
+ "replen-testkit",
+ "serde",
+ "toml",
+]
+
+[[package]]
+name = "replen-repl-tools"
+version = "0.1.0"
+dependencies = [
+ "replen-core",
+ "replen-testkit",
+ "serde",
+ "serde_json",
+ "toml",
+]
+
+[[package]]
+name = "replen-research"
+version = "0.1.0"
+dependencies = [
+ "replen-bridge",
+ "replen-core",
+ "replen-kernel",
+ "replen-net",
+ "replen-permissions",
+ "replen-testkit",
+ "serde",
+ "serde_json",
+]
+
+[[package]]
+name = "replen-resolve"
+version = "0.1.0"
+dependencies = [
+ "replen-core",
+ "replen-errors",
+ "replen-graph",
+]
+
+[[package]]
+name = "replen-roles"
+version = "0.1.0"
+dependencies = [
+ "replen-core",
+ "replen-errors",
+ "serde",
+ "serde_json",
+]
+
+[[package]]
+name = "replen-routing"
+version = "0.1.0"
+dependencies = [
+ "replen-budget",
+ "replen-config",
+ "replen-core",
+ "replen-errors",
+ "replen-provider",
+ "serde",
+]
+
+[[package]]
+name = "replen-sandbox"
+version = "0.1.0"
+dependencies = [
+ "replen-core",
+ "replen-errors",
+ "replen-testkit",
+ "serde",
+]
+
+[[package]]
+name = "replen-sandbox-exec"
+version = "0.1.0"
+dependencies = [
+ "replen-sandbox",
+ "replen-testkit",
+]
+
+[[package]]
+name = "replen-scheduler"
+version = "0.1.0"
+dependencies = [
+ "replen-budget",
+ "replen-core",
+ "replen-graph",
+ "replen-plan",
+]
+
+[[package]]
+name = "replen-scip"
+version = "0.1.0"
+dependencies = [
+ "nix",
+ "protobuf",
+ "replen-core",
+ "replen-errors",
+ "replen-extract",
+ "replen-graph",
+ "replen-testkit",
+ "scip",
+]
+
+[[package]]
+name = "replen-secrets"
+version = "0.1.0"
+dependencies = [
+ "base64 0.22.1",
+ "getrandom 0.3.4",
+ "replen-core",
+ "replen-errors",
+ "replen-testkit",
+ "secrecy",
+ "serde_json",
+ "sha2",
+ "zeroize",
+]
+
+[[package]]
+name = "replen-session"
+version = "0.1.0"
+dependencies = [
+ "replen-core",
+ "replen-events",
+ "replen-store",
+ "serde",
+ "serde_json",
+]
+
+[[package]]
+name = "replen-shell"
+version = "0.1.0"
+dependencies = [
+ "replen-core",
+ "replen-errors",
+ "replen-testkit",
+ "tree-sitter",
+ "tree-sitter-bash",
+]
+
+[[package]]
+name = "replen-skills"
+version = "0.1.0"
+dependencies = [
+ "blake3",
+ "replen-core",
+ "replen-errors",
+ "replen-events",
+ "replen-testkit",
+ "serde",
+ "toml",
+ "tree-sitter",
+ "tree-sitter-python",
+]
+
+[[package]]
+name = "replen-store"
+version = "0.1.0"
+dependencies = [
+ "replen-core",
+ "replen-errors",
+ "replen-events",
+ "replen-testkit",
+ "rusqlite",
+ "serde",
+]
+
+[[package]]
+name = "replen-telemetry"
+version = "0.1.0"
+dependencies = [
+ "replen-core",
+ "replen-events",
+]
+
+[[package]]
+name = "replen-testkit"
+version = "0.1.0"
+dependencies = [
+ "replen-config",
+ "replen-core",
+ "serde",
+ "serde_json",
+ "toml",
+]
+
+[[package]]
+name = "replen-tools"
+version = "0.1.0"
+dependencies = [
+ "ast-grep-core",
+ "blake3",
+ "gix",
+ "grep-matcher",
+ "grep-regex",
+ "grep-searcher",
+ "ignore",
+ "replen-bridge",
+ "replen-core",
+ "replen-errors",
+ "replen-extract",
+ "replen-kernel",
+ "replen-lsp",
+ "replen-mcp",
+ "replen-net",
+ "replen-permissions",
+ "replen-secrets",
+ "replen-shell",
+ "replen-testkit",
+ "replen-workspace",
+ "serde",
+ "serde_json",
+ "tree-sitter",
+ "tree-sitter-bash",
+ "tree-sitter-cpp",
+ "tree-sitter-json",
+ "tree-sitter-python",
+ "tree-sitter-rust",
+ "tree-sitter-typescript",
+]
+
+[[package]]
+name = "replen-ui"
+version = "0.1.0"
+dependencies = [
+ "pulldown-cmark",
+ "replen-core",
+ "serde",
+ "serde_json",
+ "thiserror 2.0.21",
+ "unicode-segmentation",
+]
+
+[[package]]
+name = "replen-vault"
+version = "0.1.0"
+dependencies = [
+ "replen-core",
+ "replen-errors",
+ "replen-graph",
+ "replen-labels",
+ "replen-permissions",
+ "replen-testkit",
+ "serde",
+]
+
+[[package]]
+name = "replen-vault-tools"
+version = "0.1.0"
+dependencies = [
+ "replen-bridge",
+ "replen-kernel",
+ "replen-permissions",
+ "replen-testkit",
+ "replen-vault",
+ "serde_json",
+]
+
+[[package]]
+name = "replen-wasm"
+version = "0.1.0"
+dependencies = [
+ "replen-addons",
+ "replen-core",
+ "replen-errors",
+ "replen-testkit",
+ "wasmtime",
+]
+
+[[package]]
+name = "replen-workflow-host"
+version = "0.1.0"
+dependencies = [
+ "nix",
+ "replen-agent",
+ "replen-budget",
+ "replen-config",
+ "replen-core",
+ "replen-kernel",
+ "replen-orchestrator",
+ "replen-plan",
+ "replen-proto",
+ "replen-provider",
+ "replen-questions",
+ "replen-roles",
+ "replen-testkit",
+]
+
+[[package]]
+name = "replen-workspace"
+version = "0.1.0"
+dependencies = [
+ "replen-core",
+ "replen-errors",
+ "replen-testkit",
+ "serde",
+ "toml",
+]
 
 [[package]]
 name = "reqwest"

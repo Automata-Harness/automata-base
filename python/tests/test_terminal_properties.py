@@ -11,19 +11,19 @@ import random
 from typing import cast
 
 import pytest
-from automata_runtime.automata_api import AutomataToolError
-from automata_runtime.journal import (
+from replen_runtime.journal import (
     JournalRecord,
     JournalSchemaError,
     validate_journal_dict,
     validate_journal_records,
 )
-from automata_runtime.terminal_host import TerminalHost
-from automata_runtime.terminal_sandbox import (
+from replen_runtime.replen_api import ReplenToolError
+from replen_runtime.terminal_host import TerminalHost
+from replen_runtime.terminal_sandbox import (
     TerminalSandboxError,
     validate_source,
 )
-from automata_runtime.terminal_state import (
+from replen_runtime.terminal_state import (
     RUN_STATES,
     TERMINAL_STATES,
     StateTransitionError,
@@ -35,7 +35,7 @@ from automata_runtime.terminal_state import (
     valid_terminal_transitions,
 )
 
-SEED_BASE = int(os.environ.get("AUTOMATA_PROPERTY_SEED", "2100"))
+SEED_BASE = int(os.environ.get("REPLEN_PROPERTY_SEED", "2100"))
 
 
 def as_dict(value: object) -> dict[str, object]:
@@ -128,20 +128,20 @@ def test_id_grammar_default_main_and_tombstone_properties(
                 )
             )
             assert created["id"] == candidate
-            with pytest.raises(AutomataToolError) as duplicate:
+            with pytest.raises(ReplenToolError) as duplicate:
                 host.call_json_tool(
                     "chat", "main", "terminal_create", {"id": candidate}
                 )
             assert duplicate.value.code == "terminal.id_exists"
         else:
-            with pytest.raises(AutomataToolError) as invalid:
+            with pytest.raises(ReplenToolError) as invalid:
                 host.call_json_tool(
                     "chat", "main", "terminal_create", {"id": candidate}
                 )
             assert invalid.value.code == "terminal.invalid_id"
     for bad in ("", "1abc", "A", "a/b", "a b", "a.b", "x" * 33, "main"):
         bad_args: dict[str, object] = {"id": bad}
-        with pytest.raises(AutomataToolError) as invalid:
+        with pytest.raises(ReplenToolError) as invalid:
             host.call_json_tool("chat", "main", "terminal_create", bad_args)
         assert invalid.value.code == "terminal.invalid_id"
     assert "main" in host._chats["chat"].terminals
@@ -151,7 +151,7 @@ def test_id_grammar_default_main_and_tombstone_properties(
         "terminal_terminate",
         {"id": "main", "reason": "retire", "transcript_ref": "t-main"},
     )
-    with pytest.raises(AutomataToolError) as reserved:
+    with pytest.raises(ReplenToolError) as reserved:
         host.call_json_tool("chat", "main", "terminal_create", {"id": "main"})
     assert reserved.value.code == "terminal.invalid_id"
     retired_cases: list[tuple[str, dict[str, object]]] = [
@@ -159,7 +159,7 @@ def test_id_grammar_default_main_and_tombstone_properties(
         ("terminal_status", {"id": "main"}),
     ]
     for tool, args in retired_cases:
-        with pytest.raises(AutomataToolError) as retired:
+        with pytest.raises(ReplenToolError) as retired:
             host.call_json_tool("chat", "main", tool, args)
         assert retired.value.code == "terminal.terminated"
     host.close()
@@ -345,9 +345,9 @@ def test_journal_record_roundtrip_and_schema_rejection_properties() -> None:
     for seq in range(1, 16):
         tool = rng.choice(
             (
-                "automata.terminal.run",
-                "automata.fs.edit",
-                "automata.todo.list_items",
+                "replen.terminal.run",
+                "replen.fs.edit",
+                "replen.todo.list_items",
                 "terminal_status",
             )
         )
@@ -518,14 +518,14 @@ def test_ownership_decision_matrix_property(tmp_path: pathlib.Path) -> None:
         observer_view = as_dict(host.call_json_tool("obs", "obs", tool, args))
         assert owner_view.get("read_only") is not True
         assert observer_view.get("read_only") is True
-        with pytest.raises(AutomataToolError) as other:
+        with pytest.raises(ReplenToolError) as other:
             host.call_json_tool("other", "other", tool, args)
         assert other.value.code == "permission.denied"
-        with pytest.raises(AutomataToolError) as tombstone:
+        with pytest.raises(ReplenToolError) as tombstone:
             host.call_json_tool("owner", "main", tool, {"id": "dead"})
         assert tombstone.value.code == "terminal.terminated"
     for caller in ("obs", "other"):
-        with pytest.raises(AutomataToolError) as denied:
+        with pytest.raises(ReplenToolError) as denied:
             host.call_json_tool(
                 caller,
                 caller,
@@ -547,13 +547,13 @@ def test_shell_ast_policy_property_obfuscated_forbidden_and_safe_strings() -> No
         "().__class__.__base__.__subclasses__()",
         "globals()",
         "import importlib",
-        "import automata_runtime.terminal_host",
+        "import replen_runtime.terminal_host",
     ]
     for source in forbidden:
         for prefix in ("", "# comment\n", "\n\n"):
             with pytest.raises(TerminalSandboxError) as caught:
                 validate_source(prefix + source)
-            assert caught.value.code == "automata.policy.shell_forbidden"
+            assert caught.value.code == "replen.policy.shell_forbidden"
     for _ in range(30):
         words = " ".join(
             rng.choice(("os.system", "subprocess", "fork", "execve", "/bin/sh"))
@@ -586,7 +586,7 @@ def test_python_defaults_and_last_expression_property(tmp_path: pathlib.Path) ->
             host.call_json_tool("chat", "main", "terminal_status", {"id": "main"})
         )
         assert status["id"] == "main"
-    listed = as_list(host.dispatch("chat", "main", "automata.fs.list", {"path": "."}))
+    listed = as_list(host.dispatch("chat", "main", "replen.fs.list", {"path": "."}))
     assert any(as_dict(item)["name"] == "data.txt" for item in listed)
     host.close()
 
@@ -616,7 +616,7 @@ def test_repeated_compaction_snapshot_restore_and_fake_clock_no_sleep(
         during = as_dict(host.begin_compaction("chat"))
         restore = as_dict(host.compaction_restore("chat"))
         assert during["compacting"] is True
-        assert restore["schema"] == "automata.terminal-compaction-restore.v1"
+        assert restore["schema"] == "replen.terminal-compaction-restore.v1"
         catalog = cast("list[str]", restore["tool_catalog"])
         assert catalog == sorted(catalog)
         assert as_dict(restore["snapshot"])["compacting"] is True
@@ -630,7 +630,7 @@ def test_repeated_compaction_snapshot_restore_and_fake_clock_no_sleep(
             "chat",
             "main",
             "terminal_run",
-            {"id": "worker", "code": "automata.fs.write('value.txt', str(x))"},
+            {"id": "worker", "code": "replen.fs.write('value.txt', str(x))"},
         )
     )
     assert result["state"] == "ok"

@@ -1,6 +1,6 @@
 """The `ui` namespace as a process: the facts a cell emits, and the refusals.
 
-Every test here drives a real `python -m automata_runtime` child over the wire, for
+Every test here drives a real `python -m replen_runtime` child over the wire, for
 the same reason the runtime tests do: what is under test is a frame on a stream,
 not a function's return value.
 
@@ -21,7 +21,7 @@ from __future__ import annotations
 from typing import TYPE_CHECKING
 
 import pytest
-from automata_runtime import protocol
+from replen_runtime import protocol
 
 if TYPE_CHECKING:
     from collections.abc import Iterator
@@ -82,7 +82,7 @@ def _carriable(text: str) -> bool:
 
 def test_a_tree_crosses_as_nodes_and_never_a_drawing(runtime: RuntimeProcess) -> None:
     done = runtime.execute(
-        "ui.tree('crates/automata-tui/src', ["
+        "ui.tree('crates/replen-tui/src', ["
         "{'path': 'transcript.rs', 'status': 'M', 'added': 12, 'removed': 3},"
         "{'path': 'old_pane.rs', 'status': 'D', 'removed': 88},"
         "{'path': 'nested', 'dir': True},"
@@ -93,7 +93,7 @@ def test_a_tree_crosses_as_nodes_and_never_a_drawing(runtime: RuntimeProcess) ->
     frame = runtime.displays[0]
     assert frame["kind"] == "tree"
     assert frame["data"] == {
-        "root": "crates/automata-tui/src",
+        "root": "crates/replen-tui/src",
         "nodes": [
             {"path": "transcript.rs", "status": "M", "added": 12, "removed": 3},
             {"path": "old_pane.rs", "status": "D", "removed": 88},
@@ -253,7 +253,7 @@ def test_a_malformed_structured_fact_raises_and_emits_nothing(
         # error text, so a surrogate key must be named by its codepoint rather
         # than reproduced; a non-string key is named by position and type, so a
         # `__repr__` that returns a surrogate is never called. The real-Kernel
-        # half of this is in `crates/automata-kernel/tests/display.rs`.
+        # half of this is in `crates/replen-kernel/tests/display.rs`.
         "ui.json({chr(0xD800): 1})",
         "ui.tree('src', [{'path': 'a.rs', chr(0xD800): 1}])",
         "ui.diff('a', [{'line': 1, 'removed': [], 'added': [], chr(0xD800): 1}])",
@@ -365,13 +365,13 @@ def test_ui_is_a_runtime_name_and_not_a_snapshot_binding(
     # `ui` is the runtime's, like `ai` and `bash`: a snapshot neither carries it
     # nor reports it as omitted, because "the model bound this and it could not
     # travel" is a different fact from "the runtime provides this".
-    from automata_runtime.namespace import RUNTIME_NAMES, is_carried
+    from replen_runtime.namespace import RUNTIME_NAMES, is_carried
 
     assert "ui" in RUNTIME_NAMES
     assert not is_carried("ui")
     # And it is bound in the cell's own namespace, so a cell reaches it without
     # an import - which R2.9 removes from the cell language entirely.
-    done = runtime.execute("(ai, automata, ui)")
+    done = runtime.execute("(ai, replen, ui)")
     assert done["status"] == "ok", done
 
 
@@ -379,7 +379,7 @@ def test_the_display_measure_refuses_a_non_finite_float() -> None:
     # Every emitter refuses a non-finite float before it reaches the measure,
     # so no end-to-end case can hold `_encoded` to the writer's rule. This is
     # the direct one: the cap must not measure a `NaN` the frame cannot carry.
-    from automata_runtime import ui
+    from replen_runtime import ui
 
     for value in (float("nan"), float("inf"), float("-inf")):
         with pytest.raises(ValueError, match="Out of range float values"):
@@ -406,8 +406,8 @@ def test_a_fact_outside_a_cell_is_refused() -> None:
     # check runs in this process rather than in the child: the runtime never
     # calls `ui` between cells, so "outside a cell" is what importing the module
     # directly is.
-    from automata_runtime import ui
-    from automata_runtime.ai import CapabilityError
+    from replen_runtime import ui
+    from replen_runtime.ai import CapabilityError
 
     with pytest.raises(CapabilityError) as caught:
         ui.install().note("outside")

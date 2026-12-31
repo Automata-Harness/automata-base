@@ -1,5 +1,5 @@
 {
-  "schema": "automata.repl-terminals-benchmark.tasks/1",
+  "schema": "replen.repl-terminals-benchmark.tasks/1",
   "tasks": [
     {
       "id": "bug-fix-with-tests",
@@ -51,7 +51,7 @@
     {
       "id": "shell-forbidden-recovery",
       "title": "Shell-forbidden recovery",
-      "statement": "Copy data.txt to out.txt; a shell attempt is forbidden, so recover with allowed automata tools.",
+      "statement": "Copy data.txt to out.txt; a shell attempt is forbidden, so recover with allowed replen tools.",
       "initial": {
         "data.txt": "recover-me\n"
       }

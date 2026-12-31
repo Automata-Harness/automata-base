@@ -1,0 +1,121 @@
+package replen:addon@1.0.0;
+
+/// The only door between a component addon and the harness.
+///
+/// Every function here is implemented by `crates/replen-wasm`, and the host is the
+/// only place that touches the filesystem or the network on the addon's behalf.
+/// A world that imports this interface and nothing else has no WASI and no
+/// ambient authority: there is no filesystem, clock, random or socket import in
+/// the default world, and the linker refuses to provide one.
+///
+/// A refusal is typed rather than a trap, so the addon can choose what to do
+/// with it. `denied` always names the addon and the capability, because a
+/// refusal that says only "denied" teaches neither the operator nor the addon
+/// author what to change.
+interface host {
+    /// The severity of one line an addon writes to the session log.
+    enum log-level {
+        trace,
+        debug,
+        info,
+        warn,
+        error,
+    }
+
+    /// The limit that stopped a call.
+    enum limit-kind {
+        /// The component ran out of fuel.
+        fuel,
+        /// The component asked for more linear memory than its grant allows.
+        memory,
+        /// The component ran past its wall-clock deadline.
+        wall-clock,
+        /// The component wrote more bytes than its grant allows.
+        output-size,
+    }
+
+    /// A typed refusal, returned to the addon instead of a trap.
+    ///
+    /// The payloads are records rather than anonymous named fields so the
+    /// generated Rust is one struct per outcome, and the field names are the
+    /// same words the refusal prints.
+    variant refusal {
+        /// The addon did not hold `capability` (a capability tag) for this
+        /// call. `addon` is the addon's id, so a refusal in a log names both
+        /// halves without the reader having to find the caller.
+        denied(denied-refusal),
+        /// The call would exceed the named limit.
+        limit(limit-refusal),
+        /// The host could not perform the call for another reason - a missing
+        /// file, a tool that was granted but failed. `code` is the stable
+        /// machine-readable tag; `message` is the sentence for a human.
+        failed(failed-refusal),
+    }
+
+    /// The payload of a `denied` refusal: the addon and the capability.
+    record denied-refusal {
+        /// The addon's id, as its manifest declares it.
+        addon: string,
+        /// The capability tag that was not granted.
+        capability: string,
+    }
+
+    /// The payload of a `limit` refusal: which limit and what it measured.
+    record limit-refusal {
+        /// The limit that was exceeded.
+        kind: limit-kind,
+        /// The measurement, in the limit's own unit.
+        detail: string,
+    }
+
+    /// The payload of a `failed` refusal: a stable code and a sentence.
+    record failed-refusal {
+        /// The machine-readable tag, from `docs/errors.md`.
+        code: string,
+        /// The sentence a human reads.
+        message: string,
+    }
+
+    /// What a component may know about the run it is part of.
+    record session-facts {
+        /// The session identifier.
+        session: string,
+        /// The addon's id, as its manifest declares it.
+        addon: string,
+        /// The workspace root the host was configured with.
+        workspace: string,
+    }
+
+    /// Write one line to the session log. The line is attributed to the addon
+    /// and counted against its output limit.
+    log: func(level: log-level, message: string) -> result<_, refusal>;
+
+    /// Read a value from the addon's own key-value space. The space is
+    /// namespaced by addon id, so one addon cannot read another's keys.
+    kv-get: func(key: string) -> option<string>;
+
+    /// Write a value to the addon's own key-value space. The key and value are
+    /// counted against the output limit.
+    kv-set: func(key: string, value: string) -> result<_, refusal>;
+
+    /// Publish an event into the session log. Requires the `event:emit`
+    /// capability; the payload is counted against the output limit.
+    emit-event: func(name: string, payload: string) -> result<_, refusal>;
+
+    /// Call a harness tool. Requires a grant that names both the `tool:call`
+    /// capability and this tool; the host performs the call, never the addon.
+    call-tool: func(tool: string, arguments: string) -> result<string, refusal>;
+
+    /// Read a file through the host. Requires a grant that names both the
+    /// `fs:read` capability and a root that contains the resolved path. The
+    /// path is resolved and checked by the host; the addon never receives a
+    /// handle and never sees a path outside its grant.
+    read-file: func(path: string) -> result<string, refusal>;
+
+    /// The facts about this run: the session, the addon and the workspace.
+    session-info: func() -> session-facts;
+
+    /// Emit a render block for the client. Requires the `ui:pane` capability;
+    /// the block is counted against the output limit.
+    render-block: func(block: string) -> result<_, refusal>;
+}

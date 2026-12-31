@@ -5,7 +5,7 @@ ai:
   category: kernel
   covers:
     - symbol: kernel::Kernel::spawn
-    - path: crates/automata-kernel/src/**
+    - path: crates/replen-kernel/src/**
 ---
 
 # Spawn and wait

@@ -6,7 +6,7 @@ Date: 2026-12-25. Status: implemented and verified by T-09.
 
 When `TerminalHost` receives a `state_dir`, it persists the per-Chat-Session
 terminal registry to `state_dir/terminal-registry.json` (schema
-`automata.terminal-registry-store.v1`, directory mode 0700, file mode 0600)
+`replen.terminal-registry-store.v1`, directory mode 0700, file mode 0600)
 with atomic replace. The store contains:
 
 - per-chat policy profile (`terminal-default`) and limits
@@ -43,10 +43,10 @@ deterministically ordered and trimmed until the compact JSON fits
 `max_chars`.
 
 `pending_deltas(chat_session_id, consume=False)` returns registry deltas
-(`automata.terminal-delta.v1`, kinds `created`, `updated`, `terminated`,
+(`replen.terminal-delta.v1`, kinds `created`, `updated`, `terminated`,
 `state`) recorded when terminals are created/updated/terminated and when a
 run starts/completes, including terminals created from inside Python via
-`automata.terminal.create`; no `terminal_list` call is required. Delta
+`replen.terminal.create`; no `terminal_list` call is required. Delta
 `seq` is a durable per-chat monotonic counter persisted in `delta_seq`;
 consuming a batch clears the pending list without reusing sequence numbers
 (T-15). Concurrent Python terminal runs isolate stdout/stderr per terminal
@@ -68,8 +68,8 @@ by `python/tests/test_terminal_durability.py`.
 
 ## Stress and reload verification (T-15)
 
-`python/automata_runtime/terminal_stress.py` is the seeded randomized stress
-harness and CLI (`python -m automata_runtime.terminal_stress --schedules 1000
+`python/replen_runtime/terminal_stress.py` is the seeded randomized stress
+harness and CLI (`python -m replen_runtime.terminal_stress --schedules 1000
 --reload-schedules 100`). It records trace events by operation sequence,
 terminal event sequence, cursor and notification event id; checks contiguous
 terminal events/cursors, exactly-once notifications, monotonic durable deltas,

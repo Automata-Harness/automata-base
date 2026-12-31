@@ -2,10 +2,10 @@
 
 ## Launch
 
-`automata-tui` discovers the published machine daemon or starts `automatad serve`
+`replen-tui` discovers the published machine daemon or starts `replend serve`
 detached and connects to its embedded web surface. That daemon hosts every
 workspace it is asked to open: each workspace keeps its own config, plugins,
-event log at `<workspace>/.automata/sessions`, sessions and private socket.
+event log at `<workspace>/.replen/sessions`, sessions and private socket.
 The TUI focuses one workspace at a time; GUI and the daemon-hosted web UI see
 the sessions of every registered workspace. Several TUI processes may attach
 to the same daemon. A stale socket left by a killed daemon is probed with a
@@ -14,13 +14,13 @@ connect and replaced before binding, while a live socket is never unlinked.
 Switch the focused workspace at any time with `:cd <path>` or the palette's
 `Switch workspace (cd)…` item; switching loads that workspace's session list.
 Each TUI remembers its selected session per workspace in the gitignored
-`<workspace>/.automata/state/tui-sessions.json`, keyed by `--instance NAME`,
-`AUTOMATA_TUI_INSTANCE`, the terminal TTY, or the terminal-multiplexer pane.
+`<workspace>/.replen/state/tui-sessions.json`, keyed by `--instance NAME`,
+`REPLEN_TUI_INSTANCE`, the terminal TTY, or the terminal-multiplexer pane.
 Optional overrides remain
 `--backend`, `--workspace`, `--port`, `--state-dir`, `--instance`, `--no-start`,
 `--keymap`, `--style`, `--style-file`, `--repl-style`, `--theme`, `--theme-file`, `--once`,
 `--width`, `--height`, `--color`, `--color-profile`, `--print-skin` and
-`--bridge`. Set `AUTOMATA_REDUCED_MOTION=1` to disable the caret blink and
+`--bridge`. Set `REPLEN_REDUCED_MOTION=1` to disable the caret blink and
 streaming spinner while keeping static status text.
 
 When no `--style`/`--theme` flag is passed, saved appearance preferences win
@@ -32,7 +32,7 @@ ship with matching themes: `ayu-slate` (default), `paper-editorial`,
 `cobalt-ledger`, `rose-dusk`, `verdant-field`, `base16-tomorrow` (Base16
 pass-through), `atrium` (paired with `catppuccin-latte`), `foundry` (paired
 with `ember`) and `nocturne` (paired with `rose-pine`). The legacy `loom`,
-`folio` and `signal` styles remain as layout aliases. Terminal and REPL cell presentation is independently selected with `--repl-style notebook|ledger|instrument`, `AUTOMATA_TUI_REPL_STYLE`, or `StyleSpec.repl_style` (`notebook` card strips by default, `ledger` flat editorial rules, `instrument` dense split with gutter).
+`folio` and `signal` styles remain as layout aliases. Terminal and REPL cell presentation is independently selected with `--repl-style notebook|ledger|instrument`, `REPLEN_TUI_REPL_STYLE`, or `StyleSpec.repl_style` (`notebook` card strips by default, `ledger` flat editorial rules, `instrument` dense split with gutter).
 
 ## Views and navigation
 
@@ -130,7 +130,7 @@ the empty "No open session tab" state so `Ctrl-P` → Sessions can reopen one.
 Sessions manager `Enter` reuses an existing tab or opens a closed session in a
 new tab; a bounded recently-closed stack is available from palette "Reopen
 closed session tab". Long active titles reveal their suffix with a width-aware
-marquee (disabled by `AUTOMATA_REDUCED_MOTION=1`; the Sessions modal wraps the
+marquee (disabled by `REPLEN_REDUCED_MOTION=1`; the Sessions modal wraps the
 selected full title). The
 sidebar renders the workspace name and branch, a default Subagents summary
 from the snapshot, any panels a UI plugin contributes through its control
@@ -186,7 +186,7 @@ draft is non-empty and resets on every key press; streaming shows a fixed-width
 spinner and elapsed seconds in the footer; hover/pressed/focus styles use
 palette roles (not colour alone). Frames are wrapped in synchronized output
 (`CSI ?2026h` / `CSI ?2026l`) when a repaint happens, and idle frames emit no
-ANSI. `AUTOMATA_REDUCED_MOTION=1` pins the caret steady and freezes the spinner.
+ANSI. `REPLEN_REDUCED_MOTION=1` pins the caret steady and freezes the spinner.
 
 ### Composer growth and Ctrl-P menus
 
@@ -246,7 +246,7 @@ read-execute grants for user tool and config paths derived from that
 environment (for example `PATH` tool directories, `~/.gitconfig` and
 `~/.config/git`, cargo/rustup/uv tool homes), while `$HOME` itself and
 credential stores such as `~/.ssh`, `.git-credentials` and
-`.config/automata/credentials.toml` stay denied. `$HOME` is never writable;
+`.config/replen/credentials.toml` stay denied. `$HOME` is never writable;
 uv caches are redirected under the session state directory.
 
 ## Syntax highlighting, diffs and themes
@@ -273,9 +273,9 @@ without a bundled grammar use the documented theme-role lexical fallback rather
 than plain semantic colours.
 
 Theme, skin and transparent-background choices are persisted in
-`$XDG_CONFIG_HOME/automata/tui/preferences.toml` (falling back to
-`~/.config/automata/tui/preferences.toml`). The file is TUI-owned: it sits in a
-`tui/` subdirectory because top-level `*.toml` files in `~/.config/automata`
+`$XDG_CONFIG_HOME/replen/tui/preferences.toml` (falling back to
+`~/.config/replen/tui/preferences.toml`). The file is TUI-owned: it sits in a
+`tui/` subdirectory because top-level `*.toml` files in `~/.config/replen`
 belong to the layered configuration schema. Startup precedence is explicit CLI
 flags, then saved preferences, then plugin defaults, then style-derived
 fallbacks; a malformed preferences file is reported and falls back to defaults
@@ -296,7 +296,7 @@ skin, with `Enter` committing and `Esc` restoring. Press `e` to edit a copy:
 `Up`/`Down` picks any of the 16 semantic roles or 20 syntax roles, `Enter` edits
 the colour (syntax roles accept `#rrggbb` plus `B I U D R` flags), `b/i/u/d/r`
 toggles syntax attributes, and `s` saves a user theme under
-`$XDG_CONFIG_HOME/automata/skins/` (round-trippable TOML with `syntax_styles`)
+`$XDG_CONFIG_HOME/replen/skins/` (round-trippable TOML with `syntax_styles`)
 and reloads the catalogs. Skin and theme are independent: changing a layout skin
 never silently replaces the selected theme.
 
@@ -309,7 +309,7 @@ accumulated into the window percentage.
 ## Skins
 
 A skin is data: a palette plus a layout/chrome recipe. The Go plugin owns the
-catalogue (`plugins/automata-ui/design`); the Rust renderer has no style-name
+catalogue (`plugins/replen-ui/design`); the Rust renderer has no style-name
 branches and paints any skin from the document.
 
 | Skin                 | Chrome and layout                                                                                                  | Palette                                            |
@@ -355,7 +355,7 @@ Every skin selects from a small fixed vocabulary; adding a skin needs no Rust:
 ### Colour profiles
 
 Output colour is negotiated once at startup: `--color-profile
-truecolor|256|16|mono` or `AUTOMATA_COLOR_PROFILE`; otherwise `NO_COLOR` selects
+truecolor|256|16|mono` or `REPLEN_COLOR_PROFILE`; otherwise `NO_COLOR` selects
 `mono`, `COLORTERM=truecolor|24bit` selects `truecolor`, `TERM=*256color`
 selects `256` and other colour terminals fall back to `16`. `256` and `16`
 quantize RGB to the xterm palette; `mono` emits no foreground/background
@@ -364,10 +364,10 @@ bold/dim/underline emphasis. `--once` prints plain text in `mono` mode.
 
 ## Headless TUI MCP
 
-`automata-tui-mcp` is a stdio MCP server (registered as `automata-tui` in
+`replen-tui-mcp` is a stdio MCP server (registered as `replen-tui` in
 `opencode.json`) that drives a real TUI process in a PTY with a protocol-aware
 headless terminal emulator. No display server, tmux or daemon CLI call is
-required: tests launch `automata-tui` directly (optionally against the MCP's
+required: tests launch `replen-tui` directly (optionally against the MCP's
 in-process fixture backend) and every UI-visible state change comes from PTY
 input. Fixture and clipboard tools are setup/oracle helpers, never action
 shortcuts.
@@ -461,7 +461,7 @@ paths with 278/278 modeled transitions, 0 unmodeled transitions and 100%
 transition coverage, and writes
 `tests/tui/artifacts/mcp/coverage.md/.json`; it fails on missing categories,
 uncovered keymap fields, failed paths or unmodeled transitions. Faults are
-exposed only in debug builds through `AUTOMATA_TUI_FAULT` and are never enabled
+exposed only in debug builds through `REPLEN_TUI_FAULT` and are never enabled
 by default; the campaign includes tab, resize, subagent-stop and plugin-default
 faults.
 
@@ -477,12 +477,12 @@ Screenshot evidence:
 
 ## Skins, themes and user packs
 
-The Go design catalogue is the source of truth. `go run ./plugins/automata-ui/cmd/emit`
-writes `crates/automata-tui/src/bundled_skins.json`, which the TUI embeds as its
-no-plugin fallback; `go test ./...` in `plugins/automata-ui` and the Rust
+The Go design catalogue is the source of truth. `go run ./plugins/replen-ui/cmd/emit`
+writes `crates/replen-tui/src/bundled_skins.json`, which the TUI embeds as its
+no-plugin fallback; `go test ./...` in `plugins/replen-ui` and the Rust
 `go_plugin` integration test both fail if that file drifts from the Go catalogue.
 
-`automata-tui --print-skin NAME` prints a self-contained TOML skin you can edit:
+`replen-tui --print-skin NAME` prints a self-contained TOML skin you can edit:
 
 ```toml
 schema = 1
@@ -516,11 +516,11 @@ accent = "#ff00aa"
 Drop skin files (`.toml`, `.json`, combined `style`+`theme`, style/theme
 wrappers, or Base16 scheme `.yaml`) into either discovery directory:
 
-1. `$XDG_CONFIG_HOME/automata/skins/` (or `~/.config/automata/skins/`)
-2. `<workspace>/.automata/skins/`
+1. `$XDG_CONFIG_HOME/replen/skins/` (or `~/.config/replen/skins/`)
+2. `<workspace>/.replen/skins/`
 
-Explicit `--style-file`, `--repl-style` and `--theme-file` (or `AUTOMATA_TUI_STYLE_FILE` /
-`AUTOMATA_TUI_THEME_FILE`) load on top as before. User definitions are locked so
+Explicit `--style-file`, `--repl-style` and `--theme-file` (or `REPLEN_TUI_STYLE_FILE` /
+`REPLEN_TUI_THEME_FILE`) load on top as before. User definitions are locked so
 a plugin cannot overwrite them. In the plugin-controls modal (`Alt-C`) pressing
 `r` reloads the bundled, explicit and discovered skins from disk without
 restarting the TUI.
@@ -541,17 +541,17 @@ validated atomically.
 
 ## Plugin control interface and Go-owned design system
 
-Plugins are discovered from layered `.automata/plugins/<name>/plugin.toml`
+Plugins are discovered from layered `.replen/plugins/<name>/plugin.toml`
 directories: the workspace, each parent directory, the global
-`$XDG_CONFIG_HOME/automata/plugins/` directory and the bundled `plugins/`
+`$XDG_CONFIG_HOME/replen/plugins/` directory and the bundled `plugins/`
 root, with the nearest layer winning for the same plugin name and shadowed
 copies recorded. An installed prefix serves bundled plugins from
-`<prefix>/lib/automata/plugins/`. See `docs/extensions.md` and
+`<prefix>/lib/replen/plugins/`. See `docs/extensions.md` and
 `docs/install.md` for the manifest and install layout.
 
 UI plugins declare the `ui:control` capability and register controls in
 `plugin.register`. The Rust plugin host exposes `PluginHost::ui_control(action)`;
-the bundled Go plugin (`plugins/automata-ui/design`) answers `ui.control` with
+the bundled Go plugin (`plugins/replen-ui/design`) answers `ui.control` with
 `version: 2`, `label`, `default_style`, `default_theme`, `styles`, `themes`,
 `key_hints` and `panels`. All 17 styles and 17 themes come from Go; each style
 carries the chrome vocabulary above and each theme carries semantic tokens or a
@@ -590,16 +590,16 @@ action explicitly in their keymap file with:
 ```json
 {
   "plugin_bindings": {
-    "automata-ui.cycle-theme": "alt+q"
+    "replen-ui.cycle-theme": "alt+q"
   }
 }
 ```
 
 Binding a plugin action in `plugin_bindings` disables its default key; when a
 plugin is reloaded, disabled or unloaded its registered commands/keybindings
-disappear atomically. The bundled Go `automata-ui` plugin registers `Alt-G`
+disappear atomically. The bundled Go `replen-ui` plugin registers `Alt-G`
 (cycle plugin theme), `Alt-V` (plugin status notice) and `Alt-B` (open plugin
-pane); the bundled `automata-goal` plugin registers the `automata-goal.command` action behind
+pane); the bundled `replen-goal` plugin registers the `replen-goal.command` action behind
 `/goal` and contributes the Goal sidebar panel. The web/daemon snapshot
 projects `plugin_control.keybindings` from the live plugin registration.
 
@@ -661,7 +661,7 @@ projects `plugin_control.keybindings` from the live plugin registration.
   or first fenced code block. Copied text is control-character sanitized.
   Local copies use wl-copy/xclip/xsel/pbcopy when present and fall back to
   OSC 52 with an explicit status message. Optional Kitty OSC 5522 arbitrary-data
-  write/read packet helpers exist and AUTOMATA_TUI_CLIPBOARD=kitty selects the
+  write/read packet helpers exist and REPLEN_TUI_CLIPBOARD=kitty selects the
   write path for text copy; baseline paste never requires Kitty.
 - **Paste and attachments.** Ctrl-V starts a clipboard worker thread that reads
   MIME offers asynchronously, snapshots a PNG/JPEG, MP4/WebM video or local
@@ -684,16 +684,16 @@ projects `plugin_control.keybindings` from the live plugin registration.
   movement and word deletion in addition to Home/End, Ctrl-A/E, Ctrl-U/W and
   multiline vertical movement, grapheme-safe left/right/backspace/delete,
   combining-mark word selection and grapheme-snapped composer click carets.
-  Shared automata_ui::selection SourceSelection models selections as source byte
+  Shared replen_ui::selection SourceSelection models selections as source byte
   ranges independent of wrap/screen rows, with Unicode grapheme/word boundary
   helpers used by the TUI source-range selection endpoints and draft editing.
-- **State feed.** The interactive client starts a background StateFeed over `/api/tui/events`, a compact `{epoch, revision}` signal stream. It fetches `/api/tui/state` only when the signal names a revision it does not already hold, so full snapshots are never parsed or cloned once per daemon event. `/api/events` remains the full-snapshot stream for web clients; `/api/health` is the TUI's cheap revision fallback after a lagged marker or broken connection, and `/api/state` polling remains only the startup/recovery fallback. Queue items, attachment metadata, rewind targets/visibility and transcript reasoning/closing projections come from the shared automata_ui::projection domain layer consumed by both the web adapter and the TUI.
+- **State feed.** The interactive client starts a background StateFeed over `/api/tui/events`, a compact `{epoch, revision}` signal stream. It fetches `/api/tui/state` only when the signal names a revision it does not already hold, so full snapshots are never parsed or cloned once per daemon event. `/api/events` remains the full-snapshot stream for web clients; `/api/health` is the TUI's cheap revision fallback after a lagged marker or broken connection, and `/api/state` polling remains only the startup/recovery fallback. Queue items, attachment metadata, rewind targets/visibility and transcript reasoning/closing projections come from the shared replen_ui::projection domain layer consumed by both the web adapter and the TUI.
 - **Rendering.** Headings, paragraphs, emphasis, inline code, links (destinations
   shown as text, never clickable OSC 8 from untrusted output), ordered/task
   lists, nested lists, blockquotes, rules, tables with narrow-width stacked
   fallback, and fenced/indented code blocks render with syntax highlighting.
   Markdown is parsed once through pulldown-cmark (CommonMark + GFM tables,
-  task lists and strikethrough) into automata_ui::markdown blocks and inline
+  task lists and strikethrough) into replen_ui::markdown blocks and inline
   spans carrying source byte ranges; rendered rows/cells map back through the
   shared source-range selection model, source/code copy actions use those
   ranges, and incomplete streaming output stays safe. Completed Markdown block flows are
@@ -721,7 +721,7 @@ projects `plugin_control.keybindings` from the live plugin registration.
 - A prompt refused by the daemon with `provider.not_admitted` keeps the draft
   and shows the daemon error banner. The refusal means the bound daemon has no
   admitted provider (missing catalogue entry, approval or credential); fix the
-  provider configuration (`automata auth set <provider>` or a local/mock
+  provider configuration (`replen auth set <provider>` or a local/mock
   entry) and restart the daemon. The TUI itself does not invent a provider.
 - `Alt-C` opens plugin controls; `Ctrl-P` provides fuzzy palette filtering for
   sessions, tabs, sidebar, style/theme, search, help, rename/delete and plugin

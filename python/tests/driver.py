@@ -45,7 +45,7 @@ FRAME_TIMEOUT = 10.0
 PACKAGE_ROOT = Path(__file__).resolve().parent.parent
 
 #: Where fixtures live. Not `target/`, which is inside a git checkout.
-FIXTURE_ROOT = Path("/tmp/opencode/automata-runtime")
+FIXTURE_ROOT = Path("/tmp/opencode/replen-runtime")
 
 
 def fixture_dir(label: str) -> Path:
@@ -151,7 +151,7 @@ def announce(path: Path) -> str:
 
 
 class RuntimeProcess:
-    """One `python -m automata_runtime` child, and the frames it sends."""
+    """One `python -m replen_runtime` child, and the frames it sends."""
 
     def __init__(self, root: Path, python: str | None = None) -> None:
         """Remember the fixture root and the interpreter to run."""
@@ -199,7 +199,7 @@ class RuntimeProcess:
         loaded it. A module in ``sys.modules`` is a module the cell has, and how
         it got there is the host's decision, which is what this parameter says.
 
-        ``pythonpath`` names where ``automata_runtime`` is imported from; the default
+        ``pythonpath`` names where ``replen_runtime`` is imported from; the default
         is this checkout's package. A test that wants to prove a cell-written
         module on that path is never imported copies the package and points this
         at the copy.
@@ -210,21 +210,21 @@ class RuntimeProcess:
             "HOME": os.environ.get("HOME", str(self.root)),
             "PYTHONPATH": str(pythonpath if pythonpath is not None else PACKAGE_ROOT),
             "PYTHONDONTWRITEBYTECODE": "1",
-            # The same path decision the kernel makes in `crates/automata-cli/src/run.rs`:
+            # The same path decision the kernel makes in `crates/replen-cli/src/run.rs`:
             # the working directory is the fixture the cell can write, so a
             # cell-written module there must not be on the import path.
             "PYTHONSAFEPATH": "1",
         }
         if bool(env):
             child_env.update(env)
-        argv = [self._python, "-P", "-m", "automata_runtime"]
+        argv = [self._python, "-P", "-m", "replen_runtime"]
         if preload:
             argv = [
                 self._python,
                 "-P",
                 "-c",
                 "import " + ", ".join(preload) + "\n"
-                "from automata_runtime.runtime import main\n"
+                "from replen_runtime.runtime import main\n"
                 "raise SystemExit(main())",
             ]
         self._log.write_bytes(b"")

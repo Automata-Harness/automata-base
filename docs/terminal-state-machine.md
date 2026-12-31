@@ -3,7 +3,7 @@
 Date: 2026-12-25. Status: implemented and verified by T-06.
 
 The closed state tables live in
-`python/automata_runtime/terminal_state.py` and are exercised against every
+`python/replen_runtime/terminal_state.py` and are exercised against every
 state pair by `python/tests/test_terminal_state_machine.py`.
 
 ## Terminal states
@@ -24,7 +24,7 @@ error taxonomy: `terminal.invalid_state`, `terminal.busy`,
 `terminal.terminated`, `terminal.not_found`, `terminal.invalid_id`,
 `terminal.id_exists`, `terminal.invalid_argument`, `terminal.read_only`,
 `terminal.forbidden`, `terminal.unavailable` and
-`automata.policy.shell_forbidden`.
+`replen.policy.shell_forbidden`.
 
 ## One active run and termination
 
@@ -64,6 +64,6 @@ daemon-side artifact entry `{sha256, bytes, name}` retrievable through
 ## JSON/MCP schema snapshot
 
 `docs/terminal-tools.schema.json` records the flat snake-case JSON terminal
-tool names, their canonical `automata.terminal.*` targets and parameter
+tool names, their canonical `replen.terminal.*` targets and parameter
 metadata. `test_json_schema_snapshot_matches_registry` fails if the snapshot
-drifts from `automata_api_spec.py`; the full MCP protocol suite remains T-22.
+drifts from `replen_api_spec.py`; the full MCP protocol suite remains T-22.

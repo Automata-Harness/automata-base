@@ -1,8 +1,8 @@
 {
-  "schema": "automata.terminal-tools.schema.v1",
+  "schema": "replen.terminal-tools.schema.v1",
   "tools": [
     {
-      "canonical": "automata.terminal.create",
+      "canonical": "replen.terminal.create",
       "description": "Create a sibling terminal.",
       "name": "terminal_create",
       "parameters": {
@@ -32,7 +32,7 @@
       }
     },
     {
-      "canonical": "automata.terminal.start",
+      "canonical": "replen.terminal.start",
       "description": "Start a direct-argv program terminal.",
       "name": "terminal_start",
       "parameters": {
@@ -73,7 +73,7 @@
       }
     },
     {
-      "canonical": "automata.terminal.run",
+      "canonical": "replen.terminal.run",
       "description": "Run Python code in a terminal.",
       "name": "terminal_run",
       "parameters": {
@@ -97,7 +97,7 @@
       }
     },
     {
-      "canonical": "automata.terminal.read",
+      "canonical": "replen.terminal.read",
       "description": "Read bounded terminal output from a cursor.",
       "name": "terminal_read",
       "parameters": {
@@ -122,7 +122,7 @@
       }
     },
     {
-      "canonical": "automata.terminal.wait",
+      "canonical": "replen.terminal.wait",
       "description": "Wait for terminal state or output at a cursor.",
       "name": "terminal_wait",
       "parameters": {
@@ -147,7 +147,7 @@
       }
     },
     {
-      "canonical": "automata.terminal.notify",
+      "canonical": "replen.terminal.notify",
       "description": "Register a bounded notification subscription.",
       "name": "terminal_notify",
       "parameters": {
@@ -171,7 +171,7 @@
       }
     },
     {
-      "canonical": "automata.terminal.status",
+      "canonical": "replen.terminal.status",
       "description": "Read one terminal status projection.",
       "name": "terminal_status",
       "parameters": {
@@ -183,13 +183,13 @@
       }
     },
     {
-      "canonical": "automata.terminal.list",
+      "canonical": "replen.terminal.list",
       "description": "List visible terminals for the caller.",
       "name": "terminal_list",
       "parameters": {}
     },
     {
-      "canonical": "automata.terminal.interrupt",
+      "canonical": "replen.terminal.interrupt",
       "description": "Interrupt the active run.",
       "name": "terminal_interrupt",
       "parameters": {
@@ -201,7 +201,7 @@
       }
     },
     {
-      "canonical": "automata.terminal.terminate",
+      "canonical": "replen.terminal.terminate",
       "description": "Retire a terminal into a tombstone.",
       "name": "terminal_terminate",
       "parameters": {
@@ -223,7 +223,7 @@
       }
     },
     {
-      "canonical": "automata.terminal.update",
+      "canonical": "replen.terminal.update",
       "description": "Update terminal purpose metadata.",
       "name": "terminal_update",
       "parameters": {

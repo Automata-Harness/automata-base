@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Conformance against a live `automatad`, using only `contract.json`.
+"""Conformance against a live `replend`, using only `contract.json`.
 
 This is the runnable half of `integration/ai-manager/`: an external consumer's
 CI (or a runner's startup check) can execute it against a daemon it already
@@ -17,12 +17,12 @@ It checks, in order:
    the `retryable` flag its class implies.
 
 It does not check state ownership, the event kinds or the document: those are
-`crates/automata-client/tests/ai_manager_contract.rs`'s, where the protocol's own
+`crates/replen-client/tests/ai_manager_contract.rs`'s, where the protocol's own
 tables are in scope.
 
 Usage:
     python3 integration/ai-manager/conformance.py \
-        --socket "$HOME/.local/state/automata/run/automata.sock"
+        --socket "$HOME/.local/state/replen/run/replen.sock"
 
 The socket's directory is the daemon's run directory: it is `0700`, and the
 daemon refuses a world-writable one, so `/tmp` is a refusal naming `/tmp`
@@ -95,8 +95,8 @@ def load_fixture() -> dict[str, Any]:
     except json.JSONDecodeError as error:
         message = f"the fixture at {FIXTURE} is not JSON: {error}"
         raise UnavailableError(message) from error
-    if contract.get("contract") != "automata.manager":
-        message = f"{FIXTURE} is not the automata.manager contract"
+    if contract.get("contract") != "replen.manager":
+        message = f"{FIXTURE} is not the replen.manager contract"
         raise UnavailableError(message)
     return contract
 
@@ -229,7 +229,7 @@ def check_refusals(connection: Connection, contract: dict[str, Any]) -> None:
         message = f"`{code}` carries JSON-RPC {error.get('code')}, the contract says {row['rpc']}"
         raise CheckFailedError(message)
     # The envelope carries `retryable`, derived from the class; the class word
-    # itself is the contract's (and `automata_proto`'s `Class`), not a wire member.
+    # itself is the contract's (and `replen_proto`'s `Class`), not a wire member.
     expected_retryable = row["class"] == "retryable"
     if data.get("retryable") is not expected_retryable:
         message = (

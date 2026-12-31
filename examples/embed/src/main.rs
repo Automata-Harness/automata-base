@@ -1,15 +1,15 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
 //! External consumer smoke: resolves config, resumes a session and runs a
-//! scripted provider turn through the public `automata-base` facade only.
+//! scripted provider turn through the public `replen-base` facade only.
 
-use automata_base::core::SessionId;
-use automata_base::events::{Actor, EventDraft, Payload, Timestamp};
-use automata_base::provider::anthropic::capability;
-use automata_base::provider::testing::{Scripted, ScriptedTransport};
-use automata_base::provider::{AnthropicProvider, CapabilityTable, CompletionRequest, Provider};
-use automata_base::session::Session;
-use automata_base::store::Store;
-use automata_base::{HarnessBuilder, RuntimeAssets};
+use replen_base::core::SessionId;
+use replen_base::events::{Actor, EventDraft, Payload, Timestamp};
+use replen_base::provider::anthropic::capability;
+use replen_base::provider::testing::{Scripted, ScriptedTransport};
+use replen_base::provider::{AnthropicProvider, CapabilityTable, CompletionRequest, Provider};
+use replen_base::session::Session;
+use replen_base::store::Store;
+use replen_base::{HarnessBuilder, RuntimeAssets};
 
 fn main() -> Result<(), Box<dyn std::error::Error>> {
     let harness = HarnessBuilder::new()

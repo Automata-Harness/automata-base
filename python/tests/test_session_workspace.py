@@ -6,7 +6,7 @@ import json
 from pathlib import Path
 
 import pytest
-from automata_runtime.repl_tools import ToolsRoot, install
+from replen_runtime.repl_tools import ToolsRoot, install
 
 TOOLS = (
     "info",
@@ -58,7 +58,7 @@ def ws(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> tuple[ToolsRoot, Path
     (root / "alpha").mkdir()
     (root / "alpha" / "inner").mkdir()
     monkeypatch.chdir(root)
-    monkeypatch.setenv("AUTOMATA_REPL_TOOLS", _descriptor())
+    monkeypatch.setenv("REPLEN_REPL_TOOLS", _descriptor())
     return install(), root
 
 
@@ -68,7 +68,7 @@ def test_init_is_idempotent_and_add_update_remove_projects(
     tools, root = ws
     first = tools.workspace.init()
     assert first["created"]
-    assert (root / ".automata/vault/public").is_dir()
+    assert (root / ".replen/vault/public").is_dir()
     second = tools.workspace.init()
     assert second["created"] == []
     added = tools.workspace.add_project(
@@ -78,7 +78,7 @@ def test_init_is_idempotent_and_add_update_remove_projects(
         ["rust", "python"],
         ignore=["target/**"],
     )
-    assert added["source"] == ".automata/projects/alpha.toml"
+    assert added["source"] == ".replen/projects/alpha.toml"
     inner = tools.workspace.add_project(
         "inner", "Inner", "alpha/inner", ["rust"], parent="alpha"
     )
@@ -102,7 +102,7 @@ def test_init_is_idempotent_and_add_update_remove_projects(
         tools.workspace.update_project("alpha", depends_on=["alpha"])
     removed = tools.workspace.remove_project("inner")
     assert removed["removed"] == "inner"
-    assert not (root / ".automata/projects/inner.toml").exists()
+    assert not (root / ".replen/projects/inner.toml").exists()
     listing = tools.workspace.list_projects()
     assert [project["id"] for project in listing["projects"]] == ["alpha"]
     report = tools.workspace.validate()
@@ -114,7 +114,7 @@ def test_inline_manifest_update_and_remove_preserve_other_text(
     ws: tuple[ToolsRoot, Path],
 ) -> None:
     tools, root = ws
-    manifest = root / ".automata/projects.toml"
+    manifest = root / ".replen/projects.toml"
     manifest.parent.mkdir(parents=True)
     manifest.write_text(
         '# keep this header\nversion = "1.0"\n\n'
@@ -142,7 +142,7 @@ def test_validation_reports_unknown_keys_duplicates_cycles_and_escape(
     ws: tuple[ToolsRoot, Path],
 ) -> None:
     tools, root = ws
-    manifest = root / ".automata/projects.toml"
+    manifest = root / ".replen/projects.toml"
     manifest.parent.mkdir(parents=True)
     manifest.write_text(
         'version = "1.0"\n\n[[project]]\nid = "alpha"\nname = "Alpha"\n'
@@ -189,8 +189,8 @@ def test_validation_reports_unknown_keys_duplicates_cycles_and_escape(
 def test_bundled_discovery_finds_workspace(
     monkeypatch: pytest.MonkeyPatch, tmp_path: Path
 ) -> None:
-    monkeypatch.delenv("AUTOMATA_REPL_TOOLS", raising=False)
-    monkeypatch.setenv("AUTOMATA_BUNDLED_TOOLS", str(PACKAGE.parent))
+    monkeypatch.delenv("REPLEN_REPL_TOOLS", raising=False)
+    monkeypatch.setenv("REPLEN_BUNDLED_TOOLS", str(PACKAGE.parent))
     monkeypatch.chdir(tmp_path)
     root = install()
     assert "workspace" in root.namespaces

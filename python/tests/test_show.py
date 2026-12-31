@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from typing import TYPE_CHECKING
 
-from automata_runtime.show import ContextOptions, show
+from replen_runtime.show import ContextOptions, show
 
 if TYPE_CHECKING:
     from driver import RuntimeProcess

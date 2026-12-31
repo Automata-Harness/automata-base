@@ -18,12 +18,12 @@ def isolate_runtime_environment() -> Iterator[None]:
     import os
 
     names = (
-        "AUTOMATA_REPL_TOOLS",
-        "AUTOMATA_BUNDLED_TOOLS",
-        "AUTOMATA_HOME",
-        "AUTOMATA_SESSION_DIR",
-        "AUTOMATA_AUDIT_LOG",
-        "AUTOMATA_GUARDRAILS",
+        "REPLEN_REPL_TOOLS",
+        "REPLEN_BUNDLED_TOOLS",
+        "REPLEN_HOME",
+        "REPLEN_SESSION_DIR",
+        "REPLEN_AUDIT_LOG",
+        "REPLEN_GUARDRAILS",
     )
     saved = {name: os.environ.get(name) for name in names}
     try:
@@ -63,11 +63,11 @@ def unguarded_runtime(runtime_root: Path) -> Iterator[RuntimeProcess]:
     The tests that use it are about the runtime's own guards - the writer's
     boundary, the error formatter, the snapshot - not the cell language.
     ``__getattribute__`` and ``globals`` are refused by the import policy, and
-    ``AUTOMATA_GUARDRAILS=off`` is the diagnostic switch `python/automata_runtime/policy`
+    ``REPLEN_GUARDRAILS=off`` is the diagnostic switch `python/replen_runtime/policy`
     documents for exactly this.
     """
     process = RuntimeProcess(runtime_root).start(
-        env={"AUTOMATA_GUARDRAILS": "off", "AUTOMATA_AUDIT": "record"}
+        env={"REPLEN_GUARDRAILS": "off", "REPLEN_AUDIT": "record"}
     )
     try:
         yield process

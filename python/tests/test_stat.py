@@ -1,6 +1,6 @@
 """`ai.stat`: the three judgments, their frames, and their typed refusals.
 
-`python/automata_runtime/ai/_stat.py` is the runtime surface bound as `ai.stat`. Three
+`python/replen_runtime/ai/_stat.py` is the runtime surface bound as `ai.stat`. Three
 things are asserted, and each is the reason the file exists:
 
 * **The shape.** The surface is three calls and no module behind them, bound by
@@ -20,13 +20,13 @@ import inspect
 from typing import TYPE_CHECKING, cast
 
 import pytest
-from automata_runtime.ai import _stat
-from automata_runtime.ai._errors import CapabilityError
+from replen_runtime.ai import _stat
+from replen_runtime.ai._errors import CapabilityError
 
 if TYPE_CHECKING:
     from driver import Frame, RuntimeProcess
 
-MODULE = "automata_runtime.ai._stat"
+MODULE = "replen_runtime.ai._stat"
 
 #: Every call and the parameters its docstring promises.
 SIGNATURES = {
@@ -99,7 +99,7 @@ def test_the_surface_is_three_calls_and_no_module() -> None:
 def test_install_binds_the_surface_as_ai_stat() -> None:
     """A cell sees the surface from `_stat`, not a dynamic namespace."""
     module = importlib.import_module(MODULE)
-    package = importlib.import_module("automata_runtime.ai")
+    package = importlib.import_module("replen_runtime.ai")
     root = package.install()
     assert root.stat.verdict is module.verdict
     assert root.stat.score is module.score

@@ -1,7 +1,7 @@
 """The interrupt machinery as a unit: the deadline, the retry, the fd restore.
 
 The process-level properties live in `test_runtime.py`; these tests reach into
-`automata_runtime.interrupt` and `automata_runtime.namespace` directly because what they
+`replen_runtime.interrupt` and `replen_runtime.namespace` directly because what they
 assert is a bounded wait and a retried operation, not a frame crossing a pipe.
 Each one injects the condition it is about - a swallowed signal, a cancellation
 landing in a store or in a restore - so a future edit that drops a retry is red
@@ -23,12 +23,12 @@ import time
 from pathlib import Path
 
 import pytest
-from automata_runtime import bash as bash_module
-from automata_runtime import interrupt as interrupt_module
-from automata_runtime.interrupt import INTERRUPT_SIGNAL, CellInterrupted, Interrupts
-from automata_runtime.namespace import Redirect
-from automata_runtime.runtime import Runtime
 from driver import FRAME_TIMEOUT, RuntimeProcess
+from replen_runtime import bash as bash_module
+from replen_runtime import interrupt as interrupt_module
+from replen_runtime.interrupt import INTERRUPT_SIGNAL, CellInterrupted, Interrupts
+from replen_runtime.namespace import Redirect
+from replen_runtime.runtime import Runtime
 
 
 def test_delivery_gives_up_at_the_deadline_with_the_window_still_open(

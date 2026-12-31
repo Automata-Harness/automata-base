@@ -1,5 +1,5 @@
 {
-  "schema": "automata.repl-terminals-benchmark.protocol/1",
+  "schema": "replen.repl-terminals-benchmark.protocol/1",
   "name": "repl-terminals-three-arm-reference",
   "status": "frozen",
   "frozen_date": "2026-12-25",
@@ -15,7 +15,7 @@
   "arms": {
     "legacy_cells": "persistent Python REPL cell namespace, one cell per model turn, legacy policy guard",
     "explicit_terminals": "terminal tools with explicit terminal ids, purposes, read/wait/notify and program terminal start",
-    "implicit_terminals": "terminal tools with implicit main default, pre-bound automata, one-call fs.edit, auto-subscribe and compaction restore"
+    "implicit_terminals": "terminal tools with implicit main default, pre-bound replen, one-call fs.edit, auto-subscribe and compaction restore"
   },
   "repetitions": 3,
   "token_estimator": "ceil(characters/4) over arm system prompt, assistant action text and bounded observation text",
@@ -39,5 +39,5 @@
       "journal record count"
     ]
   },
-  "reproduce_command": "PYTHONPATH=python uv run --frozen python -m automata_runtime.terminal_benchmark --output report.json --check-baseline benchmarks/repl-terminals/baseline.json"
+  "reproduce_command": "PYTHONPATH=python uv run --frozen python -m replen_runtime.terminal_benchmark --output report.json --check-baseline benchmarks/repl-terminals/baseline.json"
 }

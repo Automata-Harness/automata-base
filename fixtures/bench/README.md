@@ -20,13 +20,13 @@ Per task, and then aggregated:
 
 | Number | Field | Where it comes from |
 |---|---|---|
-| Pass | `accepted` | the task's acceptance check, in `crates/automata-bench/src/check.rs` |
+| Pass | `accepted` | the task's acceptance check, in `crates/replen-bench/src/check.rs` |
 | Cost | `cost_micros` | what the budget ledger settled, in millionths of a credit |
 | Wall clock | `wall_ms` | measured around the attempt |
 | Tokens | `tokens_in`, `tokens_out` | the run's own `model_call` rows, apart |
 
 A report that is missing any of them is refused, with the absent number's name;
-a missing number is never read as zero. `crates/automata-bench/tests/report.rs` is
+a missing number is never read as zero. `crates/replen-bench/tests/report.rs` is
 the `a_report_has_four_numbers` evidence.
 
 The aggregate adds the pass rate, the mean and median of each number, and
@@ -53,7 +53,7 @@ Each is a real (if small) software task: the agent is given the statement and a
 seeded workspace, and it must leave the workspace in a state a check accepts.
 Every task ships `initial/` (the seed) and `solution/` (a committed reference
 solution), and every check is proven to refuse the unsolved seed and accept the
-solution (`crates/automata-bench/tests/checks.rs`).
+solution (`crates/replen-bench/tests/checks.rs`).
 
 This is **a choice, recorded rather than made silently**, as H8.9 requires:
 
@@ -92,7 +92,7 @@ This is **a choice, recorded rather than made silently**, as H8.9 requires:
   the tokens and the settled weighted tokens. It carries a `note` saying what it
   is, and a report produced from it says `source reference` on its face.
 - `baseline.txt` - the report the reference attempt produces. It is committed so
-  a regression is a `diff`: `crates/automata-bench/tests/runner.rs` regenerates it and
+  a regression is a `diff`: `crates/replen-bench/tests/runner.rs` regenerates it and
   compares the bytes. Regenerate it deliberately with
   `bash scripts/bench/run.sh --baseline --force`, and read the diff before
   committing it.
@@ -100,7 +100,7 @@ This is **a choice, recorded rather than made silently**, as H8.9 requires:
 ## The report format
 
 ```
-schema automata.bench/1
+schema replen.bench/1
 source reference
 provider reference-script
 model reference-script
@@ -124,8 +124,8 @@ differently on another platform and make the baseline host-dependent.
 
 `currency not-recorded` is the truthful answer, not a placeholder: the budget
 ledger records weighted tokens and credits, and no event records a price, so a
-currency would be a number the machine invented. `automata_telemetry::cost::NOT_RECORDED`
-states the same absence for `automata cost`, and a test holds the two sentences to
+currency would be a number the machine invented. `replen_telemetry::cost::NOT_RECORDED`
+states the same absence for `replen cost`, and a test holds the two sentences to
 each other.
 
 ## Live runs
@@ -133,10 +133,10 @@ each other.
 `--live` requires both `--provider` and `--model`: a published number that does
 not name the model it was measured against is not comparable, and a provider's
 default model can change under a report. The live executor runs the shipped
-harness (`automata run`) in each task's workspace, measures the wall clock around the
+harness (`replen run`) in each task's workspace, measures the wall clock around the
 child, and opens the session log the run wrote read-only. The tokens and the
-cost are folded from that log by `automata_telemetry::cost::CostReport` - the same
-fold `automata cost` prints - so the report is the ledger's accounting, not a second
+cost are folded from that log by `replen_telemetry::cost::CostReport` - the same
+fold `replen cost` prints - so the report is the ledger's accounting, not a second
 one. A run that wrote no log is refused naming the task, because a row of zeroes
 would be a number nobody measured.
 
@@ -148,12 +148,12 @@ baseline exist so the machine itself is checked with no model at all.
 
 1. Add `tasks/<id>/initial/` and `tasks/<id>/solution/`.
 2. Add the check to `Check::ALL`, `Check::as_str`, `Check::parse` and
-   `Check::run` in `crates/automata-bench/src/check.rs`, and derive its expectation
+   `Check::run` in `crates/replen-bench/src/check.rs`, and derive its expectation
    from the seed where the seed parses; write it out in the check only where it
    does not (as `json-repair` does, because an invalid document cannot be
    parsed).
 3. Add the corpus row, and a row to `reference.toml` with a note in the record
    saying what the numbers are.
-4. `cargo test -p automata-bench --locked` proves the new check discriminates, and
+4. `cargo test -p replen-bench --locked` proves the new check discriminates, and
    `bash scripts/bench/run.sh --baseline --force` regenerates the baseline; read
    the diff.

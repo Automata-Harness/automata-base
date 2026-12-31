@@ -12,7 +12,7 @@ the workspace and outside sensitive home subtrees, and nothing grants write
 under `$HOME`.
 
 File permissions are layered global, workspace, project and child-directory
-policies over the broker's meet semantics: a child `<dir>/.automata/permissions.toml`
+policies over the broker's meet semantics: a child `<dir>/.replen/permissions.toml`
 can only narrow the parent policy and only names filesystem actions, so it cannot
 widen access. Details are in `docs/permissions.md`.
 

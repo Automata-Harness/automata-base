@@ -6,7 +6,7 @@ from __future__ import annotations
 import json
 from typing import TYPE_CHECKING, cast
 
-from automata_runtime.terminal_host import TerminalHost
+from replen_runtime.terminal_host import TerminalHost
 
 if TYPE_CHECKING:
     import pathlib

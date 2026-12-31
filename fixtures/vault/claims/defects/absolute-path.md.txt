@@ -1,7 +1,7 @@
 ---
 ai:
   covers:
-    - path: /crates/automata-kernel/src/**
+    - path: /crates/replen-kernel/src/**
 ---
 
 # Absolute path

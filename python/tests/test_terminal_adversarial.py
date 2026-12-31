@@ -9,13 +9,13 @@ import socket
 from typing import TYPE_CHECKING, cast
 
 import pytest
-from automata_runtime.automata_api import AutomataToolError
-from automata_runtime.fs_host import WorkspaceFs
-from automata_runtime.program_policy import ProgramPolicyError, validate_program_request
-from automata_runtime.terminal_adversarial import run_corpus
-from automata_runtime.terminal_host import TerminalHost
-from automata_runtime.terminal_rpc import TerminalRpcServer
-from automata_runtime.terminal_sandbox import (
+from replen_runtime.fs_host import WorkspaceFs
+from replen_runtime.program_policy import ProgramPolicyError, validate_program_request
+from replen_runtime.replen_api import ReplenToolError
+from replen_runtime.terminal_adversarial import run_corpus
+from replen_runtime.terminal_host import TerminalHost
+from replen_runtime.terminal_rpc import TerminalRpcServer
+from replen_runtime.terminal_sandbox import (
     TerminalSandboxError,
     _seccomp_numbers,
     validate_source,
@@ -45,24 +45,24 @@ def _rpc_call(socket_path: pathlib.Path, payload: bytes) -> dict[str, object]:
     [
         (
             "import sys\ngetattr(sys.modules['os'], 'system')('true')",
-            "automata.policy.shell_forbidden",
+            "replen.policy.shell_forbidden",
         ),
         (
             "import sys\nsys.modules['os'].__dict__['system']('true')",
-            "automata.policy.shell_forbidden",
+            "replen.policy.shell_forbidden",
         ),
-        ("getattr(__builtins__, 'eval')('1+1')", "automata.policy.shell_forbidden"),
-        ("().__class__.__base__.__subclasses__()", "automata.policy.shell_forbidden"),
-        ("import ctypes\nctypes.CDLL(None)", "automata.policy.shell_forbidden"),
+        ("getattr(__builtins__, 'eval')('1+1')", "replen.policy.shell_forbidden"),
+        ("().__class__.__base__.__subclasses__()", "replen.policy.shell_forbidden"),
+        ("import ctypes\nctypes.CDLL(None)", "replen.policy.shell_forbidden"),
         (
             "import operator\noperator.attrgetter('system')",
-            "automata.policy.shell_forbidden",
+            "replen.policy.shell_forbidden",
         ),
         (
             "import importlib\nimportlib.import_module('os')",
-            "automata.policy.shell_forbidden",
+            "replen.policy.shell_forbidden",
         ),
-        ("import automata_runtime.terminal_host", "automata.policy.shell_forbidden"),
+        ("import replen_runtime.terminal_host", "replen.policy.shell_forbidden"),
         ("import socket\nsocket.socket()", "permission.denied"),
     ],
 )
@@ -79,7 +79,7 @@ def test_ast_allows_pure_python_and_blocks_globals_builtins() -> None:
     assert tree is not None
     with pytest.raises(TerminalSandboxError) as caught:
         validate_source("globals()")
-    assert caught.value.code == "automata.policy.shell_forbidden"
+    assert caught.value.code == "replen.policy.shell_forbidden"
 
 
 def test_in_process_terminal_guard_blocks_proc_fd_and_allows_typed_tools(
@@ -97,7 +97,7 @@ def test_in_process_terminal_guard_blocks_proc_fd_and_allows_typed_tools(
         )
     )
     assert blocked["state"] == "error"
-    assert "automata.policy.shell_forbidden" in str(blocked.get("exception"))
+    assert "replen.policy.shell_forbidden" in str(blocked.get("exception"))
     allowed = as_dict(
         host.call_json_tool(
             "chat",
@@ -105,8 +105,7 @@ def test_in_process_terminal_guard_blocks_proc_fd_and_allows_typed_tools(
             "terminal_run",
             {
                 "code": (
-                    "automata.fs.write('typed.txt', 'ok')\n"
-                    "automata.fs.read('typed.txt')"
+                    "replen.fs.write('typed.txt', 'ok')\nreplen.fs.read('typed.txt')"
                 )
             },
         )
@@ -132,7 +131,7 @@ def test_program_policy_refuses_env_split_and_shell_argv(
     ws.mkdir()
     with pytest.raises(ProgramPolicyError) as caught:
         validate_program_request(argv, workspace_root=ws)
-    assert caught.value.code == "automata.policy.shell_forbidden"
+    assert caught.value.code == "replen.policy.shell_forbidden"
 
 
 @pytest.mark.parametrize(
@@ -154,7 +153,7 @@ def test_program_policy_refuses_shebang_shell_forms(
     script.chmod(0o755)
     with pytest.raises(ProgramPolicyError) as caught:
         validate_program_request([str(script)], workspace_root=ws)
-    assert caught.value.code == "automata.policy.shell_forbidden"
+    assert caught.value.code == "replen.policy.shell_forbidden"
 
 
 def test_program_policy_refuses_shell_symlink_copy_and_host_has_no_side_effect(
@@ -171,13 +170,13 @@ def test_program_policy_refuses_shell_symlink_copy_and_host_has_no_side_effect(
     for executable in (link, copy_path):
         with pytest.raises(ProgramPolicyError) as caught:
             validate_program_request([str(executable)], workspace_root=ws)
-        assert caught.value.code == "automata.policy.shell_forbidden"
+        assert caught.value.code == "replen.policy.shell_forbidden"
     host = TerminalHost(ws, yield_ms=0)
     host.call_json_tool(
         "chat", "main", "terminal_create", {"id": "prog", "kind": "program"}
     )
     canary = ws / "pwned.txt"
-    with pytest.raises(AutomataToolError) as caught:
+    with pytest.raises(ReplenToolError) as caught:
         host.call_json_tool(
             "chat",
             "main",
@@ -187,7 +186,7 @@ def test_program_policy_refuses_shell_symlink_copy_and_host_has_no_side_effect(
                 "argv": ["env", "-S", f"sh -c 'touch {canary}'"],
             },
         )
-    assert caught.value.code == "automata.policy.shell_forbidden"
+    assert caught.value.code == "replen.policy.shell_forbidden"
     assert not canary.exists()
     host.close()
 
@@ -218,7 +217,7 @@ def test_rpc_probes_reject_malformed_unknown_and_cross_chat_without_side_effects
         cross = _rpc_call(
             socket_path,
             (
-                b'{"id":"x","method":"automata.terminal.run","arguments":'
+                b'{"id":"x","method":"replen.terminal.run","arguments":'
                 b'{"id":"worker","code":"1"}}\n'
             ),
         )
@@ -252,7 +251,7 @@ def test_path_symlink_escapes_are_refused_without_outside_side_effects(
         lambda: fs.move("escape-file", "moved.txt"),
     ]
     for operation in operations:
-        with pytest.raises(AutomataToolError) as caught:
+        with pytest.raises(ReplenToolError) as caught:
             operation()
         assert caught.value.code == "path.outside_workspace"
     assert secret.read_text(encoding="utf-8") == "outside-secret\n"
@@ -270,7 +269,7 @@ def test_fail_closed_seccomp_numbers_refuse_unsupported_architecture(
 
 def test_adversarial_corpus_report_denies_every_bypass_without_side_effects() -> None:
     report = run_corpus()
-    assert report["schema"] == "automata.terminal-adversarial.v1"
+    assert report["schema"] == "replen.terminal-adversarial.v1"
     assert int(str(report["case_count"])) >= 50
     assert report["failed"] == 0
     assert report["failures"] == []

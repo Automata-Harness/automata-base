@@ -2,37 +2,37 @@
 
 Date: 2026-12-25. Status: implemented and verified by T-05.
 
-The pre-bound `automata` package now exposes the migrated domain modules
-through daemon-side host dispatch: `automata.fs`, `automata.git`,
-`automata.knowledge`, `automata.todo`, `automata.workspace` and the new
-`automata.terminal` module. Generated stubs in `python/automata/` are thin:
-they validate the caller through `automata_runtime.automata_api.invoke` and send
-one canonical method to `automata_runtime.terminal_host.TerminalHost` over the
+The pre-bound `replen` package now exposes the migrated domain modules
+through daemon-side host dispatch: `replen.fs`, `replen.git`,
+`replen.knowledge`, `replen.todo`, `replen.workspace` and the new
+`replen.terminal` module. Generated stubs in `python/replen/` are thin:
+they validate the caller through `replen_runtime.replen_api.invoke` and send
+one canonical method to `replen_runtime.terminal_host.TerminalHost` over the
 in-process transport or the scoped Unix socket in
-`automata_runtime.terminal_rpc`. The host owns caller identity, authorization,
+`replen_runtime.terminal_rpc`. The host owns caller identity, authorization,
 terminal identity/state, journaling and domain-worker execution.
 
 ## Module and tool registry
 
-The source of truth is `python/automata_runtime/automata_api_spec.py`. Each
+The source of truth is `python/replen_runtime/replen_api_spec.py`. Each
 canonical name appears once in the registry, once in the generated reference
-`docs/repl-terminal-api.md`, once in `automata_api.prompt_text()`, and once
+`docs/repl-terminal-api.md`, once in `replen_api.prompt_text()`, and once
 in the matching generated stub `__all__`.
 
-| Module               | Tools                                                                                                                                                |
-| -------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `automata.fs`        | list, read, write, edit, delete, move, stat                                                                                                          |
-| `automata.git`       | repo_info, status, log, diff, show, branch_list, worktree_list, stage, commit, branch_create, branch_delete, merge, worktree_create, worktree_remove |
-| `automata.knowledge` | status, search, resolve_many, node, outline, refresh                                                                                                 |
-| `automata.todo`      | list_items, show_item, add_item, update_item, start_item, block_item, unblock_item, complete_item, cancel_item                                       |
-| `automata.workspace` | info, validate, list_projects, show_project, resolve_path, init, add_project, update_project, remove_project                                         |
-| `automata.terminal`  | create, start, run, read, wait, notify, status, list, interrupt, terminate, update                                                                   |
+| Module             | Tools                                                                                                                                                |
+| ------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `replen.fs`        | list, read, write, edit, delete, move, stat                                                                                                          |
+| `replen.git`       | repo_info, status, log, diff, show, branch_list, worktree_list, stage, commit, branch_create, branch_delete, merge, worktree_create, worktree_remove |
+| `replen.knowledge` | status, search, resolve_many, node, outline, refresh                                                                                                 |
+| `replen.todo`      | list_items, show_item, add_item, update_item, start_item, block_item, unblock_item, complete_item, cancel_item                                       |
+| `replen.workspace` | info, validate, list_projects, show_project, resolve_path, init, add_project, update_project, remove_project                                         |
+| `replen.terminal`  | create, start, run, read, wait, notify, status, list, interrupt, terminate, update                                                                   |
 
 The JSON terminal tool twins are flat snake-case names (`terminal_create`,
 `terminal_run`, ...). `TerminalHost.call_json_tool` translates them to the
 same canonical dispatcher, so state transitions, closed error codes and journal
 action names match the Python calls; only the journal `origin` field records
-`json` versus `automata`.
+`json` versus `replen`.
 
 ## Domain contract parity and explicit changes
 
@@ -41,13 +41,13 @@ The bundled packages in `extensions/repl-tools/` remain the implementation of
 existing isolated package worker with the same declared filesystem, network and
 subprocess scope, so results, bounds and validation errors are unchanged. T-05
 contract tests run the same workflow through the legacy `tools.*` binding and
-the canonical `automata.*` host and compare normalized results and error
+the canonical `replen.*` host and compare normalized results and error
 messages for every documented tool.
 
 Explicit changes recorded by T-05:
 
 - **Canonical names**: package prompts in the bundled and source REPL-Tool
-  manifests now use `automata.<module>` and canonical examples. Legacy
+  manifests now use `replen.<module>` and canonical examples. Legacy
   `tools.*` code paths stay until T-14 removes them.
 - **Spec signatures corrected**: T-04's registry schema had placeholder
   parameter names for several domain tools. T-05 aligned every domain signature
@@ -55,9 +55,9 @@ Explicit changes recorded by T-05:
   optional update fields using the shared `UNSET` sentinel. Generated stubs
   omit `UNSET` fields instead of sending a non-JSON sentinel.
 - **Error wrapping**: the legacy binding raised `ReplToolError`; the canonical
-  host raises `AutomataToolError` with code `tool.failed` and the same detail
+  host raises `ReplenToolError` with code `tool.failed` and the same detail
   message. Terminal tools use the closed `terminal.*` taxonomy from T-01.
-- **fs mapping**: there was no legacy fs REPL-Tool package. `automata.fs`
+- **fs mapping**: there was no legacy fs REPL-Tool package. `replen.fs`
   implements the workspace-confined operations corresponding to the broker
   capabilities: `list` returns the sorted entry objects, `read` returns the
   bounded text slice, `delete` maps to `fs.remove`, `move` is a host
@@ -69,7 +69,7 @@ Explicit changes recorded by T-05:
 - **Terminal host scope**: T-05 implements create/run/read/wait/notify/status/
   list/interrupt/terminate/update with sibling isolated namespaces, transcript
   archive on termination, registry snapshots and journal records. Program
-  terminal direct-argv execution (`automata.terminal.start`) returns
+  terminal direct-argv execution (`replen.terminal.start`) returns
   `terminal.unavailable` until T-07 implements the runner; ordered batches,
   idempotency and the full run state machine are T-06.
 
@@ -78,12 +78,12 @@ batches, host-call idempotency, timeout handling, cursor paging and output
 artifacts; see `docs/terminal-state-machine.md` and
 `docs/terminal-tools.schema.json`.
 
-T-07 implements the program terminal kind (`automata.terminal.start` / JSON
+T-07 implements the program terminal kind (`replen.terminal.start` / JSON
 `terminal_start`) with direct argv, workspace-relative cwd, allowlisted env,
 optional initial stdin, shell/symlink/applet/shebang refusal and process-group
 cleanup. Security review notes are in `docs/security/program-terminal.md` in
 the umbrella docs tree; the policy is in
-`python/automata_runtime/program_policy.py`.
+`python/replen_runtime/program_policy.py`.
 
 T-08 adds cross-Chat-Session read-only visibility, workspace scope, observer
 notification registration and secret redaction at the tool boundary, journal,

@@ -1,0 +1,20 @@
+package replen:addon@1.0.0;
+
+/// An event reaction: one addon that watches the session's events.
+interface event {
+    use host.{refusal};
+
+    /// React to one session event. The result is an acknowledgement; a refusal
+    /// is the typed failure the host handed back.
+    on-event: func(name: string, payload: string) -> result<_, refusal>;
+}
+
+/// The world an event-reaction addon targets.
+///
+/// It imports the host interface and nothing else: no WASI, no filesystem and
+/// no network. Subscribing to events is a manifest capability the registry
+/// checks before this world is instantiated.
+world event-addon {
+    import host;
+    export event;
+}

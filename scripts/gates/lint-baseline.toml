@@ -1,9 +1,9 @@
 [files]
-[files."crates/automata-sandbox-exec/src/landlock.rs"]
+[files."crates/replen-sandbox-exec/src/landlock.rs"]
 unsafe_code = 8
 
-[files."crates/automata-sandbox-exec/src/netns.rs"]
+[files."crates/replen-sandbox-exec/src/netns.rs"]
 unsafe_code = 2
 
-[files."crates/automata-sandbox-exec/src/probe.rs"]
+[files."crates/replen-sandbox-exec/src/probe.rs"]
 unsafe_code = 2
