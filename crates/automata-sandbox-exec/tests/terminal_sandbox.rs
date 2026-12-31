@@ -164,6 +164,20 @@ fn build_profile(scratch: &Path, rpc_socket: &Path) -> TerminalSandboxProfile {
     .unwrap_or_else(|error| panic!("{}: {error:?}", "terminal sandbox profile"))
 }
 
+/// Prefer a Python 3.14 interpreter over an older system one.
+fn python_interpreter() -> PathBuf {
+    for candidate in ["/usr/local/bin/python3", "/usr/bin/python3", "python3"] {
+        let modern = Command::new(candidate)
+            .arg("-c")
+            .arg("import sys; raise SystemExit(0 if sys.version_info >= (3, 14) else 1)")
+            .status();
+        if modern.is_ok_and(|status| status.success()) {
+            return PathBuf::from(candidate);
+        }
+    }
+    PathBuf::from("python3")
+}
+
 fn run_probe(
     mode: &str,
     template: &TempDir,
@@ -176,11 +190,7 @@ fn run_probe(
         .unwrap_or_else(|error| panic!("{}: {error:?}", "write probe"));
     let profile = build_profile(scratch, rpc_socket);
     let launcher = env!("CARGO_BIN_EXE_automata-sandbox-exec");
-    let python = if Path::new("/usr/bin/python3").exists() {
-        "/usr/bin/python3"
-    } else {
-        "python3"
-    };
+    let python = python_interpreter();
     let mut command = Command::new(launcher);
     command.args(profile.launcher_args());
     command
