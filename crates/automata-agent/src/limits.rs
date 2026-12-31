@@ -65,28 +65,28 @@ impl Limits {
 
     /// The same bounds with a different turn count.
     #[must_use]
-    pub fn with_turns(mut self, turns: u32) -> Self {
+    pub const fn with_turns(mut self, turns: u32) -> Self {
         self.turns = turns;
         self
     }
 
     /// The same bounds with a different wall-clock budget.
     #[must_use]
-    pub fn with_wall_clock(mut self, wall_clock: Millis) -> Self {
+    pub const fn with_wall_clock(mut self, wall_clock: Millis) -> Self {
         self.wall_clock = wall_clock;
         self
     }
 
     /// The same bounds with a different weighted-token budget.
     #[must_use]
-    pub fn with_tokens(mut self, tokens: u64) -> Self {
+    pub const fn with_tokens(mut self, tokens: u64) -> Self {
         self.tokens = tokens;
         self
     }
 
     /// The same bounds with a different tool-call count.
     #[must_use]
-    pub fn with_tool_calls(mut self, tool_calls: u32) -> Self {
+    pub const fn with_tool_calls(mut self, tool_calls: u32) -> Self {
         self.tool_calls = tool_calls;
         self
     }

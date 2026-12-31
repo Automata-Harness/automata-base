@@ -48,7 +48,7 @@ use std::sync::Arc;
 use serde_json::{Value, json};
 
 use crate::error::McpError;
-use crate::gate::{Call, Decision, Gate};
+use crate::gate::{Call, Decision, Destructive, Gate};
 use crate::index::ToolIndex;
 use crate::message::{Id, Message, Outcome, PROTOCOL_VERSION};
 use crate::transport::Transport;
@@ -90,9 +90,9 @@ impl ServerInfo {
         &self.protocol
     }
 
-    fn parse(result: &Value) -> Option<ServerInfo> {
+    fn parse(result: &Value) -> Option<Self> {
         let info = result.get("serverInfo")?;
-        Some(ServerInfo {
+        Some(Self {
             name: info.get("name")?.as_str()?.to_owned(),
             version: info
                 .get("version")
@@ -151,8 +151,8 @@ impl Client {
         server: impl Into<String>,
         transport: Box<dyn Transport>,
         gate: Arc<dyn Gate>,
-    ) -> Client {
-        Client {
+    ) -> Self {
+        Self {
             server: server.into(),
             transport,
             gate,
@@ -167,7 +167,7 @@ impl Client {
 
     /// How many restarts this client may attempt before it stays dead.
     #[must_use]
-    pub fn with_restart_budget(mut self, budget: u32) -> Client {
+    pub const fn with_restart_budget(mut self, budget: u32) -> Self {
         self.budget = budget;
         self
     }
@@ -180,25 +180,25 @@ impl Client {
 
     /// The tool index.
     #[must_use]
-    pub fn index(&self) -> &ToolIndex {
+    pub const fn index(&self) -> &ToolIndex {
         &self.index
     }
 
     /// Whether the server is answering.
     #[must_use]
-    pub fn health(&self) -> Health {
+    pub const fn health(&self) -> Health {
         self.health
     }
 
     /// How many restarts this client has spent.
     #[must_use]
-    pub fn restarts(&self) -> u32 {
+    pub const fn restarts(&self) -> u32 {
         self.restarts
     }
 
     /// Whether the server said its tool list changed since the last discovery.
     #[must_use]
-    pub fn tools_changed(&self) -> bool {
+    pub const fn tools_changed(&self) -> bool {
         self.tools_changed
     }
 
@@ -300,7 +300,11 @@ impl Client {
                 tool: tool.to_owned(),
             });
         };
-        let call = Call::new(self.server.clone(), tool, entry.destructive());
+        let call = Call::new(
+            self.server.clone(),
+            tool,
+            Destructive::from(entry.destructive()),
+        );
         let verdict = self.gate.decide(&call).for_call(&call);
         match verdict.decision() {
             Decision::Allow => {}
@@ -456,7 +460,7 @@ impl Client {
     }
 
     /// A transport that cannot answer is a dead server, and nothing else is.
-    fn observe(&mut self, error: &McpError) {
+    const fn observe(&mut self, error: &McpError) {
         if matches!(
             error,
             McpError::Unavailable { .. }
@@ -495,8 +499,8 @@ pub struct Servers {
 impl Servers {
     /// No servers.
     #[must_use]
-    pub fn new() -> Servers {
-        Servers::default()
+    pub fn new() -> Self {
+        Self::default()
     }
 
     /// Add one client. A second client with the same server name replaces the

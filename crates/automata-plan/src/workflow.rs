@@ -335,31 +335,31 @@ pub enum EdgeName {
 
 impl EdgeName {
     /// Every name, in the order the design lists them.
-    pub const ALL: [EdgeName; 9] = [
-        EdgeName::OnSuccess,
-        EdgeName::OnError,
-        EdgeName::OnRefusal,
-        EdgeName::VerdictPass,
-        EdgeName::VerdictFail,
-        EdgeName::Retry,
-        EdgeName::Loop,
-        EdgeName::OnTimeout,
-        EdgeName::Always,
+    pub const ALL: [Self; 9] = [
+        Self::OnSuccess,
+        Self::OnError,
+        Self::OnRefusal,
+        Self::VerdictPass,
+        Self::VerdictFail,
+        Self::Retry,
+        Self::Loop,
+        Self::OnTimeout,
+        Self::Always,
     ];
 
     /// The spelling in the document and on the graph.
     #[must_use]
     pub const fn as_str(self) -> &'static str {
         match self {
-            EdgeName::OnSuccess => "on_success",
-            EdgeName::OnError => "on_error",
-            EdgeName::OnRefusal => "on_refusal",
-            EdgeName::VerdictPass => "verdict pass",
-            EdgeName::VerdictFail => "verdict fail",
-            EdgeName::Retry => "retry",
-            EdgeName::Loop => "loop",
-            EdgeName::OnTimeout => "on_timeout",
-            EdgeName::Always => "always",
+            Self::OnSuccess => "on_success",
+            Self::OnError => "on_error",
+            Self::OnRefusal => "on_refusal",
+            Self::VerdictPass => "verdict pass",
+            Self::VerdictFail => "verdict fail",
+            Self::Retry => "retry",
+            Self::Loop => "loop",
+            Self::OnTimeout => "on_timeout",
+            Self::Always => "always",
         }
     }
 
@@ -382,7 +382,7 @@ impl EdgeName {
     /// Whether this name declares a loop and therefore needs a bound.
     #[must_use]
     pub const fn is_loop(self) -> bool {
-        matches!(self, EdgeName::Retry | EdgeName::Loop)
+        matches!(self, Self::Retry | Self::Loop)
     }
 
     /// The board word a verdict speaks, when this is a verdict edge.
@@ -393,8 +393,8 @@ impl EdgeName {
     #[must_use]
     pub const fn verdict_word(self) -> Option<&'static str> {
         match self {
-            EdgeName::VerdictPass => Some("pass"),
-            EdgeName::VerdictFail => Some("fail"),
+            Self::VerdictPass => Some("pass"),
+            Self::VerdictFail => Some("fail"),
             _ => None,
         }
     }
@@ -420,8 +420,8 @@ impl EdgeVerdict {
     #[must_use]
     pub const fn as_str(self) -> &'static str {
         match self {
-            EdgeVerdict::Pass => "pass",
-            EdgeVerdict::Fail => "fail",
+            Self::Pass => "pass",
+            Self::Fail => "fail",
         }
     }
 
@@ -433,8 +433,8 @@ impl EdgeVerdict {
     /// nor `fail`.
     pub fn parse(text: &str) -> Result<Self, WorkflowError> {
         match text {
-            "pass" => Ok(EdgeVerdict::Pass),
-            "fail" => Ok(EdgeVerdict::Fail),
+            "pass" => Ok(Self::Pass),
+            "fail" => Ok(Self::Fail),
             other => Err(WorkflowError::BadCondition {
                 message: format!("`{other}` is not a verdict; expected pass or fail"),
             }),
@@ -462,8 +462,8 @@ impl GateResult {
     #[must_use]
     pub const fn as_str(self) -> &'static str {
         match self {
-            GateResult::Green => "green",
-            GateResult::Red => "red",
+            Self::Green => "green",
+            Self::Red => "red",
         }
     }
 
@@ -475,8 +475,8 @@ impl GateResult {
     /// nor `red`.
     pub fn parse(text: &str) -> Result<Self, WorkflowError> {
         match text {
-            "green" => Ok(GateResult::Green),
-            "red" => Ok(GateResult::Red),
+            "green" => Ok(Self::Green),
+            "red" => Ok(Self::Red),
             other => Err(WorkflowError::BadCondition {
                 message: format!("`{other}` is not a gate result; expected green or red"),
             }),
@@ -524,13 +524,13 @@ pub enum Condition {
 impl fmt::Display for Condition {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
-            Condition::OutputEquals { output, value } => {
+            Self::OutputEquals { output, value } => {
                 write!(f, "output `{output}` == `{value}`")
             }
-            Condition::FieldEquals { field, value } => {
+            Self::FieldEquals { field, value } => {
                 write!(f, "field `{field}` == `{value}`")
             }
-            Condition::FieldPresent { field } => write!(f, "field `{field}` present"),
+            Self::FieldPresent { field } => write!(f, "field `{field}` present"),
         }
     }
 }
@@ -545,16 +545,16 @@ pub enum Predicate {
     /// One condition.
     Condition(Condition),
     /// Every child must hold. An empty list is refused at parse time.
-    All(Vec<Predicate>),
+    All(Vec<Self>),
     /// At least one child must hold. An empty list is refused at parse time.
-    Any(Vec<Predicate>),
+    Any(Vec<Self>),
 }
 
 impl fmt::Display for Predicate {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
-            Predicate::Condition(condition) => condition.fmt(f),
-            Predicate::All(children) => {
+            Self::Condition(condition) => condition.fmt(f),
+            Self::All(children) => {
                 f.write_str("all(")?;
                 for (index, child) in children.iter().enumerate() {
                     if index > 0 {
@@ -564,7 +564,7 @@ impl fmt::Display for Predicate {
                 }
                 f.write_str(")")
             }
-            Predicate::Any(children) => {
+            Self::Any(children) => {
                 f.write_str("any(")?;
                 for (index, child) in children.iter().enumerate() {
                     if index > 0 {
@@ -592,8 +592,8 @@ impl AgentEvidence {
     #[must_use]
     pub const fn as_str(self) -> &'static str {
         match self {
-            AgentEvidence::Required => "required",
-            AgentEvidence::Optional => "optional",
+            Self::Required => "required",
+            Self::Optional => "optional",
         }
     }
 }
@@ -746,10 +746,10 @@ impl NodeKind {
     #[must_use]
     pub const fn name(&self) -> &'static str {
         match self {
-            NodeKind::Script(_) => "script",
-            NodeKind::Agent(_) => "agent",
-            NodeKind::Gate(_) => "gate",
-            NodeKind::Human(_) => "human",
+            Self::Script(_) => "script",
+            Self::Agent(_) => "agent",
+            Self::Gate(_) => "gate",
+            Self::Human(_) => "human",
         }
     }
 }
@@ -790,7 +790,7 @@ impl Node {
 
     /// Whether this node is a record: no kind and no work.
     #[must_use]
-    pub fn is_record(&self) -> bool {
+    pub const fn is_record(&self) -> bool {
         self.kind.is_none()
     }
 }
@@ -1580,7 +1580,7 @@ impl Workflow {
     /// carries actions - because the board's merged-tree gate is the action the
     /// pass edge runs, not a node beside it.
     #[must_use]
-    pub fn seal_against(&self, shipped: &Workflow) -> SealReport {
+    pub fn seal_against(&self, shipped: &Self) -> SealReport {
         let mut missing = Vec::new();
         let mut weakened = Vec::new();
         for edge in &shipped.edges {
@@ -1721,8 +1721,8 @@ impl Predicate {
 
     fn walk<'a>(&'a self, conditions: &mut Vec<&'a Condition>) {
         match self {
-            Predicate::Condition(condition) => conditions.push(condition),
-            Predicate::All(children) | Predicate::Any(children) => {
+            Self::Condition(condition) => conditions.push(condition),
+            Self::All(children) | Self::Any(children) => {
                 for child in children {
                     child.walk(conditions);
                 }
@@ -1921,8 +1921,8 @@ impl VocabularyError {
     #[must_use]
     pub const fn code(&self) -> &'static str {
         match self {
-            VocabularyError::Missing { .. } => "workflow-vocabulary-missing",
-            VocabularyError::Read { .. } => "workflow-vocabulary-read",
+            Self::Missing { .. } => "workflow-vocabulary-missing",
+            Self::Read { .. } => "workflow-vocabulary-read",
         }
     }
 }
@@ -1930,14 +1930,14 @@ impl VocabularyError {
 impl fmt::Display for VocabularyError {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
-            VocabularyError::Missing { path } => {
+            Self::Missing { path } => {
                 write!(
                     f,
                     "the vocabulary directory {} does not exist",
                     path.display()
                 )
             }
-            VocabularyError::Read { path, message } => {
+            Self::Read { path, message } => {
                 write!(
                     f,
                     "the vocabulary cannot read {}: {message}",
@@ -1959,7 +1959,7 @@ pub struct Report {
 impl Report {
     /// Whether the graph is valid.
     #[must_use]
-    pub fn is_clean(&self) -> bool {
+    pub const fn is_clean(&self) -> bool {
         self.problems.is_empty()
     }
 
@@ -1994,7 +1994,7 @@ pub struct SealReport {
 impl SealReport {
     /// Whether the shipped procedure is intact.
     #[must_use]
-    pub fn is_sealed(&self) -> bool {
+    pub const fn is_sealed(&self) -> bool {
         self.missing.is_empty() && self.weakened.is_empty()
     }
 }
@@ -2275,44 +2275,44 @@ impl WorkflowError {
     #[must_use]
     pub const fn code(&self) -> &'static str {
         match self {
-            WorkflowError::Malformed { .. } => "workflow-malformed",
-            WorkflowError::UnknownKey { .. } => "workflow-unknown-key",
-            WorkflowError::UnsupportedVersion { .. } => "workflow-version",
-            WorkflowError::BadName { .. } => "workflow-name",
-            WorkflowError::IncludeNotRead { .. } => "workflow-include",
-            WorkflowError::PatchBase { .. } => "workflow-patch-base",
-            WorkflowError::EmptyNodes => "workflow-empty",
-            WorkflowError::BadNodeId { .. } => "workflow-node-id",
-            WorkflowError::BadArtifact { .. } => "workflow-artifact",
-            WorkflowError::BadCondition { .. } => "workflow-condition",
-            WorkflowError::UnknownNodeKind { .. } => "workflow-unknown-node-kind",
-            WorkflowError::UnknownState { .. } => "workflow-unknown-state",
-            WorkflowError::MissingField { .. } => "workflow-missing-field",
-            WorkflowError::FieldNotAllowed { .. } => "workflow-field-not-allowed",
-            WorkflowError::EmptyField { .. } => "workflow-empty-field",
-            WorkflowError::BadActionIndex { .. } => "workflow-action-index",
-            WorkflowError::MissingActionOutput { .. } => "workflow-action-output",
-            WorkflowError::UnknownEdgeName { .. } => "workflow-unknown-edge-name",
-            WorkflowError::UnknownNode { .. } => "workflow-unknown-node",
-            WorkflowError::UnknownEntry { .. } => "workflow-unknown-entry",
-            WorkflowError::DuplicateEdge { .. } => "workflow-duplicate-edge",
-            WorkflowError::UnboundedLoop { .. } => "workflow-unbounded-loop",
-            WorkflowError::ZeroBound { .. } => "workflow-zero-bound",
-            WorkflowError::BoundOnNonLoop { .. } => "workflow-bound-on-non-loop",
-            WorkflowError::MissingWhen { .. } => "workflow-missing-when",
-            WorkflowError::WrongCondition { .. } => "workflow-wrong-condition",
-            WorkflowError::OutputNotProduced { .. } => "workflow-output-source",
-            WorkflowError::WrongOutputValue { .. } => "workflow-output-value",
-            WorkflowError::RecordWithActions { .. } => "workflow-record-actions",
-            WorkflowError::RecordWithoutLabel { .. } => "workflow-record-label",
-            WorkflowError::VerdictEdgeWithoutSource { .. } => "workflow-verdict-source",
-            WorkflowError::Cycle { .. } => "workflow-cycle",
-            WorkflowError::Unreachable { .. } => "workflow-unreachable",
-            WorkflowError::UnknownCommand { .. } => "workflow-unknown-command",
-            WorkflowError::UnknownGate { .. } => "workflow-unknown-gate",
-            WorkflowError::UnknownSkill { .. } => "workflow-unknown-skill",
-            WorkflowError::UnknownRole { .. } => "workflow-unknown-role",
-            WorkflowError::Write { .. } => "workflow-write",
+            Self::Malformed { .. } => "workflow-malformed",
+            Self::UnknownKey { .. } => "workflow-unknown-key",
+            Self::UnsupportedVersion { .. } => "workflow-version",
+            Self::BadName { .. } => "workflow-name",
+            Self::IncludeNotRead { .. } => "workflow-include",
+            Self::PatchBase { .. } => "workflow-patch-base",
+            Self::EmptyNodes => "workflow-empty",
+            Self::BadNodeId { .. } => "workflow-node-id",
+            Self::BadArtifact { .. } => "workflow-artifact",
+            Self::BadCondition { .. } => "workflow-condition",
+            Self::UnknownNodeKind { .. } => "workflow-unknown-node-kind",
+            Self::UnknownState { .. } => "workflow-unknown-state",
+            Self::MissingField { .. } => "workflow-missing-field",
+            Self::FieldNotAllowed { .. } => "workflow-field-not-allowed",
+            Self::EmptyField { .. } => "workflow-empty-field",
+            Self::BadActionIndex { .. } => "workflow-action-index",
+            Self::MissingActionOutput { .. } => "workflow-action-output",
+            Self::UnknownEdgeName { .. } => "workflow-unknown-edge-name",
+            Self::UnknownNode { .. } => "workflow-unknown-node",
+            Self::UnknownEntry { .. } => "workflow-unknown-entry",
+            Self::DuplicateEdge { .. } => "workflow-duplicate-edge",
+            Self::UnboundedLoop { .. } => "workflow-unbounded-loop",
+            Self::ZeroBound { .. } => "workflow-zero-bound",
+            Self::BoundOnNonLoop { .. } => "workflow-bound-on-non-loop",
+            Self::MissingWhen { .. } => "workflow-missing-when",
+            Self::WrongCondition { .. } => "workflow-wrong-condition",
+            Self::OutputNotProduced { .. } => "workflow-output-source",
+            Self::WrongOutputValue { .. } => "workflow-output-value",
+            Self::RecordWithActions { .. } => "workflow-record-actions",
+            Self::RecordWithoutLabel { .. } => "workflow-record-label",
+            Self::VerdictEdgeWithoutSource { .. } => "workflow-verdict-source",
+            Self::Cycle { .. } => "workflow-cycle",
+            Self::Unreachable { .. } => "workflow-unreachable",
+            Self::UnknownCommand { .. } => "workflow-unknown-command",
+            Self::UnknownGate { .. } => "workflow-unknown-gate",
+            Self::UnknownSkill { .. } => "workflow-unknown-skill",
+            Self::UnknownRole { .. } => "workflow-unknown-role",
+            Self::Write { .. } => "workflow-write",
         }
     }
 }
@@ -2320,44 +2320,44 @@ impl WorkflowError {
 impl fmt::Display for WorkflowError {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
-            WorkflowError::Malformed { .. }
-            | WorkflowError::UnknownKey { .. }
-            | WorkflowError::UnsupportedVersion { .. }
-            | WorkflowError::BadName { .. }
-            | WorkflowError::IncludeNotRead { .. }
-            | WorkflowError::PatchBase { .. }
-            | WorkflowError::EmptyNodes
-            | WorkflowError::BadNodeId { .. }
-            | WorkflowError::BadArtifact { .. }
-            | WorkflowError::BadCondition { .. }
-            | WorkflowError::UnknownNodeKind { .. }
-            | WorkflowError::UnknownState { .. }
-            | WorkflowError::MissingField { .. }
-            | WorkflowError::FieldNotAllowed { .. }
-            | WorkflowError::EmptyField { .. }
-            | WorkflowError::BadActionIndex { .. }
-            | WorkflowError::MissingActionOutput { .. }
-            | WorkflowError::UnknownEdgeName { .. }
-            | WorkflowError::Write { .. } => self.fmt_parse(f),
-            WorkflowError::UnknownNode { .. }
-            | WorkflowError::UnknownEntry { .. }
-            | WorkflowError::DuplicateEdge { .. }
-            | WorkflowError::UnboundedLoop { .. }
-            | WorkflowError::ZeroBound { .. }
-            | WorkflowError::BoundOnNonLoop { .. }
-            | WorkflowError::MissingWhen { .. }
-            | WorkflowError::WrongCondition { .. }
-            | WorkflowError::OutputNotProduced { .. }
-            | WorkflowError::WrongOutputValue { .. }
-            | WorkflowError::RecordWithActions { .. }
-            | WorkflowError::RecordWithoutLabel { .. }
-            | WorkflowError::VerdictEdgeWithoutSource { .. }
-            | WorkflowError::Cycle { .. }
-            | WorkflowError::Unreachable { .. } => self.fmt_graph(f),
-            WorkflowError::UnknownCommand { .. }
-            | WorkflowError::UnknownGate { .. }
-            | WorkflowError::UnknownSkill { .. }
-            | WorkflowError::UnknownRole { .. } => self.fmt_catalog(f),
+            Self::Malformed { .. }
+            | Self::UnknownKey { .. }
+            | Self::UnsupportedVersion { .. }
+            | Self::BadName { .. }
+            | Self::IncludeNotRead { .. }
+            | Self::PatchBase { .. }
+            | Self::EmptyNodes
+            | Self::BadNodeId { .. }
+            | Self::BadArtifact { .. }
+            | Self::BadCondition { .. }
+            | Self::UnknownNodeKind { .. }
+            | Self::UnknownState { .. }
+            | Self::MissingField { .. }
+            | Self::FieldNotAllowed { .. }
+            | Self::EmptyField { .. }
+            | Self::BadActionIndex { .. }
+            | Self::MissingActionOutput { .. }
+            | Self::UnknownEdgeName { .. }
+            | Self::Write { .. } => self.fmt_parse(f),
+            Self::UnknownNode { .. }
+            | Self::UnknownEntry { .. }
+            | Self::DuplicateEdge { .. }
+            | Self::UnboundedLoop { .. }
+            | Self::ZeroBound { .. }
+            | Self::BoundOnNonLoop { .. }
+            | Self::MissingWhen { .. }
+            | Self::WrongCondition { .. }
+            | Self::OutputNotProduced { .. }
+            | Self::WrongOutputValue { .. }
+            | Self::RecordWithActions { .. }
+            | Self::RecordWithoutLabel { .. }
+            | Self::VerdictEdgeWithoutSource { .. }
+            | Self::Cycle { .. }
+            | Self::Unreachable { .. } => self.fmt_graph(f),
+            Self::UnknownCommand { .. }
+            | Self::UnknownGate { .. }
+            | Self::UnknownSkill { .. }
+            | Self::UnknownRole { .. } => self.fmt_catalog(f),
         }
     }
 }
@@ -2366,70 +2366,70 @@ impl WorkflowError {
     /// The document, name and action-shape refusals.
     fn fmt_parse(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
-            WorkflowError::Malformed { message } => {
+            Self::Malformed { message } => {
                 write!(f, "the workflow document is not valid: {message}")
             }
-            WorkflowError::UnknownKey { message } => {
+            Self::UnknownKey { message } => {
                 write!(f, "the workflow document has an unknown key: {message}")
             }
-            WorkflowError::UnsupportedVersion { found } => write!(
+            Self::UnsupportedVersion { found } => write!(
                 f,
                 "workflow version {found} is not supported; this build reads version {WORKFLOW_SCHEMA}"
             ),
-            WorkflowError::BadName { text, reason } => {
+            Self::BadName { text, reason } => {
                 write!(f, "`{text}` is not a workflow name: {reason}")
             }
-            WorkflowError::IncludeNotRead { name } => write!(
+            Self::IncludeNotRead { name } => write!(
                 f,
                 "this document names `include = \"{name}\"`, which only a patch may; read it with `load_patch`"
             ),
-            WorkflowError::PatchBase { include, base } => write!(
+            Self::PatchBase { include, base } => write!(
                 f,
                 "the patch includes `{include}` and was applied to `{base}`"
             ),
-            WorkflowError::EmptyNodes => f.write_str("a workflow needs at least one node"),
-            WorkflowError::BadNodeId { text, reason } => {
+            Self::EmptyNodes => f.write_str("a workflow needs at least one node"),
+            Self::BadNodeId { text, reason } => {
                 write!(f, "`{text}` is not a node id: {reason}")
             }
-            WorkflowError::BadArtifact { text, reason } => {
+            Self::BadArtifact { text, reason } => {
                 write!(f, "`{text}` is not an artifact name: {reason}")
             }
-            WorkflowError::BadCondition { message } => {
+            Self::BadCondition { message } => {
                 write!(f, "the condition is not valid: {message}")
             }
-            WorkflowError::UnknownNodeKind { text } => write!(
+            Self::UnknownNodeKind { text } => write!(
                 f,
                 "`{text}` is not a node kind; expected {}",
                 NODE_KINDS.join(", ")
             ),
-            WorkflowError::UnknownState { text } => write!(
+            Self::UnknownState { text } => write!(
                 f,
                 "`{text}` is not one of the four item states; expected {}",
                 expected_states()
             ),
-            WorkflowError::MissingField { node, kind, field } => {
+            Self::MissingField { node, kind, field } => {
                 write!(f, "node `{node}` ({kind}) is missing `{field}`")
             }
-            WorkflowError::FieldNotAllowed { node, kind, field } => {
+            Self::FieldNotAllowed { node, kind, field } => {
                 write!(f, "node `{node}` is a {kind}, so it cannot carry `{field}`")
             }
-            WorkflowError::EmptyField { node, field } => {
+            Self::EmptyField { node, field } => {
                 write!(f, "node `{node}` has an empty `{field}`")
             }
-            WorkflowError::BadActionIndex { node, index, from } => write!(
+            Self::BadActionIndex { node, index, from } => write!(
                 f,
                 "node `{node}`'s action {index} names `from = {from}`, which is not an earlier action"
             ),
-            WorkflowError::MissingActionOutput { node, index } => write!(
+            Self::MissingActionOutput { node, index } => write!(
                 f,
                 "node `{node}`'s action {index} has no `output`; an action names the artifact it produces"
             ),
-            WorkflowError::UnknownEdgeName { text } => write!(
+            Self::UnknownEdgeName { text } => write!(
                 f,
                 "`{text}` is not an edge name; expected {}",
                 expected_edges()
             ),
-            WorkflowError::Write { message } => {
+            Self::Write { message } => {
                 write!(f, "the workflow could not be written: {message}")
             }
             _ => unreachable!("the display dispatcher sends only parse refusals here"),
@@ -2439,39 +2439,39 @@ impl WorkflowError {
     /// The edge, condition, cycle and reachability refusals.
     fn fmt_graph(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
-            WorkflowError::UnknownNode { side, node } => {
+            Self::UnknownNode { side, node } => {
                 write!(f, "an edge's `{side}` names `{node}`, which is not a node")
             }
-            WorkflowError::UnknownEntry { node } => {
+            Self::UnknownEntry { node } => {
                 write!(f, "the entry node `{node}` is not a node")
             }
-            WorkflowError::DuplicateEdge { from, name } => write!(
+            Self::DuplicateEdge { from, name } => write!(
                 f,
                 "node `{from}` has two `{name}` edges; one name selects one edge"
             ),
-            WorkflowError::UnboundedLoop { from, name } => write!(
+            Self::UnboundedLoop { from, name } => write!(
                 f,
                 "node `{from}` has a `{name}` edge with no bound; every retry or loop sets max_retries"
             ),
-            WorkflowError::ZeroBound { from, name } => write!(
+            Self::ZeroBound { from, name } => write!(
                 f,
                 "node `{from}` has a `{name}` edge bounded at 0, so it can never be taken"
             ),
-            WorkflowError::BoundOnNonLoop { from, name } => write!(
+            Self::BoundOnNonLoop { from, name } => write!(
                 f,
                 "node `{from}` bounds `{name}`; max_retries belongs only on retry and loop"
             ),
-            WorkflowError::MissingWhen { from, name } => write!(
+            Self::MissingWhen { from, name } => write!(
                 f,
                 "`{name}` leaves `{from}` with no `when`; a verdict edge names its verdict"
             ),
-            WorkflowError::WrongCondition {
+            Self::WrongCondition {
                 from,
                 name,
                 condition,
                 expected,
             } => Self::fmt_wrong_condition(f, from, *name, condition, expected),
-            WorkflowError::OutputNotProduced {
+            Self::OutputNotProduced {
                 node,
                 output,
                 where_,
@@ -2479,7 +2479,7 @@ impl WorkflowError {
                 f,
                 "node `{node}` has `{output}` in its `{where_}`, and no action produces it"
             ),
-            WorkflowError::WrongOutputValue {
+            Self::WrongOutputValue {
                 node,
                 output,
                 value,
@@ -2489,20 +2489,20 @@ impl WorkflowError {
                 f,
                 "node `{node}` compares `{output}` to `{value}` in its `{where_}`; expected {expected}"
             ),
-            WorkflowError::RecordWithActions { node } => {
+            Self::RecordWithActions { node } => {
                 write!(f, "node `{node}` is a record and cannot carry actions")
             }
-            WorkflowError::RecordWithoutLabel { node } => {
+            Self::RecordWithoutLabel { node } => {
                 write!(
                     f,
                     "node `{node}` is a record and needs a label saying what it records"
                 )
             }
-            WorkflowError::VerdictEdgeWithoutSource { from, name } => write!(
+            Self::VerdictEdgeWithoutSource { from, name } => write!(
                 f,
                 "`{name}` leaves `{from}`, which cannot yield a verdict; a verdict edge leaves a gate or an agent"
             ),
-            WorkflowError::Cycle { path } => {
+            Self::Cycle { path } => {
                 f.write_str("the workflow has an undeclared cycle: ")?;
                 for (index, node) in path.iter().enumerate() {
                     if index > 0 {
@@ -2512,7 +2512,7 @@ impl WorkflowError {
                 }
                 Ok(())
             }
-            WorkflowError::Unreachable { node } => {
+            Self::Unreachable { node } => {
                 write!(f, "node `{node}` is unreachable from the entry node")
             }
             _ => unreachable!("the display dispatcher sends only graph refusals here"),
@@ -2522,22 +2522,22 @@ impl WorkflowError {
     /// The catalog refusals.
     fn fmt_catalog(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
-            WorkflowError::UnknownCommand { node, command } => {
+            Self::UnknownCommand { node, command } => {
                 write!(
                     f,
                     "node `{node}` runs `{command}`, which the catalog does not know"
                 )
             }
-            WorkflowError::UnknownGate { node, gate } => {
+            Self::UnknownGate { node, gate } => {
                 write!(f, "node `{node}` names gate `{gate}`, which does not exist")
             }
-            WorkflowError::UnknownSkill { node, skill } => {
+            Self::UnknownSkill { node, skill } => {
                 write!(
                     f,
                     "node `{node}` names skill `{skill}`, which is not installed"
                 )
             }
-            WorkflowError::UnknownRole { node, role } => {
+            Self::UnknownRole { node, role } => {
                 write!(
                     f,
                     "node `{node}` names role `{role}`, which automata-roles does not define"
@@ -2772,23 +2772,6 @@ fn required(
 }
 
 /// Refuse a field that this kind does not define.
-fn forbid(
-    node: &NodeId,
-    kind: &'static str,
-    field: &'static str,
-    present: bool,
-) -> Result<(), WorkflowError> {
-    if present {
-        Err(WorkflowError::FieldNotAllowed {
-            node: node.clone(),
-            kind,
-            field,
-        })
-    } else {
-        Ok(())
-    }
-}
-
 /// Parse an evidence policy.
 fn evidence(text: &str) -> Result<AgentEvidence, WorkflowError> {
     match text {
@@ -2831,7 +2814,11 @@ fn node_from_wire(id: NodeId, wire: NodeWire) -> Result<Node, WorkflowError> {
     }
 
     let skills = parse_skills(&id, wire.skills.as_deref().unwrap_or(&[]))?;
-    let yields_verdict = wire.yields_verdict.unwrap_or(false);
+    let yields_verdict = if wire.yields_verdict.unwrap_or(false) {
+        VerdictYield::Yes
+    } else {
+        VerdictYield::No
+    };
     let (kind, actions) = kind_from_wire(&id, &wire, skills, yields_verdict)?;
     let exit = match wire.exit {
         Some(value) => Some(predicate_from_value(&value)?),
@@ -2852,12 +2839,19 @@ fn node_from_wire(id: NodeId, wire: NodeWire) -> Result<Node, WorkflowError> {
 ///
 /// `skills` and `yields_verdict` are parsed before this call, for every kind,
 /// so a malformed skill name is refused even on a kind that cannot carry one.
+#[derive(Clone, Copy)]
+enum VerdictYield {
+    Yes,
+    No,
+}
+
 fn kind_from_wire(
     id: &NodeId,
     wire: &NodeWire,
     skills: Vec<SkillRef>,
-    yields_verdict: bool,
+    yields_verdict: VerdictYield,
 ) -> Result<(Option<NodeKind>, Vec<Action>), WorkflowError> {
+    let yields_verdict = matches!(yields_verdict, VerdictYield::Yes);
     let pair = match wire.kind.as_deref() {
         Some("script") => {
             let actions = actions_from_wire(id, wire.on_enter.clone())?;
@@ -2976,7 +2970,13 @@ fn record_from_wire(
         ("skills", wire.skills.is_some()),
         ("on_enter", !wire.on_enter.is_empty()),
     ] {
-        forbid(id, "record", field, present)?;
+        if present {
+            return Err(WorkflowError::FieldNotAllowed {
+                node: id.clone(),
+                kind: "record",
+                field,
+            });
+        }
     }
     match &wire.label {
         Some(label) if !label.is_empty() => {}
@@ -2994,7 +2994,13 @@ fn forbid_fields(
     fields: &[(&'static str, bool)],
 ) -> Result<(), WorkflowError> {
     for (field, present) in fields {
-        forbid(node, kind, field, *present)?;
+        if *present {
+            return Err(WorkflowError::FieldNotAllowed {
+                node: node.clone(),
+                kind,
+                field,
+            });
+        }
     }
     Ok(())
 }

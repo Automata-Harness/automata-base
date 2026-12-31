@@ -213,7 +213,7 @@ impl ItemLane {
 
     /// The item's name.
     #[must_use]
-    pub fn name(&self) -> &LaneName {
+    pub const fn name(&self) -> &LaneName {
         &self.name
     }
 
@@ -288,7 +288,7 @@ pub struct Worktree {
 impl Worktree {
     /// Whether the checkout is detached.
     #[must_use]
-    pub fn is_detached(&self) -> bool {
+    pub const fn is_detached(&self) -> bool {
         self.branch.is_none()
     }
 }
@@ -974,7 +974,7 @@ pub struct ReviewCheckout<'a> {
 impl ReviewCheckout<'_> {
     /// The item the checkout belongs to.
     #[must_use]
-    pub fn name(&self) -> &LaneName {
+    pub const fn name(&self) -> &LaneName {
         &self.name
     }
 

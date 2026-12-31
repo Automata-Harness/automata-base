@@ -62,7 +62,7 @@ impl Zone {
         ]
     }
 
-    fn rule(self) -> (i32, i32, DstRule) {
+    const fn rule(self) -> (i32, i32, DstRule) {
         match self {
             Self::Utc => (0, 0, DstRule::None),
             Self::EuropeBerlin | Self::EuropeParis => (60, 120, DstRule::Eu),
@@ -104,7 +104,7 @@ fn weekday_from_days(days: i64) -> u32 {
     u32::try_from((days + 4).rem_euclid(7)).unwrap_or(0)
 }
 
-fn month_length(year: i32, month: u32) -> u32 {
+const fn month_length(year: i32, month: u32) -> u32 {
     match month {
         1 | 3 | 5 | 7 | 8 | 10 | 12 => 31,
         4 | 6 | 9 | 11 => 30,
@@ -119,20 +119,30 @@ fn month_length(year: i32, month: u32) -> u32 {
     }
 }
 
-fn nth_weekday(year: i32, month: u32, weekday: u32, nth: u32, last: bool) -> Option<u32> {
+#[derive(Clone, Copy)]
+enum WeekdayOccurrence {
+    Last,
+    Nth(u32),
+}
+
+fn nth_weekday(year: i32, month: u32, weekday: u32, occurrence: WeekdayOccurrence) -> Option<u32> {
     let length = month_length(year, month);
     let first_day = days_from_civil(year, month, 1);
     let first_weekday = weekday_from_days(first_day);
     let offset = (weekday + 7 - first_weekday) % 7;
     let mut day = 1 + offset;
-    if last {
-        while day + 7 <= length {
-            day += 7;
+    match occurrence {
+        WeekdayOccurrence::Last => {
+            while day + 7 <= length {
+                day += 7;
+            }
+            (day <= length).then_some(day)
         }
-        return (day <= length).then_some(day);
+        WeekdayOccurrence::Nth(nth) => {
+            let target = 1 + nth.saturating_sub(1) * 7 + offset;
+            (target <= length).then_some(target)
+        }
     }
-    let target = 1 + (nth.saturating_sub(1)) * 7 + offset;
-    (target <= length).then_some(target)
 }
 
 fn transition_minutes(year: i32, zone: Zone) -> (Option<i64>, Option<i64>) {
@@ -147,16 +157,16 @@ fn transition_minutes(year: i32, zone: Zone) -> (Option<i64>, Option<i64>) {
     match rule {
         DstRule::None => (None, None),
         DstRule::Eu => {
-            let start_day = nth_weekday(year, 3, 0, 0, true).unwrap_or(31);
-            let end_day = nth_weekday(year, 10, 0, 0, true).unwrap_or(31);
+            let start_day = nth_weekday(year, 3, 0, WeekdayOccurrence::Last).unwrap_or(31);
+            let end_day = nth_weekday(year, 10, 0, WeekdayOccurrence::Last).unwrap_or(31);
             (
                 Some(local_min(3, start_day, 2, 0) - std_i),
                 Some(local_min(10, end_day, 3, 0) - dst_i),
             )
         }
         DstRule::Us => {
-            let start_day = nth_weekday(year, 3, 0, 2, false).unwrap_or(8);
-            let end_day = nth_weekday(year, 11, 0, 1, false).unwrap_or(1);
+            let start_day = nth_weekday(year, 3, 0, WeekdayOccurrence::Nth(2)).unwrap_or(8);
+            let end_day = nth_weekday(year, 11, 0, WeekdayOccurrence::Nth(1)).unwrap_or(1);
             (
                 Some(local_min(3, start_day, 2, 0) - std_i),
                 Some(local_min(11, end_day, 2, 0) - dst_i),
@@ -233,11 +243,17 @@ pub struct CronSpec {
     dow_restricted: bool,
 }
 
+#[derive(Clone, Copy)]
+enum SundayWrap {
+    Allowed,
+    Forbidden,
+}
+
 fn parse_field(
     field: &str,
     min: u32,
     max: u32,
-    allow_sunday_wrap: bool,
+    sunday_wrap: SundayWrap,
 ) -> Result<(Vec<bool>, bool), String> {
     let size = usize::try_from(max + 1).unwrap_or(0);
     let mut values = vec![false; size];
@@ -282,7 +298,7 @@ fn parse_field(
         };
         let mut value = start;
         while value <= end {
-            let normalized = if allow_sunday_wrap && value == 7 {
+            let normalized = if matches!(sunday_wrap, SundayWrap::Allowed) && value == 7 {
                 0
             } else {
                 value
@@ -314,11 +330,11 @@ impl CronSpec {
                 fields.len()
             ));
         }
-        let (minutes, _) = parse_field(fields[0], 0, 59, false)?;
-        let (hours, _) = parse_field(fields[1], 0, 23, false)?;
-        let (dates, dates_restricted) = parse_field(fields[2], 1, 31, false)?;
-        let (months, _) = parse_field(fields[3], 1, 12, false)?;
-        let (weekdays, weekdays_restricted) = parse_field(fields[4], 0, 7, true)?;
+        let (minutes, _) = parse_field(fields[0], 0, 59, SundayWrap::Forbidden)?;
+        let (hours, _) = parse_field(fields[1], 0, 23, SundayWrap::Forbidden)?;
+        let (dates, dates_restricted) = parse_field(fields[2], 1, 31, SundayWrap::Forbidden)?;
+        let (months, _) = parse_field(fields[3], 1, 12, SundayWrap::Forbidden)?;
+        let (weekdays, weekdays_restricted) = parse_field(fields[4], 0, 7, SundayWrap::Allowed)?;
         Ok(Self {
             minutes,
             hours,

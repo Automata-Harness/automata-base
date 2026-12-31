@@ -54,7 +54,7 @@ pub enum Outcome {
 impl Outcome {
     /// The outcome as the word a report uses.
     #[must_use]
-    pub fn word(self) -> &'static str {
+    pub const fn word(self) -> &'static str {
         match self {
             Self::Allowed => "allowed",
             Self::Denied => "denied",
@@ -314,7 +314,7 @@ fn from_io(op: Op, target: &str, result: std::io::Result<()>) -> Observation {
 
 /// Which errno means the ruleset refused, which means the ruleset let it
 /// through, and which is the operating system answering a permitted attempt.
-fn classify(errno: Option<i32>) -> Outcome {
+const fn classify(errno: Option<i32>) -> Outcome {
     match errno {
         // The two landlock produces: `EPERM` from `restrict_self`'s domain and
         // `EACCES` from the same check on a path. Then no route, no such host

@@ -47,9 +47,9 @@ impl Conflict {
     #[must_use]
     pub const fn code(&self) -> &'static str {
         match self {
-            Conflict::Scope { .. } => "scope",
-            Conflict::Exclusive { .. } => "exclusive",
-            Conflict::Impact { .. } => "impact",
+            Self::Scope { .. } => "scope",
+            Self::Exclusive { .. } => "exclusive",
+            Self::Impact { .. } => "impact",
         }
     }
 }
@@ -57,14 +57,14 @@ impl Conflict {
 impl fmt::Display for Conflict {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
-            Conflict::Scope { ours, theirs } => {
+            Self::Scope { ours, theirs } => {
                 write!(f, "scope {ours} meets {theirs}")
             }
-            Conflict::Exclusive { key } => write!(f, "both hold the exclusive key {key}"),
-            Conflict::Impact {
+            Self::Exclusive { key } => write!(f, "both hold the exclusive key {key}"),
+            Self::Impact {
                 overlap: ImpactOverlap::At(node),
             } => write!(f, "both reach {node}"),
-            Conflict::Impact {
+            Self::Impact {
                 overlap: ImpactOverlap::Unknown,
             } => f.write_str("the graph was truncated, so their impacts cannot be told apart"),
         }

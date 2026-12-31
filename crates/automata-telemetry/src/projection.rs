@@ -100,21 +100,21 @@ pub enum CommandKind {
 
 impl CommandKind {
     /// The four kinds, in the order a report prints them.
-    pub const ALL: [CommandKind; 4] = [
-        CommandKind::CellStatement,
-        CommandKind::SkillInvocation,
-        CommandKind::ToolCall,
-        CommandKind::McpCall,
+    pub const ALL: [Self; 4] = [
+        Self::CellStatement,
+        Self::SkillInvocation,
+        Self::ToolCall,
+        Self::McpCall,
     ];
 
     /// The one-line wire form.
     #[must_use]
     pub const fn as_wire(self) -> &'static str {
         match self {
-            CommandKind::CellStatement => "cell_statement",
-            CommandKind::SkillInvocation => "skill_invocation",
-            CommandKind::ToolCall => "tool_call",
-            CommandKind::McpCall => "mcp_call",
+            Self::CellStatement => "cell_statement",
+            Self::SkillInvocation => "skill_invocation",
+            Self::ToolCall => "tool_call",
+            Self::McpCall => "mcp_call",
         }
     }
 
@@ -132,10 +132,10 @@ impl CommandKind {
     #[must_use]
     pub fn classify(tool: &str) -> Self {
         match tool {
-            "repl" => CommandKind::CellStatement,
-            "skill.call" => CommandKind::SkillInvocation,
-            "mcp.call" => CommandKind::McpCall,
-            _ => CommandKind::ToolCall,
+            "repl" => Self::CellStatement,
+            "skill.call" => Self::SkillInvocation,
+            "mcp.call" => Self::McpCall,
+            _ => Self::ToolCall,
         }
     }
 
@@ -168,15 +168,15 @@ impl Elapsed {
     /// Whether the sum is known.
     #[must_use]
     pub const fn is_known(self) -> bool {
-        matches!(self, Elapsed::Known(_))
+        matches!(self, Self::Known(_))
     }
 
     /// The sum, when it is known.
     #[must_use]
     pub const fn millis(self) -> Option<u64> {
         match self {
-            Elapsed::Known(millis) => Some(millis),
-            Elapsed::Unknown => None,
+            Self::Known(millis) => Some(millis),
+            Self::Unknown => None,
         }
     }
 }
@@ -184,8 +184,8 @@ impl Elapsed {
 impl fmt::Display for Elapsed {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
-            Elapsed::Known(millis) => write!(f, "{millis} ms"),
-            Elapsed::Unknown => f.write_str("unknown"),
+            Self::Known(millis) => write!(f, "{millis} ms"),
+            Self::Unknown => f.write_str("unknown"),
         }
     }
 }
@@ -327,13 +327,13 @@ impl SessionTelemetry {
     /// Every kind is present, so this cannot fail and returns a reference
     /// rather than an `Option`.
     #[must_use]
-    pub fn command(&self, kind: CommandKind) -> &CommandStats {
+    pub const fn command(&self, kind: CommandKind) -> &CommandStats {
         &self.commands[kind.index()]
     }
 
     /// All four kinds, in [`CommandKind::ALL`] order.
     #[must_use]
-    pub fn commands(&self) -> &[CommandStats; 4] {
+    pub const fn commands(&self) -> &[CommandStats; 4] {
         &self.commands
     }
 
@@ -866,7 +866,7 @@ one."#,
 
     /// `TurnError::code`'s block.
     fn turn_error_code(site: &str, source: &str) -> String {
-        doc_block(site, source, "pub fn code(&self) -> &str {")
+        doc_block(site, source, "pub const fn code(&self) -> &str {")
     }
 
     #[test]

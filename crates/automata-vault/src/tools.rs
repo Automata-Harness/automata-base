@@ -184,7 +184,7 @@ impl Snapshot {
 
     /// The note's path.
     #[must_use]
-    pub fn path(&self) -> &NotePath {
+    pub const fn path(&self) -> &NotePath {
         &self.path
     }
 
@@ -326,7 +326,7 @@ pub struct StaleState {
 impl StaleState {
     /// The two states and the draft that was refused.
     #[must_use]
-    pub fn new(
+    pub const fn new(
         path: NotePath,
         expected: Precondition,
         current: Option<Snapshot>,
@@ -342,19 +342,19 @@ impl StaleState {
 
     /// The note the write named.
     #[must_use]
-    pub fn path(&self) -> &NotePath {
+    pub const fn path(&self) -> &NotePath {
         &self.path
     }
 
     /// What the caller expected.
     #[must_use]
-    pub fn expected(&self) -> &Precondition {
+    pub const fn expected(&self) -> &Precondition {
         &self.expected
     }
 
     /// What is there now; `None` when the note was deleted underneath.
     #[must_use]
-    pub fn current(&self) -> Option<&Snapshot> {
+    pub const fn current(&self) -> Option<&Snapshot> {
         self.current.as_ref()
     }
 
@@ -366,7 +366,7 @@ impl StaleState {
 
     /// What the caller was about to write, kept so the work is not lost.
     #[must_use]
-    pub fn draft(&self) -> &Draft {
+    pub const fn draft(&self) -> &Draft {
         &self.draft
     }
 }
@@ -451,7 +451,7 @@ pub enum Refusal {
 impl Refusal {
     /// The stable code a caller branches on.
     #[must_use]
-    pub fn code(&self) -> &'static str {
+    pub const fn code(&self) -> &'static str {
         match self {
             Self::Stale(_) => STALE_STATE,
             Self::Denied { .. } => PERMISSION_DENIED,
@@ -1027,7 +1027,12 @@ fn section_after(
 
     let ending = document.ending();
     let terminated = end < lines.len() || source.ends_with('\n') || source.ends_with('\r');
-    let replacement = body_lines(body, ending, terminated);
+    let terminator = if terminated {
+        SectionTerminator::Present
+    } else {
+        SectionTerminator::Absent
+    };
+    let replacement = body_lines(body, ending, terminator);
     let mut after = String::with_capacity(source.len() + replacement.len());
     for line in &lines[..target.line] {
         after.push_str(line.raw());
@@ -1049,13 +1054,19 @@ fn section_after(
 /// the last body line is written without one, so a byte-preserving edit never
 /// adds a newline the note did not have. A section followed by another heading
 /// is always terminated, because the bytes of that heading start after it.
-fn body_lines(body: &str, ending: &str, terminated: bool) -> String {
+#[derive(Clone, Copy)]
+enum SectionTerminator {
+    Present,
+    Absent,
+}
+
+fn body_lines(body: &str, ending: &str, terminator: SectionTerminator) -> String {
     let mut out = String::with_capacity(body.len() + ending.len());
     for line in line::split(body) {
         out.push_str(line.text());
         out.push_str(ending);
     }
-    if !terminated && out.ends_with(ending) {
+    if matches!(terminator, SectionTerminator::Absent) && out.ends_with(ending) {
         out.truncate(out.len() - ending.len());
     }
     out
@@ -1111,7 +1122,7 @@ fn without_links(text: &str, wanted: &Wikilink, removed: &mut usize) -> String {
                 cursor += 1 + tag.len();
             }
             Inline::Link(link) => {
-                let (raw, end) = link_span(text, cursor, false);
+                let (raw, end) = link_span(text, cursor, LinkDelimiter::Plain);
                 if same_destination(&link, wanted) {
                     *removed += 1;
                 } else {
@@ -1120,7 +1131,7 @@ fn without_links(text: &str, wanted: &Wikilink, removed: &mut usize) -> String {
                 cursor = end;
             }
             Inline::Embed(link) => {
-                let (raw, end) = link_span(text, cursor, true);
+                let (raw, end) = link_span(text, cursor, LinkDelimiter::Embed);
                 if same_destination(&link, wanted) {
                     *removed += 1;
                 } else {
@@ -1141,8 +1152,18 @@ fn without_links(text: &str, wanted: &Wikilink, removed: &mut usize) -> String {
 /// The scanner produced the link from exactly these bytes, so the opening
 /// delimiter is there; a shape it did not produce is copied to the end rather
 /// than sliced off a boundary that is not a boundary.
-fn link_span(text: &str, start: usize, embed: bool) -> (&str, usize) {
-    let opening = if embed { 3 } else { 2 };
+#[derive(Clone, Copy)]
+enum LinkDelimiter {
+    Plain,
+    Embed,
+}
+
+fn link_span(text: &str, start: usize, delimiter: LinkDelimiter) -> (&str, usize) {
+    let opening = if matches!(delimiter, LinkDelimiter::Embed) {
+        3
+    } else {
+        2
+    };
     let Some(inner) = text.get(start + opening..) else {
         return (&text[start..], text.len());
     };
@@ -2460,7 +2481,7 @@ mod tests {
 
         assert_eq!(
             updated.source(),
-            include_str!("../../../python/tests/fixtures/emitted_frontmatter.md"),
+            include_str!("../tests/fixtures/emitted_frontmatter.md"),
             "the fixture `python/tests/test_vault.py` parses is no longer what the writer emits"
         );
         Ok(())
@@ -2489,7 +2510,7 @@ mod tests {
 
         assert_eq!(
             updated.source(),
-            include_str!("../../../python/tests/fixtures/emitted_frontmatter_crlf.md"),
+            include_str!("../tests/fixtures/emitted_frontmatter_crlf.md"),
             "the CRLF fixture `python/tests/test_vault.py` parses is no longer what the writer emits"
         );
         Ok(())

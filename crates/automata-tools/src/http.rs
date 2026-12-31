@@ -197,7 +197,7 @@ impl Http {
 
     /// Say at which instant decisions are made.
     #[must_use]
-    pub fn with_instant(mut self, at_ms: u64) -> Self {
+    pub const fn with_instant(mut self, at_ms: u64) -> Self {
         self.at_ms = at_ms;
         self
     }
@@ -231,7 +231,7 @@ impl Http {
 
     /// The broker every request asks.
     #[must_use]
-    pub fn broker(&self) -> &Broker {
+    pub const fn broker(&self) -> &Broker {
         &self.broker
     }
 
@@ -338,7 +338,7 @@ pub struct Answer {
 impl Answer {
     /// The status code.
     #[must_use]
-    pub fn status(&self) -> u16 {
+    pub const fn status(&self) -> u16 {
         self.status
     }
 
@@ -363,13 +363,13 @@ impl Answer {
     /// into a log or a result has to render it through the surface's
     /// [`Redactor`] itself; the capability never does.
     #[must_use]
-    pub fn headers(&self) -> &Headers {
+    pub const fn headers(&self) -> &Headers {
         &self.headers
     }
 
     /// The body on disk.
     #[must_use]
-    pub fn body(&self) -> &Artifact {
+    pub const fn body(&self) -> &Artifact {
         &self.body
     }
 

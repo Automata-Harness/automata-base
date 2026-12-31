@@ -14,7 +14,7 @@ fn echo(text: &str) -> String {
 
 /// Add two integers in Rust.
 #[pyfunction]
-fn add(left: i64, right: i64) -> i64 {
+const fn add(left: i64, right: i64) -> i64 {
     left + right
 }
 

@@ -71,7 +71,7 @@ impl Raw {
     }
 
     /// Milliseconds since the Unix epoch.
-    fn timestamp_millis(self) -> u64 {
+    const fn timestamp_millis(self) -> u64 {
         (self.0 >> TAIL_BITS) as u64
     }
 
@@ -122,7 +122,7 @@ fn nonce() -> u32 {
 }
 
 /// Fixed-width Crockford base32, most significant character first.
-fn encode(value: u128) -> [u8; ENCODED_LEN] {
+const fn encode(value: u128) -> [u8; ENCODED_LEN] {
     let mut out = [b'0'; ENCODED_LEN];
     let mut rest = value;
     let mut index = ENCODED_LEN;
@@ -195,16 +195,16 @@ pub enum IdError {
 impl fmt::Display for IdError {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
-            IdError::MissingPrefix { expected, input } => {
+            Self::MissingPrefix { expected, input } => {
                 write!(f, "identifier `{input}` does not start with `{expected}_`")
             }
-            IdError::Length { expected, found } => {
+            Self::Length { expected, found } => {
                 write!(f, "identifier body is {found} bytes, expected {expected}")
             }
-            IdError::Character { character, index } => {
+            Self::Character { character, index } => {
                 write!(f, "`{character}` at body index {index} is not base32")
             }
-            IdError::Overflow => f.write_str("identifier body encodes more than 128 bits"),
+            Self::Overflow => f.write_str("identifier body encodes more than 128 bits"),
         }
     }
 }
@@ -243,7 +243,7 @@ macro_rules! id_type {
 
             /// Milliseconds since the Unix epoch: the ordered part.
             #[must_use]
-            pub fn timestamp_millis(self) -> u64 {
+            pub const fn timestamp_millis(self) -> u64 {
                 self.0.timestamp_millis()
             }
         }

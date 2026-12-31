@@ -17,14 +17,26 @@
 //! Every line carries the graph range *and* the byte span, so the conversion
 //! between them is pinned too, not trusted.
 
-mod common;
+#[path = "common/fixtures.rs"]
+mod fixtures;
+#[path = "common/tests_dir.rs"]
+mod tests_dir;
 
 use automata_extract::{Language, extract};
 use automata_graph::{ApproximateConfidence, Confidence, Provenance};
 
+fn golden_path(fixture: &fixtures::Fixture) -> std::path::PathBuf {
+    let name = fixture.path.rsplit('/').next().unwrap_or(&fixture.path);
+    let stem = name.split('.').next().unwrap_or(name);
+    tests_dir::tests_dir()
+        .join("golden")
+        .join(fixture.language.name())
+        .join(format!("{stem}.outline"))
+}
+
 #[test]
 fn outlines_match_golden() -> Result<(), Box<dyn std::error::Error>> {
-    let fixtures = common::fixtures()?;
+    let fixtures = fixtures::fixtures()?;
     assert!(
         fixtures.len() >= Language::ALL.len(),
         "every language needs a fixture, found {}",
@@ -32,11 +44,11 @@ fn outlines_match_golden() -> Result<(), Box<dyn std::error::Error>> {
     );
     for fixture in &fixtures {
         let outline = extract(fixture.language, &fixture.path, &fixture.source)?;
-        let golden = std::fs::read_to_string(&fixture.golden).map_err(|error| {
+        let golden = std::fs::read_to_string(golden_path(fixture)).map_err(|error| {
             format!(
                 "{} has no golden at {}: {error}",
                 fixture.path,
-                fixture.golden.display()
+                golden_path(fixture).display()
             )
         })?;
         assert_eq!(
@@ -52,7 +64,7 @@ fn outlines_match_golden() -> Result<(), Box<dyn std::error::Error>> {
 
 #[test]
 fn every_language_has_a_fixture() -> Result<(), Box<dyn std::error::Error>> {
-    let fixtures = common::fixtures()?;
+    let fixtures = fixtures::fixtures()?;
     for language in Language::ALL {
         assert!(
             fixtures.iter().any(|fixture| fixture.language == *language),
@@ -65,7 +77,7 @@ fn every_language_has_a_fixture() -> Result<(), Box<dyn std::error::Error>> {
 
 #[test]
 fn every_fixture_is_clean_unless_it_is_named_broken() -> Result<(), Box<dyn std::error::Error>> {
-    for fixture in common::fixtures()? {
+    for fixture in fixtures::fixtures()? {
         let outline = extract(fixture.language, &fixture.path, &fixture.source)?;
         let expected_to_be_broken = fixture.path.contains("broken");
         assert_eq!(
@@ -83,7 +95,7 @@ fn every_fixture_is_clean_unless_it_is_named_broken() -> Result<(), Box<dyn std:
 fn no_extractor_emits_exact() -> Result<(), Box<dyn std::error::Error>> {
     let project = automata_graph::ProjectKey::parse("extract")?;
     let mut edges = 0;
-    for fixture in common::fixtures()? {
+    for fixture in fixtures::fixtures()? {
         let outline = extract(fixture.language, &fixture.path, &fixture.source)?;
         let drafts = outline.drafts(&project)?;
         for edge in &drafts.edges {
@@ -122,7 +134,7 @@ fn no_extractor_emits_exact() -> Result<(), Box<dyn std::error::Error>> {
 
 #[test]
 fn a_sorted_outline_is_a_stable_outline() -> Result<(), Box<dyn std::error::Error>> {
-    for fixture in common::fixtures()? {
+    for fixture in fixtures::fixtures()? {
         let first = extract(fixture.language, &fixture.path, &fixture.source)?;
         let second = extract(fixture.language, &fixture.path, &fixture.source)?;
         assert_eq!(first, second, "{} is not deterministic", fixture.path);
@@ -144,13 +156,14 @@ fn a_sorted_outline_is_a_stable_outline() -> Result<(), Box<dyn std::error::Erro
 #[test]
 #[ignore = "rewrites the committed goldens; run it and review the diff"]
 fn regenerate() -> Result<(), Box<dyn std::error::Error>> {
-    for fixture in common::fixtures()? {
+    for fixture in fixtures::fixtures()? {
         let outline = extract(fixture.language, &fixture.path, &fixture.source)?;
-        if let Some(parent) = fixture.golden.parent() {
+        let golden = golden_path(&fixture);
+        if let Some(parent) = golden.parent() {
             std::fs::create_dir_all(parent)?;
         }
-        std::fs::write(&fixture.golden, outline.render())?;
-        println!("wrote {}", fixture.golden.display());
+        std::fs::write(golden_path(&fixture), outline.render())?;
+        println!("wrote {}", golden_path(&fixture).display());
     }
     Ok(())
 }

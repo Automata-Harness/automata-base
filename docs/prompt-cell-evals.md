@@ -118,7 +118,7 @@ and kept the background job handle across cells.
 
 ## Prompt change
 
-Version 28 makes three changes to `prompts/harness.md`:
+Version 28 makes three changes to `crates/automata-agent/prompts/harness.md`:
 
 1. States that imports are banned altogether and names the common temptations
    `json`, `math` and `asyncio`.

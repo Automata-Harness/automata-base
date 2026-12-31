@@ -51,13 +51,11 @@ pub enum LaunchError {
 impl std::fmt::Display for LaunchError {
     fn fmt(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         match self {
-            LaunchError::Spawn { reason } => {
+            Self::Spawn { reason } => {
                 write!(formatter, "cannot start the browser: {reason}")
             }
-            LaunchError::NoEndpoint => {
-                formatter.write_str("the browser printed no WebSocket endpoint")
-            }
-            LaunchError::Timeout => write!(
+            Self::NoEndpoint => formatter.write_str("the browser printed no WebSocket endpoint"),
+            Self::Timeout => write!(
                 formatter,
                 "the browser printed no WebSocket endpoint within {} seconds",
                 ENDPOINT_TIMEOUT.as_secs()
@@ -67,6 +65,15 @@ impl std::fmt::Display for LaunchError {
 }
 
 impl std::error::Error for LaunchError {}
+
+/// Whether the launched browser shows a window.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+pub enum BrowserMode {
+    /// Launch with a visible window.
+    Windowed,
+    /// Launch without a window.
+    Headless,
+}
 
 /// One browser launch: the program, the profile, and the arguments.
 #[derive(Debug, Clone)]
@@ -92,8 +99,8 @@ impl Launch {
     /// It is off by default because a headless browser has no window for the
     /// desktop fallback; a caller with no display states the limit here.
     #[must_use]
-    pub fn with_headless(mut self, headless: bool) -> Self {
-        self.headless = headless;
+    pub const fn with_headless(mut self, mode: BrowserMode) -> Self {
+        self.headless = matches!(mode, BrowserMode::Headless);
         self
     }
 
@@ -284,7 +291,7 @@ mod tests {
     fn a_headless_launch_is_explicit_and_still_uses_the_profile()
     -> Result<(), Box<dyn std::error::Error>> {
         let (_workspace, profile) = profile()?;
-        let launch = Launch::new("/usr/bin/false", &profile).with_headless(true);
+        let launch = Launch::new("/usr/bin/false", &profile).with_headless(BrowserMode::Headless);
         let args = args(&launch.command());
         assert!(args.iter().any(|arg| arg == "--headless=new"), "{args:?}");
         assert!(

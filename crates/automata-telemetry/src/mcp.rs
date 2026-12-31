@@ -92,9 +92,9 @@ impl IdentifierKind {
     #[must_use]
     pub const fn as_wire(self) -> &'static str {
         match self {
-            IdentifierKind::Doi => "doi",
-            IdentifierKind::Arxiv => "arxiv",
-            IdentifierKind::Path => "path",
+            Self::Doi => "doi",
+            Self::Arxiv => "arxiv",
+            Self::Path => "path",
         }
     }
 }
@@ -234,7 +234,7 @@ impl McpUseReport {
     /// A row that cannot be placed is still a call the session made; it is
     /// reported here rather than assigned to a server it never named.
     #[must_use]
-    pub fn unparsed(&self) -> u64 {
+    pub const fn unparsed(&self) -> u64 {
         self.unparsed
     }
 
@@ -243,7 +243,7 @@ impl McpUseReport {
     /// A log defect, and one that makes a server's elapsed total unknown: the
     /// call's start is missing, so no delta can be taken.
     #[must_use]
-    pub fn orphans(&self) -> u64 {
+    pub const fn orphans(&self) -> u64 {
         self.orphans
     }
 }
@@ -762,8 +762,16 @@ mod tests {
         .at(position(seq))
     }
 
+    /// Whether a finished MCP call succeeded.
+    #[derive(Clone, Copy)]
+    enum Finished {
+        Ok,
+        Failed,
+    }
+
     /// One `mcp.call` finished row.
-    fn finished(seq: u64, at: i64, ok: bool, summary: &str) -> Event {
+    fn finished(seq: u64, at: i64, ok: Finished, summary: &str) -> Event {
+        let ok = matches!(ok, Finished::Ok);
         EventDraft::new(
             Timestamp::from_millis(at),
             actor(),
@@ -814,9 +822,9 @@ mod tests {
     fn mcp_use_is_counted_per_server_with_tools_bytes_and_elapsed() {
         let log = vec![
             started(1, 1_000, "knowledge", "recall", Some("telemetry")),
-            finished(2, 1_200, true, "notes/telemetry.md"),
+            finished(2, 1_200, Finished::Ok, "notes/telemetry.md"),
             started(3, 2_000, "research", "search", Some("citation graphs")),
-            finished(4, 2_300, true, "doi:10.1145/2461912.2461949"),
+            finished(4, 2_300, Finished::Ok, "doi:10.1145/2461912.2461949"),
         ];
 
         let report = McpUseReport::project(&log);
@@ -845,7 +853,7 @@ mod tests {
             finished(
                 2,
                 1_200,
-                true,
+                Finished::Ok,
                 "found doi:10.1145/abc and arxiv:2405.13364v2",
             ),
             cell(3, 1_300, "print('10.1145/abc')"),
@@ -864,7 +872,7 @@ mod tests {
     fn mcp_a_returned_identifier_absent_later_is_unused() {
         let log = vec![
             started(1, 1_000, "research", "search", Some("telemetry")),
-            finished(2, 1_200, true, "found doi:10.1145/abc"),
+            finished(2, 1_200, Finished::Ok, "found doi:10.1145/abc"),
             cell(3, 1_300, "print('something else entirely')"),
         ];
 
@@ -880,7 +888,7 @@ mod tests {
         // session ignored an identifier it never received.
         let log = vec![
             started(1, 1_000, "knowledge", "recall", Some("telemetry")),
-            finished(2, 1_200, true, "three matching documents"),
+            finished(2, 1_200, Finished::Ok, "three matching documents"),
         ];
 
         let knowledge = server(&McpUseReport::project(&log), "knowledge");
@@ -896,7 +904,7 @@ mod tests {
     fn mcp_a_note_path_found_in_a_later_note_write_is_used_downstream() {
         let log = vec![
             started(1, 1_000, "knowledge", "recall", Some("design")),
-            finished(2, 1_200, true, "notes/design.md"),
+            finished(2, 1_200, Finished::Ok, "notes/design.md"),
             cell(3, 1_300, "ai.vault.write('notes/design.md', text)"),
         ];
 
@@ -914,7 +922,7 @@ mod tests {
                 "recall",
                 Some("rust telemetry design"),
             ),
-            finished(2, 1_100, true, "notes/a.md"),
+            finished(2, 1_100, Finished::Ok, "notes/a.md"),
             started(
                 3,
                 2_000,
@@ -922,9 +930,9 @@ mod tests {
                 "recall",
                 Some("rust telemetry design 2026"),
             ),
-            finished(4, 2_100, true, "notes/b.md"),
+            finished(4, 2_100, Finished::Ok, "notes/b.md"),
             started(5, 3_000, "knowledge", "recall", Some("python packaging")),
-            finished(6, 3_100, true, "notes/c.md"),
+            finished(6, 3_100, Finished::Ok, "notes/c.md"),
         ];
 
         let knowledge = server(&McpUseReport::project(&log), "knowledge");
@@ -956,7 +964,7 @@ mod tests {
                 "recall",
                 Some("rust telemetry design"),
             ),
-            finished(2, 1_100, true, "notes/a.md"),
+            finished(2, 1_100, Finished::Ok, "notes/a.md"),
             started(
                 3,
                 2_000,
@@ -964,7 +972,7 @@ mod tests {
                 "search",
                 Some("rust telemetry design"),
             ),
-            finished(4, 2_100, true, "doi:10.1145/abc"),
+            finished(4, 2_100, Finished::Ok, "doi:10.1145/abc"),
         ];
 
         let report = McpUseReport::project(&log);
@@ -982,11 +990,11 @@ mod tests {
     fn mcp_failed_and_empty_are_counted_apart_from_unused() {
         let log = vec![
             started(1, 1_000, "knowledge", "recall", Some("a")),
-            finished(2, 1_100, false, "the server refused"),
+            finished(2, 1_100, Finished::Failed, "the server refused"),
             started(3, 2_000, "knowledge", "recall", Some("b")),
-            finished(4, 2_100, true, ""),
+            finished(4, 2_100, Finished::Ok, ""),
             started(5, 3_000, "knowledge", "recall", Some("c")),
-            finished(6, 3_100, true, "notes/c.md"),
+            finished(6, 3_100, Finished::Ok, "notes/c.md"),
         ];
 
         let knowledge = server(&McpUseReport::project(&log), "knowledge");
@@ -1009,7 +1017,7 @@ mod tests {
     fn mcp_an_error_row_attributed_to_the_call_counts_as_failed() {
         let log = vec![
             started(1, 1_000, "research", "search", Some("a")),
-            finished(2, 1_100, true, "doi:10.1145/abc"),
+            finished(2, 1_100, Finished::Ok, "doi:10.1145/abc"),
             error(3, 1_150, 1),
         ];
 
@@ -1036,7 +1044,7 @@ mod tests {
     fn mcp_a_call_whose_arguments_name_no_server_is_unparsed() {
         let log = vec![
             started_raw(1, 1_000, "{}"),
-            finished(2, 1_100, true, "notes/a.md"),
+            finished(2, 1_100, Finished::Ok, "notes/a.md"),
         ];
 
         let report = McpUseReport::project(&log);
@@ -1047,7 +1055,7 @@ mod tests {
 
     #[test]
     fn mcp_a_finish_with_no_start_is_an_orphan() {
-        let log = vec![finished(1, 1_000, true, "notes/a.md")];
+        let log = vec![finished(1, 1_000, Finished::Ok, "notes/a.md")];
 
         let report = McpUseReport::project(&log);
         assert_eq!(report.servers(), []);
@@ -1087,9 +1095,9 @@ mod tests {
     fn mcp_the_same_log_projects_twice_to_the_same_answer() {
         let log = vec![
             started(1, 1_000, "knowledge", "recall", Some("rust telemetry")),
-            finished(2, 1_100, true, "notes/a.md"),
+            finished(2, 1_100, Finished::Ok, "notes/a.md"),
             started(3, 2_000, "knowledge", "recall", Some("rust telemetry")),
-            finished(4, 2_100, true, "notes/b.md"),
+            finished(4, 2_100, Finished::Ok, "notes/b.md"),
             cell(5, 2_200, "print('notes/b.md')"),
         ];
 

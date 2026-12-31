@@ -2,7 +2,7 @@
 //!
 //! # The file is the prompt, and the version is in the file
 //!
-//! Every role has one Markdown file under `prompts/`, and its first line is a
+//! Every role has one Markdown file under this crate's `prompts/`, and its first line is a
 //! header:
 //!
 //! ```text
@@ -50,15 +50,15 @@ const FNV_OFFSET: u64 = 0xcbf2_9ce4_8422_2325;
 /// The prime of FNV-1a, 64-bit.
 const FNV_PRIME: u64 = 0x0000_0100_0000_01b3;
 
-const PLAN: &str = include_str!("../../../prompts/plan.md");
-const IMPLEMENTER: &str = include_str!("../../../prompts/implementer.md");
+const PLAN: &str = include_str!("../prompts/plan.md");
+const IMPLEMENTER: &str = include_str!("../prompts/implementer.md");
 
 /// The file a role's prompt lives in, and its bytes.
 ///
-/// The path is relative to the repository root, so a run record and a diff read
-/// the same spelling.
+/// The path is the prompt's stable name, so a run record reads the same spelling
+/// wherever the crate ships the file.
 #[must_use]
-pub fn source(role: RoleId) -> (&'static str, &'static str) {
+pub const fn source(role: RoleId) -> (&'static str, &'static str) {
     match role {
         RoleId::Plan => ("prompts/plan.md", PLAN),
         RoleId::Implementer => ("prompts/implementer.md", IMPLEMENTER),

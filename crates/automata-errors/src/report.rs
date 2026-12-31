@@ -204,7 +204,7 @@ pub enum TaxonomyError {
 /// record's renderer is the place where the rule has to be uniform. This is the
 /// one predicate both the refusing constructor and the sanitising renderer call,
 /// so a value can never pass one door and break a line at the other.
-fn is_line_break_or_control(character: char) -> bool {
+const fn is_line_break_or_control(character: char) -> bool {
     character.is_control() || matches!(character, '\u{2028}' | '\u{2029}')
 }
 
@@ -383,7 +383,7 @@ impl TryFrom<WireFact> for Fact {
     /// The stored form, through the same constructors the builder uses.
     fn try_from(wire: WireFact) -> Result<Self, Self::Error> {
         Ok(match wire {
-            WireFact::Flag(flag) => Self::flag(flag),
+            WireFact::Flag(flag) => Self::from(flag),
             WireFact::Integer(number) => Self::integer(number),
             WireFact::Text(text) => Self::text(text)?,
             WireFact::List(items) => Self::list(items)?,
@@ -391,18 +391,18 @@ impl TryFrom<WireFact> for Fact {
     }
 }
 
-impl Fact {
-    /// A flag fact.
-    #[must_use]
-    pub fn flag(value: bool) -> Self {
+impl From<bool> for Fact {
+    fn from(value: bool) -> Self {
         Self {
             value: FactValue::Flag(value),
         }
     }
+}
 
+impl Fact {
     /// A count or a millisecond fact.
     #[must_use]
-    pub fn integer(value: i64) -> Self {
+    pub const fn integer(value: i64) -> Self {
         Self {
             value: FactValue::Integer(value),
         }
@@ -901,7 +901,7 @@ impl ErrorReport {
     /// Only a retryable code carries one: a wait on a terminal refusal would be an
     /// invitation to retry it.
     #[must_use]
-    pub fn with_retry_after(mut self, milliseconds: u64) -> Self {
+    pub const fn with_retry_after(mut self, milliseconds: u64) -> Self {
         if self.code.retryable() {
             self.retry_after_ms = Some(milliseconds);
         }
@@ -962,7 +962,7 @@ impl ErrorReport {
 
     /// The stable code.
     #[must_use]
-    pub fn code(&self) -> ErrorCode {
+    pub const fn code(&self) -> ErrorCode {
         self.code
     }
 
@@ -1002,7 +1002,7 @@ impl ErrorReport {
 
     /// How long to wait before a retry, when the code allows one.
     #[must_use]
-    pub fn retry_after_ms(&self) -> Option<u64> {
+    pub const fn retry_after_ms(&self) -> Option<u64> {
         self.retry_after_ms
     }
 
@@ -1029,19 +1029,19 @@ impl ErrorReport {
 
     /// The group of `docs/errors.md` the code sits under.
     #[must_use]
-    pub fn category(&self) -> Category {
+    pub const fn category(&self) -> Category {
         self.code.category()
     }
 
     /// The class the code carries.
     #[must_use]
-    pub fn class(&self) -> ErrorClass {
+    pub const fn class(&self) -> ErrorClass {
         self.code.class()
     }
 
     /// Whether the same call may succeed later. Derived, never stored.
     #[must_use]
-    pub fn retryable(&self) -> bool {
+    pub const fn retryable(&self) -> bool {
         self.code.retryable()
     }
 

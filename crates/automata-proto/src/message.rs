@@ -43,8 +43,8 @@ pub enum RequestId {
 impl fmt::Display for RequestId {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
-            RequestId::Number(number) => write!(f, "{number}"),
-            RequestId::Text(text) => f.write_str(text),
+            Self::Number(number) => write!(f, "{number}"),
+            Self::Text(text) => f.write_str(text),
         }
     }
 }
@@ -52,8 +52,8 @@ impl fmt::Display for RequestId {
 impl Serialize for RequestId {
     fn serialize<S: serde::Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
         match self {
-            RequestId::Number(number) => serializer.serialize_u64(*number),
-            RequestId::Text(text) => serializer.serialize_str(text),
+            Self::Number(number) => serializer.serialize_u64(*number),
+            Self::Text(text) => serializer.serialize_str(text),
         }
     }
 }
@@ -66,7 +66,7 @@ impl RequestId {
                 .as_u64()
                 .map(RequestId::Number)
                 .ok_or_else(|| Refusal::invalid_request("`id` is not a non-negative integer")),
-            Value::String(text) => Ok(RequestId::Text(text.clone())),
+            Value::String(text) => Ok(Self::Text(text.clone())),
             _ => Err(Refusal::invalid_request(
                 "`id` is neither a number nor a string",
             )),
@@ -107,7 +107,7 @@ pub struct Response {
 impl Response {
     /// A successful response.
     #[must_use]
-    pub fn result(id: RequestId, value: Value) -> Self {
+    pub const fn result(id: RequestId, value: Value) -> Self {
         Self {
             id: Some(id),
             outcome: Ok(value),
@@ -204,12 +204,12 @@ impl Message {
             };
             let params = params_of(&object)?;
             return match object.get("id") {
-                Some(id) => Ok(Message::Request(Request {
+                Some(id) => Ok(Self::Request(Request {
                     id: RequestId::from_value(id)?,
                     method,
                     params,
                 })),
-                None => Ok(Message::Notification(Notification { method, params })),
+                None => Ok(Self::Notification(Notification { method, params })),
             };
         }
         if !has_outcome {
@@ -240,7 +240,7 @@ impl Message {
                 ));
             }
         };
-        Ok(Message::Response(Response { id, outcome }))
+        Ok(Self::Response(Response { id, outcome }))
     }
 
     /// Serialize to one frame.
@@ -256,9 +256,9 @@ impl Message {
     #[must_use]
     pub fn method_name(&self) -> Option<&str> {
         match self {
-            Message::Request(request) => Some(&request.method),
-            Message::Notification(notification) => Some(&notification.method),
-            Message::Response(_) => None,
+            Self::Request(request) => Some(&request.method),
+            Self::Notification(notification) => Some(&notification.method),
+            Self::Response(_) => None,
         }
     }
 }
@@ -266,20 +266,20 @@ impl Message {
 impl Serialize for Message {
     fn serialize<S: serde::Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
         match self {
-            Message::Request(request) => RequestWire {
+            Self::Request(request) => RequestWire {
                 jsonrpc: JSONRPC,
                 id: &request.id,
                 method: &request.method,
                 params: request.params.as_ref(),
             }
             .serialize(serializer),
-            Message::Notification(notification) => NotificationWire {
+            Self::Notification(notification) => NotificationWire {
                 jsonrpc: JSONRPC,
                 method: &notification.method,
                 params: notification.params.as_ref(),
             }
             .serialize(serializer),
-            Message::Response(response) => match &response.outcome {
+            Self::Response(response) => match &response.outcome {
                 Ok(result) => ResponseWire {
                     jsonrpc: JSONRPC,
                     id: response.id.as_ref(),

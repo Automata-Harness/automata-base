@@ -145,7 +145,7 @@ pub enum Refusal {
 impl Refusal {
     /// The dotted name a caller branches on.
     #[must_use]
-    pub fn code(&self) -> &'static str {
+    pub const fn code(&self) -> &'static str {
         match self {
             Self::UnknownCapability { .. } => "role.unknown_capability",
             Self::NotGranted { .. } => "role.not_granted",
@@ -209,7 +209,7 @@ pub struct Admitted {
 
 impl Admitted {
     /// Only the grants below can mint one.
-    fn new(capability: Capability) -> Self {
+    const fn new(capability: Capability) -> Self {
         Self { capability }
     }
 

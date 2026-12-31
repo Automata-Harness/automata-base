@@ -16,6 +16,7 @@
 //! keeps them honest, including across a Python upgrade that moves Unicode: the
 //! failure names the first code point that moved.
 
+#[path = "support/xid.rs"]
 mod support;
 
 use std::io::Read;

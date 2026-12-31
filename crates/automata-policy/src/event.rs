@@ -26,7 +26,7 @@ pub struct Event {
 impl Event {
     /// An event with no subject.
     #[must_use]
-    pub fn new(kind: Tag) -> Self {
+    pub const fn new(kind: Tag) -> Self {
         Self {
             kind,
             subject: None,
@@ -44,7 +44,7 @@ impl Event {
 
     /// The kind of fact.
     #[must_use]
-    pub fn kind(&self) -> &Tag {
+    pub const fn kind(&self) -> &Tag {
         &self.kind
     }
 

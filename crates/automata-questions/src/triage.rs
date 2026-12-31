@@ -142,7 +142,7 @@ impl Policy {
 
     /// A policy that answers nothing, so every question reaches a person.
     #[must_use]
-    pub fn empty() -> Self {
+    pub const fn empty() -> Self {
         Self { rules: Vec::new() }
     }
 
@@ -298,13 +298,13 @@ pub struct Triage {
 impl Triage {
     /// A router that applies this policy.
     #[must_use]
-    pub fn new(policy: Policy) -> Self {
+    pub const fn new(policy: Policy) -> Self {
         Self { policy }
     }
 
     /// A router that answers nothing by rule.
     #[must_use]
-    pub fn without_policy() -> Self {
+    pub const fn without_policy() -> Self {
         Self::new(Policy::empty())
     }
 
@@ -425,8 +425,14 @@ mod tests {
         Ok(AskAuthority::<PlanAsker>::of(&role(RoleId::Plan)?)?)
     }
 
-    fn draft(kind: QuestionKind, text: &str, blocking: bool) -> QuestionDraft {
-        let draft = if blocking {
+    #[derive(Clone, Copy)]
+    enum Mode {
+        Blocking,
+        Waiting,
+    }
+
+    fn draft(kind: QuestionKind, text: &str, blocking: Mode) -> QuestionDraft {
+        let draft = if matches!(blocking, Mode::Blocking) {
             QuestionDraft::blocking(kind, text)
         } else {
             QuestionDraft::waiting(kind, text)
@@ -453,7 +459,11 @@ mod tests {
         let first = triage.route(
             &Inbox::empty(),
             &authority,
-            draft(QuestionKind::RiskAcceptance, "accept the risk?", true),
+            draft(
+                QuestionKind::RiskAcceptance,
+                "accept the risk?",
+                Mode::Blocking,
+            ),
             1_000,
         )?;
         assert_eq!(first.decision(), "ask_user");
@@ -463,7 +473,11 @@ mod tests {
         let second = triage.route(
             &inbox,
             &authority,
-            draft(QuestionKind::RiskAcceptance, "accept the risk?", true),
+            draft(
+                QuestionKind::RiskAcceptance,
+                "accept the risk?",
+                Mode::Blocking,
+            ),
             2_000,
         )?;
         assert_eq!(second.decision(), "merged");
@@ -491,7 +505,11 @@ mod tests {
         let again = triage.route(
             &inbox,
             &authority,
-            draft(QuestionKind::RiskAcceptance, "accept the risk?", true),
+            draft(
+                QuestionKind::RiskAcceptance,
+                "accept the risk?",
+                Mode::Blocking,
+            ),
             3_000,
         )?;
         assert_eq!(again.decision(), "merged");
@@ -515,7 +533,11 @@ mod tests {
         let third = triage.route(
             &answered,
             &authority,
-            draft(QuestionKind::RiskAcceptance, "accept the risk?", true),
+            draft(
+                QuestionKind::RiskAcceptance,
+                "accept the risk?",
+                Mode::Blocking,
+            ),
             5_000,
         )?;
         assert_eq!(third.decision(), "ask_user");
@@ -539,7 +561,11 @@ mod tests {
         let route = triage.route(
             &Inbox::empty(),
             &authority,
-            draft(QuestionKind::BudgetTopUp, "raise the budget?", true),
+            draft(
+                QuestionKind::BudgetTopUp,
+                "raise the budget?",
+                Mode::Blocking,
+            ),
             1_000,
         )?;
         assert_eq!(route.decision(), "auto_answered");
@@ -565,7 +591,7 @@ mod tests {
         let declined = triage.route(
             &Inbox::empty(),
             &authority,
-            draft(QuestionKind::Publication, "publish this?", true),
+            draft(QuestionKind::Publication, "publish this?", Mode::Blocking),
             1_000,
         )?;
         assert!(matches!(
@@ -585,7 +611,11 @@ mod tests {
         let route = triage.route(
             &Inbox::empty(),
             &authority,
-            draft(QuestionKind::SkillActivation, "activate the skill?", false),
+            draft(
+                QuestionKind::SkillActivation,
+                "activate the skill?",
+                Mode::Waiting,
+            ),
             1_000,
         )?;
         assert_eq!(route.decision(), "queued");
@@ -602,7 +632,7 @@ mod tests {
         let route = triage.route(
             &Inbox::empty(),
             &authority,
-            draft(QuestionKind::RiskAcceptance, "accept?", true),
+            draft(QuestionKind::RiskAcceptance, "accept?", Mode::Blocking),
             1_000,
         )?;
         assert_eq!(
@@ -624,7 +654,7 @@ mod tests {
             .route(
                 &Inbox::empty(),
                 &authority,
-                draft(QuestionKind::Permission, "allow?", true),
+                draft(QuestionKind::Permission, "allow?", Mode::Blocking),
                 1_000,
             )
             .err();
@@ -648,7 +678,7 @@ mod tests {
             Rule::answering("by-text", When::TextContains(String::from("PUBLISH")), 0),
             Rule::answering("by-kind", When::Kind(QuestionKind::Publication), 1),
         ]);
-        let publication = draft(QuestionKind::Publication, "publish this?", true);
+        let publication = draft(QuestionKind::Publication, "publish this?", Mode::Blocking);
         let matched = policy.first_match(&publication);
         assert_eq!(
             matched.map(Rule::name),
@@ -658,7 +688,7 @@ mod tests {
         // A kind that no rule names matches nothing.
         assert!(
             policy
-                .first_match(&draft(QuestionKind::Permission, "allow?", true))
+                .first_match(&draft(QuestionKind::Permission, "allow?", Mode::Blocking))
                 .is_none()
         );
         Ok(())

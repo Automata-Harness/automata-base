@@ -86,7 +86,7 @@ impl Navigation {
     #[must_use]
     pub fn url(&self) -> &str {
         match self {
-            Navigation::Document { url } | Navigation::Download { url } => url,
+            Self::Document { url } | Self::Download { url } => url,
         }
     }
 }
@@ -114,16 +114,16 @@ impl Reach {
     #[must_use]
     pub const fn as_str(self) -> &'static str {
         match self {
-            Reach::Tree => "tree",
-            Reach::Canvas => "canvas",
-            Reach::CrossOriginFrame => "cross_origin_frame",
+            Self::Tree => "tree",
+            Self::Canvas => "canvas",
+            Self::CrossOriginFrame => "cross_origin_frame",
         }
     }
 
     /// Whether the page's tree can see the node's contents.
     #[must_use]
     pub const fn reachable(self) -> bool {
-        matches!(self, Reach::Tree)
+        matches!(self, Self::Tree)
     }
 }
 
@@ -157,11 +157,11 @@ pub struct PageNode {
     pub reach: Reach,
     /// The children the page tree can see.
     #[serde(default)]
-    pub children: Vec<PageNode>,
+    pub children: Vec<Self>,
 }
 
 /// The default reach for a recorded node: the page's tree.
-fn tree_reach() -> Reach {
+const fn tree_reach() -> Reach {
     Reach::Tree
 }
 
@@ -183,7 +183,7 @@ impl PageNode {
 
     /// The node with `reference`, anywhere in the subtree.
     #[must_use]
-    pub fn find(&self, reference: &str) -> Option<&PageNode> {
+    pub fn find(&self, reference: &str) -> Option<&Self> {
         if self.reference == reference {
             return Some(self);
         }
@@ -191,7 +191,7 @@ impl PageNode {
     }
 
     /// The node with `reference`, mutably.
-    pub fn find_mut(&mut self, reference: &str) -> Option<&mut PageNode> {
+    pub fn find_mut(&mut self, reference: &str) -> Option<&mut Self> {
         if self.reference == reference {
             return Some(self);
         }
@@ -201,7 +201,8 @@ impl PageNode {
     }
 
     /// Every node, depth first.
-    pub fn walk(&self) -> Vec<&PageNode> {
+    #[must_use]
+    pub fn walk(&self) -> Vec<&Self> {
         let mut found = vec![self];
         for child in &self.children {
             found.extend(child.walk());
@@ -211,7 +212,7 @@ impl PageNode {
 
     /// The first node whose role and name match, in document order.
     #[must_use]
-    pub fn locate(&self, role: &str, name: &str) -> Option<&PageNode> {
+    pub fn locate(&self, role: &str, name: &str) -> Option<&Self> {
         self.walk()
             .into_iter()
             .find(|node| node.role.eq_ignore_ascii_case(role) && node.name == name)
@@ -297,23 +298,23 @@ pub enum BrowserError {
 impl std::fmt::Display for BrowserError {
     fn fmt(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         match self {
-            BrowserError::NoTree { reason } => {
+            Self::NoTree { reason } => {
                 write!(formatter, "the page publishes no tree: {reason}")
             }
-            BrowserError::UnknownReference { reference } => {
+            Self::UnknownReference { reference } => {
                 write!(
                     formatter,
                     "`{reference}` is not a reference this session minted"
                 )
             }
-            BrowserError::Refused { doing, reason } => {
+            Self::Refused { doing, reason } => {
                 write!(formatter, "the browser refused {doing}: {reason}")
             }
-            BrowserError::Failed { doing, reason } => write!(formatter, "{doing}: {reason}"),
-            BrowserError::Unsupported { what } => {
+            Self::Failed { doing, reason } => write!(formatter, "{doing}: {reason}"),
+            Self::Unsupported { what } => {
                 write!(formatter, "this session does not carry `{what}`")
             }
-            BrowserError::Denied { url, reason } => {
+            Self::Denied { url, reason } => {
                 write!(formatter, "`{url}` is not granted: {reason}")
             }
         }
@@ -513,7 +514,7 @@ impl GuardAnswer {
     #[must_use]
     pub fn request(&self) -> &str {
         match self {
-            GuardAnswer::Continue { request } | GuardAnswer::Fail { request, .. } => request,
+            Self::Continue { request } | Self::Fail { request, .. } => request,
         }
     }
 }
@@ -557,7 +558,7 @@ pub struct NetworkGuard {
 impl NetworkGuard {
     /// A guard over `policy`.
     #[must_use]
-    pub fn new(policy: NetworkPolicy) -> Self {
+    pub const fn new(policy: NetworkPolicy) -> Self {
         Self {
             policy,
             answered: Mutex::new(BTreeSet::new()),
@@ -567,7 +568,7 @@ impl NetworkGuard {
 
     /// The grant this guard applies.
     #[must_use]
-    pub fn policy(&self) -> &NetworkPolicy {
+    pub const fn policy(&self) -> &NetworkPolicy {
         &self.policy
     }
 
@@ -685,13 +686,13 @@ pub enum TransportError {
 impl std::fmt::Display for TransportError {
     fn fmt(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         match self {
-            TransportError::Closed { reason } => {
+            Self::Closed { reason } => {
                 write!(formatter, "the transport closed: {reason}")
             }
-            TransportError::Remote { code, message } => {
+            Self::Remote { code, message } => {
                 write!(formatter, "the remote end refused ({code}): {message}")
             }
-            TransportError::Malformed { reason } => {
+            Self::Malformed { reason } => {
                 write!(formatter, "the answer is not a BiDi response: {reason}")
             }
         }

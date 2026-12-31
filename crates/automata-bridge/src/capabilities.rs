@@ -152,7 +152,7 @@ pub(crate) fn declared() -> Result<Vec<(CapabilitySchema, Handler)>, DeclareErro
 }
 
 /// The hand-written prompts for the namespaces this crate declares.
-pub(crate) fn prompts() -> [(&'static str, &'static str); 3] {
+pub(crate) const fn prompts() -> [(&'static str, &'static str); 3] {
     [
         ("capability", CAPABILITY_PROMPT),
         ("error", ERROR_PROMPT),
@@ -819,7 +819,7 @@ mod tests {
     /// is a parse failure and the caller asserts against it rather than
     /// panicking here: the workspace lints refuse `expect` and `unwrap`.
     fn when_not_to_markers() -> Vec<String> {
-        const SOURCE: &str = include_str!("../../../scripts/gates/prompts.py");
+        const SOURCE: &str = include_str!("../tests/fixtures/prompts.py");
         let Some(start) = SOURCE.find("WHEN_NOT_TO_MARKERS = (") else {
             return Vec::new();
         };

@@ -30,51 +30,51 @@ pub enum Scope {
 
 impl Scope {
     /// The six scopes, widest first.
-    pub const ALL: [Scope; 6] = [
-        Scope::Global,
-        Scope::Workspace,
-        Scope::Child,
-        Scope::Project,
-        Scope::Session,
-        Scope::Role,
+    pub const ALL: [Self; 6] = [
+        Self::Global,
+        Self::Workspace,
+        Self::Child,
+        Self::Project,
+        Self::Session,
+        Self::Role,
     ];
 
     /// The word a rule and a log line use.
     #[must_use]
-    pub fn as_str(self) -> &'static str {
+    pub const fn as_str(self) -> &'static str {
         match self {
-            Scope::Global => "global",
-            Scope::Workspace => "workspace",
-            Scope::Child => "child",
-            Scope::Project => "project",
-            Scope::Session => "session",
-            Scope::Role => "role",
+            Self::Global => "global",
+            Self::Workspace => "workspace",
+            Self::Child => "child",
+            Self::Project => "project",
+            Self::Session => "session",
+            Self::Role => "role",
         }
     }
 
     /// How far from the user this scope sits: 0 for global, 4 for role.
     #[must_use]
-    pub fn rank(self) -> u8 {
+    pub const fn rank(self) -> u8 {
         match self {
-            Scope::Global => 0,
-            Scope::Workspace => 1,
-            Scope::Child => 2,
-            Scope::Project => 3,
-            Scope::Session => 4,
-            Scope::Role => 5,
+            Self::Global => 0,
+            Self::Workspace => 1,
+            Self::Child => 2,
+            Self::Project => 3,
+            Self::Session => 4,
+            Self::Role => 5,
         }
     }
 
     /// Whether `self` is consulted after `other`, that is, whether `self` is
     /// the narrower of the two.
     #[must_use]
-    pub fn is_narrower_than(self, other: Scope) -> bool {
+    pub const fn is_narrower_than(self, other: Self) -> bool {
         self.rank() > other.rank()
     }
 
     /// The narrower of two scopes.
     #[must_use]
-    pub fn narrowest(self, other: Scope) -> Scope {
+    pub const fn narrowest(self, other: Self) -> Self {
         if self.rank() >= other.rank() {
             self
         } else {

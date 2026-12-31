@@ -49,7 +49,7 @@ impl ErrorClass {
 
     /// The word `docs/errors.md` uses for this class.
     #[must_use]
-    pub fn as_str(self) -> &'static str {
+    pub const fn as_str(self) -> &'static str {
         match self {
             Self::Terminal => "terminal",
             Self::Retryable => "retryable",
@@ -62,7 +62,7 @@ impl ErrorClass {
     /// The one place the flag is decided, so `retryable` cannot be set by hand
     /// anywhere in the tree.
     #[must_use]
-    pub fn retryable(self) -> bool {
+    pub const fn retryable(self) -> bool {
         matches!(self, Self::Retryable)
     }
 
@@ -71,7 +71,7 @@ impl ErrorClass {
     /// This is the class-level instruction; the per-code next action in
     /// [`crate::Catalog`] is the specific one, and it is what a refusal carries.
     #[must_use]
-    pub fn reaction(self) -> &'static str {
+    pub const fn reaction(self) -> &'static str {
         match self {
             Self::Terminal => "change the call; the hint names what to change",
             Self::Retryable => "wait, then retry the same call once",

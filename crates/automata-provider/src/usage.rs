@@ -90,7 +90,8 @@ impl Usage {
     ///
     /// Applies rule 1: reasoning is a subset of output, unless the provider's
     /// own arithmetic says it is not.
-    pub fn from_reported(reported: Reported) -> Self {
+    #[must_use]
+    pub const fn from_reported(reported: Reported) -> Self {
         let output = if reported.reasoning > reported.output {
             reported.output.saturating_add(reported.reasoning)
         } else {
@@ -116,14 +117,14 @@ impl Usage {
     /// Attach an endpoint-reported charge given in USD (for example `OpenRouter`
     /// `usage.cost`), rounding to millionths of a dollar.
     #[must_use]
-    #[expect(
-        clippy::cast_possible_truncation,
-        clippy::cast_sign_loss,
-        reason = "finite non-negative USD is rounded to whole micros"
-    )]
     pub fn with_reported_cost_usd(mut self, cost: Option<f64>) -> Self {
         if let Some(cost) = cost.filter(|cost| cost.is_finite() && *cost >= 0.0) {
-            self.reported_cost_micros = Some((cost * 1_000_000.0).round() as u64);
+            let micros = (cost * 1_000_000.0).round();
+            self.reported_cost_micros = Some(
+                serde_json::Number::from_f64(micros)
+                    .and_then(|number| number.as_u64())
+                    .unwrap_or(u64::MAX),
+            );
         }
         self
     }
@@ -146,6 +147,7 @@ impl Usage {
     ///
     /// Saturating, because a provider that reports a cache read larger than its
     /// own prompt count is wrong, and being wrong is not a reason to wrap.
+    #[must_use]
     pub const fn billed_input(&self) -> u64 {
         self.input
             .saturating_sub(self.cache_read)
@@ -153,6 +155,7 @@ impl Usage {
     }
 
     /// Whether the provider reported anything at all.
+    #[must_use]
     pub const fn is_empty(&self) -> bool {
         self.input == 0 && self.output == 0
     }

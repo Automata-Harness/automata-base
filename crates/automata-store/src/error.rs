@@ -157,18 +157,18 @@ pub enum StoreError {
 impl fmt::Display for StoreError {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
-            StoreError::Sqlite(error) => write!(f, "sqlite: {error}"),
-            StoreError::SchemaTooNew { found, supported } => write!(
+            Self::Sqlite(error) => write!(f, "sqlite: {error}"),
+            Self::SchemaTooNew { found, supported } => write!(
                 f,
                 "the database schema is version {found} and this build writes {supported}"
             ),
-            StoreError::EventSchema { mismatch } => {
+            Self::EventSchema { mismatch } => {
                 write!(f, "the event schema is refused: {mismatch}")
             }
-            StoreError::Payload { error } => write!(f, "a stored event is unreadable: {error}"),
-            StoreError::Actor { error } => write!(f, "a stored actor is unreadable: {error}"),
-            StoreError::Sequence { error } => write!(f, "a stored position is unreadable: {error}"),
-            StoreError::CausationAhead { cause, head } => match head {
+            Self::Payload { error } => write!(f, "a stored event is unreadable: {error}"),
+            Self::Actor { error } => write!(f, "a stored actor is unreadable: {error}"),
+            Self::Sequence { error } => write!(f, "a stored position is unreadable: {error}"),
+            Self::CausationAhead { cause, head } => match head {
                 Some(head) => write!(
                     f,
                     "caused by {cause}, but the log ends at {head}: a cause must already exist"
@@ -178,61 +178,61 @@ impl fmt::Display for StoreError {
                     "caused by {cause}, but the log is empty: a cause must already exist"
                 ),
             },
-            StoreError::Uncaused { kind } => write!(
+            Self::Uncaused { kind } => write!(
                 f,
                 "`{kind}` has no cause: only a session creation may start a chain"
             ),
-            StoreError::Number { field } => {
+            Self::Number { field } => {
                 write!(f, "the value in `{field}` does not fit its column")
             }
-            StoreError::Integrity { detail } => {
+            Self::Integrity { detail } => {
                 write!(f, "the database is not intact: {detail}")
             }
-            StoreError::Projection { error } => write!(f, "the log does not project: {error}"),
-            StoreError::Symlink { path } => write!(
+            Self::Projection { error } => write!(f, "the log does not project: {error}"),
+            Self::Symlink { path } => write!(
                 f,
                 "refused a symlink at {}: a verified open takes a regular file",
                 path.display()
             ),
-            StoreError::NotAFile { path } => write!(
+            Self::NotAFile { path } => write!(
                 f,
                 "refused {}: a verified open takes a regular file, not this",
                 path.display()
             ),
-            StoreError::Linked { path, links } => write!(
+            Self::Linked { path, links } => write!(
                 f,
                 "refused {}: the file has {links} names and a verified open takes one",
                 path.display()
             ),
-            StoreError::Moved { path } => write!(
+            Self::Moved { path } => write!(
                 f,
                 "{} moved: it is no longer the inode that was verified",
                 path.display()
             ),
-            StoreError::SchemaOld { found, supported } => write!(
+            Self::SchemaOld { found, supported } => write!(
                 f,
                 "the database schema is version {found} and this build reads {supported}: \
                  a read-only open does not migrate it"
             ),
-            StoreError::ReadOnly => write!(f, "the store was opened read-only"),
-            StoreError::Scratch { path, error } => {
+            Self::ReadOnly => write!(f, "the store was opened read-only"),
+            Self::Scratch { path, error } => {
                 write!(
                     f,
                     "cannot create the private copy {}: {error}",
                     path.display()
                 )
             }
-            StoreError::ScratchRemove { path, error } => {
+            Self::ScratchRemove { path, error } => {
                 write!(
                     f,
                     "cannot remove the private copy {}: {error}",
                     path.display()
                 )
             }
-            StoreError::NotADirectory { path } => {
+            Self::NotADirectory { path } => {
                 write!(f, "refused {}: not a directory", path.display())
             }
-            StoreError::Io { path, error } => write!(f, "{}: {error}", path.display()),
+            Self::Io { path, error } => write!(f, "{}: {error}", path.display()),
         }
     }
 }
@@ -240,15 +240,15 @@ impl fmt::Display for StoreError {
 impl std::error::Error for StoreError {
     fn source(&self) -> Option<&(dyn std::error::Error + 'static)> {
         match self {
-            StoreError::Sqlite(error) => Some(error),
-            StoreError::Payload { error } => Some(error),
-            StoreError::Actor { error } => Some(error),
-            StoreError::Sequence { error } => Some(error),
-            StoreError::EventSchema { mismatch } => Some(mismatch),
-            StoreError::Projection { error } => Some(error),
-            StoreError::Scratch { error, .. }
-            | StoreError::ScratchRemove { error, .. }
-            | StoreError::Io { error, .. } => Some(error),
+            Self::Sqlite(error) => Some(error),
+            Self::Payload { error } => Some(error),
+            Self::Actor { error } => Some(error),
+            Self::Sequence { error } => Some(error),
+            Self::EventSchema { mismatch } => Some(mismatch),
+            Self::Projection { error } => Some(error),
+            Self::Scratch { error, .. }
+            | Self::ScratchRemove { error, .. }
+            | Self::Io { error, .. } => Some(error),
             _ => None,
         }
     }
@@ -256,31 +256,31 @@ impl std::error::Error for StoreError {
 
 impl From<rusqlite::Error> for StoreError {
     fn from(error: rusqlite::Error) -> Self {
-        StoreError::Sqlite(error)
+        Self::Sqlite(error)
     }
 }
 
 impl From<PayloadError> for StoreError {
     fn from(error: PayloadError) -> Self {
-        StoreError::Payload { error }
+        Self::Payload { error }
     }
 }
 
 impl From<ActorError> for StoreError {
     fn from(error: ActorError) -> Self {
-        StoreError::Actor { error }
+        Self::Actor { error }
     }
 }
 
 impl From<SeqError> for StoreError {
     fn from(error: SeqError) -> Self {
-        StoreError::Sequence { error }
+        Self::Sequence { error }
     }
 }
 
 impl From<ProjectionError> for StoreError {
     fn from(error: ProjectionError) -> Self {
-        StoreError::Projection { error }
+        Self::Projection { error }
     }
 }
 
@@ -360,25 +360,25 @@ pub enum ProjectionError {
 impl fmt::Display for ProjectionError {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
-            ProjectionError::UnknownSession { seq, session } => {
+            Self::UnknownSession { seq, session } => {
                 write!(f, "{seq}: session {session} was never created")
             }
-            ProjectionError::UnknownRun { seq, run } => {
+            Self::UnknownRun { seq, run } => {
                 write!(f, "{seq}: run {run} was never started")
             }
-            ProjectionError::UnknownPlan { seq, plan } => {
+            Self::UnknownPlan { seq, plan } => {
                 write!(f, "{seq}: plan {plan} was never created")
             }
-            ProjectionError::UnknownNode { seq, plan, node } => {
+            Self::UnknownNode { seq, plan, node } => {
                 write!(f, "{seq}: plan {plan} has no item {node}")
             }
-            ProjectionError::DuplicateSession { seq, session } => {
+            Self::DuplicateSession { seq, session } => {
                 write!(f, "{seq}: session {session} was already created")
             }
-            ProjectionError::DuplicateNode { seq, plan, node } => {
+            Self::DuplicateNode { seq, plan, node } => {
                 write!(f, "{seq}: plan {plan} already has item {node}")
             }
-            ProjectionError::StaleTransition {
+            Self::StaleTransition {
                 seq,
                 node,
                 expected,
@@ -387,7 +387,7 @@ impl fmt::Display for ProjectionError {
                 f,
                 "{seq}: item {node} is `{found}` and the transition said `{expected}`"
             ),
-            ProjectionError::NonMonotonic { seq, last } => {
+            Self::NonMonotonic { seq, last } => {
                 write!(f, "{seq}: the log went backwards, {last} came before it")
             }
         }

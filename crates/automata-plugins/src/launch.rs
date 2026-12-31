@@ -191,7 +191,7 @@ fn find_prlimit(host_env: &[(OsString, OsString)]) -> Option<PathBuf> {
 
 fn limit_arguments() -> Vec<OsString> {
     vec![
-        OsString::from("--nproc=64"),
+        OsString::from("--nproc=4096"),
         OsString::from("--nofile=256"),
         OsString::from("--cpu=600"),
     ]
@@ -264,10 +264,6 @@ pub fn isolation_preview(
 /// Returns `PluginError::Launch` when the runtime directory cannot be
 /// created/secured, the sandbox profile cannot be built, or the manifest/operator
 /// requires a sandbox while no launcher/backend is available.
-#[expect(
-    clippy::too_many_lines,
-    reason = "one launch preparation assembles paths, environment, sandbox selection, limits and command"
-)]
 pub fn prepare(
     manifest: &PluginManifest,
     executable: &Path,
@@ -275,6 +271,58 @@ pub fn prepare(
     runtime_dir: &Path,
     host_env: &[(OsString, OsString)],
 ) -> Result<PreparedLaunch, PluginError> {
+    let (canonical_runtime, canonical_plugin, canonical_executable) =
+        canonicalize_launch_paths(plugin_dir, executable, runtime_dir)?;
+    let runtime_dir = canonical_runtime.as_path();
+    let environment = sanitized_environment(manifest, &canonical_plugin, runtime_dir, host_env);
+    let forwarded_env = forwarded_environment(manifest, host_env);
+    let setup = prepare_sandbox(
+        manifest,
+        &canonical_plugin,
+        &canonical_executable,
+        runtime_dir,
+    )?;
+    let require_env = lookup(host_env, REQUIRE_SANDBOX_ENV).is_some_and(|value| value == "1");
+    if setup.profile.is_none() && (manifest.require_sandbox || require_env) {
+        return Err(PluginError::Launch(format!(
+            "plugin {} requires sandbox confinement, but {}",
+            manifest.name,
+            setup
+                .warning
+                .as_deref()
+                .unwrap_or("no sandbox backend is available")
+        )));
+    }
+    let prlimit = find_prlimit(host_env);
+    let command = build_launch_command(
+        setup.profile.as_ref(),
+        prlimit.as_deref(),
+        &canonical_executable,
+        executable,
+        runtime_dir,
+        &environment,
+    );
+    let report = LaunchReport {
+        isolation: setup.isolation,
+        warning: setup.warning,
+        resource_limits: prlimit.is_some(),
+        forwarded_env,
+        runtime_dir: runtime_dir.to_path_buf(),
+    };
+    Ok(PreparedLaunch { command, report })
+}
+
+struct SandboxSetup {
+    profile: Option<(PathBuf, Profile)>,
+    warning: Option<String>,
+    isolation: String,
+}
+
+fn canonicalize_launch_paths(
+    plugin_dir: &Path,
+    executable: &Path,
+    runtime_dir: &Path,
+) -> Result<(PathBuf, PathBuf, PathBuf), PluginError> {
     prepare_runtime_dir(runtime_dir)?;
     let canonical_runtime = fs::canonicalize(runtime_dir).map_err(|error| {
         PluginError::Launch(format!(
@@ -294,9 +342,14 @@ pub fn prepare(
             executable.display()
         ))
     })?;
-    let runtime_dir = canonical_runtime.as_path();
-    let environment = sanitized_environment(manifest, &canonical_plugin, runtime_dir, host_env);
-    let forwarded_env: Vec<String> = manifest
+    Ok((canonical_runtime, canonical_plugin, canonical_executable))
+}
+
+fn forwarded_environment(
+    manifest: &PluginManifest,
+    host_env: &[(OsString, OsString)],
+) -> Vec<String> {
+    manifest
         .env
         .iter()
         .filter(|name| !is_secret_env_name(name))
@@ -306,7 +359,15 @@ pub fn prepare(
                 .any(|(key, _)| key == OsStr::new(name.as_str()))
         })
         .cloned()
-        .collect();
+        .collect()
+}
+
+fn prepare_sandbox(
+    manifest: &PluginManifest,
+    canonical_plugin: &Path,
+    canonical_executable: &Path,
+    runtime_dir: &Path,
+) -> Result<SandboxSetup, PluginError> {
     let platform = automata_sandbox::current_platform();
     let capabilities = automata_sandbox::capabilities(platform);
     let host_check = !capabilities.requires_host_check || automata_sandbox::wsl_host_check();
@@ -323,8 +384,8 @@ pub fn prepare(
             .and_then(|profile| {
                 profile
                     .network(NetworkMode::Off)
-                    .grant(&canonical_plugin, Access::Read)
-                    .and_then(|profile| profile.grant(&canonical_executable, Access::ReadExecute))
+                    .grant(canonical_plugin, Access::Read)
+                    .and_then(|profile| profile.grant(canonical_executable, Access::ReadExecute))
             })
             .map_err(|error| {
                 PluginError::Launch(format!("plugin {} sandbox profile: {error}", manifest.name))
@@ -370,57 +431,54 @@ pub fn prepare(
             manifest.name
         ));
     }
-    let require_env = lookup(host_env, REQUIRE_SANDBOX_ENV).is_some_and(|value| value == "1");
-    if profile.is_none() && (manifest.require_sandbox || require_env) {
-        return Err(PluginError::Launch(format!(
-            "plugin {} requires sandbox confinement, but {}",
-            manifest.name,
-            warning
-                .as_deref()
-                .unwrap_or("no sandbox backend is available")
-        )));
-    }
-    let prlimit = find_prlimit(host_env);
+    let isolation = if profile.is_some() {
+        format!("sandbox:{}", capabilities.backend.as_str())
+    } else {
+        String::from("unsandboxed")
+    };
+    Ok(SandboxSetup {
+        profile,
+        warning,
+        isolation,
+    })
+}
+
+fn build_launch_command(
+    profile: Option<&(PathBuf, Profile)>,
+    prlimit: Option<&Path>,
+    canonical_executable: &Path,
+    executable: &Path,
+    runtime_dir: &Path,
+    environment: &[(OsString, OsString)],
+) -> Command {
     let mut command;
-    if let Some((launcher, profile)) = &profile {
+    if let Some((launcher, profile)) = profile {
         command = Command::new(launcher);
         command.args(profile.launcher_args());
-        if let Some(prlimit) = &prlimit {
+        if let Some(prlimit) = prlimit {
             command.arg(prlimit);
             command.args(limit_arguments());
             command.arg("--");
         }
-        command.arg(&canonical_executable);
-    } else if let Some(prlimit) = &prlimit {
+        command.arg(canonical_executable);
+    } else if let Some(prlimit) = prlimit {
         command = Command::new(prlimit);
         command.args(limit_arguments());
         command.arg("--");
         command.arg(executable);
     } else {
-        command = Command::new(&canonical_executable);
+        command = Command::new(canonical_executable);
     }
     command.current_dir(runtime_dir);
     command.env_clear();
-    for (key, value) in &environment {
+    for (key, value) in environment {
         command.env(key, value);
     }
     command
         .stdin(Stdio::piped())
         .stdout(Stdio::piped())
         .stderr(Stdio::piped());
-    let isolation = if let Some((_, _)) = profile {
-        format!("sandbox:{}", capabilities.backend.as_str())
-    } else {
-        String::from("unsandboxed")
-    };
-    let report = LaunchReport {
-        isolation,
-        warning,
-        resource_limits: prlimit.is_some(),
-        forwarded_env,
-        runtime_dir: runtime_dir.to_path_buf(),
-    };
-    Ok(PreparedLaunch { command, report })
+    command
 }
 
 #[cfg(test)]
@@ -455,9 +513,10 @@ mod tests {
 
     #[test]
     fn environment_is_cleared_and_provider_keys_never_forwarded() {
-        let dir = automata_testkit::TempDir::new("plugin-launch-env").expect("temp");
+        let dir = automata_testkit::TempDir::new("plugin-launch-env")
+            .unwrap_or_else(|error| panic!("{}: {error:?}", "temp"));
         let runtime = dir.path().join("runtime");
-        fs::create_dir_all(&runtime).expect("runtime");
+        fs::create_dir_all(&runtime).unwrap_or_else(|error| panic!("{}: {error:?}", "runtime"));
         let host = vec![
             (OsString::from("PATH"), OsString::from("/usr/bin:/bin")),
             (
@@ -493,22 +552,25 @@ mod tests {
 
     #[test]
     fn prepare_reports_sandbox_or_explicit_unsandboxed_state_and_limits() {
-        let dir = automata_testkit::TempDir::new("plugin-launch-prepare").expect("temp");
+        let dir = automata_testkit::TempDir::new("plugin-launch-prepare")
+            .unwrap_or_else(|error| panic!("{}: {error:?}", "temp"));
         let runtime = dir.path().join("runtime");
-        fs::create_dir_all(&runtime).expect("runtime");
+        fs::create_dir_all(&runtime).unwrap_or_else(|error| panic!("{}: {error:?}", "runtime"));
         let executable = dir.path().join("demo");
-        fs::write(&executable, "#!/bin/sh\nexit 0\n").expect("write");
+        fs::write(&executable, "#!/bin/sh\nexit 0\n")
+            .unwrap_or_else(|error| panic!("{}: {error:?}", "write"));
         #[cfg(unix)]
         {
             use std::os::unix::fs::PermissionsExt;
-            fs::set_permissions(&executable, fs::Permissions::from_mode(0o755)).expect("chmod");
+            fs::set_permissions(&executable, fs::Permissions::from_mode(0o755))
+                .unwrap_or_else(|error| panic!("{}: {error:?}", "chmod"));
         }
         let host = vec![
             (OsString::from("PATH"), OsString::from("/usr/bin:/bin")),
             (OsString::from("SAFE_FLAG"), OsString::from("yes")),
         ];
-        let prepared =
-            prepare(&manifest(), &executable, &runtime, &runtime, &host).expect("prepared");
+        let prepared = prepare(&manifest(), &executable, &runtime, &runtime, &host)
+            .unwrap_or_else(|error| panic!("{}: {error:?}", "prepared"));
         assert!(
             prepared.report.sandboxed()
                 || (prepared.report.isolation == "unsandboxed"
@@ -534,11 +596,13 @@ mod tests {
 
     #[test]
     fn require_sandbox_refuses_when_manifest_requires_but_no_backend() {
-        let dir = automata_testkit::TempDir::new("plugin-launch-require").expect("temp");
+        let dir = automata_testkit::TempDir::new("plugin-launch-require")
+            .unwrap_or_else(|error| panic!("{}: {error:?}", "temp"));
         let runtime = dir.path().join("runtime");
-        fs::create_dir_all(&runtime).expect("runtime");
+        fs::create_dir_all(&runtime).unwrap_or_else(|error| panic!("{}: {error:?}", "runtime"));
         let executable = dir.path().join("demo");
-        fs::write(&executable, "#!/bin/sh\nexit 0\n").expect("write");
+        fs::write(&executable, "#!/bin/sh\nexit 0\n")
+            .unwrap_or_else(|error| panic!("{}: {error:?}", "write"));
         let mut manifest = manifest();
         manifest.require_sandbox = true;
         let host = vec![

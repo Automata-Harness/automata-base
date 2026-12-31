@@ -83,14 +83,14 @@ impl Reference {
     /// answer and no reference handed to a resolver can carry it. The cap only
     /// ever moves down, so a second call cannot raise a ceiling either.
     #[must_use]
-    pub fn capped(mut self, ceiling: ApproximateConfidence) -> Self {
+    pub const fn capped(mut self, ceiling: ApproximateConfidence) -> Self {
         self.ceiling = crate::confidence::meet(self.ceiling, ceiling);
         self
     }
 
     /// The symbol the reference is written inside.
     #[must_use]
-    pub fn src(&self) -> &SymbolRef {
+    pub const fn src(&self) -> &SymbolRef {
         &self.src
     }
 
@@ -109,7 +109,7 @@ impl Reference {
 
     /// What the reference does with the name.
     #[must_use]
-    pub fn kind(&self) -> EdgeKind {
+    pub const fn kind(&self) -> EdgeKind {
         self.kind
     }
 
@@ -121,7 +121,7 @@ impl Reference {
 
     /// The zero-based line it was written on.
     #[must_use]
-    pub fn line(&self) -> u32 {
+    pub const fn line(&self) -> u32 {
         self.line
     }
 
@@ -136,7 +136,7 @@ impl Reference {
 
     /// The strongest confidence this reference may be resolved at.
     #[must_use]
-    pub fn ceiling(&self) -> ApproximateConfidence {
+    pub const fn ceiling(&self) -> ApproximateConfidence {
         self.ceiling
     }
 }

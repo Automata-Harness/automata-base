@@ -58,9 +58,13 @@ if git ls-files -z '*.py' | grep -zq .; then
     fi
 fi
 
-if git ls-files -z '*.js' '*.mjs' '*.cjs' '*.jsx' '*.ts' '*.tsx' '*.json' '*.json5' '*.md' '*.yml' '*.yaml' '*.css' '*.html' | grep -zq .; then
+prettier_files=()
+while IFS= read -r -d '' file; do
+    [ -L "$file" ] || prettier_files+=("$file")
+done < <(git ls-files -z '*.js' '*.mjs' '*.cjs' '*.jsx' '*.ts' '*.tsx' '*.json' '*.json5' '*.md' '*.yml' '*.yaml' '*.css' '*.html')
+if [ "${#prettier_files[@]}" -gt 0 ]; then
     require prettier
-    if ! git ls-files -z '*.js' '*.mjs' '*.cjs' '*.jsx' '*.ts' '*.tsx' '*.json' '*.json5' '*.md' '*.yml' '*.yaml' '*.css' '*.html' | xargs -0 prettier --check --ignore-unknown; then
+    if ! printf '%s\0' "${prettier_files[@]}" | xargs -0 prettier --check --ignore-unknown; then
         status=1
     fi
 fi

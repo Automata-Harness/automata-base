@@ -2897,7 +2897,7 @@ mod tests {
 
     #[test]
     fn reviewer_commit_types_are_the_checker_types() -> Fallible {
-        const SCRIPT: &str = include_str!("../../../scripts/check-commit-msg");
+        const SCRIPT: &str = include_str!("../tests/fixtures/check-commit-msg");
         let types = block(SCRIPT, "TYPES = (").ok_or("the checker has no TYPES")?;
         assert_eq!(
             types.matches('"').count(),

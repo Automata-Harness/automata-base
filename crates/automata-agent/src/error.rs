@@ -122,7 +122,7 @@ impl TurnError {
     /// `docs/errors.md`, "Surfaces that are not the model's", says why it stays
     /// one.
     #[must_use]
-    pub fn code(&self) -> &str {
+    pub const fn code(&self) -> &str {
         match self {
             Self::Provider { error } | Self::Transcript { error } => error.code().as_str(),
             Self::RetriesExhausted { .. } => "agent.retries_exhausted",

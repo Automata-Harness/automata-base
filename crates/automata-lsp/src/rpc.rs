@@ -238,9 +238,8 @@ impl Readiness {
                 });
             }
             let ready = match inner.quiescent {
-                Some(true) => inner.active.is_empty(),
                 Some(false) => false,
-                None => inner.active.is_empty(),
+                _ => inner.active.is_empty(),
             };
             if ready {
                 return Ok(());
@@ -462,7 +461,7 @@ impl Rpc {
     }
 
     /// The diagnostics store, for a session's settle window.
-    pub(crate) fn diagnostics(&self) -> &Arc<Diagnostics> {
+    pub(crate) const fn diagnostics(&self) -> &Arc<Diagnostics> {
         &self.diagnostics
     }
 

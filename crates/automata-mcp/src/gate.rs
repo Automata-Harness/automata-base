@@ -44,6 +44,29 @@ use core::fmt;
 /// The action name this crate asks about, spelled as `docs/permissions.md` does.
 pub const ACTION: &str = "mcp.call";
 
+/// Whether a tool call declares a destructive effect, or says nothing.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+pub enum Destructive {
+    /// The tool is read-only.
+    No,
+    /// The tool declares itself destructive, or says nothing.
+    Yes,
+}
+
+impl Destructive {
+    /// Whether the call is destructive.
+    #[must_use]
+    pub const fn is_destructive(self) -> bool {
+        matches!(self, Self::Yes)
+    }
+}
+
+impl From<bool> for Destructive {
+    fn from(value: bool) -> Self {
+        if value { Self::Yes } else { Self::No }
+    }
+}
+
 /// One question: a server, a tool, and whether the tool is destructive.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Call {
@@ -55,11 +78,15 @@ pub struct Call {
 impl Call {
     /// A question about one tool on one server.
     #[must_use]
-    pub fn new(server: impl Into<String>, tool: impl Into<String>, destructive: bool) -> Call {
-        Call {
+    pub fn new(
+        server: impl Into<String>,
+        tool: impl Into<String>,
+        destructive: Destructive,
+    ) -> Self {
+        Self {
             server: server.into(),
             tool: tool.into(),
-            destructive,
+            destructive: destructive.is_destructive(),
         }
     }
 
@@ -77,7 +104,7 @@ impl Call {
 
     /// Whether the tool declares itself destructive, or says nothing.
     #[must_use]
-    pub fn destructive(&self) -> bool {
+    pub const fn destructive(&self) -> bool {
         self.destructive
     }
 
@@ -106,7 +133,7 @@ pub enum Basis {
 impl Basis {
     /// One clause naming the origin, for a refusal's `reason`.
     #[must_use]
-    pub fn describe(self) -> &'static str {
+    pub const fn describe(self) -> &'static str {
         match self {
             Self::Rule => "a rule",
             Self::Default => "the action class's default, because no rule matched",
@@ -142,31 +169,31 @@ pub struct Verdict {
 impl Verdict {
     /// An answer with its origin.
     #[must_use]
-    pub fn new(decision: Decision, basis: Basis) -> Verdict {
-        Verdict { decision, basis }
+    pub const fn new(decision: Decision, basis: Basis) -> Self {
+        Self { decision, basis }
     }
 
     /// `allow`, from `basis`.
     #[must_use]
-    pub fn allow(basis: Basis) -> Verdict {
-        Verdict::new(Decision::Allow, basis)
+    pub const fn allow(basis: Basis) -> Self {
+        Self::new(Decision::Allow, basis)
     }
 
     /// `deny`, from `basis`.
     #[must_use]
-    pub fn deny(basis: Basis) -> Verdict {
-        Verdict::new(Decision::Deny, basis)
+    pub const fn deny(basis: Basis) -> Self {
+        Self::new(Decision::Deny, basis)
     }
 
     /// The decision.
     #[must_use]
-    pub fn decision(self) -> Decision {
+    pub const fn decision(self) -> Decision {
         self.decision
     }
 
     /// What it rests on.
     #[must_use]
-    pub fn basis(self) -> Basis {
+    pub const fn basis(self) -> Basis {
         self.basis
     }
 
@@ -175,9 +202,9 @@ impl Verdict {
     /// A rule that allows the tool explicitly is still honoured; only a gate
     /// with no rule at all is refused, because silence is not consent.
     #[must_use]
-    pub fn for_call(self, call: &Call) -> Verdict {
+    pub fn for_call(self, call: &Call) -> Self {
         if call.destructive() && self.decision == Decision::Allow && self.basis == Basis::Default {
-            return Verdict::deny(Basis::Default);
+            return Self::deny(Basis::Default);
         }
         self
     }
@@ -226,8 +253,8 @@ pub struct BrokerGate {
 impl BrokerGate {
     /// A gate over `broker`.
     #[must_use]
-    pub fn new(broker: automata_permissions::Broker) -> BrokerGate {
-        BrokerGate { broker }
+    pub const fn new(broker: automata_permissions::Broker) -> Self {
+        Self { broker }
     }
 }
 
@@ -249,7 +276,7 @@ impl Gate for BrokerGate {
 
 #[cfg(test)]
 mod tests {
-    use super::{ACTION, Basis, BrokerGate, Call, Decision, Gate};
+    use super::{ACTION, Basis, BrokerGate, Call, Decision, Destructive, Gate};
 
     /// A broker with no policy denies `mcp.call`, and says so as the class
     /// default: `remote` defaults to `deny`, so silence is a refusal here.
@@ -258,7 +285,7 @@ mod tests {
     -> Result<(), Box<dyn std::error::Error>> {
         let root = automata_testkit::TempDir::new("mcp-broker-gate")?;
         let gate = BrokerGate::new(automata_permissions::Broker::new(root.path())?);
-        let verdict = gate.decide(&Call::new("notes", "echo", false));
+        let verdict = gate.decide(&Call::new("notes", "echo", Destructive::No));
         assert_eq!(verdict.decision(), Decision::Deny);
         assert_eq!(
             verdict.basis(),
@@ -289,13 +316,13 @@ mod tests {
         let gate =
             BrokerGate::new(automata_permissions::Broker::new(root.path())?.with_policy(policy));
 
-        let allowed = gate.decide(&Call::new("notes", "echo", false));
+        let allowed = gate.decide(&Call::new("notes", "echo", Destructive::No));
         assert_eq!(allowed.decision(), Decision::Allow);
         assert_eq!(allowed.basis(), Basis::Rule);
 
         // The same rule does not reach another tool, or another server: the
         // resource is the whole question.
-        let other = gate.decide(&Call::new("notes", "write_note", true));
+        let other = gate.decide(&Call::new("notes", "write_note", Destructive::Yes));
         assert_eq!(other.decision(), Decision::Deny, "{other}");
         assert_eq!(other.basis(), Basis::Default, "{other}");
         Ok(())

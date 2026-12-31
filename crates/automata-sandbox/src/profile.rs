@@ -116,7 +116,7 @@ pub enum Verdict {
 impl Verdict {
     /// Whether the profile allows it.
     #[must_use]
-    pub fn is_allowed(&self) -> bool {
+    pub const fn is_allowed(&self) -> bool {
         matches!(self, Self::Allowed { .. })
     }
 
@@ -557,7 +557,7 @@ impl Profile {
 
     /// The network mode.
     #[must_use]
-    pub fn network_mode(&self) -> &NetworkMode {
+    pub const fn network_mode(&self) -> &NetworkMode {
         &self.network
     }
 
@@ -802,15 +802,17 @@ mod user_environment_tests {
                 .duration_since(std::time::UNIX_EPOCH)
                 .map_or(0, |time| time.as_nanos())
         ));
-        fs::create_dir_all(&root).expect("create temp root");
+        fs::create_dir_all(&root)
+            .unwrap_or_else(|error| panic!("{}: {error:?}", "create temp root"));
         root
     }
 
     fn touch(path: &Path) {
         if let Some(parent) = path.parent() {
-            fs::create_dir_all(parent).expect("create parent");
+            fs::create_dir_all(parent)
+                .unwrap_or_else(|error| panic!("{}: {error:?}", "create parent"));
         }
-        fs::write(path, b"x").expect("write fixture file");
+        fs::write(path, b"x").unwrap_or_else(|error| panic!("write fixture file: {error:?}"));
     }
 
     fn env(pairs: &[(&str, &Path)]) -> Vec<(OsString, OsString)> {
@@ -825,8 +827,8 @@ mod user_environment_tests {
         let root = temp_root("grants");
         let home = root.join("home");
         let workspace = root.join("workspace");
-        fs::create_dir_all(&home).expect("home");
-        fs::create_dir_all(&workspace).expect("workspace");
+        fs::create_dir_all(&home).unwrap_or_else(|error| panic!("home: {error:?}"));
+        fs::create_dir_all(&workspace).unwrap_or_else(|error| panic!("workspace: {error:?}"));
         let uv = home.join(".local/bin/uv");
         touch(&uv);
         let gitconfig = home.join(".gitconfig");
@@ -854,7 +856,7 @@ mod user_environment_tests {
                 workspace.join("bin"),
                 home.clone(),
             ])
-            .expect("join path"),
+            .unwrap_or_else(|error| panic!("join path: {error:?}")),
         );
         let env = env(&[
             ("HOME", &home),
@@ -863,9 +865,9 @@ mod user_environment_tests {
             ("CARGO_HOME", &home.join(".cargo")),
         ]);
         let profile = Profile::new("user-env", &workspace)
-            .expect("profile")
+            .unwrap_or_else(|error| panic!("profile: {error:?}"))
             .grant_user_environment(&env)
-            .expect("grant user environment");
+            .unwrap_or_else(|error| panic!("grant user environment: {error:?}"));
         assert!(profile.decide(&uv, Need::Execute).is_allowed());
         assert!(profile.decide(&tool, Need::Execute).is_allowed());
         assert!(profile.decide(&gitconfig, Need::Read).is_allowed());

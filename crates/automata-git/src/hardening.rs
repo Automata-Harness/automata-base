@@ -27,12 +27,12 @@ use crate::error::LaneError;
 
 /// Remove write permission from a tree and its administrative directory.
 pub fn make_read_only(root: &Path) -> Result<(), LaneError> {
-    apply(root, false)
+    apply(root, ModeChange::ReadOnly)
 }
 
 /// Put back the owner's write permission so the checkout can be removed.
 pub fn make_writable(root: &Path) -> Result<(), LaneError> {
-    apply(root, true)
+    apply(root, ModeChange::Writable)
 }
 
 /// Walk one tree, changing the mode only of the entries the walk owns.
@@ -41,7 +41,20 @@ pub fn make_writable(root: &Path) -> Result<(), LaneError> {
 /// mode would change the mode of whatever it points at, which may be outside
 /// the checkout. Git stores a symlink as a small blob and the reviewer has no
 /// reason to follow one.
-fn apply(root: &Path, writable: bool) -> Result<(), LaneError> {
+#[derive(Clone, Copy)]
+enum ModeChange {
+    ReadOnly,
+    Writable,
+}
+
+impl ModeChange {
+    const fn is_writable(self) -> bool {
+        matches!(self, Self::Writable)
+    }
+}
+
+fn apply(root: &Path, change: ModeChange) -> Result<(), LaneError> {
+    let writable = change.is_writable();
     let metadata = fs::symlink_metadata(root).map_err(|source| LaneError::Io {
         what: "read the mode of a reviewer path",
         path: root.to_path_buf(),
@@ -57,7 +70,7 @@ fn apply(root: &Path, writable: bool) -> Result<(), LaneError> {
         // would leave a read-only directory whose children can no longer be
         // removed after a failure halfway through.
         if writable {
-            set_mode(root, &metadata, writable)?;
+            set_mode(root, &metadata, change)?;
         }
         let entries = fs::read_dir(root).map_err(|source| LaneError::Io {
             what: "list a reviewer directory",
@@ -70,20 +83,20 @@ fn apply(root: &Path, writable: bool) -> Result<(), LaneError> {
                 path: root.to_path_buf(),
                 source,
             })?;
-            apply(&entry.path(), writable)?;
+            apply(&entry.path(), change)?;
         }
         if !writable {
-            set_mode(root, &metadata, writable)?;
+            set_mode(root, &metadata, change)?;
         }
         return Ok(());
     }
-    set_mode(root, &metadata, writable)
+    set_mode(root, &metadata, change)
 }
 
 /// Change one entry's mode.
-fn set_mode(path: &Path, metadata: &fs::Metadata, writable: bool) -> Result<(), LaneError> {
+fn set_mode(path: &Path, metadata: &fs::Metadata, change: ModeChange) -> Result<(), LaneError> {
     let mode = metadata.permissions().mode();
-    let mode = if writable {
+    let mode = if change.is_writable() {
         mode | 0o200
     } else {
         mode & !0o222

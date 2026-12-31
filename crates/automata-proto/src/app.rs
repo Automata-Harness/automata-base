@@ -77,22 +77,22 @@ pub enum StepMode {
 
 impl StepMode {
     /// Every mode, in the order `docs/app-adapter.md` lists them.
-    pub const ALL: [StepMode; 3] = [StepMode::Pause, StepMode::Step, StepMode::Realtime];
+    pub const ALL: [Self; 3] = [Self::Pause, Self::Step, Self::Realtime];
 
     /// The wire word.
     #[must_use]
     pub const fn as_str(self) -> &'static str {
         match self {
-            StepMode::Pause => "pause",
-            StepMode::Step => "step",
-            StepMode::Realtime => "realtime",
+            Self::Pause => "pause",
+            Self::Step => "step",
+            Self::Realtime => "realtime",
         }
     }
 
     /// Whether `step` can advance this target at all.
     #[must_use]
     pub const fn steppable(self) -> bool {
-        matches!(self, StepMode::Pause | StepMode::Step)
+        matches!(self, Self::Pause | Self::Step)
     }
 }
 
@@ -117,15 +117,15 @@ pub enum Coupling {
 
 impl Coupling {
     /// Every level, cheapest first.
-    pub const ALL: [Coupling; 3] = [Coupling::Tree, Coupling::Coordinates, Coupling::Pixels];
+    pub const ALL: [Self; 3] = [Self::Tree, Self::Coordinates, Self::Pixels];
 
     /// The wire word.
     #[must_use]
     pub const fn as_str(self) -> &'static str {
         match self {
-            Coupling::Tree => "tree",
-            Coupling::Coordinates => "coordinates",
-            Coupling::Pixels => "pixels",
+            Self::Tree => "tree",
+            Self::Coordinates => "coordinates",
+            Self::Pixels => "pixels",
         }
     }
 }
@@ -274,7 +274,7 @@ pub struct AppNode {
     /// Whether `name` was redacted. A caller must not try to recover it.
     pub redacted: bool,
     /// The children, bounded by the adapter's depth and count rules.
-    pub children: Vec<AppNode>,
+    pub children: Vec<Self>,
 }
 
 impl AppNode {
@@ -376,7 +376,7 @@ impl AppTree {
 
     /// Whether the target published a tree at all.
     #[must_use]
-    pub fn has_tree(&self) -> bool {
+    pub const fn has_tree(&self) -> bool {
         self.absent.is_none()
     }
 }
@@ -417,8 +417,8 @@ impl ActVia {
     #[must_use]
     pub const fn as_str(self) -> &'static str {
         match self {
-            ActVia::Element => "element",
-            ActVia::Coordinates => "coordinates",
+            Self::Element => "element",
+            Self::Coordinates => "coordinates",
         }
     }
 }
@@ -530,12 +530,12 @@ impl Observation {
     #[must_use]
     pub const fn as_str(self) -> &'static str {
         match self {
-            Observation::Screenshot => "screenshot",
-            Observation::Dom => "dom",
-            Observation::UiTree => "ui_tree",
-            Observation::Console => "console",
-            Observation::Network => "network",
-            Observation::Trace => "trace",
+            Self::Screenshot => "screenshot",
+            Self::Dom => "dom",
+            Self::UiTree => "ui_tree",
+            Self::Console => "console",
+            Self::Network => "network",
+            Self::Trace => "trace",
         }
     }
 }
@@ -661,10 +661,10 @@ impl PredicateOn {
     #[must_use]
     pub const fn as_str(self) -> &'static str {
         match self {
-            PredicateOn::Tree => "tree",
-            PredicateOn::Dom => "dom",
-            PredicateOn::Value => "value",
-            PredicateOn::Digest => "digest",
+            Self::Tree => "tree",
+            Self::Dom => "dom",
+            Self::Value => "value",
+            Self::Digest => "digest",
         }
     }
 }

@@ -346,7 +346,7 @@ fn module_doc(source: &str) -> String {
 
 #[test]
 fn every_toml_block_in_the_skill_document_parses() -> Result<(), Box<dyn Error>> {
-    let document = include_str!("../../../docs/skills.md");
+    let document = include_str!("fixtures/skills.md");
     let documents = documents(document)?;
     assert!(
         !documents.is_empty(),
@@ -383,7 +383,7 @@ fn every_toml_block_in_the_skill_document_parses() -> Result<(), Box<dyn Error>>
 
 #[test]
 fn the_named_variants_parse_as_separate_documents() -> Result<(), Box<dyn Error>> {
-    let document = include_str!("../../../docs/skills.md");
+    let document = include_str!("fixtures/skills.md");
     let documents = documents(document)?;
 
     // The reference block: pure, so it declares no capability at all. Both

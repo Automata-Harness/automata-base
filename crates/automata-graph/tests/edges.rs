@@ -7,7 +7,7 @@
 //! hold - because a migration, a debug script or a future writer can reach the
 //! table without going through the type.
 
-mod common;
+pub mod common;
 
 use std::error::Error;
 

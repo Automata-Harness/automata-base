@@ -130,7 +130,9 @@ pub use set::{
     Check, Frozen, MIN_TASKS, SET_SCHEMA, Task, TaskVerdict, Train, Visibility, frozen_file,
     lock_file, train_file,
 };
-pub use verify::{Comparison, Numbers, Observation, Pair, Side, Tester, Verdict, Verifier};
+pub use verify::{
+    Comparison, Numbers, Observation, Outcome, Pair, Side, Tester, Verdict, Verifier,
+};
 
 /// The directory the frozen set lives in, relative to the workspace root.
 ///

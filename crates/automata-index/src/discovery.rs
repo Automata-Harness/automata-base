@@ -113,13 +113,13 @@ pub struct Discovery<'a> {
 impl<'a> Discovery<'a> {
     /// A walk over `registry`, with `settings`.
     #[must_use]
-    pub fn new(registry: &'a Registry, settings: DiscoverySettings) -> Self {
+    pub const fn new(registry: &'a Registry, settings: DiscoverySettings) -> Self {
         Self { registry, settings }
     }
 
     /// The settings this walk uses.
     #[must_use]
-    pub fn settings(&self) -> &DiscoverySettings {
+    pub const fn settings(&self) -> &DiscoverySettings {
         &self.settings
     }
 

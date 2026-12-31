@@ -32,6 +32,7 @@ pub enum Policy {
 
 impl Policy {
     /// The policy as it appears in a refusal.
+    #[must_use]
     pub const fn label(self) -> &'static str {
         match self {
             Self::Deny => "deny",
@@ -124,16 +125,19 @@ pub struct Net {
 
 impl Net {
     /// A handle that refuses everything.
+    #[must_use]
     pub fn deny() -> Self {
         Self::with(Policy::Deny)
     }
 
     /// A handle that allows loopback literals and nothing else.
+    #[must_use]
     pub fn loopback_only() -> Self {
         Self::with(Policy::LoopbackOnly)
     }
 
     /// A handle with an explicit policy.
+    #[must_use]
     pub fn with(policy: Policy) -> Self {
         Self {
             policy,
@@ -144,7 +148,7 @@ impl Net {
     }
 
     /// The policy.
-    pub fn policy(&self) -> Policy {
+    pub const fn policy(&self) -> Policy {
         self.policy
     }
 
@@ -227,7 +231,7 @@ impl Net {
     }
 
     /// How many sockets this handle actually opened.
-    pub fn sockets_opened(&self) -> u64 {
+    pub const fn sockets_opened(&self) -> u64 {
         self.sockets.get()
     }
 

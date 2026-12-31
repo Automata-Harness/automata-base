@@ -208,13 +208,13 @@ impl Headers {
 
     /// How many headers there are.
     #[must_use]
-    pub fn len(&self) -> usize {
+    pub const fn len(&self) -> usize {
         self.entries.len()
     }
 
     /// Whether there are none.
     #[must_use]
-    pub fn is_empty(&self) -> bool {
+    pub const fn is_empty(&self) -> bool {
         self.entries.is_empty()
     }
 
@@ -298,7 +298,7 @@ fn normalize_name(name: &str) -> Option<String> {
 /// line breaks in some renderers but are not in Unicode's `Control` category.
 /// A tab is neither: it stays on the line, but it moves the cursor and can
 /// misalign a column, so [`Headers::describe`] escapes it too.
-fn is_line_safe(character: char) -> bool {
+const fn is_line_safe(character: char) -> bool {
     !character.is_control() && !matches!(character, '\u{2028}' | '\u{2029}')
 }
 
@@ -309,12 +309,12 @@ fn is_line_safe(character: char) -> bool {
 /// character (CR, LF, NUL, ESC among them), DEL and U+2028/U+2029 are refused
 /// rather than escaped; [`Headers::describe`] escapes a tab at render time so
 /// it cannot misalign a line.
-fn is_field_value(character: char) -> bool {
+const fn is_field_value(character: char) -> bool {
     character == '\t' || is_line_safe(character)
 }
 
 /// Whether `character` may appear in an HTTP field name (RFC 9110 `tchar`).
-fn is_token_character(character: char) -> bool {
+const fn is_token_character(character: char) -> bool {
     character.is_ascii_alphanumeric()
         || matches!(
             character,

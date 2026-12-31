@@ -63,7 +63,7 @@ pub struct NodeFacts {
 impl NodeFacts {
     /// The facts of `node`, produced by `origin` at `confidence`.
     #[must_use]
-    pub fn new(node: NodeRef, origin: Provenance, confidence: Confidence) -> Self {
+    pub const fn new(node: NodeRef, origin: Provenance, confidence: Confidence) -> Self {
         Self {
             node,
             language: None,
@@ -202,7 +202,7 @@ impl NodeRef {
     /// A note is workspace-scoped: there is one vault per workspace (SPEC
     /// section 3), so it has no `project` column to project.
     #[must_use]
-    pub fn project(&self) -> Option<&ProjectKey> {
+    pub const fn project(&self) -> Option<&ProjectKey> {
         match self {
             Self::Symbol(symbol) => Some(symbol.project()),
             Self::File { project, .. } => Some(project),

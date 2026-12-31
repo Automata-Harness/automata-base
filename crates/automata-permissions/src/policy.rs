@@ -62,8 +62,8 @@ pub struct Policy {
 impl Policy {
     /// An empty policy for `scope`: it has no opinion about anything.
     #[must_use]
-    pub fn empty(scope: Scope) -> Policy {
-        Policy {
+    pub const fn empty(scope: Scope) -> Self {
+        Self {
             scope,
             rules: Vec::new(),
         }
@@ -75,8 +75,8 @@ impl Policy {
     ///
     /// Returns [`PermissionError::ScopeMismatch`] when a rule belongs to a scope
     /// other than `scope`; [`Policy::add`] is where that is decided.
-    pub fn build(scope: Scope, rules: Vec<Rule>) -> Result<Policy, PermissionError> {
-        let mut policy = Policy::empty(scope);
+    pub fn build(scope: Scope, rules: Vec<Rule>) -> Result<Self, PermissionError> {
+        let mut policy = Self::empty(scope);
         for rule in rules {
             policy.add(rule)?;
         }
@@ -114,7 +114,7 @@ impl Policy {
 
     /// The scope this policy answers for.
     #[must_use]
-    pub fn scope(&self) -> Scope {
+    pub const fn scope(&self) -> Scope {
         self.scope
     }
 
@@ -126,13 +126,13 @@ impl Policy {
 
     /// How many rules the policy holds.
     #[must_use]
-    pub fn len(&self) -> usize {
+    pub const fn len(&self) -> usize {
         self.rules.len()
     }
 
     /// Whether the policy holds no rule.
     #[must_use]
-    pub fn is_empty(&self) -> bool {
+    pub const fn is_empty(&self) -> bool {
         self.rules.is_empty()
     }
 
@@ -217,7 +217,7 @@ impl Policy {
     /// Returns [`PermissionError::ScopeMismatch`] when `rule` belongs to another
     /// scope, because the copy is this policy's scope and [`Policy::add`] refuses
     /// a foreign rule.
-    pub fn with_rule(&self, rule: Rule) -> Result<Policy, PermissionError> {
+    pub fn with_rule(&self, rule: Rule) -> Result<Self, PermissionError> {
         let mut policy = self.clone();
         policy.add(rule)?;
         Ok(policy)
@@ -235,7 +235,7 @@ impl Policy {
     /// holds. That is the safe direction for a security check, and it is the
     /// reason this is used as an assertion in tests rather than as a decision.
     #[must_use]
-    pub fn is_subset_of(&self, other: &Policy) -> bool {
+    pub fn is_subset_of(&self, other: &Self) -> bool {
         other.rules.iter().all(|rule| {
             let bound = self
                 .rules
@@ -317,14 +317,14 @@ impl Combined {
     /// No layers: it has no opinion about anything, and every answer is the
     /// class default.
     #[must_use]
-    pub fn new() -> Combined {
-        Combined { layers: Vec::new() }
+    pub const fn new() -> Self {
+        Self { layers: Vec::new() }
     }
 
     /// Add one scope's policy. Layers are kept in scope order, widest first, so
     /// the order is the document's order rather than the order of the calls.
     #[must_use]
-    pub fn with(mut self, policy: Policy) -> Combined {
+    pub fn with(mut self, policy: Policy) -> Self {
         self.layers.push(policy);
         self.layers.sort_by_key(|layer| layer.scope().rank());
         self
@@ -375,7 +375,7 @@ pub struct Resolution {
 impl Resolution {
     /// The scope's answer, or `None` when no rule of the scope applied.
     #[must_use]
-    pub fn decision(&self) -> Option<Decision> {
+    pub const fn decision(&self) -> Option<Decision> {
         self.decision
     }
 
@@ -412,12 +412,12 @@ pub enum CandidateOutcome {
 impl CandidateOutcome {
     /// The phrase an explanation uses.
     #[must_use]
-    pub fn as_str(self) -> &'static str {
+    pub const fn as_str(self) -> &'static str {
         match self {
-            CandidateOutcome::Won => "won",
-            CandidateOutcome::LessRestrictive => "less restrictive",
-            CandidateOutcome::Dominated => "dominated by a narrower rule",
-            CandidateOutcome::Shadowed => "shadowed",
+            Self::Won => "won",
+            Self::LessRestrictive => "less restrictive",
+            Self::Dominated => "dominated by a narrower rule",
+            Self::Shadowed => "shadowed",
         }
     }
 }
@@ -436,8 +436,8 @@ impl Candidate {
     /// it. It exists for a caller that wants to render one rule, not to decide
     /// with one.
     #[must_use]
-    pub fn new(rule: &Rule) -> Candidate {
-        Candidate {
+    pub fn new(rule: &Rule) -> Self {
+        Self {
             rule: rule.clone(),
             dominated: false,
             outcome: CandidateOutcome::Shadowed,
@@ -446,32 +446,32 @@ impl Candidate {
 
     /// The rule.
     #[must_use]
-    pub fn rule(&self) -> &Rule {
+    pub const fn rule(&self) -> &Rule {
         &self.rule
     }
 
     /// How the rule is spelled. Descriptive only: a shape is not a rank.
     #[must_use]
-    pub fn shape(&self) -> Shape {
+    pub const fn shape(&self) -> Shape {
         self.rule.shape()
     }
 
     /// Whether a narrower applicable rule governed a strict subset of this one.
     #[must_use]
-    pub fn is_dominated(&self) -> bool {
+    pub const fn is_dominated(&self) -> bool {
         self.dominated
     }
 
     /// What became of it.
     #[must_use]
-    pub fn outcome(&self) -> CandidateOutcome {
+    pub const fn outcome(&self) -> CandidateOutcome {
         self.outcome
     }
 
     /// Record what became of it. Used by the broker once the cross-scope meet is
     /// known, which is more than one scope's resolution can see.
     #[must_use]
-    pub fn with_outcome(mut self, outcome: CandidateOutcome) -> Candidate {
+    pub const fn with_outcome(mut self, outcome: CandidateOutcome) -> Self {
         self.outcome = outcome;
         self
     }

@@ -49,6 +49,7 @@ pub enum SseEvent {
 
 impl SseEvent {
     /// The payload, whatever kind of event carried it.
+    #[must_use]
     pub fn data(&self) -> Option<&str> {
         match self {
             Self::Data(data) | Self::Named { data, .. } => Some(data),
@@ -87,6 +88,7 @@ pub struct SseParser {
 
 impl SseParser {
     /// A parser that has seen nothing.
+    #[must_use]
     pub fn new() -> Self {
         Self::default()
     }

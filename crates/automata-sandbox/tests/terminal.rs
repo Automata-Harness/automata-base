@@ -1,16 +1,11 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
-#![allow(
-    clippy::expect_used,
-    clippy::unwrap_used,
-    clippy::too_many_lines,
-    clippy::items_after_statements
-)]
 use std::os::unix::net::UnixListener;
 use std::path::PathBuf;
 
 use automata_sandbox::{
     DENIED_PROCESS_SYSCALLS, Need, NetworkMode, SHELL_BINARIES, TERMINAL_UNAVAILABLE,
-    TerminalHostCapabilities, TerminalResourceLimits, TerminalSandboxError, TerminalSandboxProfile,
+    TerminalHostCapabilities, TerminalProcessControls, TerminalResourceLimits,
+    TerminalSandboxError, TerminalSandboxProfile,
 };
 use automata_testkit::TempDir;
 
@@ -23,22 +18,28 @@ struct Fixture {
 }
 
 fn fixture() -> Fixture {
-    let temp = TempDir::new("terminal-sandbox-profile").expect("temp");
+    let temp = TempDir::new("terminal-sandbox-profile")
+        .unwrap_or_else(|error| panic!("{}: {error:?}", "temp"));
     let runtime = temp.path().join("runtime");
     let scratch = temp.path().join("scratch");
     let workspace = temp.path().join("workspace");
-    std::fs::create_dir_all(runtime.join("automata_runtime")).expect("runtime dir");
-    std::fs::create_dir_all(&scratch).expect("scratch dir");
-    std::fs::create_dir_all(&workspace).expect("workspace dir");
+    std::fs::create_dir_all(runtime.join("automata_runtime"))
+        .unwrap_or_else(|error| panic!("{}: {error:?}", "runtime dir"));
+    std::fs::create_dir_all(&scratch)
+        .unwrap_or_else(|error| panic!("{}: {error:?}", "scratch dir"));
+    std::fs::create_dir_all(&workspace)
+        .unwrap_or_else(|error| panic!("{}: {error:?}", "workspace dir"));
     std::fs::write(
         runtime.join("automata_runtime").join("marker.py"),
         "MARKER = True\n",
     )
-    .expect("runtime file");
+    .unwrap_or_else(|error| panic!("{}: {error:?}", "runtime file"));
     let workspace_file = workspace.join("secret.txt");
-    std::fs::write(&workspace_file, "workspace secret\n").expect("workspace file");
+    std::fs::write(&workspace_file, "workspace secret\n")
+        .unwrap_or_else(|error| panic!("{}: {error:?}", "workspace file"));
     let rpc_socket = temp.path().join("rpc.sock");
-    let _listener = UnixListener::bind(&rpc_socket).expect("rpc listener");
+    let _listener = UnixListener::bind(&rpc_socket)
+        .unwrap_or_else(|error| panic!("{}: {error:?}", "rpc listener"));
     Fixture {
         temp,
         runtime,
@@ -75,14 +76,20 @@ fn missing_sandbox_primitive_refuses_terminal_creation_without_fallback() {
         (
             "seccomp",
             TerminalHostCapabilities {
-                seccomp: false,
+                process: TerminalProcessControls {
+                    seccomp: false,
+                    ..TerminalProcessControls::COMPLETE
+                },
                 ..TerminalHostCapabilities::complete()
             },
         ),
         (
             "cgroup",
             TerminalHostCapabilities {
-                cgroup: false,
+                process: TerminalProcessControls {
+                    cgroup: false,
+                    ..TerminalProcessControls::COMPLETE
+                },
                 ..TerminalHostCapabilities::complete()
             },
         ),
@@ -96,7 +103,9 @@ fn missing_sandbox_primitive_refuses_terminal_creation_without_fallback() {
     ];
     for (missing_name, capabilities) in cases {
         assert_eq!(capabilities.missing(), vec![missing_name]);
-        let error = build(&fixture, capabilities).expect_err("missing primitive must refuse");
+        let error = build(&fixture, capabilities)
+            .err()
+            .unwrap_or_else(|| panic!("{}", "missing primitive must refuse"));
         assert_eq!(error.code(), TERMINAL_UNAVAILABLE, "{error}");
         assert_eq!(
             error.to_string().split(':').next(),
@@ -111,8 +120,10 @@ fn missing_sandbox_primitive_refuses_terminal_creation_without_fallback() {
     }
     let none = TerminalHostCapabilities {
         landlock: false,
-        seccomp: false,
-        cgroup: false,
+        process: TerminalProcessControls {
+            seccomp: false,
+            cgroup: false,
+        },
         network_namespace: false,
     };
     assert_eq!(
@@ -125,10 +136,17 @@ fn missing_sandbox_primitive_refuses_terminal_creation_without_fallback() {
 #[test]
 fn terminal_profile_grants_only_runtime_scratch_rpc_and_system_paths() {
     let fixture = fixture();
-    let profile = build(&fixture, TerminalHostCapabilities::complete()).expect("profile");
+    let profile = build(&fixture, TerminalHostCapabilities::complete())
+        .unwrap_or_else(|error| panic!("{}: {error:?}", "profile"));
     let inner = profile.profile();
     assert_eq!(inner.name(), "terminal");
-    assert_eq!(inner.cwd(), fixture.scratch.canonicalize().expect("cwd"));
+    assert_eq!(
+        inner.cwd(),
+        fixture
+            .scratch
+            .canonicalize()
+            .unwrap_or_else(|error| panic!("{}: {error:?}", "cwd"))
+    );
     assert_eq!(inner.network_mode(), &NetworkMode::Off);
     assert!(inner.network_mode().needs_namespace());
     assert!(
@@ -166,7 +184,10 @@ fn terminal_profile_grants_only_runtime_scratch_rpc_and_system_paths() {
     assert!(
         !inner
             .decide(
-                fixture.workspace_file.parent().expect("workspace"),
+                fixture
+                    .workspace_file
+                    .parent()
+                    .unwrap_or_else(|| panic!("{}", "workspace")),
                 Need::List
             )
             .is_allowed()
@@ -177,7 +198,7 @@ fn terminal_profile_grants_only_runtime_scratch_rpc_and_system_paths() {
                 &fixture
                     .rpc_socket
                     .parent()
-                    .expect("temp")
+                    .unwrap_or_else(|| panic!("{}", "temp"))
                     .join("outside.txt"),
                 Need::Write
             )
@@ -216,8 +237,8 @@ fn child_profile_skips_the_nested_network_namespace_and_grants_extra_roots() {
     let fixture = fixture();
     let skill = fixture.temp.path().join("skill");
     let audit = fixture.temp.path().join("audit");
-    std::fs::create_dir_all(&skill).expect("skill dir");
-    std::fs::create_dir_all(&audit).expect("audit dir");
+    std::fs::create_dir_all(&skill).unwrap_or_else(|error| panic!("{}: {error:?}", "skill dir"));
+    std::fs::create_dir_all(&audit).unwrap_or_else(|error| panic!("{}: {error:?}", "audit dir"));
     let profile = TerminalSandboxProfile::build_child_with_roots(
         &fixture.runtime,
         &[skill.as_path()],
@@ -227,7 +248,7 @@ fn child_profile_skips_the_nested_network_namespace_and_grants_extra_roots() {
         TerminalHostCapabilities::complete(),
         TerminalResourceLimits::default(),
     )
-    .expect("child profile");
+    .unwrap_or_else(|error| panic!("{}: {error:?}", "child profile"));
     let args: Vec<String> = profile
         .launcher_args()
         .into_iter()
@@ -273,7 +294,8 @@ fn invalid_resource_limits_and_missing_paths_are_refused() {
             ..TerminalResourceLimits::default()
         },
     )
-    .expect_err("zero memory refused");
+    .err()
+    .unwrap_or_else(|| panic!("{}", "zero memory refused"));
     assert_eq!(invalid.code(), "terminal.invalid_argument");
     assert!(invalid.to_string().contains("non-zero"));
 
@@ -285,7 +307,8 @@ fn invalid_resource_limits_and_missing_paths_are_refused() {
         TerminalHostCapabilities::complete(),
         TerminalResourceLimits::default(),
     )
-    .expect_err("missing runtime refused");
+    .err()
+    .unwrap_or_else(|| panic!("{}", "missing runtime refused"));
     assert!(error.to_string().contains("missing-runtime"), "{error}");
     assert!(!missing_runtime.exists());
 }

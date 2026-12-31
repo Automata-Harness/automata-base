@@ -927,7 +927,7 @@ impl Draft {
 
     /// The draft's name.
     #[must_use]
-    pub fn name(&self) -> &SkillName {
+    pub const fn name(&self) -> &SkillName {
         &self.name
     }
 
@@ -955,7 +955,7 @@ pub struct Promotion {
 impl Promotion {
     /// The skill's name.
     #[must_use]
-    pub fn name(&self) -> &SkillName {
+    pub const fn name(&self) -> &SkillName {
         &self.name
     }
 
@@ -999,7 +999,7 @@ impl Attestation {
 
     /// How many clean-room tests passed.
     #[must_use]
-    pub fn tests(&self) -> usize {
+    pub const fn tests(&self) -> usize {
         self.tests
     }
 }
@@ -1015,7 +1015,7 @@ pub struct Rejection {
 impl Rejection {
     /// The draft's name.
     #[must_use]
-    pub fn name(&self) -> &SkillName {
+    pub const fn name(&self) -> &SkillName {
         &self.name
     }
 
@@ -1046,7 +1046,7 @@ pub enum DraftState {
 impl DraftState {
     /// The word the ledger stores.
     #[must_use]
-    pub fn as_str(self) -> &'static str {
+    pub const fn as_str(self) -> &'static str {
         match self {
             Self::Draft => "draft",
             Self::Rejected => "rejected",
@@ -1076,7 +1076,7 @@ pub struct Record {
 impl Record {
     /// The recorded state.
     #[must_use]
-    pub fn state(&self) -> DraftState {
+    pub const fn state(&self) -> DraftState {
         self.state
     }
 
@@ -1123,7 +1123,7 @@ pub enum Rule {
 impl Rule {
     /// The word the report uses.
     #[must_use]
-    pub fn as_str(self) -> &'static str {
+    pub const fn as_str(self) -> &'static str {
         match self {
             Self::Manifest => "manifest",
             Self::Required => "required",
@@ -1164,13 +1164,13 @@ impl Finding {
 
     /// The 1-based line, or the enclosing table's line when the key is absent.
     #[must_use]
-    pub fn line(&self) -> usize {
+    pub const fn line(&self) -> usize {
         self.line
     }
 
     /// What the finding is about.
     #[must_use]
-    pub fn rule(&self) -> Rule {
+    pub const fn rule(&self) -> Rule {
         self.rule
     }
 
@@ -1197,7 +1197,7 @@ pub struct Report {
 impl Report {
     /// The draft's name.
     #[must_use]
-    pub fn name(&self) -> &SkillName {
+    pub const fn name(&self) -> &SkillName {
         &self.name
     }
 
@@ -1209,7 +1209,7 @@ impl Report {
 
     /// Whether the draft may be promoted.
     #[must_use]
-    pub fn is_clean(&self) -> bool {
+    pub const fn is_clean(&self) -> bool {
         self.findings.is_empty()
     }
 }
@@ -1410,7 +1410,7 @@ pub enum AuthorError {
 impl AuthorError {
     /// The stable, machine-readable code, from the set in `docs/errors.md`.
     #[must_use]
-    pub fn code(&self) -> &'static str {
+    pub const fn code(&self) -> &'static str {
         match self {
             Self::NoDraft { .. } => "path.not_found",
             Self::Rejected { .. }
@@ -1448,7 +1448,7 @@ impl AuthorError {
 
     /// The error class, as `docs/errors.md` defines it.
     #[must_use]
-    pub fn class(&self) -> &'static str {
+    pub const fn class(&self) -> &'static str {
         match self {
             Self::Read { .. }
             | Self::Write { .. }
@@ -1470,11 +1470,131 @@ impl AuthorError {
 }
 
 impl fmt::Display for AuthorError {
-    #[allow(
-        clippy::too_many_lines,
-        reason = "one refusal list read in order; choosing a variant must not need a second lookup"
-    )]
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        match self {
+            Self::Attestation { .. }
+            | Self::AuthorSessionLive { .. }
+            | Self::Cleanroom { .. }
+            | Self::CleanroomFailed { .. }
+            | Self::CleanroomMissing { .. }
+            | Self::CleanroomSameSession { .. }
+            | Self::CleanroomStale { .. }
+            | Self::NoCassette { .. } => self.fmt_cleanroom(f),
+            Self::Document { .. }
+            | Self::NoObservation
+            | Self::ProposalEmpty
+            | Self::ProposalExists { .. }
+            | Self::ProposalName { .. }
+            | Self::ProposalTarget { .. }
+            | Self::ProposalTooLarge { .. }
+            | Self::UnknownProposalKind { .. } => self.fmt_proposal(f),
+            Self::Catalog { .. }
+            | Self::Cleanup { .. }
+            | Self::DescriptionInvalid { .. }
+            | Self::DescriptionWithoutWhen { .. }
+            | Self::DraftExists { .. }
+            | Self::EmptyReason
+            | Self::Invalid { .. }
+            | Self::Ledger { .. }
+            | Self::Manifest { .. }
+            | Self::NameInvalid { .. }
+            | Self::NameTaken { .. }
+            | Self::NoDraft { .. }
+            | Self::Read { .. }
+            | Self::Rejected { .. }
+            | Self::Write { .. } => self.fmt_rest(f),
+        }
+    }
+}
+
+impl AuthorError {
+    /// The clean-room and attestation refusals.
+    fn fmt_cleanroom(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        match self {
+            Self::NoCassette { name } => write!(
+                f,
+                "draft `{name}` declares no `[cleanroom] cassette`, so there is no cassette flow to prove; a skill that injects input declares the cassette it is proven against"
+            ),
+            Self::CleanroomMissing { name } => write!(
+                f,
+                "draft `{name}` has no clean-room attestation; run `attest` against its cassette before promoting it"
+            ),
+            Self::CleanroomStale { name } => write!(
+                f,
+                "draft `{name}` changed after its clean-room pass; the recorded digest no longer matches its bytes"
+            ),
+            Self::CleanroomSameSession { name, session } => write!(
+                f,
+                "draft `{name}` was written in session `{session}`; a clean-room pass must be asked for by a different session, or none"
+            ),
+            Self::AuthorSessionLive { name, session } => write!(
+                f,
+                "draft `{name}` cannot promote while the session that wrote it (`{session}`) is live; promote it from a session that did not write it"
+            ),
+            Self::Cleanroom { name, reason } => write!(
+                f,
+                "the clean room for draft `{name}` refused to run: {reason}"
+            ),
+            Self::CleanroomFailed { name, results } => write!(
+                f,
+                "draft `{name}` is not clean against its cassette: {}",
+                if results.is_empty() {
+                    "the room reported no passing tests".to_owned()
+                } else {
+                    results.join("; ")
+                }
+            ),
+            Self::Attestation { path, message } => write!(
+                f,
+                "{}: the clean-room attestation is unreadable: {message}",
+                path.display()
+            ),
+            _ => Ok(()),
+        }
+    }
+
+    /// The proposal refusals.
+    fn fmt_proposal(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        match self {
+            Self::NoObservation => write!(
+                f,
+                "a proposal with no observation behind it is refused; name the observation it acts on, or propose nothing"
+            ),
+            Self::UnknownProposalKind { kind } => write!(
+                f,
+                "`{kind}` is not a proposal kind; the three are skill, prompt and workflow"
+            ),
+            Self::ProposalName { name, reason } => write!(
+                f,
+                "proposal name `{name}` is not a lowercase kebab-case slug: {reason}"
+            ),
+            Self::ProposalTarget {
+                kind,
+                target,
+                reason,
+            } => write!(
+                f,
+                "the {kind} proposal's target `{target}` is refused: {reason}"
+            ),
+            Self::ProposalEmpty => write!(f, "a proposal needs a summary, a rationale and a body"),
+            Self::ProposalTooLarge { bytes } => write!(
+                f,
+                "a proposal body of {bytes} bytes is past the {MAX_PROPOSAL_BYTES}-byte bound"
+            ),
+            Self::ProposalExists { path } => write!(
+                f,
+                "a proposal already waits at {}; a new one needs a new name, because a draft that is silently replaced is a draft nobody can review",
+                path.display()
+            ),
+            Self::Document { what, message } => {
+                write!(f, "the {what} is not a valid finish document: {message}")
+            }
+            _ => Ok(()),
+        }
+    }
+
+    /// The scaffold, draft and promotion refusals.
+    fn fmt_rest(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
             Self::NameInvalid { name, reason } => write!(
                 f,
@@ -1482,20 +1602,17 @@ impl fmt::Display for AuthorError {
             ),
             Self::NameTaken { name, path } => write!(
                 f,
-                "skill `{name}` is already declared at {}; a draft may not take a name the \
-                 catalog holds",
+                "skill `{name}` is already declared at {}; a draft may not take a name the catalog holds",
                 path.display()
             ),
             Self::DraftExists { name, path } => write!(
                 f,
-                "a draft named `{name}` already exists at {}; reject it or finish it before \
-                 scaffolding again",
+                "a draft named `{name}` already exists at {}; reject it or finish it before scaffolding again",
                 path.display()
             ),
             Self::DescriptionWithoutWhen { description } => write!(
                 f,
-                "the description `{description}` does not say when to use the skill; name the \
-                 situation, as in `Use when a build fails, so ...`"
+                "the description `{description}` does not say when to use the skill; name the situation, as in `Use when a build fails, so ...`"
             ),
             Self::DescriptionInvalid {
                 description,
@@ -1505,8 +1622,7 @@ impl fmt::Display for AuthorError {
                 "the description `{description}` is not a catalog description: {reason}"
             ),
             Self::EmptyReason => f.write_str(
-                "a rejection needs a reason; an empty one leaves the next author with nothing to \
-                 act on",
+                "a rejection needs a reason; an empty one leaves the next author with nothing to act on",
             ),
             Self::NoDraft { name, path } => write!(
                 f,
@@ -1548,77 +1664,7 @@ impl fmt::Display for AuthorError {
                 "{}: the generated manifest was refused: {source}",
                 path.display()
             ),
-            Self::NoCassette { name } => write!(
-                f,
-                "draft `{name}` declares no `[cleanroom] cassette`, so there is no cassette flow to prove; a skill that injects input declares the cassette it is proven against"
-            ),
-            Self::CleanroomMissing { name } => write!(
-                f,
-                "draft `{name}` has no clean-room attestation; run `attest` against its cassette before promoting it"
-            ),
-            Self::CleanroomStale { name } => write!(
-                f,
-                "draft `{name}` changed after its clean-room pass; the recorded digest no longer matches its bytes"
-            ),
-            Self::CleanroomSameSession { name, session } => write!(
-                f,
-                "draft `{name}` was written in session `{session}`; a clean-room pass must be asked for by a different session, or none"
-            ),
-            Self::AuthorSessionLive { name, session } => write!(
-                f,
-                "draft `{name}` cannot promote while the session that wrote it (`{session}`) is live; promote it from a session that did not write it"
-            ),
-            Self::Cleanroom { name, reason } => write!(
-                f,
-                "the clean room for draft `{name}` refused to run: {reason}"
-            ),
-            Self::CleanroomFailed { name, results } => write!(
-                f,
-                "draft `{name}` is not clean against its cassette: {}",
-                if results.is_empty() {
-                    "the room reported no passing tests".to_owned()
-                } else {
-                    results.join("; ")
-                }
-            ),
-            Self::Attestation { path, message } => write!(
-                f,
-                "{}: the clean-room attestation is unreadable: {message}",
-                path.display()
-            ),
-            Self::NoObservation => write!(
-                f,
-                "a proposal with no observation behind it is refused; name the observation it acts on, or propose nothing"
-            ),
-            Self::UnknownProposalKind { kind } => write!(
-                f,
-                "`{kind}` is not a proposal kind; the three are skill, prompt and workflow"
-            ),
-            Self::ProposalName { name, reason } => write!(
-                f,
-                "proposal name `{name}` is not a lowercase kebab-case slug: {reason}"
-            ),
-            Self::ProposalTarget {
-                kind,
-                target,
-                reason,
-            } => write!(
-                f,
-                "the {kind} proposal's target `{target}` is refused: {reason}"
-            ),
-            Self::ProposalEmpty => write!(f, "a proposal needs a summary, a rationale and a body"),
-            Self::ProposalTooLarge { bytes } => write!(
-                f,
-                "a proposal body of {bytes} bytes is past the {MAX_PROPOSAL_BYTES}-byte bound"
-            ),
-            Self::ProposalExists { path } => write!(
-                f,
-                "a proposal already waits at {}; a new one needs a new name, because a draft that is silently replaced is a draft nobody can review",
-                path.display()
-            ),
-            Self::Document { what, message } => {
-                write!(f, "the {what} is not a valid finish document: {message}")
-            }
+            _ => Ok(()),
         }
     }
 }
@@ -1647,7 +1693,7 @@ impl<'a> Source<'a> {
         }
     }
 
-    fn path(&self) -> &Path {
+    const fn path(&self) -> &Path {
         self.path
     }
 
@@ -2186,7 +2232,7 @@ fn sort_findings(findings: &mut [Finding]) {
 }
 
 /// The name of a TOML value, for a type refusal.
-fn describe(value: &Value) -> &'static str {
+const fn describe(value: &Value) -> &'static str {
     match value {
         Value::String(_) => "a string",
         Value::Integer(_) => "an integer",
@@ -2208,16 +2254,23 @@ fn describe(value: &Value) -> &'static str {
 /// and a wider rule would refuse a fixture the test legitimately needs.
 pub(crate) fn test_files(directory: &Path) -> Result<Vec<PathBuf>, AuthorError> {
     let mut files = Vec::new();
-    collect_tests(directory, false, &mut files)?;
+    collect_tests(directory, TestScope::Outside, &mut files)?;
     files.sort();
     Ok(files)
 }
 
+#[derive(Clone, Copy)]
+enum TestScope {
+    Inside,
+    Outside,
+}
+
 fn collect_tests(
     directory: &Path,
-    in_tests: bool,
+    scope: TestScope,
     files: &mut Vec<PathBuf>,
 ) -> Result<(), AuthorError> {
+    let in_tests = matches!(scope, TestScope::Inside);
     let entries = fs::read_dir(directory).map_err(|source| AuthorError::Read {
         path: directory.to_path_buf(),
         source,
@@ -2237,7 +2290,12 @@ fn collect_tests(
                 continue;
             }
             let named_tests = entry.file_name() == "tests";
-            collect_tests(&path, in_tests || named_tests, files)?;
+            let child = if in_tests || named_tests {
+                TestScope::Inside
+            } else {
+                TestScope::Outside
+            };
+            collect_tests(&path, child, files)?;
         } else if file_type.is_file() && path.extension().is_some_and(|extension| extension == "py")
         {
             let name = entry.file_name();
@@ -2271,7 +2329,7 @@ struct Signature {
 
 impl Signature {
     /// Whether the function accepts one positional `arguments` object.
-    fn accepts_object(&self) -> bool {
+    const fn accepts_object(&self) -> bool {
         (self.varargs || (self.positional >= 1 && self.required <= 1)) && self.keyword_required == 0
     }
 }

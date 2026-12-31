@@ -28,14 +28,29 @@ pub struct RunIdentity {
     pub sealed: bool,
 }
 
+/// Whether a loaded workflow keeps the shipped procedure.
+#[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
+pub enum SealStatus {
+    /// The loaded graph keeps the shipped procedure.
+    Sealed,
+    /// The loaded graph differs from the shipped procedure.
+    Unsealed,
+}
+
+impl From<bool> for SealStatus {
+    fn from(value: bool) -> Self {
+        if value { Self::Sealed } else { Self::Unsealed }
+    }
+}
+
 impl RunIdentity {
     /// An identity for a loaded workflow.
     #[must_use]
-    pub fn new(name: impl Into<String>, hash: impl Into<String>, sealed: bool) -> Self {
+    pub fn new(name: impl Into<String>, hash: impl Into<String>, sealed: SealStatus) -> Self {
         Self {
             name: name.into(),
             hash: hash.into(),
-            sealed,
+            sealed: matches!(sealed, SealStatus::Sealed),
         }
     }
 
@@ -258,11 +273,11 @@ impl Outcome {
     #[must_use]
     pub const fn as_str(self) -> &'static str {
         match self {
-            Outcome::Succeeded => "succeeded",
-            Outcome::Failed => "failed",
-            Outcome::Refused => "refused",
-            Outcome::TimedOut => "timed_out",
-            Outcome::Completed => "completed",
+            Self::Succeeded => "succeeded",
+            Self::Failed => "failed",
+            Self::Refused => "refused",
+            Self::TimedOut => "timed_out",
+            Self::Completed => "completed",
         }
     }
 }
@@ -315,7 +330,7 @@ pub struct StepStamp {
 impl StepStamp {
     /// When the step began and ended, as a duration.
     #[must_use]
-    pub fn elapsed_ms(&self) -> Option<u64> {
+    pub const fn elapsed_ms(&self) -> Option<u64> {
         match (self.started_at_ms, self.finished_at_ms) {
             (Some(start), Some(end)) => Some(end.saturating_sub(start)),
             _ => None,
@@ -553,17 +568,17 @@ impl ExecutorError {
     #[must_use]
     pub fn code(&self) -> &str {
         match self {
-            ExecutorError::Stopped { refusal, .. } => &refusal.code,
-            ExecutorError::BoundReached { .. } => "workflow-bound-reached",
-            ExecutorError::UnsealedDone { .. } => "workflow-unsealed-done",
-            ExecutorError::UnsealedVerb { .. } => "workflow-unsealed-verb",
-            ExecutorError::UnboundPlaceholder { .. } => "workflow-unbound-placeholder",
-            ExecutorError::MissingFrom { .. } => "workflow-missing-from",
-            ExecutorError::MissingOutput { .. } => "workflow-missing-output",
-            ExecutorError::InvalidAnswer { .. } => "workflow-invalid-answer",
-            ExecutorError::AgentNoVerdict { .. } => "workflow-agent-no-verdict",
-            ExecutorError::BadCommand { .. } => "workflow-bad-command",
-            ExecutorError::StepLimit { .. } => "workflow-step-limit",
+            Self::Stopped { refusal, .. } => &refusal.code,
+            Self::BoundReached { .. } => "workflow-bound-reached",
+            Self::UnsealedDone { .. } => "workflow-unsealed-done",
+            Self::UnsealedVerb { .. } => "workflow-unsealed-verb",
+            Self::UnboundPlaceholder { .. } => "workflow-unbound-placeholder",
+            Self::MissingFrom { .. } => "workflow-missing-from",
+            Self::MissingOutput { .. } => "workflow-missing-output",
+            Self::InvalidAnswer { .. } => "workflow-invalid-answer",
+            Self::AgentNoVerdict { .. } => "workflow-agent-no-verdict",
+            Self::BadCommand { .. } => "workflow-bad-command",
+            Self::StepLimit { .. } => "workflow-step-limit",
         }
     }
 }
@@ -571,10 +586,10 @@ impl ExecutorError {
 impl fmt::Display for ExecutorError {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
-            ExecutorError::Stopped { node, refusal } => {
+            Self::Stopped { node, refusal } => {
                 write!(f, "node `{node}` stopped: {refusal}")
             }
-            ExecutorError::BoundReached {
+            Self::BoundReached {
                 node,
                 edge,
                 max_retries,
@@ -582,26 +597,26 @@ impl fmt::Display for ExecutorError {
                 f,
                 "node `{node}` reached the `{edge}` bound of {max_retries}; the loop is not spun"
             ),
-            ExecutorError::UnsealedDone { node } => write!(
+            Self::UnsealedDone { node } => write!(
                 f,
                 "node `{node}` would close the item as done, and this graph is unsealed"
             ),
-            ExecutorError::UnsealedVerb { node, verb } => write!(
+            Self::UnsealedVerb { node, verb } => write!(
                 f,
                 "node `{node}` runs `dispatch.py {verb}`, which is not classified; add it to SAFE_UNSEALED_VERBS or DONE_WRITING_VERBS"
             ),
-            ExecutorError::UnboundPlaceholder { node, action, name } => write!(
+            Self::UnboundPlaceholder { node, action, name } => write!(
                 f,
                 "node `{node}`'s action {action} names `{{{name}}}`, which no input or earlier artifact provides"
             ),
-            ExecutorError::MissingFrom { node, action, from } => write!(
+            Self::MissingFrom { node, action, from } => write!(
                 f,
                 "node `{node}`'s action {action} reads action {from}, which produced nothing"
             ),
-            ExecutorError::MissingOutput { node, output } => {
+            Self::MissingOutput { node, output } => {
                 write!(f, "node `{node}` has no artifact named `{output}`")
             }
-            ExecutorError::InvalidAnswer {
+            Self::InvalidAnswer {
                 node,
                 answer,
                 allowed,
@@ -610,11 +625,11 @@ impl fmt::Display for ExecutorError {
                 "node `{node}` received `{answer}`, which is not one of {}",
                 allowed.join(", ")
             ),
-            ExecutorError::AgentNoVerdict { node, action } => write!(
+            Self::AgentNoVerdict { node, action } => write!(
                 f,
                 "node `{node}`'s agent action {action} yields a verdict and returned none"
             ),
-            ExecutorError::BadCommand {
+            Self::BadCommand {
                 node,
                 action,
                 message,
@@ -622,7 +637,7 @@ impl fmt::Display for ExecutorError {
                 f,
                 "node `{node}`'s action {action} is not a command: {message}"
             ),
-            ExecutorError::StepLimit { node } => write!(
+            Self::StepLimit { node } => write!(
                 f,
                 "the run entered `{node}` past the step limit; a cycle is not a schedule"
             ),
@@ -751,13 +766,13 @@ impl<'a> Executor<'a> {
 
     /// Offer the node an external event, such as a reviewer's finding against
     /// closed work. It is consumed by the next step that can take it.
-    pub fn trigger(&mut self, edge: EdgeName) {
+    pub const fn trigger(&mut self, edge: EdgeName) {
         self.pending = Some(edge);
     }
 
     /// The node the run is at, when it has not finished.
     #[must_use]
-    pub fn current(&self) -> Option<&NodeId> {
+    pub const fn current(&self) -> Option<&NodeId> {
         self.current.as_ref()
     }
 
@@ -1586,7 +1601,7 @@ fn record(index: usize, action: &Action, artifact: &Artifact) -> ActionRecord {
 }
 
 /// The kind's word.
-fn action_kind_name(kind: &ActionKind) -> &'static str {
+const fn action_kind_name(kind: &ActionKind) -> &'static str {
     match kind {
         ActionKind::Command { .. } => "command",
         ActionKind::Agent { .. } => "agent",
@@ -1608,7 +1623,7 @@ fn classification_of(kind: &ActionKind, value: &str) -> Option<&'static str> {
 }
 
 /// The word `evidence.py` uses.
-fn classification_word(class: EvidenceClass) -> &'static str {
+const fn classification_word(class: EvidenceClass) -> &'static str {
     match class {
         EvidenceClass::Pass => "PASS",
         EvidenceClass::Vacuous => "VACUOUS",

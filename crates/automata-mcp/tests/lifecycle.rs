@@ -8,12 +8,21 @@
 //! 4. a child's stderr reaches the artifact the spec named, because a server that
 //!    dies silently is a server nobody can diagnose.
 
-mod support;
+#[path = "support/fixture.rs"]
+mod fixture;
+#[path = "support/gate.rs"]
+mod gate;
+#[path = "support/noisy.rs"]
+mod noisy;
+#[path = "support/scripted.rs"]
+mod scripted;
 
 use automata_errors::ErrorCode;
 use automata_mcp::{Basis, Client, Health, McpError, StdioTransport, Verdict};
+use fixture::Fixture;
+use gate::RecorderGate;
+use scripted::{ScriptedTransport, info_result, tools_result};
 use serde_json::json;
-use support::{Fixture, RecorderGate, ScriptedTransport, info_result, tools_result};
 
 #[test]
 fn lifecycle_a_server_that_stopped_answering_is_dead_and_unavailable()
@@ -47,10 +56,10 @@ fn lifecycle_a_server_that_stopped_answering_is_dead_and_unavailable()
 fn lifecycle_idle_shutdown_closes_and_a_restart_handshakes_again()
 -> Result<(), Box<dyn std::error::Error>> {
     let fixture = Fixture::new("lifecycle-restart")?;
-    let launcher = support::launcher(&fixture)?;
-    let python = support::python()?;
-    let server = support::stand_in_server(&fixture, &tools_result()["tools"])?;
-    let spec = support::spec(&fixture, "stand-in", &launcher, &python)?
+    let launcher = fixture::launcher(&fixture)?;
+    let python = fixture::python()?;
+    let server = fixture::stand_in_server(&fixture, &tools_result()["tools"])?;
+    let spec = fixture::spec(&fixture, "stand-in", &launcher, &python)?
         .with_args(vec![server.into_os_string()]);
 
     let (gate, _seen) = RecorderGate::pair(Verdict::allow(Basis::Rule));
@@ -75,10 +84,10 @@ fn lifecycle_idle_shutdown_closes_and_a_restart_handshakes_again()
 #[test]
 fn lifecycle_the_restart_budget_is_a_bound() -> Result<(), Box<dyn std::error::Error>> {
     let fixture = Fixture::new("lifecycle-budget")?;
-    let launcher = support::launcher(&fixture)?;
-    let python = support::python()?;
-    let server = support::stand_in_server(&fixture, &tools_result()["tools"])?;
-    let spec = support::spec(&fixture, "stand-in", &launcher, &python)?
+    let launcher = fixture::launcher(&fixture)?;
+    let python = fixture::python()?;
+    let server = fixture::stand_in_server(&fixture, &tools_result()["tools"])?;
+    let spec = fixture::spec(&fixture, "stand-in", &launcher, &python)?
         .with_args(vec![server.into_os_string()]);
 
     let (gate, _seen) = RecorderGate::pair(Verdict::allow(Basis::Rule));
@@ -106,10 +115,10 @@ fn lifecycle_the_restart_budget_is_a_bound() -> Result<(), Box<dyn std::error::E
 #[test]
 fn lifecycle_a_childs_stderr_reaches_its_artifact() -> Result<(), Box<dyn std::error::Error>> {
     let fixture = Fixture::new("lifecycle-stderr")?;
-    let launcher = support::launcher(&fixture)?;
-    let python = support::python()?;
-    let server = support::noisy_server(&fixture, &tools_result()["tools"], "stand-in: starting")?;
-    let spec = support::spec(&fixture, "stand-in", &launcher, &python)?
+    let launcher = fixture::launcher(&fixture)?;
+    let python = fixture::python()?;
+    let server = noisy::noisy_server(&fixture, &tools_result()["tools"], "stand-in: starting")?;
+    let spec = fixture::spec(&fixture, "stand-in", &launcher, &python)?
         .with_args(vec![server.into_os_string()]);
 
     let (gate, _seen) = RecorderGate::pair(Verdict::allow(Basis::Rule));

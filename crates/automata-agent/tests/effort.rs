@@ -5,6 +5,7 @@
 //! Removing the setter - reasoning stays None - reds these tests: the
 //! body would carry no `reasoning_effort` at all.
 
+#[path = "support/effort.rs"]
 mod support;
 
 use automata_agent::testing::NoWait;

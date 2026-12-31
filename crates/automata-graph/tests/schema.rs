@@ -8,7 +8,7 @@
 //! written after the upgrade answers "no such symbol" for every symbol the
 //! graph already had.
 
-mod common;
+pub mod common;
 
 use std::error::Error;
 

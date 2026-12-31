@@ -29,10 +29,7 @@ pub const BEGIN: &str = "<!-- quirk-matrix:begin -->";
 pub const END: &str = "<!-- quirk-matrix:end -->";
 
 /// The document the matrix is published in.
-const DOC: &str = include_str!(concat!(
-    env!("CARGO_MANIFEST_DIR"),
-    "/../../docs/providers.md"
-));
+const DOC: &str = include_str!("../../fixtures/providers.md");
 
 /// The block `docs/providers.md` publishes.
 ///

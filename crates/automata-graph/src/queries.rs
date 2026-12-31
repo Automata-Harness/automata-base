@@ -698,7 +698,7 @@ impl Budget {
     /// budget across several questions, and the answer must not claim a walk it
     /// did not take.
     #[must_use]
-    pub fn one_hop(self) -> Self {
+    pub const fn one_hop(self) -> Self {
         Self { depth: 1, ..self }
     }
 
@@ -724,19 +724,19 @@ impl Budget {
 
     /// The depth the walk will use.
     #[must_use]
-    pub fn depth(&self) -> u32 {
+    pub const fn depth(&self) -> u32 {
         self.depth
     }
 
     /// The row cap the query will apply.
     #[must_use]
-    pub fn limit(&self) -> usize {
+    pub const fn limit(&self) -> usize {
         self.limit
     }
 
     /// Whether the request was clamped to what this crate will run.
     #[must_use]
-    pub fn clamped(&self) -> bool {
+    pub const fn clamped(&self) -> bool {
         self.clamped
     }
 }
@@ -1488,7 +1488,7 @@ fn symbol_row(row: &rusqlite::Row<'_>) -> Result<SymbolRow, GraphError> {
 /// the schema already refuses to store one it did not get from the precise tier.
 /// Its absence means the structural tier found the definition by name and
 /// position, which is a real claim and a weaker one.
-fn definition_evidence(scip_id: Option<&str>) -> (Confidence, Provenance) {
+const fn definition_evidence(scip_id: Option<&str>) -> (Confidence, Provenance) {
     match scip_id {
         Some(_) => (Confidence::Exact, Provenance::Scip),
         None => (Confidence::Heuristic, Provenance::TreeSitter),

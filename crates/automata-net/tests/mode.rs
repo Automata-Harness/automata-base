@@ -5,7 +5,8 @@
 //! route it was handed, so "the client obeyed the mode" is an assertion about
 //! what the client built rather than about what a log said.
 
-mod support;
+#[path = "support/mode.rs"]
+pub mod support;
 
 use std::sync::Arc;
 

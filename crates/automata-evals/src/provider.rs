@@ -120,7 +120,7 @@ impl ModelStep {
 
     /// A turn that asks for `calls`.
     #[must_use]
-    pub fn tools(calls: Vec<Call>) -> Self {
+    pub const fn tools(calls: Vec<Call>) -> Self {
         Self::Turn {
             text: String::new(),
             calls,
@@ -130,7 +130,7 @@ impl ModelStep {
 
     /// A turn that ends for `end` with no tool calls.
     #[must_use]
-    pub fn ended(end: TurnEnd) -> Self {
+    pub const fn ended(end: TurnEnd) -> Self {
         Self::Turn {
             text: String::new(),
             calls: Vec::new(),

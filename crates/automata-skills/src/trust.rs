@@ -92,7 +92,7 @@ pub enum CleanRoom {
 impl CleanRoom {
     /// The wire form: `not-run`, `passed` or `failed`.
     #[must_use]
-    pub fn as_str(&self) -> &'static str {
+    pub const fn as_str(&self) -> &'static str {
         match self {
             Self::NotRun => "not-run",
             Self::Passed => "passed",
@@ -111,7 +111,7 @@ impl CleanRoom {
 
     /// Whether a room ran and everything passed.
     #[must_use]
-    pub fn is_passed(&self) -> bool {
+    pub const fn is_passed(&self) -> bool {
         matches!(self, Self::Passed)
     }
 
@@ -239,13 +239,13 @@ impl PermissionManifest {
 
     /// Whether the declaration asks for network access.
     #[must_use]
-    pub fn network(&self) -> bool {
+    pub const fn network(&self) -> bool {
         self.network
     }
 
     /// Whether the declaration asks to spawn processes.
     #[must_use]
-    pub fn subprocess(&self) -> bool {
+    pub const fn subprocess(&self) -> bool {
         self.subprocess
     }
 
@@ -346,7 +346,7 @@ impl TrustMaterial {
 
     /// The skill the material describes.
     #[must_use]
-    pub fn name(&self) -> &SkillName {
+    pub const fn name(&self) -> &SkillName {
         &self.name
     }
 
@@ -358,25 +358,25 @@ impl TrustMaterial {
 
     /// Relative path to BLAKE3 hex, ordered by path.
     #[must_use]
-    pub fn files(&self) -> &BTreeMap<String, String> {
+    pub const fn files(&self) -> &BTreeMap<String, String> {
         &self.files
     }
 
     /// The signature, when one was recorded.
     #[must_use]
-    pub fn signature(&self) -> Option<&Signature> {
+    pub const fn signature(&self) -> Option<&Signature> {
         self.signature.as_ref()
     }
 
     /// The declared permissions.
     #[must_use]
-    pub fn permissions(&self) -> &PermissionManifest {
+    pub const fn permissions(&self) -> &PermissionManifest {
         &self.permissions
     }
 
     /// The clean-room result.
     #[must_use]
-    pub fn clean_room(&self) -> &CleanRoom {
+    pub const fn clean_room(&self) -> &CleanRoom {
         &self.clean_room
     }
 
@@ -658,8 +658,8 @@ impl TrustMaterial {
                         .collect(),
                 ),
             ),
-            ("network", Json::bool(self.permissions.network)),
-            ("subprocess", Json::bool(self.permissions.subprocess)),
+            ("network", Json::from(self.permissions.network)),
+            ("subprocess", Json::from(self.permissions.subprocess)),
         ]);
         let record = Json::object([
             ("cleanroom", clean_room),

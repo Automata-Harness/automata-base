@@ -102,7 +102,7 @@ impl Wikilink {
 
     /// Whether the link names a place in its own note rather than another one.
     #[must_use]
-    pub fn is_local(&self) -> bool {
+    pub const fn is_local(&self) -> bool {
         self.target.is_empty()
     }
 
@@ -178,7 +178,7 @@ pub struct InlineSite {
 impl InlineSite {
     /// The link, when this site is one.
     #[must_use]
-    pub fn link(&self) -> Option<&Wikilink> {
+    pub const fn link(&self) -> Option<&Wikilink> {
         match &self.inline {
             Inline::Link(link) | Inline::Embed(link) => Some(link),
             Inline::Text(_) | Inline::Code(_) | Inline::Tag(_) => None,
@@ -300,7 +300,7 @@ fn push_text(out: &mut Vec<Inline>, text: &str) {
 }
 
 /// Whether `[[` starts at `index`.
-fn opens_link(characters: &[(usize, char)], index: usize) -> bool {
+const fn opens_link(characters: &[(usize, char)], index: usize) -> bool {
     index + 1 < characters.len() && characters[index].1 == '[' && characters[index + 1].1 == '['
 }
 
@@ -308,7 +308,7 @@ fn opens_link(characters: &[(usize, char)], index: usize) -> bool {
 /// one.
 ///
 /// The returned index is the first `]`; the second is at `end + 1`.
-fn closing_brackets(characters: &[(usize, char)], open: usize) -> Option<usize> {
+const fn closing_brackets(characters: &[(usize, char)], open: usize) -> Option<usize> {
     let mut index = open + 2;
     while index + 1 < characters.len() {
         if characters[index].1 == ']' && characters[index + 1].1 == ']' {
@@ -324,7 +324,7 @@ fn closing_brackets(characters: &[(usize, char)], open: usize) -> Option<usize> 
 ///
 /// A run of `n` backticks is closed by a run of exactly `n`, which is how a
 /// span can contain a single backtick.
-fn closing_backticks(characters: &[(usize, char)], open: usize) -> Option<(usize, usize)> {
+const fn closing_backticks(characters: &[(usize, char)], open: usize) -> Option<(usize, usize)> {
     let mut width = 0;
     while open + width < characters.len() && characters[open + width].1 == '`' {
         width += 1;
@@ -348,7 +348,7 @@ fn closing_backticks(characters: &[(usize, char)], open: usize) -> Option<(usize
 }
 
 /// Whether a character can appear in a tag.
-fn is_tag_character(character: char) -> bool {
+const fn is_tag_character(character: char) -> bool {
     character.is_ascii_alphanumeric() || matches!(character, '/' | '-' | '_')
 }
 

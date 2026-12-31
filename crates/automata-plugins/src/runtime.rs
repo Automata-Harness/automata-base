@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: MIT OR Apache-2.0
 //! Daemon-owned plugin runtime: lifecycle status, projections and KV.
 //!
 //! The runtime owns every plugin host process for one workspace, caches
@@ -6,7 +7,8 @@
 //! snapshots. Render/client paths read cached projections; only explicit
 //! action or tool calls lock and talk to a plugin process.
 
-use std::collections::{BTreeMap, VecDeque};
+use std::collections::{BTreeMap, BTreeSet, VecDeque};
+use std::ffi::OsString;
 use std::fs;
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicBool, AtomicU64, AtomicUsize, Ordering};
@@ -111,6 +113,7 @@ impl EventDispatch {
     }
 
     /// Wait for the bounded delivery to finish and return its result.
+    #[must_use]
     pub fn wait(mut self) -> EventDispatchResult {
         self.join.take().map_or_else(
             || EventDispatchResult {
@@ -438,7 +441,7 @@ impl PluginRuntime {
 
     /// Durable KV store shared by all plugins in this workspace.
     #[must_use]
-    pub fn kv(&self) -> &PluginKvStore {
+    pub const fn kv(&self) -> &PluginKvStore {
         &self.kv
     }
 
@@ -682,10 +685,6 @@ impl PluginRuntime {
     /// Unchanged plugins keep their running process. A failed stage keeps the
     /// previous entry callable and records a typed failure. Repeated failures
     /// for the same input key back off instead of restarting in a storm.
-    #[expect(
-        clippy::too_many_lines,
-        reason = "plugin discovery, trust checks, build resolution, staged health checks, drain and last-good preservation stay in one atomic reload pass"
-    )]
     pub fn reload_staged(&self, generation: u64, grace: Duration) -> PluginReloadReport {
         let _reload_guard = lock(&self.reload_lock);
         self.generation.store(generation, Ordering::SeqCst);
@@ -693,19 +692,10 @@ impl PluginRuntime {
         // its replacement map: snapshots read `entries` during the reload, and
         // an empty map there makes plugins and their commands vanish for the
         // duration of a rebuild.
-        let mut old = lock(&self.entries).clone();
-        let mut next = BTreeMap::new();
-        let mut report = PluginReloadReport {
-            generation,
-            reloaded: Vec::new(),
-            unchanged: Vec::new(),
-            failed: Vec::new(),
-            skipped_backoff: Vec::new(),
-        };
-        let mut to_drain: Vec<(String, Arc<Mutex<PluginHost>>, u32)> = Vec::new();
+        let old = lock(&self.entries).clone();
         let config = RuntimeConfig::discover(&self.workspace, &self.layers);
         (*lock(&self.managed)).clone_from(&config.managed);
-        let cache = PluginBuildCache::new(config.cache_root);
+        let cache = PluginBuildCache::new(config.cache_root.clone());
         let trust_path = self
             .trust_path
             .clone()
@@ -721,351 +711,31 @@ impl PluginRuntime {
                 |path| security::PublisherTrust::load(&path),
             );
         let host_env = launch::host_environment();
-        let discovery = Discovery::for_workspace(&self.workspace);
-        let mut seen = std::collections::BTreeSet::new();
-        for (scope, root) in discovery.roots() {
-            if !root.is_dir() {
-                continue;
-            }
-            let Ok(entries) = fs::read_dir(root) else {
-                continue;
-            };
-            let mut directories: Vec<PathBuf> = entries
-                .filter_map(Result::ok)
-                .map(|entry| entry.path())
-                .filter(|path| path.is_dir())
-                .collect();
-            directories.sort();
-            for directory in directories {
-                let Some(directory_name) = directory.file_name().map(|name| name.to_string_lossy())
-                else {
-                    continue;
-                };
-                if directory_name.starts_with('.') {
-                    continue;
-                }
-                let manifest_path = directory.join("plugin.toml");
-                if !manifest_path.is_file() {
-                    continue;
-                }
-                let manifest = match PluginManifest::load_source(&manifest_path) {
-                    Ok(manifest) => manifest,
-                    Err(error) => {
-                        let kept = old.contains_key(directory_name.as_ref());
-                        record_failure(
-                            &mut next,
-                            &mut old,
-                            &directory_name,
-                            None,
-                            Vec::new(),
-                            &error,
-                        );
-                        report.failed.push(PluginReloadFailure {
-                            plugin: directory_name.to_string(),
-                            generation,
-                            cause: error.to_string(),
-                            kept_old: kept,
-                        });
-                        continue;
-                    }
-                };
-                if manifest.name != directory_name || !seen.insert(manifest.name.clone()) {
-                    continue;
-                }
-                let name = manifest.name.clone();
-                if config
-                    .managed
-                    .as_ref()
-                    .is_some_and(|managed| !managed.allows_plugin(&name))
-                {
-                    if let Some(previous) = old.remove(&name)
-                        && let Some(host) = previous.host
-                    {
-                        to_drain.push((name.clone(), host, previous.pid));
-                    }
-                    continue;
-                }
-                if let Some(over) = config.overrides.get(&name)
-                    && !over.enabled
-                {
-                    if let Some(previous) = old.remove(&name)
-                        && let Some(host) = previous.host
-                    {
-                        to_drain.push((name.clone(), host, previous.pid));
-                    }
-                    continue;
-                }
-                let ui_targets = config
-                    .overrides
-                    .get(&name)
-                    .and_then(|over| over.targets.as_ref())
-                    .map_or_else(
-                        || manifest.ui_targets(),
-                        |narrow| manifest.effective_targets(Some(narrow)).unwrap_or_default(),
-                    );
-                if ui_targets.is_empty() && manifest.runtime_capabilities().is_empty() {
-                    continue;
-                }
-                let policy = config
-                    .policies
-                    .get(&name)
-                    .copied()
-                    .unwrap_or(BuildPolicy::Auto);
-                let policy = if policy == BuildPolicy::Auto
-                    && config
-                        .managed
-                        .as_ref()
-                        .is_some_and(|managed| !managed.allow_auto_build)
-                {
-                    BuildPolicy::Never
-                } else {
-                    policy
-                };
-                let outcome = match build_source_plugin(&directory, &cache, policy) {
-                    Ok(outcome) => outcome,
-                    Err(error) => {
-                        let kept = old.contains_key(&name);
-                        record_failure(
-                            &mut next,
-                            &mut old,
-                            &name,
-                            Some(manifest),
-                            ui_targets,
-                            &error,
-                        );
-                        report.failed.push(PluginReloadFailure {
-                            plugin: name.clone(),
-                            generation,
-                            cause: error.to_string(),
-                            kept_old: kept,
-                        });
-                        self.record_backoff(&name, &format!("build:{error}"));
-                        continue;
-                    }
-                };
-                let assessment = match fs::read(outcome.executable())
-                    .map_err(PluginError::Io)
-                    .and_then(|bytes| match &publisher_trust {
-                        Ok(trust) => trust.evaluate(&manifest, &bytes),
-                        Err(error) => Err(PluginError::Trust(error.to_string())),
-                    }) {
-                    Ok(assessment) => assessment,
-                    Err(error) => {
-                        let kept = old.contains_key(&name);
-                        record_failure(
-                            &mut next,
-                            &mut old,
-                            &name,
-                            Some(manifest),
-                            ui_targets,
-                            &error,
-                        );
-                        report.failed.push(PluginReloadFailure {
-                            plugin: name.clone(),
-                            generation,
-                            cause: error.to_string(),
-                            kept_old: kept,
-                        });
-                        self.record_backoff(&name, &format!("trust:{error}"));
-                        continue;
-                    }
-                };
-                let needs_trust = !matches!(outcome, BuildOutcome::Prebuilt(_))
-                    || Path::new(&manifest.entry).is_absolute()
-                    || assessment.signed;
-                let manifest_digest = fs::read(&manifest_path)
-                    .map_or_default(|bytes| blake3::hash(&bytes).to_hex().to_string());
-                let trust_required = needs_trust
-                    && matches!(
-                        scope,
-                        PluginScope::Project | PluginScope::Ancestor | PluginScope::Custom
-                    );
-                let consent = if trust_required {
-                    let accepted = trust_gate.as_ref().is_some_and(|gate| {
-                        fs::read(&manifest_path)
-                            .ok()
-                            .and_then(|bytes| {
-                                gate.artifact_for_file(
-                                    automata_config::ArtifactKind::Plugin,
-                                    &manifest.name,
-                                    &manifest_path,
-                                    &bytes,
-                                )
-                                .ok()
-                            })
-                            .is_some_and(|artifact| {
-                                gate.check(&artifact) == automata_config::Verdict::Accepted
-                            })
-                    });
-                    if !accepted {
-                        let error = PluginError::CapabilityDenied(String::from(
-                            "plugin source requires an accepted trust pin",
-                        ));
-                        let kept = old.contains_key(&name);
-                        record_failure(
-                            &mut next,
-                            &mut old,
-                            &name,
-                            Some(manifest),
-                            ui_targets,
-                            &error,
-                        );
-                        report.failed.push(PluginReloadFailure {
-                            plugin: name.clone(),
-                            generation,
-                            cause: error.to_string(),
-                            kept_old: kept,
-                        });
-                        self.record_backoff(&name, &format!("trust-pin:{manifest_digest}"));
-                        continue;
-                    }
-                    String::from("trusted_pin")
-                } else {
-                    scope.label().to_owned()
-                };
-                let input_key = format!(
-                    "{manifest_digest}:{}:{:?}:{consent}:{:?}",
-                    outcome.report().digest,
-                    ui_targets,
-                    scope
-                );
-                let unchanged = old.get(&name).is_some_and(|previous| {
-                    previous.status == PluginStatus::Running && previous.input_key == input_key
-                });
-                if unchanged && let Some(mut kept) = old.remove(&name) {
-                    kept.generation = generation;
-                    kept.restarts = 0;
-                    kept.rpc_calls = 0;
-                    kept.failures = 0;
-                    kept.last_error = None;
-                    next.insert(name.clone(), kept);
-                    report.unchanged.push(name);
-                    continue;
-                }
-                if self.backoff_active(&name, &input_key) && old.contains_key(&name) {
-                    if let Some(previous) = old.remove(&name) {
-                        next.insert(name.clone(), previous);
-                    }
-                    report.skipped_backoff.push(name);
-                    continue;
-                }
-                let runtime_dir = self
-                    .state_root
-                    .join("plugins")
-                    .join(launch::RUNTIME_DIR_NAME)
-                    .join(&manifest.name);
-                let mut host = match PluginHost::spawn_with_executable_in(
-                    &manifest_path,
-                    outcome.executable(),
-                    self.timeout_ms,
-                    &runtime_dir,
-                    &host_env,
-                ) {
-                    Ok(host) => host,
-                    Err(error) => {
-                        let kept = old.contains_key(&name);
-                        record_failure(
-                            &mut next,
-                            &mut old,
-                            &name,
-                            Some(manifest),
-                            ui_targets,
-                            &error,
-                        );
-                        report.failed.push(PluginReloadFailure {
-                            plugin: name.clone(),
-                            generation,
-                            cause: error.to_string(),
-                            kept_old: kept,
-                        });
-                        self.record_backoff(&name, &input_key);
-                        continue;
-                    }
-                };
-                let launch_report = host.launch_report().clone();
-                let control = host.ui_control(json!({"type": "describe"})).ok();
-                let pane = if manifest.name == "automata-ui" {
-                    host.pane_scene("ui-panels").ok()
-                } else {
-                    None
-                };
-                let registration = host.registration();
-                let keybindings = registration.keybindings.clone();
-                let commands = registration.commands.clone();
-                let event_subscriptions = registration.event_subscriptions.clone();
-                let interceptors = registration.interceptors.clone();
-                let pid = host.pid();
-                if let Some(previous) = old.remove(&name)
-                    && let Some(old_host) = previous.host
-                {
-                    to_drain.push((name.clone(), old_host, previous.pid));
-                }
-                next.insert(
-                    name.clone(),
-                    PluginEntry {
-                        name: name.clone(),
-                        manifest,
-                        ui_targets,
-                        host: Some(Arc::new(Mutex::new(host))),
-                        pane,
-                        control: control.clone(),
-                        keybindings,
-                        commands,
-                        event_subscriptions,
-                        interceptors,
-                        manifest_digest,
-                        scope: scope.label().to_owned(),
-                        consent,
-                        publisher: assessment.publisher.clone(),
-                        trust_label: assessment.label.clone(),
-                        signature: assessment.signature.clone(),
-                        signing_key_id: assessment.key_id.clone(),
-                        trust_warning: assessment.warning,
-                        isolation: launch_report.isolation.clone(),
-                        isolation_warning: launch_report.warning.clone(),
-                        resource_limits: launch_report.resource_limits,
-                        status: PluginStatus::Running,
-                        restarts: 0,
-                        rpc_calls: 0,
-                        failures: 0,
-                        last_error: None,
-                        control_revision: u64::from(control.is_some()),
-                        generation,
-                        input_key,
-                        pid,
-                    },
-                );
-                self.clear_backoff(&name);
-                report.reloaded.push(name);
-            }
-        }
-        for (name, mut previous) in old {
-            previous.status = PluginStatus::Failed;
-            previous.last_error = Some(String::from("plugin unavailable during reload"));
-            next.insert(name, previous);
-        }
-        *lock(&self.entries) = next;
-        self.bump_revision();
-        for (name, host, pid) in to_drain {
-            self.spawn_drain(name, host, pid, generation, grace);
-        }
-        self.push_audit(
-            "reload",
-            None,
-            &format!("generation={generation}"),
-            if report.failed.is_empty() {
-                "ok"
-            } else {
-                "failed"
+        let mut run = ReloadRun {
+            runtime: self,
+            generation,
+            grace,
+            config,
+            cache,
+            trust_gate,
+            publisher_trust,
+            host_env,
+            old,
+            next: BTreeMap::new(),
+            report: PluginReloadReport {
+                generation,
+                reloaded: Vec::new(),
+                unchanged: Vec::new(),
+                failed: Vec::new(),
+                skipped_backoff: Vec::new(),
             },
-        );
-        report
+            to_drain: Vec::new(),
+            seen: BTreeSet::new(),
+        };
+        run.scan_discovery();
+        run.finalize()
     }
 
-    #[expect(
-        clippy::significant_drop_tightening,
-        reason = "the map guard owns the entry borrowed while updating backoff state"
-    )]
     fn record_backoff(&self, plugin: &str, key: &str) {
         let mut backoff = lock(&self.reload_backoff);
         let entry = backoff
@@ -1084,6 +754,7 @@ impl PluginRuntime {
         let shift = entry.failures.saturating_sub(1).min(6);
         let delay_ms = 1_000_u64.saturating_mul(1_u64 << shift).min(5_000);
         entry.until = Instant::now() + Duration::from_millis(delay_ms);
+        drop(backoff);
     }
 
     fn backoff_active(&self, plugin: &str, key: &str) -> bool {
@@ -1561,10 +1232,6 @@ impl PluginRuntime {
     ///
     /// Refuses protected or unknown points, malformed inputs, explicit denial
     /// and fail-closed timeout/crash/malformed failures.
-    #[expect(
-        clippy::too_many_lines,
-        reason = "interceptor chain keeps validation, deterministic ordering, policy and trace accounting together"
-    )]
     pub fn intercept(
         self: &Arc<Self>,
         point: &str,
@@ -1591,22 +1258,16 @@ impl PluginRuntime {
                 traces: Vec::new(),
             });
         }
-        let hosts = {
-            let entries = lock(&self.entries);
-            declarations
-                .into_iter()
-                .map(|(plugin, declaration)| {
-                    let host = entries
-                        .get(&plugin)
-                        .and_then(|entry| entry.host.as_ref().map(Arc::clone));
-                    (plugin, declaration, host)
-                })
-                .collect::<Vec<_>>()
-        };
+        let hosts = self.interceptor_hosts(declarations);
         let policy = intercept::failure_policy(point);
         let mut current = input;
         let mut traces = Vec::new();
-        for (plugin, declaration, host) in hosts {
+        for ResolvedInterceptor {
+            plugin,
+            declaration,
+            host,
+        } in hosts
+        {
             let action = format!("{}:{}", point, declaration.id);
             let Some(host) = host else {
                 let error = PluginError::Protocol(format!(
@@ -1639,78 +1300,21 @@ impl PluginRuntime {
                 guard.invoke_interceptor(&declaration.id, point, current.clone())
             };
             let latency_us = u64::try_from(started.elapsed().as_micros()).unwrap_or(u64::MAX);
+            let step = InterceptorStep {
+                plugin: &plugin,
+                host: &host,
+                action: &action,
+                point,
+                id: &declaration.id,
+                latency_us,
+                policy,
+            };
             match result {
-                Ok(InterceptorResponse::Allow) => {
-                    self.record_rpc_success(&plugin);
-                    self.interceptor_stats.record("allow", latency_us);
-                    self.push_audit("interceptor", Some(&plugin), &action, "allow");
-                    traces.push(intercept::trace_record(
-                        &plugin,
-                        &declaration.id,
-                        point,
-                        "allow",
-                        latency_us,
-                    ));
-                }
-                Ok(InterceptorResponse::Modify { output }) => {
-                    match intercept::apply_interceptor_output(point, &mut current, &output) {
-                        Ok(_changed) => {
-                            self.record_rpc_success(&plugin);
-                            self.interceptor_stats.record("modify", latency_us);
-                            self.push_audit("interceptor", Some(&plugin), &action, "modify");
-                            traces.push(intercept::trace_record(
-                                &plugin,
-                                &declaration.id,
-                                point,
-                                "modify",
-                                latency_us,
-                            ));
-                        }
-                        Err(error) => {
-                            self.record_interceptor_failure(
-                                &plugin,
-                                &host,
-                                &action,
-                                point,
-                                &declaration.id,
-                                error,
-                                latency_us,
-                                policy,
-                                &mut traces,
-                            )?;
-                        }
-                    }
-                }
-                Ok(InterceptorResponse::Deny { reason }) => {
-                    self.record_rpc_success(&plugin);
-                    self.interceptor_stats.record("deny", latency_us);
-                    self.push_audit("interceptor", Some(&plugin), &action, "deny");
-                    traces.push(intercept::trace_record(
-                        &plugin,
-                        &declaration.id,
-                        point,
-                        "deny",
-                        latency_us,
-                    ));
-                    let reason = if reason.trim().is_empty() {
-                        String::from("interceptor denied the action")
-                    } else {
-                        reason
-                    };
-                    return Err(PluginError::CapabilityDenied(reason));
+                Ok(response) => {
+                    self.apply_interceptor_response(&step, response, &mut current, &mut traces)?;
                 }
                 Err(error) => {
-                    self.record_interceptor_failure(
-                        &plugin,
-                        &host,
-                        &action,
-                        point,
-                        &declaration.id,
-                        error,
-                        latency_us,
-                        policy,
-                        &mut traces,
-                    )?;
+                    self.record_interceptor_failure(&step, error, &mut traces)?;
                 }
             }
         }
@@ -1721,34 +1325,96 @@ impl PluginRuntime {
         })
     }
 
-    #[expect(
-        clippy::too_many_arguments,
-        reason = "failure accounting needs plugin, action identity, latency policy and trace sink"
-    )]
+    fn interceptor_hosts(
+        &self,
+        declarations: Vec<(String, InterceptorDeclaration)>,
+    ) -> Vec<ResolvedInterceptor> {
+        let entries = lock(&self.entries);
+        declarations
+            .into_iter()
+            .map(|(plugin, declaration)| {
+                let host = entries
+                    .get(&plugin)
+                    .and_then(|entry| entry.host.as_ref().map(Arc::clone));
+                ResolvedInterceptor {
+                    plugin,
+                    declaration,
+                    host,
+                }
+            })
+            .collect()
+    }
+
+    fn record_interceptor_success(
+        &self,
+        step: &InterceptorStep<'_>,
+        decision: &str,
+        traces: &mut Vec<intercept::InterceptorTrace>,
+    ) {
+        self.record_rpc_success(step.plugin);
+        self.interceptor_stats.record(decision, step.latency_us);
+        self.push_audit("interceptor", Some(step.plugin), step.action, decision);
+        traces.push(intercept::trace_record(
+            step.plugin,
+            step.id,
+            step.point,
+            decision,
+            step.latency_us,
+        ));
+    }
+
+    fn apply_interceptor_response(
+        &self,
+        step: &InterceptorStep<'_>,
+        response: InterceptorResponse,
+        current: &mut Value,
+        traces: &mut Vec<intercept::InterceptorTrace>,
+    ) -> Result<(), PluginError> {
+        match response {
+            InterceptorResponse::Allow => {
+                self.record_interceptor_success(step, "allow", traces);
+            }
+            InterceptorResponse::Modify { output } => {
+                match intercept::apply_interceptor_output(step.point, current, &output) {
+                    Ok(_changed) => self.record_interceptor_success(step, "modify", traces),
+                    Err(error) => self.record_interceptor_failure(step, error, traces)?,
+                }
+            }
+            InterceptorResponse::Deny { reason } => {
+                self.record_interceptor_success(step, "deny", traces);
+                let reason = if reason.trim().is_empty() {
+                    String::from("interceptor denied the action")
+                } else {
+                    reason
+                };
+                return Err(PluginError::CapabilityDenied(reason));
+            }
+        }
+        Ok(())
+    }
+
     fn record_interceptor_failure(
         &self,
-        plugin: &str,
-        host: &Arc<Mutex<PluginHost>>,
-        action: &str,
-        point: &str,
-        id: &str,
+        step: &InterceptorStep<'_>,
         error: PluginError,
-        latency_us: u64,
-        policy: FailurePolicy,
         traces: &mut Vec<intercept::InterceptorTrace>,
     ) -> Result<(), PluginError> {
         let label = error_label(&error);
-        self.handle_call_failure(plugin, host, &error);
-        let decision = match policy {
+        self.handle_call_failure(step.plugin, step.host, &error);
+        let decision = match step.policy {
             FailurePolicy::FailClosed => format!("failed:{label}"),
             FailurePolicy::FailOpen => format!("failed_open:{label}"),
         };
-        self.interceptor_stats.record(&decision, latency_us);
-        self.push_audit("interceptor", Some(plugin), action, &decision);
+        self.interceptor_stats.record(&decision, step.latency_us);
+        self.push_audit("interceptor", Some(step.plugin), step.action, &decision);
         traces.push(intercept::trace_record(
-            plugin, id, point, &decision, latency_us,
+            step.plugin,
+            step.id,
+            step.point,
+            &decision,
+            step.latency_us,
         ));
-        match policy {
+        match step.policy {
             FailurePolicy::FailClosed => Err(error),
             FailurePolicy::FailOpen => Ok(()),
         }
@@ -1762,10 +1428,6 @@ impl PluginRuntime {
     /// # Errors
     ///
     /// Refuses unknown topics, oversized payloads and a full event queue.
-    #[expect(
-        clippy::too_many_lines,
-        reason = "event dispatch keeps validation, bounded admission, subscriber filtering and worker setup together"
-    )]
     pub fn dispatch_event(
         self: &Arc<Self>,
         topic: &str,
@@ -1796,23 +1458,7 @@ impl PluginRuntime {
             )));
         }
         let sequence = self.event_sequence.fetch_add(1, Ordering::Relaxed) + 1;
-        let subscribers: Vec<(String, Arc<Mutex<PluginHost>>)> = {
-            let entries = lock(&self.entries);
-            entries
-                .values()
-                .filter_map(|entry| {
-                    if !entry.manifest.allows("hook:observe") {
-                        return None;
-                    }
-                    let host = entry.host.as_ref()?;
-                    let subscribed = entry.event_subscriptions.iter().any(|subscription| {
-                        subscription.topic == topic
-                            && event_filters_match(&subscription.filters, &payload)
-                    });
-                    subscribed.then(|| (entry.name.clone(), Arc::clone(host)))
-                })
-                .collect()
-        };
+        let subscribers = self.event_subscribers(topic, &payload);
         let cancelled = Arc::new(AtomicBool::new(false));
         let cancel_flag = Arc::clone(&cancelled);
         let runtime = Arc::clone(self);
@@ -1820,56 +1466,8 @@ impl PluginRuntime {
         let payload_for_thread = payload;
         let join = thread::spawn(move || {
             let _in_flight = InFlightGuard(Arc::clone(&runtime.events_in_flight));
-            let mut deliveries = Vec::new();
-            let mut was_cancelled = false;
-            for (plugin, host) in subscribers {
-                if cancel_flag.load(Ordering::Relaxed) {
-                    was_cancelled = true;
-                    break;
-                }
-                let result = loop {
-                    if cancel_flag.load(Ordering::Relaxed) {
-                        was_cancelled = true;
-                        break None;
-                    }
-                    match host.try_lock() {
-                        Ok(mut guard) => {
-                            break Some(guard.observe_hook(&event, payload_for_thread.clone()));
-                        }
-                        Err(std::sync::TryLockError::Poisoned(poisoned)) => {
-                            break Some(
-                                poisoned
-                                    .into_inner()
-                                    .observe_hook(&event, payload_for_thread.clone()),
-                            );
-                        }
-                        Err(std::sync::TryLockError::WouldBlock) => thread::yield_now(),
-                    }
-                };
-                let Some(result) = result else {
-                    break;
-                };
-                match result {
-                    Ok(_) => deliveries.push(EventDeliveryResult {
-                        plugin,
-                        event: event.clone(),
-                        decision: String::from("observed"),
-                    }),
-                    Err(error) => {
-                        let decision = format!("failed:{}", error_label(&error));
-                        deliveries.push(EventDeliveryResult {
-                            plugin: plugin.clone(),
-                            event: event.clone(),
-                            decision,
-                        });
-                        runtime.handle_call_failure(&plugin, &host, &error);
-                    }
-                }
-                if cancel_flag.load(Ordering::Relaxed) {
-                    was_cancelled = true;
-                    break;
-                }
-            }
+            let (deliveries, was_cancelled) =
+                runtime.deliver_event(subscribers, &event, &payload_for_thread, &cancel_flag);
             runtime.event_cursor.fetch_max(sequence, Ordering::Relaxed);
             let result = EventDispatchResult {
                 sequence,
@@ -1897,6 +1495,84 @@ impl PluginRuntime {
             cancelled,
             join: Some(join),
         })
+    }
+
+    fn event_subscribers(
+        &self,
+        topic: &str,
+        payload: &Value,
+    ) -> Vec<(String, Arc<Mutex<PluginHost>>)> {
+        let entries = lock(&self.entries);
+        entries
+            .values()
+            .filter_map(|entry| {
+                if !entry.manifest.allows("hook:observe") {
+                    return None;
+                }
+                let host = entry.host.as_ref()?;
+                let subscribed = entry.event_subscriptions.iter().any(|subscription| {
+                    subscription.topic == topic
+                        && event_filters_match(&subscription.filters, payload)
+                });
+                subscribed.then(|| (entry.name.clone(), Arc::clone(host)))
+            })
+            .collect()
+    }
+
+    fn deliver_event(
+        &self,
+        subscribers: Vec<(String, Arc<Mutex<PluginHost>>)>,
+        event: &str,
+        payload: &Value,
+        cancel_flag: &AtomicBool,
+    ) -> (Vec<EventDeliveryResult>, bool) {
+        let mut deliveries = Vec::new();
+        let mut was_cancelled = false;
+        for (plugin, host) in subscribers {
+            if cancel_flag.load(Ordering::Relaxed) {
+                was_cancelled = true;
+                break;
+            }
+            let result = loop {
+                if cancel_flag.load(Ordering::Relaxed) {
+                    was_cancelled = true;
+                    break None;
+                }
+                match host.try_lock() {
+                    Ok(mut guard) => {
+                        break Some(guard.observe_hook(event, payload.clone()));
+                    }
+                    Err(std::sync::TryLockError::Poisoned(poisoned)) => {
+                        break Some(poisoned.into_inner().observe_hook(event, payload.clone()));
+                    }
+                    Err(std::sync::TryLockError::WouldBlock) => thread::yield_now(),
+                }
+            };
+            let Some(result) = result else {
+                break;
+            };
+            match result {
+                Ok(_) => deliveries.push(EventDeliveryResult {
+                    plugin,
+                    event: event.to_owned(),
+                    decision: String::from("observed"),
+                }),
+                Err(error) => {
+                    let decision = format!("failed:{}", error_label(&error));
+                    deliveries.push(EventDeliveryResult {
+                        plugin: plugin.clone(),
+                        event: event.to_owned(),
+                        decision,
+                    });
+                    self.handle_call_failure(&plugin, &host, &error);
+                }
+            }
+            if cancel_flag.load(Ordering::Relaxed) {
+                was_cancelled = true;
+                break;
+            }
+        }
+        (deliveries, was_cancelled)
     }
 
     fn push_audit(&self, kind: &str, plugin: Option<&str>, action: &str, decision: &str) {
@@ -2085,6 +1761,479 @@ impl PluginRuntime {
     }
 }
 
+struct PendingPlugin {
+    name: String,
+    manifest: PluginManifest,
+    ui_targets: Vec<PluginTarget>,
+    manifest_digest: String,
+    consent: String,
+    input_key: String,
+    assessment: security::TrustAssessment,
+}
+
+struct StagedPlugin {
+    name: String,
+    manifest: PluginManifest,
+    ui_targets: Vec<PluginTarget>,
+    manifest_digest: String,
+    scope: String,
+    consent: String,
+    input_key: String,
+    assessment: security::TrustAssessment,
+    host: PluginHost,
+}
+
+struct ResolvedInterceptor {
+    plugin: String,
+    declaration: InterceptorDeclaration,
+    host: Option<Arc<Mutex<PluginHost>>>,
+}
+
+struct InterceptorStep<'a> {
+    plugin: &'a str,
+    host: &'a Arc<Mutex<PluginHost>>,
+    action: &'a str,
+    point: &'a str,
+    id: &'a str,
+    latency_us: u64,
+    policy: FailurePolicy,
+}
+
+struct ReloadRun<'a> {
+    runtime: &'a PluginRuntime,
+    generation: u64,
+    grace: Duration,
+    config: RuntimeConfig,
+    cache: PluginBuildCache,
+    trust_gate: Option<automata_config::TrustGate>,
+    publisher_trust: Result<security::PublisherTrust, PluginError>,
+    host_env: Vec<(OsString, OsString)>,
+    old: BTreeMap<String, PluginEntry>,
+    next: BTreeMap<String, PluginEntry>,
+    report: PluginReloadReport,
+    to_drain: Vec<(String, Arc<Mutex<PluginHost>>, u32)>,
+    seen: BTreeSet<String>,
+}
+
+impl ReloadRun<'_> {
+    fn scan_discovery(&mut self) {
+        let discovery = Discovery::for_workspace(&self.runtime.workspace);
+        for (scope, root) in discovery.roots() {
+            if !root.is_dir() {
+                continue;
+            }
+            let Ok(entries) = fs::read_dir(root) else {
+                continue;
+            };
+            let mut directories: Vec<PathBuf> = entries
+                .filter_map(Result::ok)
+                .map(|entry| entry.path())
+                .filter(|path| path.is_dir())
+                .collect();
+            directories.sort();
+            for directory in directories {
+                self.process_directory(scope, &directory);
+            }
+        }
+    }
+
+    fn process_directory(&mut self, scope: PluginScope, directory: &Path) {
+        let Some(directory_name) = directory
+            .file_name()
+            .map(|name| name.to_string_lossy().into_owned())
+        else {
+            return;
+        };
+        if directory_name.starts_with('.') {
+            return;
+        }
+        let manifest_path = directory.join("plugin.toml");
+        if !manifest_path.is_file() {
+            return;
+        }
+        let Some(manifest) = self.load_manifest(&directory_name, &manifest_path) else {
+            return;
+        };
+        if manifest.name != directory_name || !self.seen.insert(manifest.name.clone()) {
+            return;
+        }
+        let name = manifest.name.clone();
+        if self
+            .config
+            .managed
+            .as_ref()
+            .is_some_and(|managed| !managed.allows_plugin(&name))
+        {
+            self.retire(&name);
+            return;
+        }
+        if let Some(over) = self.config.overrides.get(&name)
+            && !over.enabled
+        {
+            self.retire(&name);
+            return;
+        }
+        let Some(ui_targets) = self.ui_targets_for(&name, &manifest) else {
+            return;
+        };
+        let policy = self.effective_policy(&name);
+        let outcome = match build_source_plugin(directory, &self.cache, policy) {
+            Ok(outcome) => outcome,
+            Err(error) => {
+                let backoff = format!("build:{error}");
+                self.fail(&name, Some(manifest), ui_targets, &error, Some(&backoff));
+                return;
+            }
+        };
+        let Some(assessment) = self.evaluate_trust(&manifest, &outcome, &name, &ui_targets) else {
+            return;
+        };
+        let (consent, manifest_digest) =
+            match self.trust_consent(scope, &manifest, &manifest_path, &outcome, &assessment) {
+                Ok(values) => values,
+                Err((manifest_digest, error)) => {
+                    let backoff = format!("trust-pin:{manifest_digest}");
+                    self.fail(&name, Some(manifest), ui_targets, &error, Some(&backoff));
+                    return;
+                }
+            };
+        let input_key = format!(
+            "{manifest_digest}:{}:{:?}:{consent}:{:?}",
+            outcome.report().digest,
+            ui_targets,
+            scope
+        );
+        let unchanged = self.old.get(&name).is_some_and(|previous| {
+            previous.status == PluginStatus::Running && previous.input_key == input_key
+        });
+        if unchanged && let Some(mut kept) = self.old.remove(&name) {
+            kept.generation = self.generation;
+            kept.restarts = 0;
+            kept.rpc_calls = 0;
+            kept.failures = 0;
+            kept.last_error = None;
+            self.next.insert(name.clone(), kept);
+            self.report.unchanged.push(name);
+            return;
+        }
+        if self.runtime.backoff_active(&name, &input_key) && self.old.contains_key(&name) {
+            if let Some(previous) = self.old.remove(&name) {
+                self.next.insert(name.clone(), previous);
+            }
+            self.report.skipped_backoff.push(name);
+            return;
+        }
+        let executable = outcome.executable().to_path_buf();
+        let pending = PendingPlugin {
+            name,
+            manifest,
+            ui_targets,
+            manifest_digest,
+            consent,
+            input_key,
+            assessment,
+        };
+        self.spawn_and_activate(scope, &manifest_path, &executable, pending);
+    }
+
+    fn load_manifest(
+        &mut self,
+        directory_name: &str,
+        manifest_path: &Path,
+    ) -> Option<PluginManifest> {
+        match PluginManifest::load_source(manifest_path) {
+            Ok(manifest) => Some(manifest),
+            Err(error) => {
+                self.fail(directory_name, None, Vec::new(), &error, None);
+                None
+            }
+        }
+    }
+
+    fn ui_targets_for(&self, name: &str, manifest: &PluginManifest) -> Option<Vec<PluginTarget>> {
+        let ui_targets = self
+            .config
+            .overrides
+            .get(name)
+            .and_then(|over| over.targets.as_ref())
+            .map_or_else(
+                || manifest.ui_targets(),
+                |narrow| manifest.effective_targets(Some(narrow)).unwrap_or_default(),
+            );
+        if ui_targets.is_empty() && manifest.runtime_capabilities().is_empty() {
+            return None;
+        }
+        Some(ui_targets)
+    }
+
+    fn effective_policy(&self, name: &str) -> BuildPolicy {
+        let policy = self
+            .config
+            .policies
+            .get(name)
+            .copied()
+            .unwrap_or(BuildPolicy::Auto);
+        let auto_disallowed = self
+            .config
+            .managed
+            .as_ref()
+            .is_some_and(|managed| !managed.optional.allow_auto_build);
+        if policy == BuildPolicy::Auto && auto_disallowed {
+            BuildPolicy::Never
+        } else {
+            policy
+        }
+    }
+
+    fn retire(&mut self, name: &str) {
+        if let Some(previous) = self.old.remove(name)
+            && let Some(host) = previous.host
+        {
+            self.to_drain.push((name.to_owned(), host, previous.pid));
+        }
+    }
+
+    fn fail(
+        &mut self,
+        name: &str,
+        manifest: Option<PluginManifest>,
+        ui_targets: Vec<PluginTarget>,
+        error: &PluginError,
+        backoff: Option<&str>,
+    ) {
+        let kept = self.old.contains_key(name);
+        record_failure(
+            &mut self.next,
+            &mut self.old,
+            name,
+            manifest,
+            ui_targets,
+            error,
+        );
+        self.report.failed.push(PluginReloadFailure {
+            plugin: name.to_owned(),
+            generation: self.generation,
+            cause: error.to_string(),
+            kept_old: kept,
+        });
+        if let Some(key) = backoff {
+            self.runtime.record_backoff(name, key);
+        }
+    }
+
+    fn evaluate_trust(
+        &mut self,
+        manifest: &PluginManifest,
+        outcome: &BuildOutcome,
+        name: &str,
+        ui_targets: &[PluginTarget],
+    ) -> Option<security::TrustAssessment> {
+        let result = fs::read(outcome.executable())
+            .map_err(PluginError::Io)
+            .and_then(|bytes| match &self.publisher_trust {
+                Ok(trust) => trust.evaluate(manifest, &bytes),
+                Err(error) => Err(PluginError::Trust(error.to_string())),
+            });
+        match result {
+            Ok(assessment) => Some(assessment),
+            Err(error) => {
+                let backoff = format!("trust:{error}");
+                self.fail(
+                    name,
+                    Some(manifest.clone()),
+                    ui_targets.to_vec(),
+                    &error,
+                    Some(&backoff),
+                );
+                None
+            }
+        }
+    }
+
+    fn trust_consent(
+        &self,
+        scope: PluginScope,
+        manifest: &PluginManifest,
+        manifest_path: &Path,
+        outcome: &BuildOutcome,
+        assessment: &security::TrustAssessment,
+    ) -> Result<(String, String), (String, PluginError)> {
+        let needs_trust = !matches!(outcome, BuildOutcome::Prebuilt(_))
+            || Path::new(&manifest.entry).is_absolute()
+            || assessment.signed;
+        let manifest_digest = fs::read(manifest_path)
+            .map_or_default(|bytes| blake3::hash(&bytes).to_hex().to_string());
+        let trust_required = needs_trust
+            && matches!(
+                scope,
+                PluginScope::Project | PluginScope::Ancestor | PluginScope::Custom
+            );
+        let consent = if trust_required {
+            let accepted = self.trust_gate.as_ref().is_some_and(|gate| {
+                fs::read(manifest_path)
+                    .ok()
+                    .and_then(|bytes| {
+                        gate.artifact_for_file(
+                            automata_config::ArtifactKind::Plugin,
+                            &manifest.name,
+                            manifest_path,
+                            &bytes,
+                        )
+                        .ok()
+                    })
+                    .is_some_and(|artifact| {
+                        gate.check(&artifact) == automata_config::Verdict::Accepted
+                    })
+            });
+            if !accepted {
+                return Err((
+                    manifest_digest,
+                    PluginError::CapabilityDenied(String::from(
+                        "plugin source requires an accepted trust pin",
+                    )),
+                ));
+            }
+            String::from("trusted_pin")
+        } else {
+            scope.label().to_owned()
+        };
+        Ok((consent, manifest_digest))
+    }
+
+    fn spawn_and_activate(
+        &mut self,
+        scope: PluginScope,
+        manifest_path: &Path,
+        executable: &Path,
+        pending: PendingPlugin,
+    ) {
+        let runtime_dir = self
+            .runtime
+            .state_root
+            .join("plugins")
+            .join(launch::RUNTIME_DIR_NAME)
+            .join(&pending.manifest.name);
+        let host = match PluginHost::spawn_with_executable_in(
+            manifest_path,
+            executable,
+            self.runtime.timeout_ms,
+            &runtime_dir,
+            &self.host_env,
+        ) {
+            Ok(host) => host,
+            Err(error) => {
+                self.fail(
+                    &pending.name,
+                    Some(pending.manifest),
+                    pending.ui_targets,
+                    &error,
+                    Some(&pending.input_key),
+                );
+                return;
+            }
+        };
+        let staged = StagedPlugin {
+            name: pending.name,
+            manifest: pending.manifest,
+            ui_targets: pending.ui_targets,
+            manifest_digest: pending.manifest_digest,
+            scope: scope.label().to_owned(),
+            consent: pending.consent,
+            input_key: pending.input_key,
+            assessment: pending.assessment,
+            host,
+        };
+        self.activate(staged);
+    }
+
+    fn activate(&mut self, mut staged: StagedPlugin) {
+        let launch_report = staged.host.launch_report().clone();
+        let control = staged.host.ui_control(json!({"type": "describe"})).ok();
+        let pane = if staged.manifest.name == "automata-ui" {
+            staged.host.pane_scene("ui-panels").ok()
+        } else {
+            None
+        };
+        let registration = staged.host.registration();
+        let keybindings = registration.keybindings.clone();
+        let commands = registration.commands.clone();
+        let event_subscriptions = registration.event_subscriptions.clone();
+        let interceptors = registration.interceptors.clone();
+        let pid = staged.host.pid();
+        if let Some(previous) = self.old.remove(&staged.name)
+            && let Some(old_host) = previous.host
+        {
+            self.to_drain
+                .push((staged.name.clone(), old_host, previous.pid));
+        }
+        self.next.insert(
+            staged.name.clone(),
+            PluginEntry {
+                name: staged.name.clone(),
+                manifest: staged.manifest,
+                ui_targets: staged.ui_targets,
+                host: Some(Arc::new(Mutex::new(staged.host))),
+                pane,
+                control: control.clone(),
+                keybindings,
+                commands,
+                event_subscriptions,
+                interceptors,
+                manifest_digest: staged.manifest_digest,
+                scope: staged.scope,
+                consent: staged.consent,
+                publisher: staged.assessment.publisher.clone(),
+                trust_label: staged.assessment.label.clone(),
+                signature: staged.assessment.signature.clone(),
+                signing_key_id: staged.assessment.key_id.clone(),
+                trust_warning: staged.assessment.warning,
+                isolation: launch_report.isolation.clone(),
+                isolation_warning: launch_report.warning.clone(),
+                resource_limits: launch_report.resource_limits,
+                status: PluginStatus::Running,
+                restarts: 0,
+                rpc_calls: 0,
+                failures: 0,
+                last_error: None,
+                control_revision: u64::from(control.is_some()),
+                generation: self.generation,
+                input_key: staged.input_key,
+                pid,
+            },
+        );
+        self.runtime.clear_backoff(&staged.name);
+        self.report.reloaded.push(staged.name);
+    }
+
+    fn finalize(mut self) -> PluginReloadReport {
+        let old = std::mem::take(&mut self.old);
+        let mut next = std::mem::take(&mut self.next);
+        for (name, mut previous) in old {
+            previous.status = PluginStatus::Failed;
+            previous.last_error = Some(String::from("plugin unavailable during reload"));
+            next.insert(name, previous);
+        }
+        *lock(&self.runtime.entries) = next;
+        self.runtime.bump_revision();
+        let to_drain = std::mem::take(&mut self.to_drain);
+        for (name, host, pid) in to_drain {
+            self.runtime
+                .spawn_drain(name, host, pid, self.generation, self.grace);
+        }
+        self.runtime.push_audit(
+            "reload",
+            None,
+            &format!("generation={}", self.generation),
+            if self.report.failed.is_empty() {
+                "ok"
+            } else {
+                "failed"
+            },
+        );
+        self.report
+    }
+}
+
 struct RuntimeConfig {
     overrides: BTreeMap<String, PluginOverride>,
     policies: BTreeMap<String, BuildPolicy>,
@@ -2199,7 +2348,7 @@ fn record_failure(
     }
 }
 
-fn error_label(error: &PluginError) -> &'static str {
+const fn error_label(error: &PluginError) -> &'static str {
     match error {
         PluginError::Io(_) => "io",
         PluginError::Manifest(_) => "manifest",

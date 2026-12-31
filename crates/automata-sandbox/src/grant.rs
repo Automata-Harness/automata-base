@@ -33,7 +33,7 @@ pub enum Access {
 impl Access {
     /// The flag the launcher's argv spells this access with.
     #[must_use]
-    pub fn flag(self) -> &'static str {
+    pub const fn flag(self) -> &'static str {
         match self {
             Self::Read => "--ro",
             Self::ReadExecute => "--rx",
@@ -43,7 +43,7 @@ impl Access {
 
     /// The short form a listing shows.
     #[must_use]
-    pub fn short(self) -> &'static str {
+    pub const fn short(self) -> &'static str {
         match self {
             Self::Read => "ro",
             Self::ReadExecute => "rx",
@@ -64,13 +64,13 @@ impl Access {
 
     /// Whether this access permits writing.
     #[must_use]
-    pub fn writes(self) -> bool {
+    pub const fn writes(self) -> bool {
         matches!(self, Self::ReadWrite)
     }
 
     /// Whether this access permits executing.
     #[must_use]
-    pub fn executes(self) -> bool {
+    pub const fn executes(self) -> bool {
         matches!(self, Self::ReadExecute)
     }
 }
@@ -91,7 +91,7 @@ pub enum Need {
 impl Need {
     /// Whether an access satisfies this need.
     #[must_use]
-    pub fn satisfied_by(self, access: Access) -> bool {
+    pub const fn satisfied_by(self, access: Access) -> bool {
         match self {
             Self::Read | Self::List => true,
             Self::Write => access.writes(),
@@ -101,7 +101,7 @@ impl Need {
 
     /// The need as a noun a sentence can use.
     #[must_use]
-    pub fn noun(self) -> &'static str {
+    pub const fn noun(self) -> &'static str {
         match self {
             Self::Read => "read",
             Self::List => "listing",
@@ -138,7 +138,7 @@ impl Grant {
 
     /// What may be done to it.
     #[must_use]
-    pub fn access(&self) -> Access {
+    pub const fn access(&self) -> Access {
         self.access
     }
 

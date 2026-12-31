@@ -1,21 +1,18 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
-#![allow(
-    clippy::expect_used,
-    clippy::unwrap_used,
-    clippy::too_many_lines,
-    clippy::items_after_statements
-)]
 use std::sync::{Arc, Mutex};
 
 use automata_session::terminal::{
     MAIN_TERMINAL_ID, TERMINAL_REGISTRY_SCHEMA, TerminalCreate, TerminalError, TerminalKind,
-    TerminalLimits, TerminalRegistry, TerminalState,
+    TerminalLimits, TerminalRegistry, TerminalState, TerminalTombstone,
 };
 
 #[test]
 fn default_main_id_grammar_and_duplicate_ids_are_enforced() {
-    let mut registry = TerminalRegistry::new("chat_1", 1_000).expect("registry");
-    let main = registry.terminal(MAIN_TERMINAL_ID).expect("default main");
+    let mut registry = TerminalRegistry::new("chat_1", 1_000)
+        .unwrap_or_else(|error| panic!("{}: {error:?}", "registry"));
+    let main = registry
+        .terminal(MAIN_TERMINAL_ID)
+        .unwrap_or_else(|| panic!("{}", "default main"));
     assert_eq!(main.id, "main");
     assert_eq!(main.chat_session_id, "chat_1");
     assert_eq!(main.owner_chat_session_id, "chat_1");
@@ -24,11 +21,13 @@ fn default_main_id_grammar_and_duplicate_ids_are_enforced() {
     assert_eq!(main.created_at_ms, 1_000);
     assert_eq!(registry.len(), 1);
 
-    let owner_status = registry.status("chat_1", "main").expect("owner status");
+    let owner_status = registry
+        .status("chat_1", "main")
+        .unwrap_or_else(|error| panic!("{}: {error:?}", "owner status"));
     assert!(!owner_status.read_only);
     let observer_status = registry
         .status("chat_observer", "main")
-        .expect("observer status");
+        .unwrap_or_else(|error| panic!("{}: {error:?}", "observer status"));
     assert!(observer_status.read_only);
 
     for invalid in [
@@ -48,7 +47,8 @@ fn default_main_id_grammar_and_duplicate_ids_are_enforced() {
                 TerminalCreate::new(invalid, TerminalKind::Python),
                 1_001,
             )
-            .expect_err("invalid id refused");
+            .err()
+            .unwrap_or_else(|| panic!("{}", "invalid id refused"));
         assert!(
             matches!(error, TerminalError::InvalidId(_)),
             "{invalid:?}: {error:?}"
@@ -62,7 +62,8 @@ fn default_main_id_grammar_and_duplicate_ids_are_enforced() {
             TerminalCreate::new("main", TerminalKind::Python),
             1_002,
         )
-        .expect_err("main is reserved");
+        .err()
+        .unwrap_or_else(|| panic!("{}", "main is reserved"));
     assert!(matches!(reserved, TerminalError::InvalidId(_)));
     assert_eq!(registry.len(), 1);
 
@@ -72,7 +73,7 @@ fn default_main_id_grammar_and_duplicate_ids_are_enforced() {
             TerminalCreate::new("worker", TerminalKind::Program).with_purpose("build checks"),
             1_003,
         )
-        .expect("create worker");
+        .unwrap_or_else(|error| panic!("{}: {error:?}", "create worker"));
     assert_eq!(created.id, "worker");
     assert_eq!(created.kind, TerminalKind::Program);
     assert_eq!(created.purpose, "build checks");
@@ -86,20 +87,24 @@ fn default_main_id_grammar_and_duplicate_ids_are_enforced() {
             TerminalCreate::new("worker", TerminalKind::Python),
             1_004,
         )
-        .expect_err("duplicate refused");
+        .err()
+        .unwrap_or_else(|| panic!("{}", "duplicate refused"));
     assert_eq!(duplicate, TerminalError::IdExists("worker".to_owned()));
     assert_eq!(registry.len(), 2);
 }
 
 #[test]
 fn duplicate_create_race_produces_exactly_one_winner() {
-    let registry = TerminalRegistry::new("chat_race", 0).expect("registry");
+    let registry = TerminalRegistry::new("chat_race", 0)
+        .unwrap_or_else(|error| panic!("{}: {error:?}", "registry"));
     let shared = Arc::new(Mutex::new(registry));
     let mut handles = Vec::new();
     for _ in 0..2 {
         let shared = Arc::clone(&shared);
         handles.push(std::thread::spawn(move || {
-            let mut registry = shared.lock().expect("lock");
+            let mut registry = shared
+                .lock()
+                .unwrap_or_else(|error| panic!("{}: {error:?}", "lock"));
             registry.create(
                 "chat_race",
                 TerminalCreate::new("worker", TerminalKind::Python),
@@ -109,7 +114,11 @@ fn duplicate_create_race_produces_exactly_one_winner() {
     }
     let results: Vec<Result<_, _>> = handles
         .into_iter()
-        .map(|handle| handle.join().expect("thread join"))
+        .map(|handle| {
+            handle
+                .join()
+                .unwrap_or_else(|error| panic!("{}: {error:?}", "thread join"))
+        })
         .collect();
     assert_eq!(results.iter().filter(|result| result.is_ok()).count(), 1);
     assert_eq!(
@@ -119,7 +128,13 @@ fn duplicate_create_race_produces_exactly_one_winner() {
             .count(),
         1
     );
-    assert_eq!(shared.lock().expect("lock").len(), 2);
+    assert_eq!(
+        shared
+            .lock()
+            .unwrap_or_else(|error| panic!("{}: {error:?}", "lock"))
+            .len(),
+        2
+    );
 }
 
 #[test]
@@ -128,7 +143,8 @@ fn batch_create_and_quota_failures_are_atomic() {
         max_terminals: 3,
         max_purpose_chars: 16,
     };
-    let mut registry = TerminalRegistry::with_limits("chat_quota", limits, 100).expect("registry");
+    let mut registry = TerminalRegistry::with_limits("chat_quota", limits, 100)
+        .unwrap_or_else(|error| panic!("{}: {error:?}", "registry"));
     let created = registry
         .create_many(
             "chat_quota",
@@ -138,7 +154,7 @@ fn batch_create_and_quota_failures_are_atomic() {
             ],
             200,
         )
-        .expect("batch create");
+        .unwrap_or_else(|error| panic!("{}: {error:?}", "batch create"));
     assert_eq!(
         created
             .iter()
@@ -155,7 +171,8 @@ fn batch_create_and_quota_failures_are_atomic() {
             TerminalCreate::new("extra", TerminalKind::Python),
             300,
         )
-        .expect_err("quota refused");
+        .err()
+        .unwrap_or_else(|| panic!("{}", "quota refused"));
     assert_eq!(overflow, TerminalError::LimitReached { limit: 3 });
     assert!(registry.terminal("extra").is_none());
     assert_eq!(registry.len(), 3);
@@ -165,7 +182,8 @@ fn batch_create_and_quota_failures_are_atomic() {
         max_terminals: 2,
         max_purpose_chars: 16,
     };
-    let mut atomic = TerminalRegistry::with_limits("chat_atomic", tight, 100).expect("registry");
+    let mut atomic = TerminalRegistry::with_limits("chat_atomic", tight, 100)
+        .unwrap_or_else(|error| panic!("{}: {error:?}", "registry"));
     let refused = atomic
         .create_many(
             "chat_atomic",
@@ -175,7 +193,8 @@ fn batch_create_and_quota_failures_are_atomic() {
             ],
             200,
         )
-        .expect_err("batch quota refused");
+        .err()
+        .unwrap_or_else(|| panic!("{}", "batch quota refused"));
     assert_eq!(refused, TerminalError::LimitReached { limit: 2 });
     assert_eq!(atomic.len(), 1);
     assert!(atomic.terminal("one").is_none());
@@ -190,7 +209,8 @@ fn batch_create_and_quota_failures_are_atomic() {
             ],
             300,
         )
-        .expect_err("batch duplicate refused");
+        .err()
+        .unwrap_or_else(|| panic!("{}", "batch duplicate refused"));
     assert_eq!(duplicate_batch, TerminalError::IdExists("dup".to_owned()));
     assert_eq!(atomic.len(), 1);
     assert!(atomic.terminal("dup").is_none());
@@ -198,14 +218,15 @@ fn batch_create_and_quota_failures_are_atomic() {
 
 #[test]
 fn purpose_update_is_owner_only_bounded_and_visible_in_status_and_snapshot() {
-    let mut registry = TerminalRegistry::new("chat_owner", 100).expect("registry");
+    let mut registry = TerminalRegistry::new("chat_owner", 100)
+        .unwrap_or_else(|error| panic!("{}: {error:?}", "registry"));
     registry
         .create(
             "chat_owner",
             TerminalCreate::new("worker", TerminalKind::Python).with_purpose("initial"),
             200,
         )
-        .expect("create");
+        .unwrap_or_else(|error| panic!("{}: {error:?}", "create"));
 
     for error in [
         registry
@@ -214,10 +235,12 @@ fn purpose_update_is_owner_only_bounded_and_visible_in_status_and_snapshot() {
                 TerminalCreate::new("intruder", TerminalKind::Python),
                 300,
             )
-            .expect_err("observer create refused"),
+            .err()
+            .unwrap_or_else(|| panic!("{}", "observer create refused")),
         registry
             .update_purpose("chat_other", "worker", "hijacked")
-            .expect_err("observer update refused"),
+            .err()
+            .unwrap_or_else(|| panic!("{}", "observer update refused")),
         registry
             .terminate(
                 "chat_other",
@@ -226,7 +249,8 @@ fn purpose_update_is_owner_only_bounded_and_visible_in_status_and_snapshot() {
                 "session://chat_owner/main#1",
                 300,
             )
-            .expect_err("observer terminate refused"),
+            .err()
+            .unwrap_or_else(|| panic!("{}", "observer terminate refused")),
     ] {
         assert!(matches!(error, TerminalError::ReadOnly { .. }), "{error:?}");
         assert!(error.to_string().starts_with("terminal.read_only:"));
@@ -234,16 +258,18 @@ fn purpose_update_is_owner_only_bounded_and_visible_in_status_and_snapshot() {
 
     let updated = registry
         .update_purpose("chat_owner", "worker", "review terminal")
-        .expect("owner update");
+        .unwrap_or_else(|error| panic!("{}: {error:?}", "owner update"));
     assert_eq!(updated.terminal.purpose, "review terminal");
     assert!(!updated.read_only);
-    let status = registry.status("chat_owner", "worker").expect("status");
+    let status = registry
+        .status("chat_owner", "worker")
+        .unwrap_or_else(|error| panic!("{}: {error:?}", "status"));
     assert_eq!(status.terminal.purpose, "review terminal");
     let owner_snapshot = registry.snapshot("chat_owner");
     let worker = owner_snapshot
         .iter()
         .find(|entry| entry.terminal.id == "worker")
-        .expect("worker snapshot");
+        .unwrap_or_else(|| panic!("{}", "worker snapshot"));
     assert_eq!(worker.terminal.purpose, "review terminal");
     assert!(!worker.read_only);
     let observer_snapshot = registry.snapshot("chat_other");
@@ -257,32 +283,32 @@ fn purpose_update_is_owner_only_bounded_and_visible_in_status_and_snapshot() {
     let too_long = "x".repeat(129);
     let error = registry
         .update_purpose("chat_owner", "worker", &too_long)
-        .expect_err("purpose bound refused");
+        .err()
+        .unwrap_or_else(|| panic!("{}", "purpose bound refused"));
     assert!(matches!(error, TerminalError::InvalidArgument(_)));
     assert_eq!(
         registry
             .status("chat_owner", "worker")
-            .expect("status")
+            .unwrap_or_else(|error| panic!("{}: {error:?}", "status"))
             .terminal
             .purpose,
         "review terminal"
     );
     let control = registry
         .update_purpose("chat_owner", "worker", "line\nbreak")
-        .expect_err("control purpose refused");
+        .err()
+        .unwrap_or_else(|| panic!("{}", "control purpose refused"));
     assert!(matches!(control, TerminalError::InvalidArgument(_)));
 }
 
-#[test]
-fn terminated_ids_are_tombstoned_and_survive_serialization_restart() {
-    let mut registry = TerminalRegistry::new("chat_persist", 100).expect("registry");
+fn terminate_worker(registry: &mut TerminalRegistry) -> TerminalTombstone {
     registry
         .create(
             "chat_persist",
             TerminalCreate::new("worker", TerminalKind::Python),
             200,
         )
-        .expect("create");
+        .unwrap_or_else(|error| panic!("{}: {error:?}", "create"));
     let tombstone = registry
         .terminate(
             "chat_persist",
@@ -291,7 +317,7 @@ fn terminated_ids_are_tombstoned_and_survive_serialization_restart() {
             "session://chat_persist/main#run_7",
             300,
         )
-        .expect("terminate");
+        .unwrap_or_else(|error| panic!("{}: {error:?}", "terminate"));
     assert_eq!(tombstone.id, "worker");
     assert_eq!(tombstone.chat_session_id, "chat_persist");
     assert_eq!(tombstone.kind, TerminalKind::Python);
@@ -303,6 +329,14 @@ fn terminated_ids_are_tombstoned_and_survive_serialization_restart() {
     );
     assert!(registry.terminal("worker").is_none());
     assert!(registry.tombstone("worker").is_some());
+    tombstone
+}
+
+#[test]
+fn terminated_ids_are_tombstoned_and_survive_serialization_restart() {
+    let mut registry = TerminalRegistry::new("chat_persist", 100)
+        .unwrap_or_else(|error| panic!("{}: {error:?}", "registry"));
+    terminate_worker(&mut registry);
 
     let retired = registry
         .create(
@@ -310,7 +344,8 @@ fn terminated_ids_are_tombstoned_and_survive_serialization_restart() {
             TerminalCreate::new("worker", TerminalKind::Python),
             400,
         )
-        .expect_err("retired id refused");
+        .err()
+        .unwrap_or_else(|| panic!("{}", "retired id refused"));
     assert_eq!(
         retired,
         TerminalError::Terminated {
@@ -326,7 +361,8 @@ fn terminated_ids_are_tombstoned_and_survive_serialization_restart() {
     assert_eq!(
         registry
             .status("chat_persist", "missing")
-            .expect_err("missing"),
+            .err()
+            .unwrap_or_else(|| panic!("{}", "missing")),
         TerminalError::NotFound("missing".to_owned())
     );
     assert_eq!(
@@ -338,7 +374,8 @@ fn terminated_ids_are_tombstoned_and_survive_serialization_restart() {
                 "session://chat_persist/main#0",
                 401,
             )
-            .expect_err("missing terminate"),
+            .err()
+            .unwrap_or_else(|| panic!("{}", "missing terminate")),
         TerminalError::NotFound("missing".to_owned())
     );
     assert!(matches!(
@@ -352,14 +389,17 @@ fn terminated_ids_are_tombstoned_and_survive_serialization_restart() {
         Err(TerminalError::Terminated { .. })
     ));
 
-    let json = registry.to_json().expect("serialize");
+    let json = registry
+        .to_json()
+        .unwrap_or_else(|error| panic!("{}: {error:?}", "serialize"));
     assert!(json.contains(TERMINAL_REGISTRY_SCHEMA));
-    let mut restarted = TerminalRegistry::from_json(&json).expect("restart registry");
+    let mut restarted = TerminalRegistry::from_json(&json)
+        .unwrap_or_else(|error| panic!("{}: {error:?}", "restart registry"));
     assert_eq!(restarted.len(), 1);
     assert_eq!(
         restarted
             .tombstone("worker")
-            .expect("tombstone persists")
+            .unwrap_or_else(|| panic!("{}", "tombstone persists"))
             .transcript_ref,
         "session://chat_persist/main#run_7"
     );
@@ -369,7 +409,8 @@ fn terminated_ids_are_tombstoned_and_survive_serialization_restart() {
             TerminalCreate::new("worker", TerminalKind::Python),
             500,
         )
-        .expect_err("retired id stays retired");
+        .err()
+        .unwrap_or_else(|| panic!("{}", "retired id stays retired"));
     assert!(matches!(after_restart, TerminalError::Terminated { .. }));
     let main_reserved = restarted
         .create(
@@ -377,7 +418,8 @@ fn terminated_ids_are_tombstoned_and_survive_serialization_restart() {
             TerminalCreate::new("main", TerminalKind::Python),
             501,
         )
-        .expect_err("main remains reserved");
+        .err()
+        .unwrap_or_else(|| panic!("{}", "main remains reserved"));
     assert!(matches!(main_reserved, TerminalError::InvalidId(_)));
 
     let bad_schema = json.replace(TERMINAL_REGISTRY_SCHEMA, "automata.terminal-registry.v0");

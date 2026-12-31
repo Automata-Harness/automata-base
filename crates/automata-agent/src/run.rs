@@ -56,13 +56,13 @@ impl TurnRecord {
     /// `(1, 1)`, `(2, 1)`, `(2, 2)` and `(3, 1)`: the call ordinal says where in
     /// the conversation it sits, and the attempt says how many tries it took.
     #[must_use]
-    pub fn call(&self) -> u32 {
+    pub const fn call(&self) -> u32 {
         self.call
     }
 
     /// Which attempt at that call this was, counting from one.
     #[must_use]
-    pub fn attempt(&self) -> u32 {
+    pub const fn attempt(&self) -> u32 {
         self.attempt
     }
 
@@ -72,13 +72,13 @@ impl TurnRecord {
     /// mid-turn, which is the case the budget cares about, because the tokens
     /// that arrived were already billed.
     #[must_use]
-    pub fn end(&self) -> Option<TurnEnd> {
+    pub const fn end(&self) -> Option<TurnEnd> {
         self.end
     }
 
     /// What the provider reported for this attempt.
     #[must_use]
-    pub fn usage(&self) -> Usage {
+    pub const fn usage(&self) -> Usage {
         self.usage
     }
 
@@ -87,7 +87,7 @@ impl TurnRecord {
     /// `None` means the reservation was released: the request never reached the
     /// provider, so nothing was spent and the pool got everything back.
     #[must_use]
-    pub fn settlement(&self) -> Option<&Settlement> {
+    pub const fn settlement(&self) -> Option<&Settlement> {
         self.settlement.as_ref()
     }
 
@@ -131,7 +131,7 @@ impl CompactionRecord {
     /// `call` is the model call the repair made possible: the compaction
     /// happened before it, so a log that draws the boundary before that call's
     /// `model_call.started` is in the order the run happened in.
-    pub(crate) fn new(boundary: Boundary, summary: Option<(Usage, u64)>, call: u32) -> Self {
+    pub(crate) const fn new(boundary: Boundary, summary: Option<(Usage, u64)>, call: u32) -> Self {
         let (summary_usage, summary_charged) = match summary {
             Some((usage, charged)) => (Some(usage), charged),
             None => (None, 0),
@@ -146,7 +146,7 @@ impl CompactionRecord {
 
     /// Which model call the repair made possible, counting from one.
     #[must_use]
-    pub fn call(&self) -> u32 {
+    pub const fn call(&self) -> u32 {
         self.call
     }
 
@@ -155,19 +155,19 @@ impl CompactionRecord {
     /// The `kept` and `dropped` a transcript draws are on it, and so is
     /// everything the log needs that a pane does not show.
     #[must_use]
-    pub fn boundary(&self) -> &Boundary {
+    pub const fn boundary(&self) -> &Boundary {
         &self.boundary
     }
 
     /// What the summary call reported, when the plan needed a summary.
     #[must_use]
-    pub fn summary_usage(&self) -> Option<Usage> {
+    pub const fn summary_usage(&self) -> Option<Usage> {
         self.summary_usage
     }
 
     /// The weighted tokens the summary call was charged.
     #[must_use]
-    pub fn summary_charged(&self) -> u64 {
+    pub const fn summary_charged(&self) -> u64 {
         self.summary_charged
     }
 }
@@ -190,13 +190,13 @@ pub struct CompileRecord {
 impl CompileRecord {
     /// Which model call this request was compiled for, counting from one.
     #[must_use]
-    pub fn call(&self) -> u32 {
+    pub const fn call(&self) -> u32 {
         self.call
     }
 
     /// What the budget did to each section of the request that was sent.
     #[must_use]
-    pub fn report(&self) -> &automata_context::CompileReport {
+    pub const fn report(&self) -> &automata_context::CompileReport {
         &self.report
     }
 
@@ -257,13 +257,13 @@ pub struct SummarySpend {
 impl SummarySpend {
     /// What the provider reported for the call.
     #[must_use]
-    pub fn usage(&self) -> Usage {
+    pub const fn usage(&self) -> Usage {
         self.usage
     }
 
     /// What the ledger settled at.
     #[must_use]
-    pub fn charged(&self) -> u64 {
+    pub const fn charged(&self) -> u64 {
         self.charged
     }
 }
@@ -286,7 +286,7 @@ pub struct Run {
 
 impl Run {
     /// A run that has not started.
-    pub(crate) fn new(started: Millis) -> Self {
+    pub(crate) const fn new(started: Millis) -> Self {
         Self {
             stop: StopReason::Cancelled,
             turns: Vec::new(),
@@ -341,12 +341,12 @@ impl Run {
     }
 
     /// Count one dispatched tool call.
-    pub(crate) fn note_tool_call(&mut self) {
+    pub(crate) const fn note_tool_call(&mut self) {
         self.tool_calls = self.tool_calls.saturating_add(1);
     }
 
     /// Close the run with its reason and the instant it ended.
-    pub(crate) fn finish(&mut self, stop: StopReason, ended: Millis) {
+    pub(crate) const fn finish(&mut self, stop: StopReason, ended: Millis) {
         self.stop = stop;
         self.ended = ended;
     }
@@ -358,19 +358,19 @@ impl Run {
     /// reason, and a run that could not be carried out did not stop for one.
     /// `stop` keeps the placeholder it started with; a caller that reports a
     /// failed run says "failed" and does not read [`Run::stop`].
-    pub(crate) fn close(&mut self, ended: Millis) {
+    pub(crate) const fn close(&mut self, ended: Millis) {
         self.ended = ended;
     }
 
     /// Why the run ended.
     #[must_use]
-    pub fn stop(&self) -> StopReason {
+    pub const fn stop(&self) -> StopReason {
         self.stop
     }
 
     /// The stop reason's dotted name, which is what a report prints.
     #[must_use]
-    pub fn code(&self) -> &'static str {
+    pub const fn code(&self) -> &'static str {
         self.stop.code()
     }
 
@@ -387,7 +387,7 @@ impl Run {
 
     /// How many model call attempts the run recorded, retries included.
     #[must_use]
-    pub fn turn_count(&self) -> usize {
+    pub const fn turn_count(&self) -> usize {
         self.turns.len()
     }
 
@@ -403,7 +403,7 @@ impl Run {
 
     /// How many times the context was compacted.
     #[must_use]
-    pub fn compaction_count(&self) -> usize {
+    pub const fn compaction_count(&self) -> usize {
         self.compactions.len()
     }
 
@@ -454,13 +454,13 @@ impl Run {
 
     /// The provider usage over every turn.
     #[must_use]
-    pub fn usage(&self) -> Usage {
+    pub const fn usage(&self) -> Usage {
         self.usage
     }
 
     /// The weighted tokens the run was charged, the budget's unit.
     #[must_use]
-    pub fn weighted(&self) -> u64 {
+    pub const fn weighted(&self) -> u64 {
         self.weighted
     }
 
@@ -477,25 +477,25 @@ impl Run {
 
     /// How many tool calls were dispatched.
     #[must_use]
-    pub fn tool_calls(&self) -> u32 {
+    pub const fn tool_calls(&self) -> u32 {
         self.tool_calls
     }
 
     /// The instant the run started, on the injected clock.
     #[must_use]
-    pub fn started(&self) -> Millis {
+    pub const fn started(&self) -> Millis {
         self.started
     }
 
     /// The instant the run ended, on the injected clock.
     #[must_use]
-    pub fn ended(&self) -> Millis {
+    pub const fn ended(&self) -> Millis {
         self.ended
     }
 
     /// How long the run took, on the injected clock.
     #[must_use]
-    pub fn elapsed(&self) -> Millis {
+    pub const fn elapsed(&self) -> Millis {
         self.ended.saturating_sub(self.started)
     }
 }

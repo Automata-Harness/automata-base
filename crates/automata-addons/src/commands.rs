@@ -225,7 +225,7 @@ pub struct Commands {
 impl Commands {
     /// An empty table.
     #[must_use]
-    pub fn new() -> Self {
+    pub const fn new() -> Self {
         Self {
             hooks: BTreeMap::new(),
             audit: Vec::new(),

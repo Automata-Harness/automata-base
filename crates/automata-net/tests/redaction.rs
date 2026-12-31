@@ -16,7 +16,8 @@
 //! and the over-cap path is checked for a registered value and for the beginning
 //! of one, because the dropped chunk could complete it.
 
-mod support;
+#[path = "support/redaction.rs"]
+pub mod support;
 
 use std::io::Read;
 use std::sync::Arc;

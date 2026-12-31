@@ -110,13 +110,13 @@ pub struct DocsRs<T> {
 
 impl<T> DocsRs<T> {
     /// A source that fetches through `transport`.
-    pub fn new(transport: T) -> Self {
+    pub const fn new(transport: T) -> Self {
         Self { transport }
     }
 
     /// The transport, for a caller that wants it back.
     #[must_use]
-    pub fn transport(&self) -> &T {
+    pub const fn transport(&self) -> &T {
         &self.transport
     }
 }
@@ -158,11 +158,11 @@ fn safe_segment(
     Ok(text.to_owned())
 }
 
-fn is_name_character(character: char) -> bool {
+const fn is_name_character(character: char) -> bool {
     character.is_ascii_alphanumeric() || matches!(character, '-' | '_' | '.')
 }
 
-fn is_version_character(character: char) -> bool {
+const fn is_version_character(character: char) -> bool {
     character.is_ascii_alphanumeric() || matches!(character, '.' | '-' | '+' | '_')
 }
 

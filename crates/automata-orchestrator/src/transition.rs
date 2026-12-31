@@ -141,13 +141,13 @@ impl Event {
     #[must_use]
     pub const fn trigger(&self) -> Trigger {
         match self {
-            Event::Start { .. } => Trigger::Start,
-            Event::Report { .. } => Trigger::Report,
-            Event::Block { .. } => Trigger::Block,
-            Event::Verdict { .. } => Trigger::Verdict,
-            Event::Fail { .. } => Trigger::Fail,
-            Event::Merge { .. } => Trigger::Merge,
-            Event::Close { .. } => Trigger::Close,
+            Self::Start { .. } => Trigger::Start,
+            Self::Report { .. } => Trigger::Report,
+            Self::Block { .. } => Trigger::Block,
+            Self::Verdict { .. } => Trigger::Verdict,
+            Self::Fail { .. } => Trigger::Fail,
+            Self::Merge { .. } => Trigger::Merge,
+            Self::Close { .. } => Trigger::Close,
         }
     }
 
@@ -160,7 +160,7 @@ impl Event {
     #[must_use]
     pub fn command(&self, item: ItemId, actor: Role) -> Command {
         match self {
-            Event::Start { worktree, branch } => Command::Start {
+            Self::Start { worktree, branch } => Command::Start {
                 actor,
                 item,
                 worktree: worktree.clone(),
@@ -171,33 +171,33 @@ impl Event {
                 // coordinator's `start --unblock`, which is a different door.
                 unblock: None,
             },
-            Event::Report { commit } => Command::Report {
+            Self::Report { commit } => Command::Report {
                 actor,
                 item,
                 commit: commit.clone(),
             },
-            Event::Block { reason } => Command::Block {
+            Self::Block { reason } => Command::Block {
                 actor,
                 item,
                 reason: reason.clone(),
             },
-            Event::Verdict { verdict } => Command::Verdict {
+            Self::Verdict { verdict } => Command::Verdict {
                 actor,
                 item,
                 verdict: *verdict,
             },
-            Event::Fail { findings } => Command::Fail {
+            Self::Fail { findings } => Command::Fail {
                 actor,
                 item,
                 findings: findings.clone(),
             },
-            Event::Merge { merge_commit, gate } => Command::Merge {
+            Self::Merge { merge_commit, gate } => Command::Merge {
                 actor,
                 item,
                 merge_commit: merge_commit.clone(),
                 gate: *gate,
             },
-            Event::Close { close } => Command::Close {
+            Self::Close { close } => Command::Close {
                 actor,
                 item,
                 close: *close,
@@ -269,7 +269,7 @@ impl Situation {
     /// The green gate is a default and not a claim: it is what the gate last
     /// said, and a merge still has to be told the result that was measured.
     #[must_use]
-    pub fn open(readiness: Readiness) -> Self {
+    pub const fn open(readiness: Readiness) -> Self {
         Self {
             actor: Role::Orchestrator,
             readiness,
@@ -324,33 +324,33 @@ impl Field {
     /// A table test that only looked at the fields a row declares could not see
     /// a field the store changed and the row forgot to mention, so the walk
     /// needs the whole list.
-    pub const ALL: &'static [Field] = &[
-        Field::State,
-        Field::Worktree,
-        Field::Branch,
-        Field::BlockedBy,
-        Field::Verdict,
-        Field::Outcome,
-        Field::Commit,
-        Field::MergeCommit,
-        Field::Findings,
-        Field::Attempts,
+    pub const ALL: &'static [Self] = &[
+        Self::State,
+        Self::Worktree,
+        Self::Branch,
+        Self::BlockedBy,
+        Self::Verdict,
+        Self::Outcome,
+        Self::Commit,
+        Self::MergeCommit,
+        Self::Findings,
+        Self::Attempts,
     ];
 
     /// The field's name, as the plan export spells it.
     #[must_use]
     pub const fn as_str(self) -> &'static str {
         match self {
-            Field::State => "state",
-            Field::Worktree => "worktree",
-            Field::Branch => "branch",
-            Field::BlockedBy => "blocked_by",
-            Field::Verdict => "verdict",
-            Field::Outcome => "outcome",
-            Field::Commit => "commit",
-            Field::MergeCommit => "merge_commit",
-            Field::Findings => "findings",
-            Field::Attempts => "attempts",
+            Self::State => "state",
+            Self::Worktree => "worktree",
+            Self::Branch => "branch",
+            Self::BlockedBy => "blocked_by",
+            Self::Verdict => "verdict",
+            Self::Outcome => "outcome",
+            Self::Commit => "commit",
+            Self::MergeCommit => "merge_commit",
+            Self::Findings => "findings",
+            Self::Attempts => "attempts",
         }
     }
 
@@ -370,18 +370,18 @@ impl Field {
     #[must_use]
     pub fn is_set(self, before: &WorkItem, after: &WorkItem) -> bool {
         match self {
-            Field::State => after.state != before.state,
-            Field::Worktree => after.worktree.is_some() && after.worktree != before.worktree,
-            Field::Branch => after.branch.is_some() && after.branch != before.branch,
-            Field::BlockedBy => after.blocked_by.is_some() && after.blocked_by != before.blocked_by,
-            Field::Verdict => after.verdict.is_some() && after.verdict != before.verdict,
-            Field::Outcome => after.outcome.is_some() && after.outcome != before.outcome,
-            Field::Commit => after.commit.is_some() && after.commit != before.commit,
-            Field::MergeCommit => {
+            Self::State => after.state != before.state,
+            Self::Worktree => after.worktree.is_some() && after.worktree != before.worktree,
+            Self::Branch => after.branch.is_some() && after.branch != before.branch,
+            Self::BlockedBy => after.blocked_by.is_some() && after.blocked_by != before.blocked_by,
+            Self::Verdict => after.verdict.is_some() && after.verdict != before.verdict,
+            Self::Outcome => after.outcome.is_some() && after.outcome != before.outcome,
+            Self::Commit => after.commit.is_some() && after.commit != before.commit,
+            Self::MergeCommit => {
                 after.merge_commit.is_some() && after.merge_commit != before.merge_commit
             }
-            Field::Findings => !after.findings.is_empty() && after.findings != before.findings,
-            Field::Attempts => after.attempts > before.attempts,
+            Self::Findings => !after.findings.is_empty() && after.findings != before.findings,
+            Self::Attempts => after.attempts > before.attempts,
         }
     }
 
@@ -394,16 +394,16 @@ impl Field {
     #[must_use]
     pub fn changed(self, before: &WorkItem, after: &WorkItem) -> bool {
         match self {
-            Field::State => after.state != before.state,
-            Field::Worktree => after.worktree != before.worktree,
-            Field::Branch => after.branch != before.branch,
-            Field::BlockedBy => after.blocked_by != before.blocked_by,
-            Field::Verdict => after.verdict != before.verdict,
-            Field::Outcome => after.outcome != before.outcome,
-            Field::Commit => after.commit != before.commit,
-            Field::MergeCommit => after.merge_commit != before.merge_commit,
-            Field::Findings => after.findings != before.findings,
-            Field::Attempts => after.attempts != before.attempts,
+            Self::State => after.state != before.state,
+            Self::Worktree => after.worktree != before.worktree,
+            Self::Branch => after.branch != before.branch,
+            Self::BlockedBy => after.blocked_by != before.blocked_by,
+            Self::Verdict => after.verdict != before.verdict,
+            Self::Outcome => after.outcome != before.outcome,
+            Self::Commit => after.commit != before.commit,
+            Self::MergeCommit => after.merge_commit != before.merge_commit,
+            Self::Findings => after.findings != before.findings,
+            Self::Attempts => after.attempts != before.attempts,
         }
     }
 
@@ -425,16 +425,16 @@ impl Field {
             return false;
         }
         match self {
-            Field::State => false,
-            Field::Worktree => after.worktree.is_none(),
-            Field::Branch => after.branch.is_none(),
-            Field::BlockedBy => after.blocked_by.is_none(),
-            Field::Verdict => after.verdict.is_none(),
-            Field::Outcome => after.outcome.is_none(),
-            Field::Commit => after.commit.is_none(),
-            Field::MergeCommit => after.merge_commit.is_none(),
-            Field::Findings => after.findings.is_empty(),
-            Field::Attempts => after.attempts == 0,
+            Self::State => false,
+            Self::Worktree => after.worktree.is_none(),
+            Self::Branch => after.branch.is_none(),
+            Self::BlockedBy => after.blocked_by.is_none(),
+            Self::Verdict => after.verdict.is_none(),
+            Self::Outcome => after.outcome.is_none(),
+            Self::Commit => after.commit.is_none(),
+            Self::MergeCommit => after.merge_commit.is_none(),
+            Self::Findings => after.findings.is_empty(),
+            Self::Attempts => after.attempts == 0,
         }
     }
 }
@@ -477,13 +477,13 @@ impl Effect {
     #[must_use]
     pub const fn as_str(self) -> &'static str {
         match self {
-            Effect::TakesTheLane => "takes-the-lane",
-            Effect::FreezesCommit => "freezes-commit",
-            Effect::RecordsVerdict => "records-verdict",
-            Effect::Reopens => "reopens",
-            Effect::ReturnsToRework => "returns-to-rework",
-            Effect::Lands => "lands",
-            Effect::Withdraws => "withdraws",
+            Self::TakesTheLane => "takes-the-lane",
+            Self::FreezesCommit => "freezes-commit",
+            Self::RecordsVerdict => "records-verdict",
+            Self::Reopens => "reopens",
+            Self::ReturnsToRework => "returns-to-rework",
+            Self::Lands => "lands",
+            Self::Withdraws => "withdraws",
         }
     }
 
@@ -491,18 +491,18 @@ impl Effect {
     #[must_use]
     pub const fn writes(self) -> &'static [Field] {
         match self {
-            Effect::TakesTheLane => &[
+            Self::TakesTheLane => &[
                 Field::State,
                 Field::Worktree,
                 Field::Branch,
                 Field::Attempts,
             ],
-            Effect::FreezesCommit => &[Field::State, Field::Commit],
-            Effect::RecordsVerdict => &[Field::Verdict],
-            Effect::Reopens => &[Field::State, Field::BlockedBy],
-            Effect::ReturnsToRework => &[Field::State, Field::Findings],
-            Effect::Lands => &[Field::State, Field::Outcome, Field::MergeCommit],
-            Effect::Withdraws => &[Field::State, Field::Outcome],
+            Self::FreezesCommit => &[Field::State, Field::Commit],
+            Self::RecordsVerdict => &[Field::Verdict],
+            Self::Reopens => &[Field::State, Field::BlockedBy],
+            Self::ReturnsToRework => &[Field::State, Field::Findings],
+            Self::Lands => &[Field::State, Field::Outcome, Field::MergeCommit],
+            Self::Withdraws => &[Field::State, Field::Outcome],
         }
     }
 
@@ -510,13 +510,13 @@ impl Effect {
     #[must_use]
     pub const fn clears(self) -> &'static [Field] {
         match self {
-            Effect::TakesTheLane => &[Field::BlockedBy],
-            Effect::FreezesCommit => &[Field::Verdict, Field::Findings],
-            Effect::RecordsVerdict => &[],
-            Effect::Reopens => &[Field::Worktree, Field::Branch, Field::Findings],
-            Effect::ReturnsToRework => &[Field::Verdict, Field::Commit],
-            Effect::Lands => &[Field::Verdict, Field::Worktree, Field::Branch],
-            Effect::Withdraws => &[
+            Self::TakesTheLane => &[Field::BlockedBy],
+            Self::FreezesCommit => &[Field::Verdict, Field::Findings],
+            Self::RecordsVerdict => &[],
+            Self::Reopens => &[Field::Worktree, Field::Branch, Field::Findings],
+            Self::ReturnsToRework => &[Field::Verdict, Field::Commit],
+            Self::Lands => &[Field::Verdict, Field::Worktree, Field::Branch],
+            Self::Withdraws => &[
                 Field::Verdict,
                 Field::Worktree,
                 Field::Branch,
@@ -563,16 +563,16 @@ impl Guard {
     #[must_use]
     pub const fn as_str(self) -> &'static str {
         match self {
-            Guard::Authority => "authority",
-            Guard::Ready => "ready",
-            Guard::LaneFree => "lane-free",
-            Guard::BudgetAdmits => "budget-admits",
-            Guard::AttemptsLeft => "attempts-left",
-            Guard::ReasonGiven => "reason-given",
-            Guard::BlockingFinding => "blocking-finding",
-            Guard::Passed => "passed",
-            Guard::GreenGate => "green-gate",
-            Guard::MayCancel => "may-cancel",
+            Self::Authority => "authority",
+            Self::Ready => "ready",
+            Self::LaneFree => "lane-free",
+            Self::BudgetAdmits => "budget-admits",
+            Self::AttemptsLeft => "attempts-left",
+            Self::ReasonGiven => "reason-given",
+            Self::BlockingFinding => "blocking-finding",
+            Self::Passed => "passed",
+            Self::GreenGate => "green-gate",
+            Self::MayCancel => "may-cancel",
         }
     }
 
@@ -589,7 +589,7 @@ impl Guard {
     /// and situation say.
     pub fn holds(self, item: &WorkItem, event: &Event, situation: &Situation) -> Result<(), Veto> {
         match self {
-            Guard::Authority => {
+            Self::Authority => {
                 if authority(situation.actor, Operation::DriveTransition) {
                     Ok(())
                 } else {
@@ -599,25 +599,25 @@ impl Guard {
                     })
                 }
             }
-            Guard::Ready => match &situation.readiness {
+            Self::Ready => match &situation.readiness {
                 Readiness::Ready => Ok(()),
                 other => Err(Veto::NotReady {
                     item: item.id,
                     readiness: other.clone(),
                 }),
             },
-            Guard::LaneFree => {
+            Self::LaneFree => {
                 if situation.free_lanes > 0 {
                     Ok(())
                 } else {
                     Err(Veto::NoFreeLane { item: item.id })
                 }
             }
-            Guard::BudgetAdmits => match situation.budget {
+            Self::BudgetAdmits => match situation.budget {
                 BudgetStanding::Admits => Ok(()),
                 BudgetStanding::Exhausted => Err(Veto::BudgetExhausted { item: item.id }),
             },
-            Guard::AttemptsLeft => {
+            Self::AttemptsLeft => {
                 if item.attempts >= item.max_attempts {
                     Err(Veto::AttemptsExhausted {
                         item: item.id,
@@ -628,28 +628,28 @@ impl Guard {
                     Ok(())
                 }
             }
-            Guard::ReasonGiven => match event {
+            Self::ReasonGiven => match event {
                 Event::Block { reason } if !reason.trim().is_empty() => Ok(()),
                 _ => Err(Veto::ReasonMissing { item: item.id }),
             },
-            Guard::BlockingFinding => match event {
+            Self::BlockingFinding => match event {
                 Event::Fail { findings } if Finding::any_blocking(findings) => Ok(()),
                 _ => Err(Veto::NoBlockingFinding { item: item.id }),
             },
-            Guard::Passed => {
+            Self::Passed => {
                 if item.verdict == Some(Verdict::Pass) {
                     Ok(())
                 } else {
                     Err(Veto::NotPassed { item: item.id })
                 }
             }
-            Guard::GreenGate => match event {
+            Self::GreenGate => match event {
                 Event::Merge {
                     gate: Gate::Green, ..
                 } => Ok(()),
                 _ => Err(Veto::GateNotGreen { item: item.id }),
             },
-            Guard::MayCancel => {
+            Self::MayCancel => {
                 if situation.creator == Creator::Plan {
                     Ok(())
                 } else {
@@ -807,7 +807,7 @@ pub fn rows() -> &'static [Row] {
 /// The complement of [`sealed_rows`] in [`rows`]: five rows, every one of them
 /// built by the constructor the extension surface takes.
 #[must_use]
-pub fn open_rows() -> &'static [Open] {
+pub const fn open_rows() -> &'static [Open] {
     &OPEN_ROWS
 }
 
@@ -818,7 +818,7 @@ pub fn open_rows() -> &'static [Open] {
 /// transition - so its seal is the absence of any row out of `closed`, which
 /// `no_event_leaves_closed_so_a_reopen_cannot_be_added` holds.
 #[must_use]
-pub fn sealed_rows() -> &'static [Sealed] {
+pub const fn sealed_rows() -> &'static [Sealed] {
     &SEALED_ROWS
 }
 
@@ -943,15 +943,15 @@ pub mod sealed {
 
     impl Seal {
         /// Every sealed transition, in the order the design lists them.
-        pub const ALL: &'static [Seal] = &[Seal::Merge, Seal::Close, Seal::Reopen];
+        pub const ALL: &'static [Self] = &[Self::Merge, Self::Close, Self::Reopen];
 
         /// The name this crate, a report and the board script share.
         #[must_use]
         pub const fn as_str(self) -> &'static str {
             match self {
-                Seal::Merge => "merge",
-                Seal::Close => "close",
-                Seal::Reopen => "reopen",
+                Self::Merge => "merge",
+                Self::Close => "close",
+                Self::Reopen => "reopen",
             }
         }
 
@@ -959,9 +959,9 @@ pub mod sealed {
         #[must_use]
         pub const fn conditions(self) -> &'static [Condition] {
             match self {
-                Seal::Merge => MERGE,
-                Seal::Close => CLOSE,
-                Seal::Reopen => REOPEN,
+                Self::Merge => MERGE,
+                Self::Close => CLOSE,
+                Self::Reopen => REOPEN,
             }
         }
     }
@@ -1261,7 +1261,7 @@ pub mod sealed {
 
         /// Every trigger the surface admits, for a walk that has to check them
         /// all.
-        pub const ALL: &'static [OpenTrigger] = &[
+        pub const ALL: &'static [Self] = &[
             Self::start(),
             Self::report(),
             Self::verdict(),
@@ -1310,8 +1310,7 @@ pub mod sealed {
 
         /// Every state the surface admits, for a walk that has to check them
         /// all.
-        pub const ALL: &'static [OpenState] =
-            &[Self::open(), Self::in_progress(), Self::in_review()];
+        pub const ALL: &'static [Self] = &[Self::open(), Self::in_progress(), Self::in_review()];
 
         /// The state itself.
         #[must_use]
@@ -1350,7 +1349,7 @@ pub mod sealed {
         /// at run time and the crate's promise that no transition opens one still
         /// holds. The script is the second implementation of these three rules;
         /// reading it here is what stops the two from drifting apart in silence.
-        const SCRIPT: &str = include_str!("../../../scripts/coord/dispatch.py");
+        const SCRIPT: &str = include_str!("../tests/fixtures/coord/dispatch.py");
 
         fn item_in(state: ItemState) -> Result<WorkItem, Box<dyn std::error::Error>> {
             let id = ItemId::parse("item_0000000000000000000000000a")?;

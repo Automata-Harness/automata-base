@@ -27,6 +27,7 @@
 //! filesystem belongs to `R2.5`: this file is the seam, and it proves the seam
 //! with the smallest capability that can answer.
 
+#[path = "support/knowledge.rs"]
 mod support;
 
 use std::path::PathBuf;
@@ -40,7 +41,15 @@ use automata_kernel::deadline::Deadline;
 use automata_kernel::protocol::CellStatus;
 use serde_json::{Value, json};
 
-use support::{Fixture, TEST_TIMEOUT, kernel, result_of, stdout_of};
+use support::{Fixture, TEST_TIMEOUT, kernel, stdout_of};
+
+/// The cell's value, or a sentence saying what it was instead.
+fn result_of(outcome: &automata_kernel::CellOutcome) -> Result<String, Box<dyn std::error::Error>> {
+    match &outcome.result {
+        automata_kernel::CellResult::Inline(text) => Ok(text.clone()),
+        other => Err(format!("expected an inline result, got {other:?}").into()),
+    }
+}
 
 /// A `fs.read` over the fixture directory.
 ///

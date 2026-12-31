@@ -74,7 +74,7 @@ impl Language {
 }
 
 /// Whether a character may appear in a language name after the first.
-fn is_allowed(character: char) -> bool {
+const fn is_allowed(character: char) -> bool {
     character.is_ascii_lowercase()
         || character.is_ascii_digit()
         || matches!(character, '+' | '#' | '-' | '_')

@@ -151,110 +151,110 @@ pub enum ActionClass {
 impl ActionClass {
     /// The decision when no rule matched.
     #[must_use]
-    pub fn default_decision(self) -> Decision {
+    pub const fn default_decision(self) -> Decision {
         match self {
-            ActionClass::Read | ActionClass::Release | ActionClass::Mutate => Decision::Allow,
-            ActionClass::Network | ActionClass::Spend | ActionClass::Remote => Decision::Deny,
+            Self::Read | Self::Release | Self::Mutate => Decision::Allow,
+            Self::Network | Self::Spend | Self::Remote => Decision::Deny,
         }
     }
 
     /// The word an explanation uses.
     #[must_use]
-    pub fn as_str(self) -> &'static str {
+    pub const fn as_str(self) -> &'static str {
         match self {
-            ActionClass::Read => "read",
-            ActionClass::Mutate => "mutate",
-            ActionClass::Network => "network",
-            ActionClass::Spend => "spend",
-            ActionClass::Remote => "remote",
-            ActionClass::Release => "release",
+            Self::Read => "read",
+            Self::Mutate => "mutate",
+            Self::Network => "network",
+            Self::Spend => "spend",
+            Self::Remote => "remote",
+            Self::Release => "release",
         }
     }
 }
 
 impl Action {
     /// Every action, in the order the document's table lists them.
-    pub const ALL: [Action; 37] = [
-        Action::FsRead,
-        Action::FsList,
-        Action::FsWrite,
-        Action::FsEdit,
-        Action::FsDelete,
-        Action::FsMove,
-        Action::ProcExec,
-        Action::ProcSpawn,
-        Action::ProcKill,
-        Action::NetHttp,
-        Action::NetRaw,
-        Action::GitRead,
-        Action::GitWrite,
-        Action::GitPush,
-        Action::McpCall,
-        Action::SkillCall,
-        Action::KnowledgeRead,
-        Action::KnowledgeWrite,
-        Action::ResearchRead,
-        Action::VaultRead,
-        Action::VaultWrite,
-        Action::PlanRead,
-        Action::PlanWrite,
-        Action::PlanTransition,
-        Action::AgentSpawn,
-        Action::AgentCancel,
-        Action::BudgetRead,
-        Action::BudgetRequest,
-        Action::SecretsRead,
-        Action::KernelRestart,
-        Action::GateRun,
-        Action::ModelCall,
-        Action::AddonInvoke,
-        Action::ItemTransition,
-        Action::ToolCall,
-        Action::PluginCall,
-        Action::ProviderTool,
+    pub const ALL: [Self; 37] = [
+        Self::FsRead,
+        Self::FsList,
+        Self::FsWrite,
+        Self::FsEdit,
+        Self::FsDelete,
+        Self::FsMove,
+        Self::ProcExec,
+        Self::ProcSpawn,
+        Self::ProcKill,
+        Self::NetHttp,
+        Self::NetRaw,
+        Self::GitRead,
+        Self::GitWrite,
+        Self::GitPush,
+        Self::McpCall,
+        Self::SkillCall,
+        Self::KnowledgeRead,
+        Self::KnowledgeWrite,
+        Self::ResearchRead,
+        Self::VaultRead,
+        Self::VaultWrite,
+        Self::PlanRead,
+        Self::PlanWrite,
+        Self::PlanTransition,
+        Self::AgentSpawn,
+        Self::AgentCancel,
+        Self::BudgetRead,
+        Self::BudgetRequest,
+        Self::SecretsRead,
+        Self::KernelRestart,
+        Self::GateRun,
+        Self::ModelCall,
+        Self::AddonInvoke,
+        Self::ItemTransition,
+        Self::ToolCall,
+        Self::PluginCall,
+        Self::ProviderTool,
     ];
 
     /// The name a rule file, an event and a log line use.
     #[must_use]
-    pub fn as_str(self) -> &'static str {
+    pub const fn as_str(self) -> &'static str {
         match self {
-            Action::FsRead => "fs.read",
-            Action::FsList => "fs.list",
-            Action::FsWrite => "fs.write",
-            Action::FsEdit => "fs.edit",
-            Action::FsDelete => "fs.delete",
-            Action::FsMove => "fs.move",
-            Action::ProcExec => "proc.exec",
-            Action::ProcSpawn => "proc.spawn",
-            Action::ProcKill => "proc.kill",
-            Action::NetHttp => "net.http",
-            Action::NetRaw => "net.raw",
-            Action::GitRead => "git.read",
-            Action::GitWrite => "git.write",
-            Action::GitPush => "git.push",
-            Action::McpCall => "mcp.call",
-            Action::SkillCall => "skill.call",
-            Action::KnowledgeRead => "knowledge.read",
-            Action::KnowledgeWrite => "knowledge.write",
-            Action::ResearchRead => "research.read",
-            Action::VaultRead => "vault.read",
-            Action::VaultWrite => "vault.write",
-            Action::PlanRead => "plan.read",
-            Action::PlanWrite => "plan.write",
-            Action::PlanTransition => "plan.transition",
-            Action::AgentSpawn => "agent.spawn",
-            Action::AgentCancel => "agent.cancel",
-            Action::BudgetRead => "budget.read",
-            Action::BudgetRequest => "budget.request",
-            Action::SecretsRead => "secrets.read",
-            Action::KernelRestart => "kernel.restart",
-            Action::GateRun => "gate.run",
-            Action::ModelCall => "model.call",
-            Action::AddonInvoke => "addon.invoke",
-            Action::ItemTransition => "item.transition",
-            Action::ToolCall => "tool.call",
-            Action::PluginCall => "plugin.call",
-            Action::ProviderTool => "provider.tool",
+            Self::FsRead => "fs.read",
+            Self::FsList => "fs.list",
+            Self::FsWrite => "fs.write",
+            Self::FsEdit => "fs.edit",
+            Self::FsDelete => "fs.delete",
+            Self::FsMove => "fs.move",
+            Self::ProcExec => "proc.exec",
+            Self::ProcSpawn => "proc.spawn",
+            Self::ProcKill => "proc.kill",
+            Self::NetHttp => "net.http",
+            Self::NetRaw => "net.raw",
+            Self::GitRead => "git.read",
+            Self::GitWrite => "git.write",
+            Self::GitPush => "git.push",
+            Self::McpCall => "mcp.call",
+            Self::SkillCall => "skill.call",
+            Self::KnowledgeRead => "knowledge.read",
+            Self::KnowledgeWrite => "knowledge.write",
+            Self::ResearchRead => "research.read",
+            Self::VaultRead => "vault.read",
+            Self::VaultWrite => "vault.write",
+            Self::PlanRead => "plan.read",
+            Self::PlanWrite => "plan.write",
+            Self::PlanTransition => "plan.transition",
+            Self::AgentSpawn => "agent.spawn",
+            Self::AgentCancel => "agent.cancel",
+            Self::BudgetRead => "budget.read",
+            Self::BudgetRequest => "budget.request",
+            Self::SecretsRead => "secrets.read",
+            Self::KernelRestart => "kernel.restart",
+            Self::GateRun => "gate.run",
+            Self::ModelCall => "model.call",
+            Self::AddonInvoke => "addon.invoke",
+            Self::ItemTransition => "item.transition",
+            Self::ToolCall => "tool.call",
+            Self::PluginCall => "plugin.call",
+            Self::ProviderTool => "provider.tool",
         }
     }
 
@@ -265,45 +265,45 @@ impl Action {
     ///
     /// Returns [`PermissionError::UnknownAction`] naming `name` when it is not
     /// one of the thirty-seven.
-    pub fn parse(name: &str) -> Result<Action, PermissionError> {
+    pub fn parse(name: &str) -> Result<Self, PermissionError> {
         let action = match name {
-            "fs.read" => Action::FsRead,
-            "fs.list" => Action::FsList,
-            "fs.write" => Action::FsWrite,
-            "fs.edit" => Action::FsEdit,
-            "fs.delete" => Action::FsDelete,
-            "fs.move" => Action::FsMove,
-            "proc.exec" => Action::ProcExec,
-            "proc.spawn" => Action::ProcSpawn,
-            "proc.kill" => Action::ProcKill,
-            "net.http" => Action::NetHttp,
-            "net.raw" => Action::NetRaw,
-            "git.read" => Action::GitRead,
-            "git.write" => Action::GitWrite,
-            "git.push" => Action::GitPush,
-            "mcp.call" => Action::McpCall,
-            "skill.call" => Action::SkillCall,
-            "knowledge.read" => Action::KnowledgeRead,
-            "knowledge.write" => Action::KnowledgeWrite,
-            "research.read" => Action::ResearchRead,
-            "vault.read" => Action::VaultRead,
-            "vault.write" => Action::VaultWrite,
-            "plan.read" => Action::PlanRead,
-            "plan.write" => Action::PlanWrite,
-            "plan.transition" => Action::PlanTransition,
-            "agent.spawn" => Action::AgentSpawn,
-            "agent.cancel" => Action::AgentCancel,
-            "budget.read" => Action::BudgetRead,
-            "budget.request" => Action::BudgetRequest,
-            "secrets.read" => Action::SecretsRead,
-            "kernel.restart" => Action::KernelRestart,
-            "gate.run" => Action::GateRun,
-            "model.call" => Action::ModelCall,
-            "addon.invoke" => Action::AddonInvoke,
-            "item.transition" => Action::ItemTransition,
-            "tool.call" => Action::ToolCall,
-            "plugin.call" => Action::PluginCall,
-            "provider.tool" => Action::ProviderTool,
+            "fs.read" => Self::FsRead,
+            "fs.list" => Self::FsList,
+            "fs.write" => Self::FsWrite,
+            "fs.edit" => Self::FsEdit,
+            "fs.delete" => Self::FsDelete,
+            "fs.move" => Self::FsMove,
+            "proc.exec" => Self::ProcExec,
+            "proc.spawn" => Self::ProcSpawn,
+            "proc.kill" => Self::ProcKill,
+            "net.http" => Self::NetHttp,
+            "net.raw" => Self::NetRaw,
+            "git.read" => Self::GitRead,
+            "git.write" => Self::GitWrite,
+            "git.push" => Self::GitPush,
+            "mcp.call" => Self::McpCall,
+            "skill.call" => Self::SkillCall,
+            "knowledge.read" => Self::KnowledgeRead,
+            "knowledge.write" => Self::KnowledgeWrite,
+            "research.read" => Self::ResearchRead,
+            "vault.read" => Self::VaultRead,
+            "vault.write" => Self::VaultWrite,
+            "plan.read" => Self::PlanRead,
+            "plan.write" => Self::PlanWrite,
+            "plan.transition" => Self::PlanTransition,
+            "agent.spawn" => Self::AgentSpawn,
+            "agent.cancel" => Self::AgentCancel,
+            "budget.read" => Self::BudgetRead,
+            "budget.request" => Self::BudgetRequest,
+            "secrets.read" => Self::SecretsRead,
+            "kernel.restart" => Self::KernelRestart,
+            "gate.run" => Self::GateRun,
+            "model.call" => Self::ModelCall,
+            "addon.invoke" => Self::AddonInvoke,
+            "item.transition" => Self::ItemTransition,
+            "tool.call" => Self::ToolCall,
+            "plugin.call" => Self::PluginCall,
+            "provider.tool" => Self::ProviderTool,
             other => {
                 return Err(PermissionError::UnknownAction {
                     action: other.to_owned(),
@@ -315,91 +315,90 @@ impl Action {
 
     /// What kind of resource this action is checked with.
     #[must_use]
-    pub fn kind(self) -> ResourceKind {
+    pub const fn kind(self) -> ResourceKind {
         match self {
-            Action::FsRead
-            | Action::FsList
-            | Action::FsWrite
-            | Action::FsEdit
-            | Action::FsDelete
-            | Action::FsMove
-            | Action::GitRead
-            | Action::GitWrite => ResourceKind::Path,
-            Action::ProcExec | Action::ProcSpawn => ResourceKind::Command,
-            Action::NetHttp | Action::NetRaw => ResourceKind::Network,
-            Action::McpCall => ResourceKind::Mcp,
-            Action::ProcKill
-            | Action::GitPush
-            | Action::SkillCall
-            | Action::KnowledgeRead
-            | Action::KnowledgeWrite
-            | Action::ResearchRead
-            | Action::VaultRead
-            | Action::VaultWrite
-            | Action::PlanRead
-            | Action::PlanWrite
-            | Action::PlanTransition
-            | Action::AgentSpawn
-            | Action::AgentCancel
-            | Action::BudgetRead
-            | Action::BudgetRequest
-            | Action::SecretsRead
-            | Action::KernelRestart
-            | Action::GateRun
-            | Action::ModelCall
-            | Action::AddonInvoke
-            | Action::ItemTransition
-            | Action::ToolCall
-            | Action::PluginCall
-            | Action::ProviderTool => ResourceKind::Name,
+            Self::FsRead
+            | Self::FsList
+            | Self::FsWrite
+            | Self::FsEdit
+            | Self::FsDelete
+            | Self::FsMove
+            | Self::GitRead
+            | Self::GitWrite => ResourceKind::Path,
+            Self::ProcExec | Self::ProcSpawn => ResourceKind::Command,
+            Self::NetHttp | Self::NetRaw => ResourceKind::Network,
+            Self::McpCall => ResourceKind::Mcp,
+            Self::ProcKill
+            | Self::GitPush
+            | Self::SkillCall
+            | Self::KnowledgeRead
+            | Self::KnowledgeWrite
+            | Self::ResearchRead
+            | Self::VaultRead
+            | Self::VaultWrite
+            | Self::PlanRead
+            | Self::PlanWrite
+            | Self::PlanTransition
+            | Self::AgentSpawn
+            | Self::AgentCancel
+            | Self::BudgetRead
+            | Self::BudgetRequest
+            | Self::SecretsRead
+            | Self::KernelRestart
+            | Self::GateRun
+            | Self::ModelCall
+            | Self::AddonInvoke
+            | Self::ItemTransition
+            | Self::ToolCall
+            | Self::PluginCall
+            | Self::ProviderTool => ResourceKind::Name,
         }
     }
 
     /// What this action may change, and therefore its default.
     #[must_use]
-    pub fn class(self) -> ActionClass {
+    pub const fn class(self) -> ActionClass {
         match self {
-            Action::FsRead
-            | Action::FsList
-            | Action::GitRead
-            | Action::KnowledgeRead
-            | Action::VaultRead
-            | Action::PlanRead
-            | Action::BudgetRead => ActionClass::Read,
-            Action::FsWrite
-            | Action::FsEdit
-            | Action::FsDelete
-            | Action::FsMove
-            | Action::ProcExec
-            | Action::ProcSpawn
-            | Action::ProcKill
-            | Action::GitWrite
-            | Action::SkillCall
-            | Action::KnowledgeWrite
-            | Action::VaultWrite
-            | Action::AgentSpawn
-            | Action::KernelRestart
-            | Action::GateRun
-            | Action::ToolCall
-            | Action::PluginCall => ActionClass::Mutate,
-            Action::NetHttp | Action::NetRaw | Action::ResearchRead => ActionClass::Network,
-            Action::BudgetRequest
-            | Action::SecretsRead
-            | Action::ModelCall
-            | Action::ProviderTool => ActionClass::Spend,
-            Action::McpCall
-            | Action::GitPush
-            | Action::AddonInvoke
-            | Action::PlanWrite
-            | Action::PlanTransition
-            | Action::ItemTransition => ActionClass::Remote,
-            Action::AgentCancel => ActionClass::Release,
+            Self::FsRead
+            | Self::FsList
+            | Self::GitRead
+            | Self::KnowledgeRead
+            | Self::VaultRead
+            | Self::PlanRead
+            | Self::BudgetRead => ActionClass::Read,
+            Self::FsWrite
+            | Self::FsEdit
+            | Self::FsDelete
+            | Self::FsMove
+            | Self::ProcExec
+            | Self::ProcSpawn
+            | Self::ProcKill
+            | Self::GitWrite
+            | Self::SkillCall
+            | Self::KnowledgeWrite
+            | Self::VaultWrite
+            | Self::AgentSpawn
+            | Self::KernelRestart
+            | Self::GateRun
+            | Self::ToolCall
+            | Self::PluginCall => ActionClass::Mutate,
+            Self::NetHttp | Self::NetRaw | Self::ResearchRead => ActionClass::Network,
+            Self::BudgetRequest | Self::SecretsRead | Self::ModelCall | Self::ProviderTool => {
+                ActionClass::Spend
+            }
+            Self::McpCall
+            | Self::GitPush
+            | Self::AddonInvoke
+            | Self::PlanWrite
+            | Self::PlanTransition
+            | Self::ItemTransition => ActionClass::Remote,
+            Self::AgentCancel => ActionClass::Release,
         }
     }
 
     /// The decision when no rule matched.
     #[must_use]
-    pub fn default_decision(self) -> Decision {
+    pub const fn default_decision(self) -> Decision {
         self.class().default_decision()
     }
 
@@ -410,10 +409,10 @@ impl Action {
     /// these for every non-human principal before it looks at a single rule, so
     /// no policy and no grant can hand the authority over.
     #[must_use]
-    pub fn human_only(self) -> bool {
+    pub const fn human_only(self) -> bool {
         matches!(
             self,
-            Action::PlanWrite | Action::PlanTransition | Action::ItemTransition
+            Self::PlanWrite | Self::PlanTransition | Self::ItemTransition
         )
     }
 
@@ -424,7 +423,7 @@ impl Action {
     /// wins, so a human cannot be talked past a prohibition somebody wrote.
     #[must_use]
     pub fn needs_human_grant(self) -> bool {
-        self == Action::GitPush
+        self == Self::GitPush
     }
 }
 
@@ -438,7 +437,7 @@ impl FromStr for Action {
     type Err = PermissionError;
 
     fn from_str(name: &str) -> Result<Self, Self::Err> {
-        Action::parse(name)
+        Self::parse(name)
     }
 }
 
@@ -451,7 +450,7 @@ impl Serialize for Action {
 impl<'de> Deserialize<'de> for Action {
     fn deserialize<D: Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> {
         let name = String::deserialize(deserializer)?;
-        Action::parse(&name).map_err(<D::Error as serde::de::Error>::custom)
+        Self::parse(&name).map_err(<D::Error as serde::de::Error>::custom)
     }
 }
 

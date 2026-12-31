@@ -164,32 +164,32 @@ impl PermissionError {
     /// The set is closed: every variant maps to a code that already exists
     /// there, and none of them is invented here.
     #[must_use]
-    pub fn code(&self) -> &'static str {
+    pub const fn code(&self) -> &'static str {
         match self {
-            PermissionError::EscapesRoot { .. } => "path.outside_workspace",
-            PermissionError::MissingRoot { .. } => "path.not_found",
-            PermissionError::EmptyResource
-            | PermissionError::NulByte
-            | PermissionError::ParentEscape { .. }
-            | PermissionError::Unresolvable { .. }
-            | PermissionError::Hardlinked { .. }
-            | PermissionError::RelativeRoot { .. }
-            | PermissionError::MalformedName { .. }
-            | PermissionError::MalformedGlob { .. } => "path.invalid",
-            PermissionError::UnknownAction { .. }
-            | PermissionError::UnknownAnswer { .. }
-            | PermissionError::WrongResourceKind { .. }
-            | PermissionError::MalformedNetwork { .. }
-            | PermissionError::MalformedMcp { .. }
-            | PermissionError::MalformedRule { .. } => "tool.invalid_argument",
-            PermissionError::ScopeMismatch { .. } => "internal.unexpected",
+            Self::EscapesRoot { .. } => "path.outside_workspace",
+            Self::MissingRoot { .. } => "path.not_found",
+            Self::EmptyResource
+            | Self::NulByte
+            | Self::ParentEscape { .. }
+            | Self::Unresolvable { .. }
+            | Self::Hardlinked { .. }
+            | Self::RelativeRoot { .. }
+            | Self::MalformedName { .. }
+            | Self::MalformedGlob { .. } => "path.invalid",
+            Self::UnknownAction { .. }
+            | Self::UnknownAnswer { .. }
+            | Self::WrongResourceKind { .. }
+            | Self::MalformedNetwork { .. }
+            | Self::MalformedMcp { .. }
+            | Self::MalformedRule { .. } => "tool.invalid_argument",
+            Self::ScopeMismatch { .. } => "internal.unexpected",
         }
     }
 
     /// Whether the same call with the same input could succeed later. Always
     /// false: a malformed question is terminal until the caller changes it.
     #[must_use]
-    pub fn retryable(&self) -> bool {
+    pub const fn retryable(&self) -> bool {
         false
     }
 }
@@ -197,59 +197,59 @@ impl PermissionError {
 impl fmt::Display for PermissionError {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
-            PermissionError::UnknownAction { action } => write!(
+            Self::UnknownAction { action } => write!(
                 f,
                 "`{action}` is not an action; run `permissions actions` for the closed set"
             ),
-            PermissionError::UnknownAnswer { answer } => write!(
+            Self::UnknownAnswer { answer } => write!(
                 f,
                 "`{answer}` is not an answer; the choices are once, session, workspace, deny"
             ),
-            PermissionError::EmptyResource => write!(
+            Self::EmptyResource => write!(
                 f,
                 "the request has no resource; a request without one is invalid, not a wildcard"
             ),
-            PermissionError::NulByte => write!(
+            Self::NulByte => write!(
                 f,
                 "the resource contains a NUL byte; refuse it, do not normalise it"
             ),
-            PermissionError::ParentEscape { path } => write!(
+            Self::ParentEscape { path } => write!(
                 f,
                 "the path `{path}` contains `..`; use a path relative to the workspace root"
             ),
-            PermissionError::EscapesRoot { path, root } => write!(
+            Self::EscapesRoot { path, root } => write!(
                 f,
                 "the path {} resolves outside the workspace root {}; write inside the workspace \
                  or request a grant",
                 path.display(),
                 root.display()
             ),
-            PermissionError::Unresolvable { path, message } => write!(
+            Self::Unresolvable { path, message } => write!(
                 f,
                 "the path {} cannot be resolved ({message}); it is refused rather than resolved \
                  as written",
                 path.display()
             ),
-            PermissionError::Hardlinked { path, links } => write!(
+            Self::Hardlinked { path, links } => write!(
                 f,
                 "the path {} has {links} names (a hardlink is a second name for the same bytes); \
                  a rule matches one name and cannot see the others, so the resource is refused; \
                  remove the extra link or make a single-named copy",
                 path.display()
             ),
-            PermissionError::RelativeRoot { root } => write!(
+            Self::RelativeRoot { root } => write!(
                 f,
                 "the workspace root {} is not absolute; a relative root resolves against the \
                  process working directory, and an empty one becomes /",
                 root.display()
             ),
-            PermissionError::MissingRoot { path } => write!(
+            Self::MissingRoot { path } => write!(
                 f,
                 "the workspace root {} does not exist or is not a directory; it must exist when \
                  the broker is built, because it is resolved once and compared thereafter",
                 path.display()
             ),
-            PermissionError::WrongResourceKind {
+            Self::WrongResourceKind {
                 action,
                 expected,
                 actual,
@@ -258,22 +258,22 @@ impl fmt::Display for PermissionError {
                 "`{}` takes a {expected} resource, not a {actual} one",
                 action.as_str()
             ),
-            PermissionError::MalformedNetwork { spec, message } => {
+            Self::MalformedNetwork { spec, message } => {
                 write!(f, "`{spec}` is not a network target: {message}")
             }
-            PermissionError::MalformedMcp { spec, message } => {
+            Self::MalformedMcp { spec, message } => {
                 write!(f, "`{spec}` is not an MCP target: {message}")
             }
-            PermissionError::MalformedName { spec, message } => {
+            Self::MalformedName { spec, message } => {
                 write!(f, "`{spec}` is not a name: {message}")
             }
-            PermissionError::MalformedGlob { pattern, message } => {
+            Self::MalformedGlob { pattern, message } => {
                 write!(f, "`{pattern}` is not a pattern: {message}")
             }
-            PermissionError::MalformedRule { entry, message } => {
+            Self::MalformedRule { entry, message } => {
                 write!(f, "`{entry}` is not a permission rule: {message}")
             }
-            PermissionError::ScopeMismatch { rule, policy } => write!(
+            Self::ScopeMismatch { rule, policy } => write!(
                 f,
                 "a rule of scope `{}` cannot be added to the `{}` policy",
                 rule.as_str(),

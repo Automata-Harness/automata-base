@@ -692,7 +692,7 @@ pub struct DistillReport {
 impl DistillReport {
     /// Whether the session produced neither a candidate nor a rejection.
     #[must_use]
-    pub fn is_empty(&self) -> bool {
+    pub const fn is_empty(&self) -> bool {
         self.candidates.is_empty() && self.rejected.is_empty()
     }
 

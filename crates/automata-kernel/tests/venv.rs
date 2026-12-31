@@ -12,6 +12,7 @@
 //! A missing one fails the test with a sentence instead of skipping, because a
 //! skip is not a pass.
 
+#[path = "support/venv.rs"]
 mod support;
 
 use std::path::{Path, PathBuf};

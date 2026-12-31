@@ -6,6 +6,24 @@
 
 use unicode_segmentation::UnicodeSegmentation;
 
+/// Direction of a grapheme or word focus movement.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+pub enum MotionDirection {
+    /// Move toward the end of the source.
+    Forward,
+    /// Move toward the start of the source.
+    Backward,
+}
+
+/// Whether a selection movement collapses or extends the anchor.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+pub enum SelectionExtent {
+    /// Collapse the selection to the moved focus.
+    Collapse,
+    /// Keep the anchor and extend to the moved focus.
+    Extend,
+}
+
 /// A source-text selection in byte offsets.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Hash)]
 pub struct SourceSelection {
@@ -47,43 +65,44 @@ impl SourceSelection {
 
     /// Move the focus by one grapheme; collapse unless extending.
     #[must_use]
-    pub fn move_grapheme(self, source: &str, forward: bool, extend: bool) -> Self {
-        let focus = if forward {
-            grapheme_right(source, self.focus)
-        } else {
-            grapheme_left(source, self.focus)
+    pub fn move_grapheme(
+        self,
+        source: &str,
+        direction: MotionDirection,
+        extent: SelectionExtent,
+    ) -> Self {
+        let focus = match direction {
+            MotionDirection::Forward => grapheme_right(source, self.focus),
+            MotionDirection::Backward => grapheme_left(source, self.focus),
         };
-        if extend {
-            Self {
-                anchor: snap_to_grapheme_boundary(source, self.anchor),
-                focus,
-            }
-        } else {
-            Self {
-                anchor: focus,
-                focus,
-            }
-        }
+        self.with_focus(source, focus, extent)
     }
 
     /// Move the focus by one Unicode word; collapse unless extending.
     #[must_use]
-    pub fn move_word(self, source: &str, forward: bool, extend: bool) -> Self {
-        let focus = if forward {
-            word_right(source, self.focus)
-        } else {
-            word_left(source, self.focus)
+    pub fn move_word(
+        self,
+        source: &str,
+        direction: MotionDirection,
+        extent: SelectionExtent,
+    ) -> Self {
+        let focus = match direction {
+            MotionDirection::Forward => word_right(source, self.focus),
+            MotionDirection::Backward => word_left(source, self.focus),
         };
-        if extend {
-            Self {
+        self.with_focus(source, focus, extent)
+    }
+
+    fn with_focus(self, source: &str, focus: usize, extent: SelectionExtent) -> Self {
+        match extent {
+            SelectionExtent::Extend => Self {
                 anchor: snap_to_grapheme_boundary(source, self.anchor),
                 focus,
-            }
-        } else {
-            Self {
+            },
+            SelectionExtent::Collapse => Self {
                 anchor: focus,
                 focus,
-            }
+            },
         }
     }
 
@@ -242,8 +261,8 @@ pub fn line_end(source: &str, byte: usize) -> usize {
 #[cfg(test)]
 mod tests {
     use super::{
-        SourceSelection, grapheme_left, grapheme_right, line_end, line_start,
-        snap_to_grapheme_boundary, word_left, word_right,
+        MotionDirection, SelectionExtent, SourceSelection, grapheme_left, grapheme_right, line_end,
+        line_start, snap_to_grapheme_boundary, word_left, word_right,
     };
 
     #[test]
@@ -257,7 +276,8 @@ mod tests {
         assert_eq!(grapheme_right(text, e_cluster), x_end);
         assert_eq!(grapheme_right(text, x_end), text.len());
         let mut selection = SourceSelection::new(0, 0);
-        selection = selection.move_grapheme(text, true, true);
+        selection =
+            selection.move_grapheme(text, MotionDirection::Forward, SelectionExtent::Extend);
         assert_eq!(selection.selected(text), Some("e\u{301}"));
     }
 
@@ -281,16 +301,20 @@ mod tests {
     #[test]
     fn source_selection_slices_independent_of_screen_rows() {
         let source = "line one\n日本語 line two";
-        let nl = source.find('\n').expect("newline");
+        let nl = source.find('\n').unwrap_or_else(|| panic!("{}", "newline"));
         assert_eq!(line_start(source, nl + 2), nl + 1);
         assert_eq!(line_end(source, nl + 2), source.len());
-        let start = source.find("日本語").expect("cjk");
+        let start = source.find("日本語").unwrap_or_else(|| panic!("{}", "cjk"));
         let selection = SourceSelection::new(start, start + "日本語".len());
         assert_eq!(selection.normalized(), (start, start + "日本語".len()));
         assert_eq!(selection.selected(source), Some("日本語"));
         let reversed = SourceSelection::new(start + "日本語".len(), start);
         assert_eq!(reversed.selected(source), Some("日本語"));
-        let collapsed = SourceSelection::new(start, start).move_word(source, true, false);
+        let collapsed = SourceSelection::new(start, start).move_word(
+            source,
+            MotionDirection::Forward,
+            SelectionExtent::Collapse,
+        );
         assert_eq!(collapsed.anchor, collapsed.focus);
     }
 }

@@ -237,7 +237,7 @@ struct Counting<'a> {
 }
 
 impl<'a> Counting<'a> {
-    fn new(inner: &'a mut DiskStore) -> Self {
+    const fn new(inner: &'a mut DiskStore) -> Self {
         Self {
             inner,
             reads: Cell::new(0),

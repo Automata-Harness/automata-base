@@ -18,7 +18,7 @@
 use std::fs::{self, File, OpenOptions};
 use std::net::TcpListener;
 use std::path::{Path, PathBuf};
-use std::process::{Command, Stdio};
+use std::process::{Child, Command, Stdio};
 use std::time::{Duration, Instant};
 
 use automata_core::{DAEMON_API, PROTOCOL, Version};
@@ -749,72 +749,46 @@ fn probe_spawned_health(
     Ok(None)
 }
 
-/// Resolve a backend for a UI client.
-///
-/// With `--backend` (or `AUTOMATA_BACKEND`) the URL is used as given and is
-/// never killed. Otherwise the function probes the published discovery URL and
-/// the configured loopback port, replaces a stale or mismatched local daemon
-/// when it is idle, and starts `automatad serve` detached when none is
-/// listening. A single cooperative lock serializes startup and replacement
-/// across clients.
-///
-/// # Errors
-///
-/// Returns a message naming the refused URL, the missing server, a busy
-/// incompatible daemon, or the daemon's log when startup fails.
-#[expect(
-    clippy::too_many_lines,
-    reason = "ensure_backend keeps backend selection, discovery and startup in one documented sequence"
-)]
-pub fn ensure_backend(options: &BackendOptions) -> Result<BackendClient, String> {
-    if let Some(url) = options.backend.as_deref().map(str::to_owned).or_else(|| {
+fn explicit_backend(options: &BackendOptions) -> Result<Option<BackendClient>, String> {
+    let Some(url) = options.backend.as_deref().map(str::to_owned).or_else(|| {
         std::env::var(BACKEND_ENV)
             .ok()
             .filter(|value| !value.is_empty())
-    }) {
-        let client = BackendClient::parse(&url).map_err(|error| error.to_string())?;
-        if let Ok(health) = client.health()
-            && health.get("daemon").is_some_and(Value::is_object)
-            && !health_versions_compatible(&health)
-        {
-            return Err(explicit_backend_incompatible_error(&url, &health));
-        }
-        return Ok(client);
+    }) else {
+        return Ok(None);
+    };
+    let client = BackendClient::parse(&url).map_err(|error| error.to_string())?;
+    if let Ok(health) = client.health()
+        && health.get("daemon").is_some_and(Value::is_object)
+        && !health_versions_compatible(&health)
+    {
+        return Err(explicit_backend_incompatible_error(&url, &health));
     }
+    Ok(Some(client))
+}
 
-    let state_dir = options.state_dir.clone().unwrap_or_else(state_dir);
-    let _lock = acquire_daemon_lock(&state_dir)?;
-    let workspace = resolve_workspace(options);
-    let discovery = discovery_path_in(&state_dir);
-    if let Some(info) = read_discovery_from(&discovery) {
-        match resolve_local_probe(&info.url, Some(info.pid), &workspace, &discovery) {
-            Ok(Some(client)) => return Ok(client),
+fn probe_running_daemon(
+    workspace: &Path,
+    discovery: &Path,
+    fallback_url: &str,
+) -> Result<Option<BackendClient>, String> {
+    if let Some(info) = read_discovery_from(discovery) {
+        match resolve_local_probe(&info.url, Some(info.pid), workspace, discovery) {
+            Ok(Some(client)) => return Ok(Some(client)),
             Ok(None) => {}
             Err(error) => return Err(error),
         }
     }
+    resolve_local_probe(fallback_url, None, workspace, discovery)
+}
 
-    let requested = requested_port(options.port);
-    let probe_port = requested.unwrap_or(DEFAULT_PORT);
-    let fallback_url = format!("http://127.0.0.1:{probe_port}");
-    match resolve_local_probe(&fallback_url, None, &workspace, &discovery) {
-        Ok(Some(client)) => return Ok(client),
-        Ok(None) => {}
-        Err(error) => return Err(error),
-    }
-
-    let no_start =
-        options.no_start || std::env::var_os(NO_START_ENV).is_some_and(|value| value != "0");
-    if no_start {
-        return Err(format!(
-            "no automata daemon is listening at {fallback_url}; start one with `automatad serve` or pass --backend URL"
-        ));
-    }
-
-    let program = daemon_program(options.daemon_binary.as_deref())?;
-    let port = select_daemon_port(requested, DEFAULT_PORT)?;
-    let fallback_url = format!("http://127.0.0.1:{port}");
-    fs::create_dir_all(&workspace)
+fn spawn_daemon(
+    state_dir: &Path,
+    workspace: &Path,
+    program: &Path,
+    port: u16,
+) -> Result<(Child, PathBuf), String> {
+    fs::create_dir_all(workspace)
         .map_err(|error| format!("cannot create workspace {}: {error}", workspace.display()))?;
     let run_dir = state_dir.join("run");
     fs::create_dir_all(&run_dir)
@@ -830,14 +804,14 @@ pub fn ensure_backend(options: &BackendOptions) -> Result<BackendClient, String>
         .try_clone()
         .map_err(|error| format!("cannot clone daemon log: {error}"))?;
 
-    let mut command = Command::new(&program);
+    let mut command = Command::new(program);
     command
         .arg("serve")
         .arg("--root")
-        .arg(&workspace)
+        .arg(workspace)
         .arg("--socket")
         .arg(&socket)
-        .env(STATE_DIR_ENV, &state_dir)
+        .env(STATE_DIR_ENV, state_dir)
         .env(PORT_ENV, port.to_string())
         .env(DETACH_MARKER, "1")
         .stdin(Stdio::null())
@@ -846,29 +820,40 @@ pub fn ensure_backend(options: &BackendOptions) -> Result<BackendClient, String>
     if std::env::var_os("AUTOMATA_PYTHON_PATH").is_none() {
         let manifest = Path::new(env!("CARGO_MANIFEST_DIR"));
         if let Some(repo) = manifest.parent().and_then(Path::parent)
-            && let Some(runtime) = daemon_runtime(repo, &workspace, &state_dir)?
+            && let Some(runtime) = daemon_runtime(repo, workspace, state_dir)?
         {
             command.env("AUTOMATA_PYTHON_PATH", runtime);
         }
     }
-    let mut child = command
+    let child = command
         .spawn()
         .map_err(|error| format!("cannot start {}: {error}", program.display()))?;
+    Ok((child, log_path))
+}
+
+fn wait_for_spawned_daemon(
+    child: &mut Child,
+    program: &Path,
+    workspace: &Path,
+    discovery: &Path,
+    fallback_url: &str,
+    log_path: &Path,
+) -> Result<BackendClient, String> {
     let child_pid = child.id();
     let deadline = Instant::now() + Duration::from_secs(15);
     let mut exited: Option<(std::process::ExitStatus, Instant)> = None;
     loop {
-        if let Some(info) = read_discovery_from(&discovery)
+        if let Some(info) = read_discovery_from(discovery)
             && let Ok(client) = BackendClient::parse(&info.url)
             && let Ok(health) = client.health()
         {
             match probe_spawned_health(
                 client,
                 &health,
-                &workspace,
+                workspace,
                 child_pid,
                 Some(info.pid),
-                &program,
+                program,
             ) {
                 Ok(Some(client)) => return Ok(client),
                 Ok(None) => {}
@@ -879,10 +864,10 @@ pub fn ensure_backend(options: &BackendOptions) -> Result<BackendClient, String>
                 }
             }
         }
-        if let Ok(client) = BackendClient::parse(&fallback_url)
+        if let Ok(client) = BackendClient::parse(fallback_url)
             && let Ok(health) = client.health()
         {
-            match probe_spawned_health(client, &health, &workspace, child_pid, None, &program) {
+            match probe_spawned_health(client, &health, workspace, child_pid, None, program) {
                 Ok(Some(client)) => return Ok(client),
                 Ok(None) => {}
                 Err(error) => {
@@ -904,7 +889,7 @@ pub fn ensure_backend(options: &BackendOptions) -> Result<BackendClient, String>
                 return Err(format!(
                     "automata daemon exited ({status}) before its web surface became healthy; log {}: {}",
                     log_path.display(),
-                    log_tail(&log_path)
+                    log_tail(log_path)
                 ));
             }
             std::thread::sleep(Duration::from_millis(25));
@@ -913,12 +898,63 @@ pub fn ensure_backend(options: &BackendOptions) -> Result<BackendClient, String>
             return Err(format!(
                 "automata daemon did not publish a healthy web surface within 15s; log {}: {}",
                 log_path.display(),
-                log_tail(&log_path)
+                log_tail(log_path)
             ));
         } else {
             std::thread::sleep(Duration::from_millis(25));
         }
     }
+}
+
+/// Resolve a backend for a UI client.
+///
+/// With `--backend` (or `AUTOMATA_BACKEND`) the URL is used as given and is
+/// never killed. Otherwise the function probes the published discovery URL and
+/// the configured loopback port, replaces a stale or mismatched local daemon
+/// when it is idle, and starts `automatad serve` detached when none is
+/// listening. A single cooperative lock serializes startup and replacement
+/// across clients.
+///
+/// # Errors
+///
+/// Returns a message naming the refused URL, the missing server, a busy
+/// incompatible daemon, or the daemon's log when startup fails.
+pub fn ensure_backend(options: &BackendOptions) -> Result<BackendClient, String> {
+    if let Some(client) = explicit_backend(options)? {
+        return Ok(client);
+    }
+
+    let state_dir = options.state_dir.clone().unwrap_or_else(state_dir);
+    let _lock = acquire_daemon_lock(&state_dir)?;
+    let workspace = resolve_workspace(options);
+    let discovery = discovery_path_in(&state_dir);
+    let requested = requested_port(options.port);
+    let probe_port = requested.unwrap_or(DEFAULT_PORT);
+    let fallback_url = format!("http://127.0.0.1:{probe_port}");
+    if let Some(client) = probe_running_daemon(&workspace, &discovery, &fallback_url)? {
+        return Ok(client);
+    }
+
+    let no_start =
+        options.no_start || std::env::var_os(NO_START_ENV).is_some_and(|value| value != "0");
+    if no_start {
+        return Err(format!(
+            "no automata daemon is listening at {fallback_url}; start one with `automatad serve` or pass --backend URL"
+        ));
+    }
+
+    let program = daemon_program(options.daemon_binary.as_deref())?;
+    let port = select_daemon_port(requested, DEFAULT_PORT)?;
+    let fallback_url = format!("http://127.0.0.1:{port}");
+    let (mut child, log_path) = spawn_daemon(&state_dir, &workspace, &program, port)?;
+    wait_for_spawned_daemon(
+        &mut child,
+        &program,
+        &workspace,
+        &discovery,
+        &fallback_url,
+        &log_path,
+    )
 }
 
 #[cfg(test)]
@@ -1039,7 +1075,7 @@ mod tests {
         let mut health = current_health("/tmp/current-workspace");
         health["daemon"]
             .as_object_mut()
-            .expect("daemon object")
+            .unwrap_or_else(|| panic!("{}", "daemon object"))
             .remove("api");
         assert!(health_is_healthy(&health));
         assert!(!health_versions_compatible(&health));
@@ -1105,16 +1141,22 @@ mod tests {
             api: DAEMON_API.to_string(),
             protocol: PROTOCOL.to_string(),
         };
-        write_discovery_to(&path, &info).expect("write discovery");
+        write_discovery_to(&path, &info)
+            .unwrap_or_else(|error| panic!("{}: {error:?}", "write discovery"));
         assert_eq!(read_discovery_from(&path), Some(info));
         let _ = std::fs::remove_dir_all(&dir);
     }
 
     #[test]
     fn unspecified_port_falls_back_to_a_free_port_when_preferred_is_busy() {
-        let held = std::net::TcpListener::bind(("127.0.0.1", 0)).expect("hold port");
-        let busy = held.local_addr().expect("held address").port();
-        let chosen = select_daemon_port(None, busy).expect("free port");
+        let held = std::net::TcpListener::bind(("127.0.0.1", 0))
+            .unwrap_or_else(|error| panic!("{}: {error:?}", "hold port"));
+        let busy = held
+            .local_addr()
+            .unwrap_or_else(|error| panic!("{}: {error:?}", "held address"))
+            .port();
+        let chosen = select_daemon_port(None, busy)
+            .unwrap_or_else(|error| panic!("{}: {error:?}", "free port"));
         assert_ne!(chosen, busy);
         assert!(
             loopback_port_available(chosen),
@@ -1124,9 +1166,15 @@ mod tests {
 
     #[test]
     fn explicit_busy_port_is_refused_with_cli_guidance() {
-        let held = std::net::TcpListener::bind(("127.0.0.1", 0)).expect("hold port");
-        let busy = held.local_addr().expect("held address").port();
-        let error = select_daemon_port(Some(busy), 8787).expect_err("busy port refused");
+        let held = std::net::TcpListener::bind(("127.0.0.1", 0))
+            .unwrap_or_else(|error| panic!("{}: {error:?}", "hold port"));
+        let busy = held
+            .local_addr()
+            .unwrap_or_else(|error| panic!("{}: {error:?}", "held address"))
+            .port();
+        let error = select_daemon_port(Some(busy), 8787)
+            .err()
+            .unwrap_or_else(|| panic!("{}", "busy port refused"));
         assert!(error.contains("already in use"), "{error}");
         assert!(error.contains("--port"), "{error}");
         assert!(error.contains("AUTOMATA_PORT"), "{error}");
@@ -1134,7 +1182,8 @@ mod tests {
 
     #[test]
     fn explicit_zero_port_allocates_a_free_loopback_port() {
-        let chosen = select_daemon_port(Some(0), 8787).expect("ephemeral port");
+        let chosen = select_daemon_port(Some(0), 8787)
+            .unwrap_or_else(|error| panic!("{}: {error:?}", "ephemeral port"));
         assert_ne!(chosen, 0);
         assert!(
             loopback_port_available(chosen),
@@ -1144,10 +1193,18 @@ mod tests {
 
     #[test]
     fn unspecified_port_prefers_the_default_when_it_is_free() {
-        let held = std::net::TcpListener::bind(("127.0.0.1", 0)).expect("free port");
-        let free = held.local_addr().expect("free address").port();
+        let held = std::net::TcpListener::bind(("127.0.0.1", 0))
+            .unwrap_or_else(|error| panic!("{}: {error:?}", "free port"));
+        let free = held
+            .local_addr()
+            .unwrap_or_else(|error| panic!("{}: {error:?}", "free address"))
+            .port();
         drop(held);
-        assert_eq!(select_daemon_port(None, free).expect("default"), free);
+        assert_eq!(
+            select_daemon_port(None, free)
+                .unwrap_or_else(|error| panic!("{}: {error:?}", "default")),
+            free
+        );
     }
 
     #[test]
@@ -1161,17 +1218,18 @@ mod tests {
         ));
         let repo = base.join("repo");
         let state = base.join("state");
-        std::fs::create_dir_all(repo.join("python/automata_runtime")).expect("repo runtime");
-        std::fs::create_dir_all(&state).expect("state");
+        std::fs::create_dir_all(repo.join("python/automata_runtime"))
+            .unwrap_or_else(|error| panic!("{}: {error:?}", "repo runtime"));
+        std::fs::create_dir_all(&state).unwrap_or_else(|error| panic!("{}: {error:?}", "state"));
         std::fs::write(
             repo.join("python/automata_runtime/__init__.py"),
             b"# runtime\n",
         )
-        .expect("runtime file");
+        .unwrap_or_else(|error| panic!("runtime file: {error:?}"));
 
         let staged = daemon_runtime(&repo, &repo, &state)
-            .expect("staging")
-            .expect("staged runtime");
+            .unwrap_or_else(|error| panic!("staging: {error:?}"))
+            .unwrap_or_else(|| panic!("staged runtime"));
         assert!(
             !staged.starts_with(&repo),
             "runtime stayed inside the workspace: {}",
@@ -1180,16 +1238,19 @@ mod tests {
         assert!(staged.join("automata_runtime/__init__.py").is_file());
 
         let other_workspace = base.join("other");
-        std::fs::create_dir_all(&other_workspace).expect("other");
+        std::fs::create_dir_all(&other_workspace)
+            .unwrap_or_else(|error| panic!("other: {error:?}"));
         let direct = daemon_runtime(&repo, &other_workspace, &state)
-            .expect("direct")
-            .expect("direct runtime");
+            .unwrap_or_else(|error| panic!("direct: {error:?}"))
+            .unwrap_or_else(|| panic!("direct runtime"));
         assert_eq!(direct, repo.join("python"));
 
         let inside_state = repo.join("state");
-        std::fs::create_dir_all(&inside_state).expect("inside state");
+        std::fs::create_dir_all(&inside_state)
+            .unwrap_or_else(|error| panic!("inside state: {error:?}"));
         assert_eq!(
-            daemon_runtime(&repo, &repo, &inside_state).expect("inside state"),
+            daemon_runtime(&repo, &repo, &inside_state)
+                .unwrap_or_else(|error| panic!("inside state: {error:?}")),
             None,
             "a runtime staged inside the workspace would still be refused"
         );
@@ -1207,8 +1268,9 @@ mod tests {
         ));
         let home = base.join("home");
         let deep = home.join("workspace").join("project");
-        std::fs::create_dir_all(home.join(".automata")).expect("global layer");
-        std::fs::create_dir_all(&deep).expect("deep directory");
+        std::fs::create_dir_all(home.join(".automata"))
+            .unwrap_or_else(|error| panic!("global layer: {error:?}"));
+        std::fs::create_dir_all(&deep).unwrap_or_else(|error| panic!("deep directory: {error:?}"));
 
         assert_eq!(
             nearest_workspace(&deep, Some(&home), None),
@@ -1218,8 +1280,10 @@ mod tests {
 
         let project = home.join("workspace").join("marked");
         let nested = project.join("src").join("deep");
-        std::fs::create_dir_all(project.join(".automata")).expect("workspace marker");
-        std::fs::create_dir_all(&nested).expect("nested directory");
+        std::fs::create_dir_all(project.join(".automata"))
+            .unwrap_or_else(|error| panic!("workspace marker: {error:?}"));
+        std::fs::create_dir_all(&nested)
+            .unwrap_or_else(|error| panic!("nested directory: {error:?}"));
         assert_eq!(
             nearest_workspace(&nested, Some(&home), None),
             project,
@@ -1228,8 +1292,10 @@ mod tests {
 
         let global = base.join("global").join(".automata");
         let beside = base.join("global").join("work");
-        std::fs::create_dir_all(&global).expect("custom global layer");
-        std::fs::create_dir_all(&beside).expect("beside directory");
+        std::fs::create_dir_all(&global)
+            .unwrap_or_else(|error| panic!("custom global layer: {error:?}"));
+        std::fs::create_dir_all(&beside)
+            .unwrap_or_else(|error| panic!("beside directory: {error:?}"));
         assert_eq!(
             nearest_workspace(&beside, Some(&home), Some(&global)),
             beside,
@@ -1250,8 +1316,9 @@ mod tests {
         ));
         let home = base.join("home");
         let state = base.join("state");
-        std::fs::create_dir_all(home.join(".automata")).expect("global layer");
-        std::fs::create_dir_all(&state).expect("state");
+        std::fs::create_dir_all(home.join(".automata"))
+            .unwrap_or_else(|error| panic!("global layer: {error:?}"));
+        std::fs::create_dir_all(&state).unwrap_or_else(|error| panic!("state: {error:?}"));
         assert_eq!(
             chosen_workspace(&home, Some(&home), None, &state),
             state.join("workspaces").join("default"),
@@ -1260,7 +1327,8 @@ mod tests {
 
         let registered = base.join("registered");
         let missing = base.join("missing");
-        std::fs::create_dir_all(&registered).expect("registered workspace");
+        std::fs::create_dir_all(&registered)
+            .unwrap_or_else(|error| panic!("registered workspace: {error:?}"));
         std::fs::write(
             state.join("workspaces.json"),
             serde_json::json!({
@@ -1269,7 +1337,7 @@ mod tests {
             })
             .to_string(),
         )
-        .expect("registry");
+        .unwrap_or_else(|error| panic!("registry: {error:?}"));
         assert_eq!(
             chosen_workspace(&home, Some(&home), None, &state),
             registered,
@@ -1277,7 +1345,7 @@ mod tests {
         );
 
         let subdir = home.join("projects");
-        std::fs::create_dir_all(&subdir).expect("subdir");
+        std::fs::create_dir_all(&subdir).unwrap_or_else(|error| panic!("subdir: {error:?}"));
         assert_eq!(
             chosen_workspace(&subdir, Some(&home), None, &state),
             subdir,

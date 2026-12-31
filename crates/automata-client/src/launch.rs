@@ -165,29 +165,29 @@ pub enum LaunchError {
 impl std::fmt::Display for LaunchError {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         match self {
-            LaunchError::NotAbsolute { program } => write!(
+            Self::NotAbsolute { program } => write!(
                 f,
                 "cannot start {}: the daemon must be named by an absolute path, because a \
                  name without one is searched on PATH",
                 program.display(),
             ),
-            LaunchError::Sibling { source } => {
+            Self::Sibling { source } => {
                 write!(f, "cannot read this program's own path: {source}")
             }
-            LaunchError::RunDirectory { path, source } => {
+            Self::RunDirectory { path, source } => {
                 write!(f, "cannot prepare {}: {source}", path.display())
             }
             // The sentence is about the path, not the action: the attach path
             // returns this refusal with no start attempted.
-            LaunchError::SocketPathTooLong { source } => write!(f, "{source}"),
-            LaunchError::Log { path, source } => {
+            Self::SocketPathTooLong { source } => write!(f, "{source}"),
+            Self::Log { path, source } => {
                 write!(
                     f,
                     "cannot write the daemon's log at {}: {source}",
                     path.display()
                 )
             }
-            LaunchError::Spawn {
+            Self::Spawn {
                 program,
                 log,
                 source,
@@ -204,12 +204,12 @@ impl std::fmt::Display for LaunchError {
 impl std::error::Error for LaunchError {
     fn source(&self) -> Option<&(dyn std::error::Error + 'static)> {
         match self {
-            LaunchError::Sibling { source }
-            | LaunchError::Log { source, .. }
-            | LaunchError::Spawn { source, .. } => Some(source),
-            LaunchError::RunDirectory { source, .. } => Some(source),
-            LaunchError::SocketPathTooLong { source } => Some(source),
-            LaunchError::NotAbsolute { .. } => None,
+            Self::Sibling { source } | Self::Log { source, .. } | Self::Spawn { source, .. } => {
+                Some(source)
+            }
+            Self::RunDirectory { source, .. } => Some(source),
+            Self::SocketPathTooLong { source } => Some(source),
+            Self::NotAbsolute { .. } => None,
         }
     }
 }

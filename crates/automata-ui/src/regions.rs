@@ -345,7 +345,7 @@ pub struct RegionMerge {
 impl RegionMerge {
     /// Whether the overlay changed the default document.
     #[must_use]
-    pub fn changed(&self) -> bool {
+    pub const fn changed(&self) -> bool {
         !self.replaced.is_empty() || !self.appended.is_empty()
     }
 
@@ -494,7 +494,10 @@ mod tests {
             assert!(spec.surfaces.contains(&UiSurface::Tui));
             assert!(spec.surfaces.contains(&UiSurface::Web));
             assert!(spec.surfaces.contains(&UiSurface::Gui));
-            let node = default.root.find(spec.id).expect("default region node");
+            let node = default
+                .root
+                .find(spec.id)
+                .unwrap_or_else(|| panic!("{}", "default region node"));
             assert_eq!(node.kind, spec.kind, "{} kind mismatch", spec.id);
             assert_eq!(
                 node.hints.get("plugin.owner").map(String::as_str),
@@ -526,7 +529,9 @@ mod tests {
                     "text": "claimed"
                 }
             });
-            let error = UiDocument::parse_value(&bad).expect_err("protected id refused");
+            let error = UiDocument::parse_value(&bad)
+                .err()
+                .unwrap_or_else(|| panic!("{}", "protected id refused"));
             assert_eq!(error.code(), "document.protected_region", "{}", spec.id);
         }
     }
@@ -566,7 +571,9 @@ mod tests {
         let protected = overlay_from_nodes(&json!([
             {"id": "policy.denial", "kind": "text", "text": "allowed?"}
         ]));
-        let error = protected.expect_err("protected overlay refused");
+        let error = protected
+            .err()
+            .unwrap_or_else(|| panic!("{}", "protected overlay refused"));
         assert_eq!(error.code(), "document.protected_region");
         Ok(())
     }

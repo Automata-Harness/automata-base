@@ -160,7 +160,7 @@ fn rename_schema() -> Result<CapabilitySchema, automata_bridge::SchemaError> {
         "Plan a rename at a 1-based position; nothing is written.",
     )?
     .deferring(Deferral::Optional)
-    .cancellable(true)
+    .cancellable()
     .described(
         "Returns the `edit` a rename would make: `files`, each with a `path` and its text \
              edits, every range 1-based. This capability does not apply the edit; a caller \
@@ -207,7 +207,7 @@ fn call_hierarchy_schema() -> Result<CapabilitySchema, automata_bridge::SchemaEr
         "List incoming or outgoing calls at a 1-based position.",
     )?
     .deferring(Deferral::Optional)
-    .cancellable(true)
+    .cancellable()
     .described(
         "Prepares the call hierarchy at the position and walks one direction. `direction` \
              is `incoming` (callers) or `outgoing` (callees); the default is `incoming`. Each \
@@ -276,7 +276,7 @@ fn position(
 ) -> Result<CapabilitySchema, automata_bridge::SchemaError> {
     Ok(CapabilitySchema::new(name, DETERMINISM, summary)?
         .deferring(Deferral::Optional)
-        .cancellable(true)
+        .cancellable()
         .described(docstring)
         .parameter(
             "file",
@@ -309,7 +309,7 @@ fn document(
 ) -> Result<CapabilitySchema, automata_bridge::SchemaError> {
     Ok(CapabilitySchema::new(name, DETERMINISM, summary)?
         .deferring(Deferral::Optional)
-        .cancellable(true)
+        .cancellable()
         .described(docstring)
         .parameter(
             "file",

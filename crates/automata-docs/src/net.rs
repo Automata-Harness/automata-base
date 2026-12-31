@@ -32,13 +32,13 @@ pub struct NetTransport {
 impl NetTransport {
     /// Wrap a client the caller configured.
     #[must_use]
-    pub fn new(client: Client) -> Self {
+    pub const fn new(client: Client) -> Self {
         Self { client }
     }
 
     /// The client, for a caller that wants to inspect its mode or policy.
     #[must_use]
-    pub fn client(&self) -> &Client {
+    pub const fn client(&self) -> &Client {
         &self.client
     }
 }

@@ -140,11 +140,11 @@ pub enum Risk {
 impl Risk {
     /// The class as one word, as the Skills pane prints it.
     #[must_use]
-    pub fn as_str(self) -> &'static str {
+    pub const fn as_str(self) -> &'static str {
         match self {
-            Risk::Low => "low",
-            Risk::Medium => "medium",
-            Risk::High => "high",
+            Self::Low => "low",
+            Self::Medium => "medium",
+            Self::High => "high",
         }
     }
 }
@@ -163,11 +163,11 @@ pub enum Recommendation {
 impl Recommendation {
     /// The recommendation as one word.
     #[must_use]
-    pub fn as_str(self) -> &'static str {
+    pub const fn as_str(self) -> &'static str {
         match self {
-            Recommendation::Propose => "propose",
-            Recommendation::Observe => "observe",
-            Recommendation::Reject => "reject",
+            Self::Propose => "propose",
+            Self::Observe => "observe",
+            Self::Reject => "reject",
         }
     }
 }

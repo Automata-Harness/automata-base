@@ -155,7 +155,7 @@ pub mod transport;
 pub use child::{ChildSpec, EnvAllowlist, SpawnedChild};
 pub use client::{Client, Health, ServerInfo, Servers};
 pub use error::McpError;
-pub use gate::{ACTION, Basis, BrokerGate, Call, Decision, DenyAll, Gate, Verdict};
+pub use gate::{ACTION, Basis, BrokerGate, Call, Decision, DenyAll, Destructive, Gate, Verdict};
 pub use http::{
     Exchange, ExchangeError, ExchangeRequest, ExchangeResponse, HeaderValue, HttpTransport,
 };
@@ -164,6 +164,7 @@ pub use lifecycle::{DEFAULT_RESTARTS, Plan};
 pub use line::MAX_LINE_BYTES;
 pub use message::{Id, Message, Outcome, PROTOCOL_VERSION, ParseError, RpcError};
 pub use secret::{Credential, NoSecrets, Secret, SecretBroker, SecretRefusal, SecretStore};
+pub use server::WriteAccess;
 pub use server::{
     Audit, Audited, Document, Generated, HttpRequest, HttpResponse, NoAudit, Notes, Reach, Refusal,
     Resource, Resources, Served, Server, ServerError, Skill, SkillDocument, Skills, StreamableHttp,

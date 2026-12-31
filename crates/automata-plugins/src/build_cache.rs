@@ -251,7 +251,6 @@ fn walk_hash(
 /// Returns [`PluginError::Manifest`] for an invalid source plugin, a missing
 /// prebuilt executable under `never`, or a failed/failed-pinned build, and
 /// [`PluginError::Io`] for filesystem writes in the cache.
-#[allow(clippy::too_many_lines)]
 pub fn build_source_plugin(
     plugin_dir: &Path,
     cache: &PluginBuildCache,
@@ -264,38 +263,10 @@ pub fn build_source_plugin(
     } else {
         plugin_dir.join(&manifest.entry)
     };
-    if policy != BuildPolicy::Always && prebuilt.is_file() {
-        let _ = PluginManifest::load(&manifest_path)?;
-        let digest = digest_file(&prebuilt)?;
-        if let Some(expected) = &manifest.digest
-            && expected != &digest
-        {
-            return Err(PluginError::Digest {
-                expected: expected.clone(),
-                actual: digest,
-            });
-        }
-        let (source_hash, go) = if policy == BuildPolicy::Never {
-            (String::new(), String::new())
-        } else {
-            (
-                source_tree_hash(plugin_dir, &manifest.entry)?,
-                go_version().unwrap_or_default(),
-            )
-        };
-        return Ok(BuildOutcome::Prebuilt(BuildReport {
-            schema_version: 1,
-            name: manifest.name,
-            version: manifest.version,
-            source_hash,
-            platform: host_platform(),
-            go_version: go,
-            entry: manifest.entry,
-            executable: prebuilt,
-            digest,
-            source_dir: plugin_dir.to_path_buf(),
-            reused: true,
-        }));
+    if let Some(outcome) =
+        prebuilt_outcome(plugin_dir, &manifest_path, &manifest, &prebuilt, policy)?
+    {
+        return Ok(outcome);
     }
     if policy == BuildPolicy::Never {
         return Err(PluginError::Manifest(format!(
@@ -304,6 +275,57 @@ pub fn build_source_plugin(
             manifest.entry
         )));
     }
+    compile_source_plugin(plugin_dir, cache, &manifest)
+}
+
+fn prebuilt_outcome(
+    plugin_dir: &Path,
+    manifest_path: &Path,
+    manifest: &PluginManifest,
+    prebuilt: &Path,
+    policy: BuildPolicy,
+) -> Result<Option<BuildOutcome>, PluginError> {
+    if policy == BuildPolicy::Always || !prebuilt.is_file() {
+        return Ok(None);
+    }
+    let _ = PluginManifest::load(manifest_path)?;
+    let digest = digest_file(prebuilt)?;
+    if let Some(expected) = &manifest.digest
+        && expected != &digest
+    {
+        return Err(PluginError::Digest {
+            expected: expected.clone(),
+            actual: digest,
+        });
+    }
+    let (source_hash, go) = if policy == BuildPolicy::Never {
+        (String::new(), String::new())
+    } else {
+        (
+            source_tree_hash(plugin_dir, &manifest.entry)?,
+            go_version().unwrap_or_default(),
+        )
+    };
+    Ok(Some(BuildOutcome::Prebuilt(BuildReport {
+        schema_version: 1,
+        name: manifest.name.clone(),
+        version: manifest.version.clone(),
+        source_hash,
+        platform: host_platform(),
+        go_version: go,
+        entry: manifest.entry.clone(),
+        executable: prebuilt.to_path_buf(),
+        digest,
+        source_dir: plugin_dir.to_path_buf(),
+        reused: true,
+    })))
+}
+
+fn compile_source_plugin(
+    plugin_dir: &Path,
+    cache: &PluginBuildCache,
+    manifest: &PluginManifest,
+) -> Result<BuildOutcome, PluginError> {
     let source_hash = source_tree_hash(plugin_dir, &manifest.entry)?;
     let platform = host_platform();
     let go = go_version()?;
@@ -322,7 +344,7 @@ pub fn build_source_plugin(
     let metadata_path = directory.join("metadata.json");
     if let Ok(report) = read_cached_report(
         &metadata_path,
-        &manifest,
+        manifest,
         &source_hash,
         &platform,
         &go,
@@ -336,31 +358,7 @@ pub fn build_source_plugin(
         std::process::id(),
         TEMP_COUNTER.fetch_add(1, Ordering::Relaxed)
     ));
-    let build = |gowork: Option<&str>| {
-        let mut command = Command::new("go");
-        command
-            .arg("build")
-            .arg("-o")
-            .arg(&temp)
-            .arg(".")
-            .current_dir(plugin_dir);
-        if let Some(gowork) = gowork {
-            command.env("GOWORK", gowork);
-        }
-        command.status()
-    };
-    // A plugin embedded in a larger checkout can inherit a parent go.work that
-    // does not list its module. Retry outside that workspace so a self-contained
-    // plugin with local replaces still builds; standalone plugin checkouts keep
-    // using their go.work for sibling SDK resolution.
-    let status = build(None)
-        .map_err(|error| PluginError::Manifest(format!("cannot run `go build`: {error}")))?;
-    let status = if status.success() {
-        status
-    } else {
-        build(Some("off"))
-            .map_err(|error| PluginError::Manifest(format!("cannot run `go build`: {error}")))?
-    };
+    let status = run_go_build(plugin_dir, &temp)?;
     if !status.success() {
         let _ = fs::remove_file(&temp);
         return Err(PluginError::Manifest(format!(
@@ -385,12 +383,12 @@ pub fn build_source_plugin(
     fs::rename(&temp, &executable)?;
     let report = BuildReport {
         schema_version: 1,
-        name: manifest.name,
-        version: manifest.version,
+        name: manifest.name.clone(),
+        version: manifest.version.clone(),
         source_hash,
         platform,
         go_version: go,
-        entry: manifest.entry,
+        entry: manifest.entry.clone(),
         executable,
         digest,
         source_dir: plugin_dir.to_path_buf(),
@@ -398,6 +396,33 @@ pub fn build_source_plugin(
     };
     write_metadata(&metadata_path, &report)?;
     Ok(BuildOutcome::Built(report))
+}
+
+fn run_go_build(plugin_dir: &Path, temp: &Path) -> Result<std::process::ExitStatus, PluginError> {
+    let build = |gowork: Option<&str>| {
+        let mut command = Command::new("go");
+        command
+            .arg("build")
+            .arg("-o")
+            .arg(temp)
+            .arg(".")
+            .current_dir(plugin_dir);
+        if let Some(gowork) = gowork {
+            command.env("GOWORK", gowork);
+        }
+        command.status()
+    };
+    // A plugin embedded in a larger checkout can inherit a parent go.work that
+    // does not list its module. Retry outside that workspace so a self-contained
+    // plugin with local replaces still builds; standalone plugin checkouts keep
+    // using their go.work for sibling SDK resolution.
+    let status = build(None)
+        .map_err(|error| PluginError::Manifest(format!("cannot run `go build`: {error}")))?;
+    if status.success() {
+        return Ok(status);
+    }
+    build(Some("off"))
+        .map_err(|error| PluginError::Manifest(format!("cannot run `go build`: {error}")))
 }
 
 fn validate_entry(entry: &str) -> Result<String, PluginError> {

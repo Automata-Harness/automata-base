@@ -6,8 +6,6 @@
 //! inside it because these tests need their own git history and must not find
 //! the checkout's `.git` by walking up.
 
-#![allow(dead_code)]
-
 use std::fs;
 use std::io;
 use std::path::{Path, PathBuf};
@@ -20,6 +18,10 @@ pub use automata_testkit::TempDir as Fixture;
 /// Build a repository with one commit on `main`.
 ///
 /// The fixture is returned with the repository so the guard outlives the test.
+///
+/// # Errors
+///
+/// Returns an error when the fixture directory or git repository cannot be created.
 pub fn repository(
     label: &str,
 ) -> Result<(Fixture, PathBuf), Box<dyn std::error::Error + Send + Sync>> {
@@ -27,11 +29,8 @@ pub fn repository(
     let root = fixture.join("repo");
     fs::create_dir(&root)?;
     git_ok(&root, &["init", "-b", "main"])?;
-    git_ok(&root, &["config", "user.name", "fluffy-den"])?;
-    git_ok(
-        &root,
-        &["config", "user.email", "louisquentin.pa.noe@gmail.com"],
-    )?;
+    git_ok(&root, &["config", "user.name", "Automata Test"])?;
+    git_ok(&root, &["config", "user.email", "test@example.com"])?;
     fs::write(
         root.join(".gitignore"),
         format!("/{WORKSPACE_MARKER}/worktrees/\n"),
@@ -43,6 +42,10 @@ pub fn repository(
 }
 
 /// Run git at `path` with the host's configuration kept out of it.
+///
+/// # Errors
+///
+/// Returns an I/O error when git cannot be spawned.
 pub fn git(path: &Path, args: &[&str]) -> io::Result<Output> {
     Command::new("git")
         .arg("-C")
@@ -56,6 +59,10 @@ pub fn git(path: &Path, args: &[&str]) -> io::Result<Output> {
 }
 
 /// Run git at `path`, failing when it does.
+///
+/// # Errors
+///
+/// Returns an error when git cannot run or exits non-zero.
 pub fn git_ok(
     path: &Path,
     args: &[&str],
@@ -74,6 +81,10 @@ pub fn git_ok(
 }
 
 /// Whether a local branch exists.
+///
+/// # Errors
+///
+/// Returns an I/O error when git cannot be spawned.
 pub fn branch_exists(
     path: &Path,
     branch: &str,

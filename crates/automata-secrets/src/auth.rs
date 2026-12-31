@@ -56,13 +56,13 @@ impl CredentialSummary {
 
     /// The last four characters, or the mask when the value is too short.
     #[must_use]
-    pub fn tail(&self) -> &LastFour {
+    pub const fn tail(&self) -> &LastFour {
         &self.tail
     }
 
     /// Where the credential came from.
     #[must_use]
-    pub fn source(&self) -> &Source {
+    pub const fn source(&self) -> &Source {
         &self.source
     }
 }
@@ -528,20 +528,22 @@ mod tests {
             "groq",
             Cursor::new("sk-keyring-0123456789abcd\n"),
         )
-        .expect("keyring set");
+        .unwrap_or_else(|error| panic!("{}: {error:?}", "keyring set"));
         assert!(matches!(summary.source(), Source::Keyring));
         assert!(!summary.to_string().contains("sk-keyring"));
         let resolved = crate::Broker::new()
             .with_keyring(Box::new(keyring.clone()))
             .with_file(CredentialsFile::at(PathBuf::from("/nonexistent/c")))
             .resolve(&ProviderEntry::new("groq"))
-            .expect("keyring resolves first");
+            .unwrap_or_else(|error| panic!("{}: {error:?}", "keyring resolves first"));
         assert_eq!(resolved.source(), &Source::Keyring);
         assert_eq!(resolved.expose(), "sk-keyring-0123456789abcd");
 
-        let migrated = migrate_to_keyring(&file, &keyring, "automata").expect("migrate");
+        let migrated = migrate_to_keyring(&file, &keyring, "automata")
+            .unwrap_or_else(|error| panic!("{}: {error:?}", "migrate"));
         assert_eq!(migrated, vec!["anthropic".to_owned(), "openai".to_owned()]);
-        let remaining = list(&file).expect("list after migrate");
+        let remaining =
+            list(&file).unwrap_or_else(|error| panic!("{}: {error:?}", "list after migrate"));
         assert!(remaining.is_empty(), "file entries moved: {remaining:?}");
         for provider in ["openai", "anthropic", "groq"] {
             match keyring.get("automata", provider) {
@@ -549,8 +551,14 @@ mod tests {
                 other => panic!("keyring lost {provider}: {other:?}"),
             }
         }
-        assert!(remove_keyring(&keyring, "automata", "groq").expect("remove"));
-        assert!(!remove_keyring(&keyring, "automata", "groq").expect("remove absent"));
+        assert!(
+            remove_keyring(&keyring, "automata", "groq")
+                .unwrap_or_else(|error| panic!("{}: {error:?}", "remove"))
+        );
+        assert!(
+            !remove_keyring(&keyring, "automata", "groq")
+                .unwrap_or_else(|error| panic!("{}: {error:?}", "remove absent"))
+        );
     }
 
     #[test]
@@ -563,17 +571,21 @@ mod tests {
             "groq",
             Cursor::new("sk-canary-0123456789abcdef"),
         )
-        .expect_err("unavailable keyring write");
+        .err()
+        .unwrap_or_else(|| panic!("{}", "unavailable keyring write"));
         assert_eq!(error.code(), "secret.unreadable");
         assert!(!error.to_string().contains("sk-canary"));
         let error = migrate_to_keyring(&file, &crate::keyring::UnavailableKeyring, "automata")
-            .expect_err("unavailable migrate");
+            .err()
+            .unwrap_or_else(|| panic!("{}", "unavailable migrate"));
         assert!(!error.to_string().contains("sk-file"));
-        let summaries = list(&file).expect("file still intact");
+        let summaries =
+            list(&file).unwrap_or_else(|error| panic!("{}: {error:?}", "file still intact"));
         assert_eq!(summaries.len(), 1);
         assert!(
             !remove_keyring(&crate::keyring::UnavailableKeyring, "automata", "openai")
-                .expect_err("unavailable remove")
+                .err()
+                .unwrap_or_else(|| panic!("{}", "unavailable remove"))
                 .to_string()
                 .contains("sk-file")
         );

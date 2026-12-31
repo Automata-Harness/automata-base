@@ -77,7 +77,7 @@ pub enum Suffix {
 
 impl Suffix {
     /// The suffix `scip` reported, as this crate's vocabulary.
-    fn from_scip(suffix: scip::types::descriptor::Suffix) -> Self {
+    const fn from_scip(suffix: scip::types::descriptor::Suffix) -> Self {
         match suffix {
             scip::types::descriptor::Suffix::Namespace => Self::Namespace,
             scip::types::descriptor::Suffix::Type => Self::Type,
@@ -100,7 +100,7 @@ impl Suffix {
     /// approximate tier said. Guessing `Constant` for every term would relabel
     /// every local binding.
     #[must_use]
-    pub fn symbol_kind(self) -> Option<automata_graph::SymbolKind> {
+    pub const fn symbol_kind(self) -> Option<automata_graph::SymbolKind> {
         match self {
             Self::Namespace => Some(automata_graph::SymbolKind::Module),
             Self::Type => Some(automata_graph::SymbolKind::Type),
@@ -185,7 +185,7 @@ impl ScipSymbol {
 
     /// The package the symbol belongs to, when it belongs to one.
     #[must_use]
-    pub fn package(&self) -> Option<&Package> {
+    pub const fn package(&self) -> Option<&Package> {
         self.package.as_ref()
     }
 

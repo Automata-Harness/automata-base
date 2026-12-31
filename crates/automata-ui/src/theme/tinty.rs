@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
 //! Embedded tinty-style base16 themes shared by every Automata surface.
 
-use super::{SyntaxTokens, Theme};
+use super::{SyntaxTokens, Theme, ThemeMode};
 
 struct TintyScheme {
     name: &'static str,
@@ -325,13 +325,12 @@ fn build(scheme: &TintyScheme) -> Theme {
         c[0], c[1], c[5], c[3], c[4], c[10], c[6], c[7], c[8], c[2], c[6], c[8], c[2], c[1], c[10],
         c[9],
     ];
-    let mut theme = super::theme(
-        scheme.name,
-        scheme.label,
-        scheme.description,
-        scheme.dark,
-        colours,
-    );
+    let mode = if scheme.dark {
+        ThemeMode::Dark
+    } else {
+        ThemeMode::Light
+    };
+    let mut theme = super::theme(scheme.name, scheme.label, scheme.description, mode, colours);
     theme.syntax = SyntaxTokens {
         keyword: c[11].to_owned(),
         string: c[6].to_owned(),

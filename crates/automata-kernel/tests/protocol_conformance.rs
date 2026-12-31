@@ -19,6 +19,7 @@
 //! kernel exists to keep: a capability declared deterministic is called twice
 //! and must answer the same thing twice.
 
+#[path = "support/protocol_conformance.rs"]
 mod support;
 
 use std::sync::{Arc, Mutex};

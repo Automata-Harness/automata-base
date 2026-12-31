@@ -77,10 +77,10 @@ pub enum SettingsError {
 impl SettingsError {
     /// The dotted key the refusal is about.
     #[must_use]
-    pub fn key(&self) -> &'static str {
+    pub const fn key(&self) -> &'static str {
         match self {
-            SettingsError::Entry { key, .. } | SettingsError::ChildAction { key, .. } => key,
-            SettingsError::Policy { .. } | SettingsError::ChildConfig { .. } => "permissions",
+            Self::Entry { key, .. } | Self::ChildAction { key, .. } => key,
+            Self::Policy { .. } | Self::ChildConfig { .. } => "permissions",
         }
     }
 }
@@ -88,20 +88,20 @@ impl SettingsError {
 impl fmt::Display for SettingsError {
     fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
-            SettingsError::Entry { entry, source, .. } => {
+            Self::Entry { entry, source, .. } => {
                 write!(formatter, "`{}` entry `{entry}`: {source}", self.key())
             }
-            SettingsError::Policy { source } => {
+            Self::Policy { source } => {
                 write!(
                     formatter,
                     "the permission policies cannot be built: {source}"
                 )
             }
-            SettingsError::ChildAction { key, entry } => write!(
+            Self::ChildAction { key, entry } => write!(
                 formatter,
                 "`{key}` entry `{entry}`: child permissions may only use fs.read, fs.list, fs.write, fs.edit, fs.delete and fs.move"
             ),
-            SettingsError::ChildConfig { message } => {
+            Self::ChildConfig { message } => {
                 write!(formatter, "a child permissions layer is invalid: {message}")
             }
         }
@@ -111,8 +111,8 @@ impl fmt::Display for SettingsError {
 impl Error for SettingsError {
     fn source(&self) -> Option<&(dyn Error + 'static)> {
         match self {
-            SettingsError::Entry { source, .. } | SettingsError::Policy { source } => Some(source),
-            SettingsError::ChildConfig { .. } | SettingsError::ChildAction { .. } => None,
+            Self::Entry { source, .. } | Self::Policy { source } => Some(source),
+            Self::ChildConfig { .. } | Self::ChildAction { .. } => None,
         }
     }
 }
@@ -128,7 +128,6 @@ impl Error for SettingsError {
 ///
 /// Returns [`SettingsError`] when a rule entry cannot be parsed or the child
 /// permission tree cannot be read.
-#[allow(clippy::too_many_lines)]
 pub fn policies(resolved: &Resolved, layers: &Layers) -> Result<Vec<Policy>, SettingsError> {
     let mut policies = Vec::new();
     for layer in resolved.permission_layers() {
@@ -222,7 +221,7 @@ pub fn policies(resolved: &Resolved, layers: &Layers) -> Result<Vec<Policy>, Set
 }
 
 /// Whether `action` is one of the filesystem actions a child layer may narrow.
-fn is_file_action(action: Action) -> bool {
+const fn is_file_action(action: Action) -> bool {
     matches!(
         action,
         Action::FsRead
@@ -310,7 +309,7 @@ fn scope_of(origin: &Origin, layers: &Layers) -> Scope {
 }
 
 /// The decision a `permissions.mode` value names.
-fn decision_of(mode: PermissionMode) -> Decision {
+const fn decision_of(mode: PermissionMode) -> Decision {
     match mode {
         PermissionMode::Allow => Decision::Allow,
         PermissionMode::Deny => Decision::Deny,
@@ -472,7 +471,9 @@ mod tests {
                 broker.with_policy(policy)
             });
         let write = |path: &str| {
-            let request = broker.request("fs.write", path).expect("request");
+            let request = broker
+                .request("fs.write", path)
+                .unwrap_or_else(|error| panic!("{}: {error:?}", "request"));
             broker.decide(&request).decision()
         };
         assert_eq!(write("root.txt"), Decision::Allow);
@@ -552,7 +553,9 @@ mod tests {
                 broker.with_policy(policy)
             });
         let write = |path: &str| {
-            let request = broker.request("fs.write", path).expect("request");
+            let request = broker
+                .request("fs.write", path)
+                .unwrap_or_else(|error| panic!("{}: {error:?}", "request"));
             broker.decide(&request).decision()
         };
         assert_eq!(write("pkg/a.txt"), Decision::Allow);

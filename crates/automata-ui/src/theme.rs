@@ -190,27 +190,65 @@ impl SyntaxTokens {
         })
     }
 }
-/// One resolved syntax role style: foreground colour plus display attributes.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
-#[expect(
-    clippy::struct_excessive_bools,
-    reason = "SyntaxStyle is the serialized theme style record; each attribute is independent"
-)]
-pub struct SyntaxStyle {
-    pub fg: String,
-    /// Optional highlight background for this AST symbol style.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub bg: Option<String>,
+/// Primary display flags for a syntax role.
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub struct SyntaxFlags {
     #[serde(default)]
     pub bold: bool,
     #[serde(default)]
     pub italic: bool,
     #[serde(default)]
     pub underline: bool,
+    #[serde(flatten)]
+    emphasis: SyntaxEmphasisFlags,
+}
+
+/// Secondary display flags for a syntax role.
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub struct SyntaxEmphasisFlags {
     #[serde(default)]
     pub dim: bool,
     #[serde(default)]
     pub reverse: bool,
+}
+
+/// One resolved syntax role style: foreground colour plus display attributes.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct SyntaxStyle {
+    pub fg: String,
+    /// Optional highlight background for this AST symbol style.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub bg: Option<String>,
+    #[serde(flatten)]
+    flags: SyntaxFlags,
+}
+
+impl std::ops::Deref for SyntaxStyle {
+    type Target = SyntaxFlags;
+
+    fn deref(&self) -> &Self::Target {
+        &self.flags
+    }
+}
+
+impl std::ops::DerefMut for SyntaxStyle {
+    fn deref_mut(&mut self) -> &mut Self::Target {
+        &mut self.flags
+    }
+}
+
+impl std::ops::Deref for SyntaxFlags {
+    type Target = SyntaxEmphasisFlags;
+
+    fn deref(&self) -> &Self::Target {
+        &self.emphasis
+    }
+}
+
+impl std::ops::DerefMut for SyntaxFlags {
+    fn deref_mut(&mut self) -> &mut Self::Target {
+        &mut self.emphasis
+    }
 }
 
 impl SyntaxStyle {
@@ -292,304 +330,205 @@ fn mix_hex(left: &str, right: &str, amount: f64) -> String {
     crate::colour::hex_from_rgb(crate::colour::mix((lr, lg, lb), (rr, rg, rb), amount))
 }
 
+const ATTRIBUTE_BOLD: u8 = 1;
+const ATTRIBUTE_ITALIC: u8 = 2;
+const ATTRIBUTE_UNDERLINE: u8 = 4;
+const ATTRIBUTE_DIM: u8 = 8;
+const ATTRIBUTE_REVERSE: u8 = 16;
+
+fn syntax_style(fg: &str, bg: Option<String>, attributes: u8) -> SyntaxStyle {
+    SyntaxStyle {
+        fg: fg.to_owned(),
+        bg,
+        flags: SyntaxFlags {
+            bold: attributes & ATTRIBUTE_BOLD != 0,
+            italic: attributes & ATTRIBUTE_ITALIC != 0,
+            underline: attributes & ATTRIBUTE_UNDERLINE != 0,
+            emphasis: SyntaxEmphasisFlags {
+                dim: attributes & ATTRIBUTE_DIM != 0,
+                reverse: attributes & ATTRIBUTE_REVERSE != 0,
+            },
+        },
+    }
+}
+
+fn syntax_highlight(tokens: &Tokens, colour: &str, amount: f64) -> Option<String> {
+    Some(mix_hex(&tokens.bg, colour, amount))
+}
+
+fn derived_keyword_style(
+    tokens: &Tokens,
+    syntax: &SyntaxTokens,
+    normal: &str,
+) -> Option<SyntaxStyle> {
+    Some(match normal {
+        "keyword" => syntax_style(&syntax.keyword, None, ATTRIBUTE_BOLD),
+        "keyword.control" => syntax_style(
+            &mix_hex(&syntax.keyword, &tokens.link, 0.35),
+            None,
+            ATTRIBUTE_BOLD,
+        ),
+        "keyword.function" => syntax_style(
+            &mix_hex(&syntax.keyword, &syntax.function, 0.35),
+            None,
+            ATTRIBUTE_BOLD | ATTRIBUTE_UNDERLINE,
+        ),
+        "keyword.type" => syntax_style(
+            &mix_hex(&syntax.keyword, &syntax.type_name, 0.35),
+            None,
+            ATTRIBUTE_BOLD | ATTRIBUTE_ITALIC,
+        ),
+        "string" => syntax_style(&syntax.string, None, 0),
+        "string.escape" => syntax_style(
+            &mix_hex(&syntax.string, &tokens.warning, 0.35),
+            None,
+            ATTRIBUTE_BOLD,
+        ),
+        "string.regex" => syntax_style(
+            &mix_hex(&syntax.string, &tokens.danger, 0.25),
+            None,
+            ATTRIBUTE_ITALIC,
+        ),
+        "comment" => syntax_style(&syntax.comment, None, ATTRIBUTE_ITALIC),
+        "comment.doc" => syntax_style(&syntax.comment, None, ATTRIBUTE_BOLD | ATTRIBUTE_ITALIC),
+        "number" => syntax_style(&syntax.number, None, 0),
+        "number.float" => syntax_style(
+            &mix_hex(&syntax.number, &tokens.warning, 0.25),
+            None,
+            ATTRIBUTE_UNDERLINE,
+        ),
+        "constant" => syntax_style(&syntax.constant, None, ATTRIBUTE_BOLD),
+        "constant.builtin" => syntax_style(
+            &mix_hex(&syntax.constant, &tokens.accent, 0.3),
+            syntax_highlight(tokens, &tokens.accent, 0.08),
+            ATTRIBUTE_BOLD,
+        ),
+        _ => return None,
+    })
+}
+
+fn derived_callable_style(
+    tokens: &Tokens,
+    syntax: &SyntaxTokens,
+    normal: &str,
+) -> Option<SyntaxStyle> {
+    Some(match normal {
+        "function" => syntax_style(&syntax.function, None, 0),
+        "function.definition" => syntax_style(
+            &mix_hex(&syntax.function, &tokens.accent, 0.18),
+            None,
+            ATTRIBUTE_BOLD | ATTRIBUTE_UNDERLINE,
+        ),
+        "function.call" => syntax_style(
+            &syntax.function,
+            None,
+            ATTRIBUTE_ITALIC | ATTRIBUTE_UNDERLINE,
+        ),
+        "function.method" | "function.builtin" => syntax_style(
+            &mix_hex(&syntax.function, &tokens.accent, 0.25),
+            None,
+            ATTRIBUTE_BOLD | ATTRIBUTE_ITALIC,
+        ),
+        "type" | "type-name" => syntax_style(&syntax.type_name, None, 0),
+        "type.definition" => syntax_style(
+            &syntax.type_name,
+            None,
+            ATTRIBUTE_BOLD | ATTRIBUTE_UNDERLINE,
+        ),
+        "type.builtin" => syntax_style(
+            &mix_hex(&syntax.type_name, &tokens.danger, 0.25),
+            None,
+            ATTRIBUTE_BOLD,
+        ),
+        "type.parameter" => syntax_style(
+            &mix_hex(&syntax.type_name, &tokens.accent, 0.25),
+            None,
+            ATTRIBUTE_ITALIC,
+        ),
+        "variable" => syntax_style(&syntax.variable, None, 0),
+        "variable.definition" => syntax_style(&syntax.variable, None, ATTRIBUTE_BOLD),
+        "variable.parameter" => syntax_style(&syntax.variable, None, ATTRIBUTE_ITALIC),
+        "variable.member" => syntax_style(&mix_hex(&syntax.variable, &tokens.link, 0.25), None, 0),
+        "property" => syntax_style(
+            &mix_hex(&syntax.variable, &tokens.accent, 0.25),
+            None,
+            ATTRIBUTE_BOLD,
+        ),
+        "attribute" | "decorator" => syntax_style(
+            &mix_hex(&syntax.keyword, &tokens.warning, 0.4),
+            None,
+            ATTRIBUTE_ITALIC,
+        ),
+        "operator" => syntax_style(&syntax.operator, None, ATTRIBUTE_BOLD),
+        "operator.keyword" => syntax_style(
+            &mix_hex(&syntax.operator, &syntax.keyword, 0.35),
+            None,
+            ATTRIBUTE_BOLD | ATTRIBUTE_ITALIC,
+        ),
+        "punctuation" => syntax_style(&syntax.punctuation, None, ATTRIBUTE_DIM),
+        "delimiter" => syntax_style(
+            &mix_hex(&syntax.punctuation, &tokens.text, 0.25),
+            None,
+            ATTRIBUTE_DIM,
+        ),
+        _ => return None,
+    })
+}
+
+fn derived_markup_style(tokens: &Tokens, normal: &str) -> Option<SyntaxStyle> {
+    Some(match normal {
+        "markup" => syntax_style(&tokens.link, None, ATTRIBUTE_BOLD | ATTRIBUTE_UNDERLINE),
+        "markup.heading" => syntax_style(
+            &tokens.link,
+            syntax_highlight(tokens, &tokens.link, 0.12),
+            ATTRIBUTE_BOLD | ATTRIBUTE_UNDERLINE,
+        ),
+        "markup.link" => syntax_style(&tokens.link, None, ATTRIBUTE_ITALIC | ATTRIBUTE_UNDERLINE),
+        "markup.code" => syntax_style(
+            &mix_hex(&tokens.link, &tokens.success, 0.3),
+            None,
+            ATTRIBUTE_BOLD,
+        ),
+        "markup.quote" => syntax_style(&tokens.muted, None, ATTRIBUTE_ITALIC),
+        "markup.list" => syntax_style(&tokens.accent, None, ATTRIBUTE_BOLD),
+        "tag" => syntax_style(&tokens.danger, None, ATTRIBUTE_BOLD),
+        "tag.attribute" => syntax_style(
+            &mix_hex(&tokens.danger, &tokens.warning, 0.3),
+            None,
+            ATTRIBUTE_ITALIC,
+        ),
+        "special" => syntax_style(
+            &tokens.warning,
+            syntax_highlight(tokens, &tokens.warning, 0.1),
+            ATTRIBUTE_BOLD | ATTRIBUTE_ITALIC,
+        ),
+        "invalid" => syntax_style(
+            &tokens.danger,
+            syntax_highlight(tokens, &tokens.danger, 0.18),
+            ATTRIBUTE_BOLD | ATTRIBUTE_UNDERLINE,
+        ),
+        _ => return None,
+    })
+}
+
 /// Resolve a syntax style from the theme's token and syntax palettes.
 ///
 /// Every AST symbol kind receives its own foreground, attribute combination
 /// and optional highlight background so custom themes can override any role.
-#[expect(
-    clippy::too_many_lines,
-    reason = "one role table for every AST symbol style"
-)]
+#[must_use]
 pub fn derived_syntax_style(tokens: &Tokens, syntax: &SyntaxTokens, role: &str) -> SyntaxStyle {
     let normal = role.replace('_', "-");
-    let style = |fg: &str,
-                 bg: Option<String>,
-                 bold: bool,
-                 italic: bool,
-                 underline: bool,
-                 dim: bool,
-                 reverse: bool| {
-        SyntaxStyle {
-            fg: fg.to_owned(),
-            bg,
-            bold,
-            italic,
-            underline,
-            dim,
-            reverse,
-        }
-    };
-    let highlight = |colour: &str, amount: f64| Some(mix_hex(&tokens.bg, colour, amount));
-    match normal.as_str() {
-        "keyword" => return style(&syntax.keyword, None, true, false, false, false, false),
-        "keyword.control" => {
-            return style(
-                &mix_hex(&syntax.keyword, &tokens.link, 0.35),
-                None,
-                true,
-                false,
-                false,
-                false,
-                false,
-            );
-        }
-        "keyword.function" => {
-            return style(
-                &mix_hex(&syntax.keyword, &syntax.function, 0.35),
-                None,
-                true,
-                false,
-                true,
-                false,
-                false,
-            );
-        }
-        "keyword.type" => {
-            return style(
-                &mix_hex(&syntax.keyword, &syntax.type_name, 0.35),
-                None,
-                true,
-                true,
-                false,
-                false,
-                false,
-            );
-        }
-        "string" => return style(&syntax.string, None, false, false, false, false, false),
-        "string.escape" => {
-            return style(
-                &mix_hex(&syntax.string, &tokens.warning, 0.35),
-                None,
-                true,
-                false,
-                false,
-                false,
-                false,
-            );
-        }
-        "string.regex" => {
-            return style(
-                &mix_hex(&syntax.string, &tokens.danger, 0.25),
-                None,
-                false,
-                true,
-                false,
-                false,
-                false,
-            );
-        }
-        "comment" => return style(&syntax.comment, None, false, true, false, false, false),
-        "comment.doc" => return style(&syntax.comment, None, true, true, false, false, false),
-        "number" => return style(&syntax.number, None, false, false, false, false, false),
-        "number.float" => {
-            return style(
-                &mix_hex(&syntax.number, &tokens.warning, 0.25),
-                None,
-                false,
-                false,
-                true,
-                false,
-                false,
-            );
-        }
-        "constant" => return style(&syntax.constant, None, true, false, false, false, false),
-        "constant.builtin" => {
-            return style(
-                &mix_hex(&syntax.constant, &tokens.accent, 0.3),
-                highlight(&tokens.accent, 0.08),
-                true,
-                false,
-                false,
-                false,
-                false,
-            );
-        }
-        "function" => return style(&syntax.function, None, false, false, false, false, false),
-        "function.definition" => {
-            return style(
-                &mix_hex(&syntax.function, &tokens.accent, 0.18),
-                None,
-                true,
-                false,
-                true,
-                false,
-                false,
-            );
-        }
-        "function.call" => {
-            return style(&syntax.function, None, false, true, true, false, false);
-        }
-        "function.method" | "function.builtin" => {
-            return style(
-                &mix_hex(&syntax.function, &tokens.accent, 0.25),
-                None,
-                true,
-                true,
-                false,
-                false,
-                false,
-            );
-        }
-        "type" | "type-name" => {
-            return style(&syntax.type_name, None, false, false, false, false, false);
-        }
-        "type.definition" => {
-            return style(&syntax.type_name, None, true, false, true, false, false);
-        }
-        "type.builtin" => {
-            return style(
-                &mix_hex(&syntax.type_name, &tokens.danger, 0.25),
-                None,
-                true,
-                false,
-                false,
-                false,
-                false,
-            );
-        }
-        "type.parameter" => {
-            return style(
-                &mix_hex(&syntax.type_name, &tokens.accent, 0.25),
-                None,
-                false,
-                true,
-                false,
-                false,
-                false,
-            );
-        }
-        "variable" => return style(&syntax.variable, None, false, false, false, false, false),
-        "variable.definition" => {
-            return style(&syntax.variable, None, true, false, false, false, false);
-        }
-        "variable.parameter" => {
-            return style(&syntax.variable, None, false, true, false, false, false);
-        }
-        "variable.member" => {
-            return style(
-                &mix_hex(&syntax.variable, &tokens.link, 0.25),
-                None,
-                false,
-                false,
-                false,
-                false,
-                false,
-            );
-        }
-        "property" => {
-            return style(
-                &mix_hex(&syntax.variable, &tokens.accent, 0.25),
-                None,
-                true,
-                false,
-                false,
-                false,
-                false,
-            );
-        }
-        "attribute" | "decorator" => {
-            return style(
-                &mix_hex(&syntax.keyword, &tokens.warning, 0.4),
-                None,
-                false,
-                true,
-                false,
-                false,
-                false,
-            );
-        }
-        "operator" => return style(&syntax.operator, None, true, false, false, false, false),
-        "operator.keyword" => {
-            return style(
-                &mix_hex(&syntax.operator, &syntax.keyword, 0.35),
-                None,
-                true,
-                true,
-                false,
-                false,
-                false,
-            );
-        }
-        "punctuation" => return style(&syntax.punctuation, None, false, false, false, true, false),
-        "delimiter" => {
-            return style(
-                &mix_hex(&syntax.punctuation, &tokens.text, 0.25),
-                None,
-                false,
-                false,
-                false,
-                true,
-                false,
-            );
-        }
-        "markup" => return style(&tokens.link, None, true, false, true, false, false),
-        "markup.heading" => {
-            return style(
-                &tokens.link,
-                highlight(&tokens.link, 0.12),
-                true,
-                false,
-                true,
-                false,
-                false,
-            );
-        }
-        "markup.link" => return style(&tokens.link, None, false, true, true, false, false),
-        "markup.code" => {
-            return style(
-                &mix_hex(&tokens.link, &tokens.success, 0.3),
-                None,
-                true,
-                false,
-                false,
-                false,
-                false,
-            );
-        }
-        "markup.quote" => return style(&tokens.muted, None, false, true, false, false, false),
-        "markup.list" => return style(&tokens.accent, None, true, false, false, false, false),
-        "tag" => return style(&tokens.danger, None, true, false, false, false, false),
-        "tag.attribute" => {
-            return style(
-                &mix_hex(&tokens.danger, &tokens.warning, 0.3),
-                None,
-                false,
-                true,
-                false,
-                false,
-                false,
-            );
-        }
-        "special" => {
-            return style(
-                &tokens.warning,
-                highlight(&tokens.warning, 0.1),
-                true,
-                true,
-                false,
-                false,
-                false,
-            );
-        }
-        "invalid" => {
-            return style(
-                &tokens.danger,
-                highlight(&tokens.danger, 0.18),
-                true,
-                false,
-                true,
-                false,
-                false,
-            );
-        }
-        other => {
-            let base = other.split('.').next().unwrap_or("variable");
-            if base != other {
-                return derived_syntax_style(tokens, syntax, base);
-            }
-        }
+    if let Some(style) = derived_keyword_style(tokens, syntax, &normal)
+        .or_else(|| derived_callable_style(tokens, syntax, &normal))
+        .or_else(|| derived_markup_style(tokens, &normal))
+    {
+        return style;
     }
-    style(&syntax.variable, None, false, false, false, false, false)
+    let base = normal.split('.').next().unwrap_or("variable");
+    if base != normal {
+        return derived_syntax_style(tokens, syntax, base);
+    }
+    syntax_style(&syntax.variable, None, 0)
 }
 
 type StyleSignature = (String, Option<String>, bool, bool, bool, bool, bool);
@@ -751,6 +690,24 @@ pub fn is_retired_style_name(name: &str) -> bool {
     )
 }
 
+/// Light or dark appearance for a theme.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
+#[serde(rename_all = "kebab-case")]
+pub enum ThemeMode {
+    /// Light background.
+    Light,
+    /// Dark background.
+    Dark,
+}
+
+impl ThemeMode {
+    /// Whether the theme uses a dark background.
+    #[must_use]
+    pub const fn is_dark(self) -> bool {
+        matches!(self, Self::Dark)
+    }
+}
+
 /// A named theme.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Theme {
@@ -799,10 +756,6 @@ fn parse_hex(value: &str) -> Result<[u8; 3], String> {
     Ok([byte(0)?, byte(2)?, byte(4)?])
 }
 
-#[expect(
-    clippy::suboptimal_flops,
-    reason = "the WCAG luminance formula is written as the published weighted sum"
-)]
 fn relative_luminance(rgb: [u8; 3]) -> f64 {
     let linear = |channel: u8| {
         let value = f64::from(channel) / 255.0;
@@ -812,7 +765,277 @@ fn relative_luminance(rgb: [u8; 3]) -> f64 {
             ((value + 0.055) / 1.055).powf(2.4)
         }
     };
-    0.2126 * linear(rgb[0]) + 0.7152 * linear(rgb[1]) + 0.0722 * linear(rgb[2])
+    0.0722f64.mul_add(
+        linear(rgb[2]),
+        0.7152f64.mul_add(linear(rgb[1]), 0.2126 * linear(rgb[0])),
+    )
+}
+
+fn bundled_standard_themes() -> Vec<Theme> {
+    vec![
+        theme(
+            "ayu-dark",
+            "Ayu Dark",
+            "Ink-blue working notebook",
+            ThemeMode::Dark,
+            [
+                "#0d1017", "#10141c", "#bfbdb6", "#626a73", "#565b66", "#e6b450", "#7fd962",
+                "#ffb454", "#d95757", "#1b1f29", "#7fd962", "#d95757", "#475266", "#141821",
+                "#e6b450", "#59c2ff",
+            ],
+        ),
+        theme(
+            "ayu-light",
+            "Ayu Light",
+            "Warm daylight working notebook",
+            ThemeMode::Light,
+            [
+                "#f7f5f0", "#ffffff", "#1f2328", "#57606a", "#8c959f", "#1f6feb", "#1a7f37",
+                "#9a6700", "#cf222e", "#d0d7de", "#1a7f37", "#cf222e", "#b6d4fe", "#ffffff",
+                "#1f6feb", "#0969da",
+            ],
+        ),
+        theme(
+            "ayumi",
+            "Ayumi",
+            "Soft slate with teal focus",
+            ThemeMode::Dark,
+            [
+                "#0f1419", "#151b22", "#d8dee9", "#6b7785", "#56616d", "#88c0d0", "#a3be8c",
+                "#ebcb8b", "#bf616a", "#222a33", "#a3be8c", "#bf616a", "#3b4a5a", "#1b232c",
+                "#88c0d0", "#81a1c1",
+            ],
+        ),
+        theme(
+            "ember",
+            "Ember",
+            "Warm charcoal and ember accent",
+            ThemeMode::Dark,
+            [
+                "#17110e", "#211813", "#e8ddd4", "#8a776a", "#6d5d52", "#ff9d5c", "#9ccf7a",
+                "#f6c177", "#ef6f6c", "#33241d", "#9ccf7a", "#ef6f6c", "#5a3f3a", "#2a1d17",
+                "#ff9d5c", "#7dcfff",
+            ],
+        ),
+        theme(
+            "signal",
+            "Signal",
+            "Pulse black chassis with cyan accent and magenta links",
+            ThemeMode::Dark,
+            [
+                "#020203", "#09090b", "#ededef", "#a0a0a8", "#6c6c74", "#5ad8e6", "#3ecf8e",
+                "#f5a524", "#ff6166", "#1c1d23", "#3ecf8e", "#ff6166", "#242031", "#101013",
+                "#5ad8e6", "#f068c8",
+            ],
+        ),
+    ]
+}
+
+fn bundled_palette_themes() -> Vec<Theme> {
+    vec![
+        theme(
+            "paper",
+            "Paper",
+            "Editorial paper with oxblood accent",
+            ThemeMode::Light,
+            [
+                "#f6f1e7", "#fffdf8", "#2d2419", "#6f6251", "#988a75", "#8c2f39", "#3f6f4f",
+                "#9a6a1c", "#a12a2a", "#d8ccb8", "#3f6f4f", "#a12a2a", "#ead8b8", "#fffaf0",
+                "#8c2f39", "#1f5f8f",
+            ],
+        ),
+        theme(
+            "monochrome",
+            "Monochrome",
+            "Accessible single-ink contrast",
+            ThemeMode::Dark,
+            [
+                "#000000", "#111111", "#f5f5f5", "#b8b8b8", "#8a8a8a", "#ffffff", "#ffffff",
+                "#ffffff", "#ffffff", "#333333", "#ffffff", "#ffffff", "#4a4a4a", "#181818",
+                "#ffffff", "#ffffff",
+            ],
+        ),
+        theme(
+            "tokyo-night",
+            "Tokyo Night",
+            "Electric blue after-hours editor",
+            ThemeMode::Dark,
+            [
+                "#1a1b26", "#24283b", "#c0caf5", "#7a84a8", "#565f89", "#7aa2f7", "#9ece6a",
+                "#e0af68", "#f7768e", "#2f3549", "#9ece6a", "#f7768e", "#33467c", "#1f2335",
+                "#7aa2f7", "#7dcfff",
+            ],
+        ),
+        theme(
+            "catppuccin-mocha",
+            "Catppuccin Mocha",
+            "Soft pastel night",
+            ThemeMode::Dark,
+            [
+                "#1e1e2e", "#181825", "#cdd6f4", "#6c7086", "#585b70", "#89b4fa", "#a6e3a1",
+                "#f9e2af", "#f38ba8", "#313244", "#a6e3a1", "#f38ba8", "#45475a", "#242938",
+                "#89b4fa", "#89dceb",
+            ],
+        ),
+        theme(
+            "catppuccin-latte",
+            "Catppuccin Latte",
+            "Soft pastel daylight",
+            ThemeMode::Light,
+            [
+                "#eff1f5", "#e6e9ef", "#4c4f69", "#6c6f85", "#9ca0b0", "#1e66f5", "#2e7d1f",
+                "#9a5b00", "#d20f39", "#ccd0da", "#2e7d1f", "#d20f39", "#bcc0cc", "#ffffff",
+                "#1e66f5", "#186e7f",
+            ],
+        ),
+    ]
+}
+
+fn bundled_extension_themes() -> Vec<Theme> {
+    vec![
+        theme(
+            "gruvbox-dark",
+            "Gruvbox Dark",
+            "Warm retro terminal",
+            ThemeMode::Dark,
+            [
+                "#282828", "#3c3836", "#ebdbb2", "#a89984", "#7c6f64", "#fabd2f", "#b8bb26",
+                "#fe8019", "#fb4934", "#504945", "#b8bb26", "#fb4934", "#504945", "#32302f",
+                "#fabd2f", "#83a598",
+            ],
+        ),
+        theme(
+            "nord",
+            "Nord",
+            "Arctic blue minimalism",
+            ThemeMode::Dark,
+            [
+                "#2e3440", "#3b4252", "#eceff4", "#81a1c1", "#7b88a1", "#88c0d0", "#a3be8c",
+                "#ebcb8b", "#bf616a", "#434c5e", "#a3be8c", "#bf616a", "#4c566a", "#3b4252",
+                "#88c0d0", "#5e81ac",
+            ],
+        ),
+        theme(
+            "kanagawa",
+            "Kanagawa",
+            "Ink wash and ukiyo-e blues",
+            ThemeMode::Dark,
+            [
+                "#1f1f28", "#2a2a37", "#dcd7ba", "#727169", "#54546d", "#7e9cd8", "#98bb6c",
+                "#e6c384", "#c34043", "#363646", "#98bb6c", "#c34043", "#2d4f67", "#223249",
+                "#7e9cd8", "#7fb4ca",
+            ],
+        ),
+        theme(
+            "rose-pine",
+            "Rose Pine",
+            "Muted botanical twilight",
+            ThemeMode::Dark,
+            [
+                "#191724", "#1f1d2e", "#e0def4", "#908caa", "#6e6a86", "#c4a7e7", "#9ccfd8",
+                "#f6c177", "#eb6f92", "#26233a", "#9ccfd8", "#eb6f92", "#403d52", "#21202e",
+                "#c4a7e7", "#31748f",
+            ],
+        ),
+        theme(
+            "everforest",
+            "Everforest",
+            "Mossy forest calm",
+            ThemeMode::Dark,
+            [
+                "#2d353b", "#343f44", "#d3c6aa", "#859289", "#7a8478", "#a7c080", "#a7c080",
+                "#dbbc7f", "#e67e80", "#475258", "#a7c080", "#e67e80", "#4f585e", "#3d484d",
+                "#a7c080", "#83c092",
+            ],
+        ),
+        theme(
+            "solarized-dark",
+            "Solarized Dark",
+            "Precision low-contrast classic",
+            ThemeMode::Dark,
+            [
+                "#002b36", "#073642", "#eee8d5", "#839496", "#586e75", "#b58900", "#859900",
+                "#cb4b16", "#dc322f", "#073642", "#859900", "#dc322f", "#073642", "#073642",
+                "#b58900", "#268bd2",
+            ],
+        ),
+        theme(
+            "solarized-light",
+            "Solarized Light",
+            "Warm paper with cool ink",
+            ThemeMode::Light,
+            [
+                "#fdf6e3", "#eee8d5", "#4a5e63", "#586e75", "#839496", "#1a6fa8", "#5f6f00",
+                "#8a6700", "#b3261e", "#eee8d5", "#5f6f00", "#b3261e", "#eee8d5", "#fffaf0",
+                "#1a6fa8", "#1f7a82",
+            ],
+        ),
+    ]
+}
+
+fn bundled_styled_themes() -> Vec<Theme> {
+    vec![
+        styled_theme(
+            "ayu-slate",
+            "Ayu Slate",
+            "Dark blue cockpit with cyan tabs and amber syntax",
+            ThemeMode::Dark,
+            [
+                "#0b0e14", "#0c1119", "#d4deec", "#8fa1ba", "#6f8099", "#59c2ff", "#7fd962",
+                "#ffb454", "#f07178", "#1f2e44", "#7fd962", "#f07178", "#1a2a40", "#101a28",
+                "#59c2ff", "#ffd173",
+            ],
+            [
+                "#ff8f70", "#a5e075", "#60728a", "#ffd173", "#ffd173", "#ffd173", "#9fb0c9",
+                "#ffd173", "#d4deec", "#7a8aa3",
+            ],
+        ),
+        styled_theme(
+            "paper-editorial",
+            "Paper Editorial",
+            "Warm paper reading room with terracotta accent",
+            ThemeMode::Light,
+            [
+                "#f3eee5", "#fbf8f1", "#2d2822", "#6f6252", "#8a7c69", "#b4552d", "#356e4d",
+                "#8a5a12", "#a6463a", "#d8cdbc", "#356e4d", "#a6463a", "#eadfce", "#fffdf8",
+                "#b4552d", "#1f5f8f",
+            ],
+            [
+                "#a54524", "#46723d", "#8b7c68", "#72590a", "#72590a", "#72590a", "#6b5e4e",
+                "#72590a", "#2d2822", "#756957",
+            ],
+        ),
+        styled_theme(
+            "phosphor-lab",
+            "Phosphor Lab",
+            "Green CRT instrument terminal with amber highlights",
+            ThemeMode::Dark,
+            [
+                "#07100c", "#0a1a12", "#cdebd8", "#7fae94", "#55836a", "#72f29b", "#72f29b",
+                "#ffd166", "#ff7b72", "#24563e", "#72f29b", "#ff7b72", "#1a3a2a", "#0c2117",
+                "#72f29b", "#ffd166",
+            ],
+            [
+                "#ff9f6e", "#8be28b", "#507d65", "#ffd166", "#ffd166", "#ffd166", "#86b49b",
+                "#ffd166", "#cdebd8", "#7fae94",
+            ],
+        ),
+        styled_theme(
+            "orchid-blueprint",
+            "Orchid Blueprint",
+            "Violet rail and persistent inspector with mint focus",
+            ThemeMode::Dark,
+            [
+                "#0d0f1e", "#0a0c18", "#d8dcf7", "#838bb8", "#6f77a6", "#b18cff", "#6ee7a8",
+                "#ffc66d", "#ff7a90", "#2a315b", "#6ee7a8", "#ff7a90", "#25204a", "#171b36",
+                "#b18cff", "#4fe3c1",
+            ],
+            [
+                "#ff8fa3", "#7de3bd", "#6770a2", "#ffd28a", "#ffd28a", "#ffd28a", "#9aa2d2",
+                "#ffd28a", "#d8dcf7", "#838bb8",
+            ],
+        ),
+    ]
 }
 
 /// The bundled theme catalog.
@@ -825,260 +1048,11 @@ pub struct ThemeCatalog {
 impl ThemeCatalog {
     /// The built-in themes: Ayu Dark is the product default.
     #[must_use]
-    #[expect(
-        clippy::too_many_lines,
-        reason = "the bundled catalog is one table of themes; splitting it would hide the palette list"
-    )]
     pub fn bundled() -> Self {
-        let mut themes = vec![
-            theme(
-                "ayu-dark",
-                "Ayu Dark",
-                "Ink-blue working notebook",
-                true,
-                [
-                    "#0d1017", "#10141c", "#bfbdb6", "#626a73", "#565b66", "#e6b450", "#7fd962",
-                    "#ffb454", "#d95757", "#1b1f29", "#7fd962", "#d95757", "#475266", "#141821",
-                    "#e6b450", "#59c2ff",
-                ],
-            ),
-            theme(
-                "ayu-light",
-                "Ayu Light",
-                "Warm daylight working notebook",
-                false,
-                [
-                    "#f7f5f0", "#ffffff", "#1f2328", "#57606a", "#8c959f", "#1f6feb", "#1a7f37",
-                    "#9a6700", "#cf222e", "#d0d7de", "#1a7f37", "#cf222e", "#b6d4fe", "#ffffff",
-                    "#1f6feb", "#0969da",
-                ],
-            ),
-            theme(
-                "ayumi",
-                "Ayumi",
-                "Soft slate with teal focus",
-                true,
-                [
-                    "#0f1419", "#151b22", "#d8dee9", "#6b7785", "#56616d", "#88c0d0", "#a3be8c",
-                    "#ebcb8b", "#bf616a", "#222a33", "#a3be8c", "#bf616a", "#3b4a5a", "#1b232c",
-                    "#88c0d0", "#81a1c1",
-                ],
-            ),
-            theme(
-                "ember",
-                "Ember",
-                "Warm charcoal and ember accent",
-                true,
-                [
-                    "#17110e", "#211813", "#e8ddd4", "#8a776a", "#6d5d52", "#ff9d5c", "#9ccf7a",
-                    "#f6c177", "#ef6f6c", "#33241d", "#9ccf7a", "#ef6f6c", "#5a3f3a", "#2a1d17",
-                    "#ff9d5c", "#7dcfff",
-                ],
-            ),
-            theme(
-                "signal",
-                "Signal",
-                "Pulse black chassis with cyan accent and magenta links",
-                true,
-                [
-                    "#020203", "#09090b", "#ededef", "#a0a0a8", "#6c6c74", "#5ad8e6", "#3ecf8e",
-                    "#f5a524", "#ff6166", "#1c1d23", "#3ecf8e", "#ff6166", "#242031", "#101013",
-                    "#5ad8e6", "#f068c8",
-                ],
-            ),
-            theme(
-                "paper",
-                "Paper",
-                "Editorial paper with oxblood accent",
-                false,
-                [
-                    "#f6f1e7", "#fffdf8", "#2d2419", "#6f6251", "#988a75", "#8c2f39", "#3f6f4f",
-                    "#9a6a1c", "#a12a2a", "#d8ccb8", "#3f6f4f", "#a12a2a", "#ead8b8", "#fffaf0",
-                    "#8c2f39", "#1f5f8f",
-                ],
-            ),
-            theme(
-                "monochrome",
-                "Monochrome",
-                "Accessible single-ink contrast",
-                true,
-                [
-                    "#000000", "#111111", "#f5f5f5", "#b8b8b8", "#8a8a8a", "#ffffff", "#ffffff",
-                    "#ffffff", "#ffffff", "#333333", "#ffffff", "#ffffff", "#4a4a4a", "#181818",
-                    "#ffffff", "#ffffff",
-                ],
-            ),
-            theme(
-                "tokyo-night",
-                "Tokyo Night",
-                "Electric blue after-hours editor",
-                true,
-                [
-                    "#1a1b26", "#24283b", "#c0caf5", "#7a84a8", "#565f89", "#7aa2f7", "#9ece6a",
-                    "#e0af68", "#f7768e", "#2f3549", "#9ece6a", "#f7768e", "#33467c", "#1f2335",
-                    "#7aa2f7", "#7dcfff",
-                ],
-            ),
-            theme(
-                "catppuccin-mocha",
-                "Catppuccin Mocha",
-                "Soft pastel night",
-                true,
-                [
-                    "#1e1e2e", "#181825", "#cdd6f4", "#6c7086", "#585b70", "#89b4fa", "#a6e3a1",
-                    "#f9e2af", "#f38ba8", "#313244", "#a6e3a1", "#f38ba8", "#45475a", "#242938",
-                    "#89b4fa", "#89dceb",
-                ],
-            ),
-            theme(
-                "catppuccin-latte",
-                "Catppuccin Latte",
-                "Soft pastel daylight",
-                false,
-                [
-                    "#eff1f5", "#e6e9ef", "#4c4f69", "#6c6f85", "#9ca0b0", "#1e66f5", "#2e7d1f",
-                    "#9a5b00", "#d20f39", "#ccd0da", "#2e7d1f", "#d20f39", "#bcc0cc", "#ffffff",
-                    "#1e66f5", "#186e7f",
-                ],
-            ),
-            theme(
-                "gruvbox-dark",
-                "Gruvbox Dark",
-                "Warm retro terminal",
-                true,
-                [
-                    "#282828", "#3c3836", "#ebdbb2", "#a89984", "#7c6f64", "#fabd2f", "#b8bb26",
-                    "#fe8019", "#fb4934", "#504945", "#b8bb26", "#fb4934", "#504945", "#32302f",
-                    "#fabd2f", "#83a598",
-                ],
-            ),
-            theme(
-                "nord",
-                "Nord",
-                "Arctic blue minimalism",
-                true,
-                [
-                    "#2e3440", "#3b4252", "#eceff4", "#81a1c1", "#7b88a1", "#88c0d0", "#a3be8c",
-                    "#ebcb8b", "#bf616a", "#434c5e", "#a3be8c", "#bf616a", "#4c566a", "#3b4252",
-                    "#88c0d0", "#5e81ac",
-                ],
-            ),
-            theme(
-                "kanagawa",
-                "Kanagawa",
-                "Ink wash and ukiyo-e blues",
-                true,
-                [
-                    "#1f1f28", "#2a2a37", "#dcd7ba", "#727169", "#54546d", "#7e9cd8", "#98bb6c",
-                    "#e6c384", "#c34043", "#363646", "#98bb6c", "#c34043", "#2d4f67", "#223249",
-                    "#7e9cd8", "#7fb4ca",
-                ],
-            ),
-            theme(
-                "rose-pine",
-                "Rose Pine",
-                "Muted botanical twilight",
-                true,
-                [
-                    "#191724", "#1f1d2e", "#e0def4", "#908caa", "#6e6a86", "#c4a7e7", "#9ccfd8",
-                    "#f6c177", "#eb6f92", "#26233a", "#9ccfd8", "#eb6f92", "#403d52", "#21202e",
-                    "#c4a7e7", "#31748f",
-                ],
-            ),
-            theme(
-                "everforest",
-                "Everforest",
-                "Mossy forest calm",
-                true,
-                [
-                    "#2d353b", "#343f44", "#d3c6aa", "#859289", "#7a8478", "#a7c080", "#a7c080",
-                    "#dbbc7f", "#e67e80", "#475258", "#a7c080", "#e67e80", "#4f585e", "#3d484d",
-                    "#a7c080", "#83c092",
-                ],
-            ),
-            theme(
-                "solarized-dark",
-                "Solarized Dark",
-                "Precision low-contrast classic",
-                true,
-                [
-                    "#002b36", "#073642", "#eee8d5", "#839496", "#586e75", "#b58900", "#859900",
-                    "#cb4b16", "#dc322f", "#073642", "#859900", "#dc322f", "#073642", "#073642",
-                    "#b58900", "#268bd2",
-                ],
-            ),
-            theme(
-                "solarized-light",
-                "Solarized Light",
-                "Warm paper with cool ink",
-                false,
-                [
-                    "#fdf6e3", "#eee8d5", "#4a5e63", "#586e75", "#839496", "#1a6fa8", "#5f6f00",
-                    "#8a6700", "#b3261e", "#eee8d5", "#5f6f00", "#b3261e", "#eee8d5", "#fffaf0",
-                    "#1a6fa8", "#1f7a82",
-                ],
-            ),
-            styled_theme(
-                "ayu-slate",
-                "Ayu Slate",
-                "Dark blue cockpit with cyan tabs and amber syntax",
-                true,
-                [
-                    "#0b0e14", "#0c1119", "#d4deec", "#8fa1ba", "#6f8099", "#59c2ff", "#7fd962",
-                    "#ffb454", "#f07178", "#1f2e44", "#7fd962", "#f07178", "#1a2a40", "#101a28",
-                    "#59c2ff", "#ffd173",
-                ],
-                [
-                    "#ff8f70", "#a5e075", "#60728a", "#ffd173", "#ffd173", "#ffd173", "#9fb0c9",
-                    "#ffd173", "#d4deec", "#7a8aa3",
-                ],
-            ),
-            styled_theme(
-                "paper-editorial",
-                "Paper Editorial",
-                "Warm paper reading room with terracotta accent",
-                false,
-                [
-                    "#f3eee5", "#fbf8f1", "#2d2822", "#6f6252", "#8a7c69", "#b4552d", "#356e4d",
-                    "#8a5a12", "#a6463a", "#d8cdbc", "#356e4d", "#a6463a", "#eadfce", "#fffdf8",
-                    "#b4552d", "#1f5f8f",
-                ],
-                [
-                    "#a54524", "#46723d", "#8b7c68", "#72590a", "#72590a", "#72590a", "#6b5e4e",
-                    "#72590a", "#2d2822", "#756957",
-                ],
-            ),
-            styled_theme(
-                "phosphor-lab",
-                "Phosphor Lab",
-                "Green CRT instrument terminal with amber highlights",
-                true,
-                [
-                    "#07100c", "#0a1a12", "#cdebd8", "#7fae94", "#55836a", "#72f29b", "#72f29b",
-                    "#ffd166", "#ff7b72", "#24563e", "#72f29b", "#ff7b72", "#1a3a2a", "#0c2117",
-                    "#72f29b", "#ffd166",
-                ],
-                [
-                    "#ff9f6e", "#8be28b", "#507d65", "#ffd166", "#ffd166", "#ffd166", "#86b49b",
-                    "#ffd166", "#cdebd8", "#7fae94",
-                ],
-            ),
-            styled_theme(
-                "orchid-blueprint",
-                "Orchid Blueprint",
-                "Violet rail and persistent inspector with mint focus",
-                true,
-                [
-                    "#0d0f1e", "#0a0c18", "#d8dcf7", "#838bb8", "#6f77a6", "#b18cff", "#6ee7a8",
-                    "#ffc66d", "#ff7a90", "#2a315b", "#6ee7a8", "#ff7a90", "#25204a", "#171b36",
-                    "#b18cff", "#4fe3c1",
-                ],
-                [
-                    "#ff8fa3", "#7de3bd", "#6770a2", "#ffd28a", "#ffd28a", "#ffd28a", "#9aa2d2",
-                    "#ffd28a", "#d8dcf7", "#838bb8",
-                ],
-            ),
-        ];
+        let mut themes = bundled_standard_themes();
+        themes.extend(bundled_palette_themes());
+        themes.extend(bundled_extension_themes());
+        themes.extend(bundled_styled_themes());
         themes.extend(tinty::themes());
         Self {
             themes,
@@ -1147,7 +1121,13 @@ impl ThemeCatalog {
     }
 }
 
-fn theme(name: &str, label: &str, description: &str, dark: bool, colours: [&str; 16]) -> Theme {
+fn theme(
+    name: &str,
+    label: &str,
+    description: &str,
+    mode: ThemeMode,
+    colours: [&str; 16],
+) -> Theme {
     let c = |index: usize| colours[index].to_owned();
     let tokens = Tokens {
         bg: c(0),
@@ -1172,7 +1152,7 @@ fn theme(name: &str, label: &str, description: &str, dark: bool, colours: [&str;
         name: name.to_owned(),
         label: label.to_owned(),
         description: description.to_owned(),
-        dark,
+        dark: mode.is_dark(),
         tokens,
         syntax,
         syntax_styles: BTreeMap::new(),
@@ -1182,11 +1162,11 @@ fn styled_theme(
     name: &str,
     label: &str,
     description: &str,
-    dark: bool,
+    mode: ThemeMode,
     colours: [&str; 16],
     syntax_colours: [&str; 10],
 ) -> Theme {
-    let mut theme = theme(name, label, description, dark, colours);
+    let mut theme = theme(name, label, description, mode, colours);
     theme.syntax = SyntaxTokens {
         keyword: syntax_colours[0].to_owned(),
         string: syntax_colours[1].to_owned(),
@@ -1215,7 +1195,9 @@ mod tests {
         let catalog = ThemeCatalog::bundled();
         assert_eq!(catalog.default_name(), "signal");
         assert!(catalog.themes().len() >= 45);
-        catalog.validate().expect("bundled themes pass contrast");
+        catalog
+            .validate()
+            .unwrap_or_else(|error| panic!("{}: {error:?}", "bundled themes pass contrast"));
     }
 
     #[test]

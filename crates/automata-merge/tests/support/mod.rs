@@ -5,8 +5,6 @@
 //! that raises. A repository is created inside it because these tests need
 //! their own history and must not find the checkout's `.git` by walking up.
 
-#![allow(dead_code)]
-
 use std::fs;
 use std::io;
 use std::path::{Path, PathBuf};
@@ -20,6 +18,10 @@ pub use automata_testkit::TempDir as Fixture;
 ///
 /// `regenerate.sh` and `Cargo.lock` are committed here so the mechanical
 /// conflict test has a generator both lanes can disagree about.
+///
+/// # Errors
+///
+/// Returns git or filesystem errors while building the repository.
 pub fn repository(
     label: &str,
 ) -> Result<(Fixture, PathBuf), Box<dyn std::error::Error + Send + Sync>> {
@@ -55,6 +57,10 @@ pub fn repository(
 }
 
 /// Run git at `path` with the host's configuration kept out of it.
+///
+/// # Errors
+///
+/// Returns the operating system error when git cannot be started.
 pub fn git(path: &Path, args: &[&str]) -> io::Result<Output> {
     Command::new("git")
         .arg("-C")
@@ -68,6 +74,10 @@ pub fn git(path: &Path, args: &[&str]) -> io::Result<Output> {
 }
 
 /// Run git at `path`, failing when it does.
+///
+/// # Errors
+///
+/// Returns the git command error or the non-zero exit status.
 pub fn git_ok(
     path: &Path,
     args: &[&str],
@@ -86,6 +96,10 @@ pub fn git_ok(
 }
 
 /// Whether a local branch exists.
+///
+/// # Errors
+///
+/// Returns the git command error.
 pub fn branch_exists(
     path: &Path,
     branch: &str,

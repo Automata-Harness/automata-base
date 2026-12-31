@@ -171,7 +171,7 @@ pub enum Boundary {
 impl Boundary {
     /// The spelling a report uses.
     #[must_use]
-    pub fn as_str(self) -> &'static str {
+    pub const fn as_str(self) -> &'static str {
         match self {
             Self::Running => "running",
             Self::Closing => "closing",
@@ -232,14 +232,14 @@ impl Module {
 
     /// The scope glob the draft declares for this module.
     #[must_use]
-    pub fn scope(&self) -> &Glob {
+    pub const fn scope(&self) -> &Glob {
         &self.scope
     }
 
     /// The exclusive key the draft holds for this module, so no two items in one
     /// wave write the same module's documentation.
     #[must_use]
-    pub fn key(&self) -> &ExclusiveKey {
+    pub const fn key(&self) -> &ExclusiveKey {
         &self.key
     }
 }
@@ -274,31 +274,31 @@ impl DraftedSymbol {
 
     /// The symbol the gap was about.
     #[must_use]
-    pub fn symbol(&self) -> &GapSymbol {
+    pub const fn symbol(&self) -> &GapSymbol {
         &self.symbol
     }
 
     /// The action rank the report produced.
     #[must_use]
-    pub fn severity(&self) -> Severity {
+    pub const fn severity(&self) -> Severity {
         self.severity
     }
 
     /// The status the resolver produced.
     #[must_use]
-    pub fn status(&self) -> Status {
+    pub const fn status(&self) -> Status {
         self.status
     }
 
     /// Why the gap exists.
     #[must_use]
-    pub fn reason(&self) -> GapReason {
+    pub const fn reason(&self) -> GapReason {
         self.reason
     }
 
     /// The policy tier, when the target still resolves.
     #[must_use]
-    pub fn tier(&self) -> Option<Tier> {
+    pub const fn tier(&self) -> Option<Tier> {
         self.tier
     }
 
@@ -329,7 +329,7 @@ pub enum DraftKind {
 impl DraftKind {
     /// The spelling a report uses.
     #[must_use]
-    pub fn as_str(self) -> &'static str {
+    pub const fn as_str(self) -> &'static str {
         match self {
             Self::Module => "module",
             Self::Sweep => "sweep",
@@ -362,7 +362,7 @@ pub struct GapDraft {
 impl GapDraft {
     /// What the draft is for.
     #[must_use]
-    pub fn kind(&self) -> DraftKind {
+    pub const fn kind(&self) -> DraftKind {
         self.kind
     }
 
@@ -380,7 +380,7 @@ impl GapDraft {
 
     /// The highest severity the draft was raised for.
     #[must_use]
-    pub fn severity(&self) -> Severity {
+    pub const fn severity(&self) -> Severity {
         self.severity
     }
 
@@ -395,7 +395,7 @@ impl GapDraft {
     /// reds if a public method starts returning one.
     #[cfg(test)]
     #[must_use]
-    fn content(&self) -> &Revision {
+    const fn content(&self) -> &Revision {
         &self.content
     }
 
@@ -438,13 +438,13 @@ pub struct ApprovedDraft {
 impl ApprovedDraft {
     /// The draft that was approved.
     #[must_use]
-    pub fn draft(&self) -> &GapDraft {
+    pub const fn draft(&self) -> &GapDraft {
         &self.draft
     }
 
     /// Who approved it.
     #[must_use]
-    pub fn approved_by(&self) -> Role {
+    pub const fn approved_by(&self) -> Role {
         self.approved_by
     }
 
@@ -473,13 +473,13 @@ pub struct Undrafted {
 impl Undrafted {
     /// The gap that was left alone.
     #[must_use]
-    pub fn gap(&self) -> &Gap {
+    pub const fn gap(&self) -> &Gap {
         &self.gap
     }
 
     /// Why it was left alone.
     #[must_use]
-    pub fn reason(&self) -> UndraftedReason {
+    pub const fn reason(&self) -> UndraftedReason {
         self.reason
     }
 }
@@ -498,7 +498,7 @@ pub enum UndraftedReason {
 impl UndraftedReason {
     /// The spelling a report uses.
     #[must_use]
-    pub fn as_str(self) -> &'static str {
+    pub const fn as_str(self) -> &'static str {
         match self {
             Self::NoModule => "no-module",
             Self::NoEvidence => "no-evidence",
@@ -604,7 +604,7 @@ impl DraftPlan {
 
     /// The medium sweep, when the boundary produced one.
     #[must_use]
-    pub fn sweep(&self) -> Option<&GapDraft> {
+    pub const fn sweep(&self) -> Option<&GapDraft> {
         self.sweep.as_ref()
     }
 
@@ -628,7 +628,7 @@ impl DraftPlan {
 
     /// Whether the report produced no draft at all.
     #[must_use]
-    pub fn is_empty(&self) -> bool {
+    pub const fn is_empty(&self) -> bool {
         self.drafts.is_empty() && self.sweep.is_none()
     }
 }
@@ -642,7 +642,7 @@ pub struct DraftError {
 impl DraftError {
     /// What went wrong.
     #[must_use]
-    pub fn kind(&self) -> &DraftErrorKind {
+    pub const fn kind(&self) -> &DraftErrorKind {
         &self.kind
     }
 }

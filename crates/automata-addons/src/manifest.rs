@@ -327,7 +327,7 @@ struct Ctx<'a> {
 }
 
 impl<'a> Ctx<'a> {
-    fn new(path: &'a Path) -> Self {
+    const fn new(path: &'a Path) -> Self {
         Self { path }
     }
 
@@ -396,7 +396,7 @@ impl<'a> Ctx<'a> {
 }
 
 /// The name a value has, for a type refusal that says what was found.
-fn describe(value: &Value) -> &'static str {
+const fn describe(value: &Value) -> &'static str {
     match value {
         Value::String(_) => "a string",
         Value::Integer(_) => "an integer",

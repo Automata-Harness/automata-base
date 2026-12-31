@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: MIT OR Apache-2.0
 //! Typed media references for `show_kind: image` and `show_kind: video`.
 
 use serde_json::Value;
@@ -293,14 +294,15 @@ mod tests {
             "attachment": "att-123", "mime": "image/png",
             "alt": "Parser diagram", "width": 640, "height": 480
         }))
-        .expect("attachment image");
+        .unwrap_or_else(|error| panic!("{}: {error:?}", "attachment image"));
         assert_eq!(
             attached.source,
             MediaSource::Attachment(String::from("att-123"))
         );
         assert_eq!(attached.mime, "image/png");
         assert_eq!(attached.alt, "Parser diagram");
-        let path = parse_image(&json!({"path": "assets/chart.webp"})).expect("path image");
+        let path = parse_image(&json!({"path": "assets/chart.webp"}))
+            .unwrap_or_else(|error| panic!("{}: {error:?}", "path image"));
         assert_eq!(path.mime, "image/webp");
     }
 
@@ -310,7 +312,7 @@ mod tests {
             "path": "media/demo.mp4", "duration_ms": 2500,
             "poster": {"path": "media/poster.png"}, "caption": "Walkthrough"
         }))
-        .expect("video");
+        .unwrap_or_else(|error| panic!("{}: {error:?}", "video"));
         assert_eq!(video.mime, "video/mp4");
         assert_eq!(
             video.poster,

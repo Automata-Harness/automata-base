@@ -28,13 +28,13 @@ pub enum Check {
 
 impl Check {
     /// Every check, in the order a rejection reports them.
-    pub const ALL: [Check; 6] = [
-        Check::Precondition,
-        Check::Policy,
-        Check::Permission,
-        Check::Budget,
-        Check::Schema,
-        Check::Invariant,
+    pub const ALL: [Self; 6] = [
+        Self::Precondition,
+        Self::Policy,
+        Self::Permission,
+        Self::Budget,
+        Self::Schema,
+        Self::Invariant,
     ];
 
     /// The position in [`Check::ALL`], which is the order a violation list is
@@ -48,22 +48,22 @@ impl Check {
     /// the two together for the callers that still sort by `Ord`.
     #[must_use]
     pub fn rank(self) -> usize {
-        Check::ALL
+        Self::ALL
             .iter()
             .position(|check| *check == self)
-            .unwrap_or(Check::ALL.len())
+            .unwrap_or(Self::ALL.len())
     }
 
     /// The wire form, used in a violation and in a constraint.
     #[must_use]
     pub const fn as_wire(self) -> &'static str {
         match self {
-            Check::Precondition => "precondition",
-            Check::Policy => "policy",
-            Check::Permission => "permission",
-            Check::Budget => "budget",
-            Check::Schema => "schema",
-            Check::Invariant => "invariant",
+            Self::Precondition => "precondition",
+            Self::Policy => "policy",
+            Self::Permission => "permission",
+            Self::Budget => "budget",
+            Self::Schema => "schema",
+            Self::Invariant => "invariant",
         }
     }
 }

@@ -44,7 +44,7 @@ pub struct RunSummary {
 impl RunSummary {
     /// Total tokens, which is what a cost estimate is computed from.
     #[must_use]
-    pub fn tokens(&self) -> u64 {
+    pub const fn tokens(&self) -> u64 {
         self.input_tokens.saturating_add(self.output_tokens)
     }
 }

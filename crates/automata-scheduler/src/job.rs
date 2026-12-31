@@ -175,14 +175,14 @@ impl Assignment {
 
     /// The same assignment in another class.
     #[must_use]
-    pub fn with_priority(mut self, priority: Priority) -> Self {
+    pub const fn with_priority(mut self, priority: Priority) -> Self {
         self.priority = priority;
         self
     }
 
     /// The same assignment at another depth.
     #[must_use]
-    pub fn with_depth(mut self, depth: u32) -> Self {
+    pub const fn with_depth(mut self, depth: u32) -> Self {
         self.depth = depth;
         self
     }

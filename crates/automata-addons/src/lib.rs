@@ -382,7 +382,7 @@ mod tests {
         assert_eq!(World::ALL.len(), 4, "the set of worlds is closed");
         for world in World::ALL {
             let path = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
-                .join("../../wit")
+                .join("tests/fixtures/wit")
                 .join(format!("{}.wit", world.interface()));
             let text = fs::read_to_string(&path)
                 .unwrap_or_else(|error| panic!("{} cannot be read: {error}", path.display()));

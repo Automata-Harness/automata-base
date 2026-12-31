@@ -58,14 +58,14 @@ impl Namespace {
     pub fn read(directory: &Path) -> Self {
         let path = directory.join(SNAPSHOT_FILE);
         match std::fs::metadata(&path) {
-            Ok(metadata) if metadata.len() > 0 => Namespace::Snapshot {
+            Ok(metadata) if metadata.len() > 0 => Self::Snapshot {
                 path,
                 bytes: metadata.len(),
             },
-            Ok(_) => Namespace::Lost {
+            Ok(_) => Self::Lost {
                 why: Lost::Empty { path },
             },
-            Err(_) => Namespace::Lost {
+            Err(_) => Self::Lost {
                 why: Lost::Missing { path },
             },
         }
@@ -73,16 +73,16 @@ impl Namespace {
 
     /// Whether a snapshot is there to be restored from.
     #[must_use]
-    pub fn is_snapshot(&self) -> bool {
-        matches!(self, Namespace::Snapshot { .. })
+    pub const fn is_snapshot(&self) -> bool {
+        matches!(self, Self::Snapshot { .. })
     }
 
     /// The file that was looked for, whether or not it is there.
     #[must_use]
     pub fn path(&self) -> &Path {
         match self {
-            Namespace::Snapshot { path, .. } => path,
-            Namespace::Lost { why } => why.path(),
+            Self::Snapshot { path, .. } => path,
+            Self::Lost { why } => why.path(),
         }
     }
 }
@@ -107,7 +107,7 @@ impl Lost {
     #[must_use]
     pub fn path(&self) -> &Path {
         match self {
-            Lost::Missing { path } | Lost::Empty { path } => path,
+            Self::Missing { path } | Self::Empty { path } => path,
         }
     }
 }
@@ -115,10 +115,10 @@ impl Lost {
 impl core::fmt::Display for Lost {
     fn fmt(&self, f: &mut core::fmt::Formatter<'_>) -> core::fmt::Result {
         match self {
-            Lost::Missing { path } => {
+            Self::Missing { path } => {
                 write!(f, "there is no snapshot at {}", path.display())
             }
-            Lost::Empty { path } => {
+            Self::Empty { path } => {
                 write!(f, "the snapshot at {} is empty", path.display())
             }
         }

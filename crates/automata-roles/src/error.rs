@@ -81,7 +81,7 @@ pub enum RoleError {
 impl RoleError {
     /// The dotted name a caller branches on.
     #[must_use]
-    pub fn code(&self) -> &'static str {
+    pub const fn code(&self) -> &'static str {
         match self {
             Self::Prompt { .. } => "role.prompt",
             Self::PromptRole { .. } => "role.prompt_role",

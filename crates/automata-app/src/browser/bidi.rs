@@ -204,6 +204,12 @@ pub struct BidiSession {
     guard: Mutex<Option<Arc<NetworkGuard>>>,
 }
 
+#[derive(Clone, Copy)]
+enum AwaitPromise {
+    No,
+    Yes,
+}
+
 impl BidiSession {
     /// Start a session over `transport`, for `target`.
     ///
@@ -277,13 +283,17 @@ impl BidiSession {
     }
 
     /// One script evaluation, returning the string it produced.
-    fn evaluate(&self, expression: &str, await_promise: bool) -> Result<String, BrowserError> {
+    fn evaluate(
+        &self,
+        expression: &str,
+        await_promise: AwaitPromise,
+    ) -> Result<String, BrowserError> {
         let result = self.command(
             "script.evaluate",
             json!({
                 "expression": expression,
                 "target": {"context": self.context},
-                "awaitPromise": await_promise,
+                "awaitPromise": matches!(await_promise, AwaitPromise::Yes),
             }),
         )?;
         let value = result
@@ -309,7 +319,7 @@ impl BidiSession {
              if (!el) return 'missing'; const r = el.getBoundingClientRect(); \
              return JSON.stringify({{x: r.left + r.width / 2, y: r.top + r.height / 2}}); }})()"
         );
-        let text = self.evaluate(&expression, false)?;
+        let text = self.evaluate(&expression, AwaitPromise::No)?;
         if text == "missing" {
             return Err(BrowserError::UnknownReference {
                 reference: reference.to_owned(),
@@ -330,7 +340,7 @@ impl BidiSession {
             "(() => {{ const el = (window.__automataRefs || new Map()).get({reference:?}); \
              if (!el) return 'missing'; el.focus(); return 'ok'; }})()"
         );
-        let text = self.evaluate(&expression, false)?;
+        let text = self.evaluate(&expression, AwaitPromise::No)?;
         if text == "missing" {
             return Err(BrowserError::UnknownReference {
                 reference: reference.to_owned(),
@@ -451,7 +461,7 @@ impl BrowserSession for BidiSession {
     }
 
     fn tree(&self) -> Result<PageNode, BrowserError> {
-        let text = self.evaluate(TREE_JS, false)?;
+        let text = self.evaluate(TREE_JS, AwaitPromise::No)?;
         serde_json::from_str::<PageNode>(&text).map_err(|error| BrowserError::Failed {
             doing: String::from("reading the page tree"),
             reason: format!("the page tree is not the recorded shape: {error}"),
@@ -523,7 +533,7 @@ impl BrowserSession for BidiSession {
     }
 
     fn dom(&self) -> Result<String, BrowserError> {
-        let dom = self.evaluate(DOM_JS, false)?;
+        let dom = self.evaluate(DOM_JS, AwaitPromise::No)?;
         Ok(redact_password_values(&dom))
     }
 
@@ -558,7 +568,7 @@ impl BrowserSession for BidiSession {
             .replace("__ON__", on)
             .replace("__TREE__", &format!("(() => {TREE_JS})"))
             .replace("__EXPECT__", &escape_js(expect));
-        let answer = self.evaluate(&expression, true)?;
+        let answer = self.evaluate(&expression, AwaitPromise::Yes)?;
         Ok(answer == "true")
     }
 }
@@ -620,7 +630,7 @@ fn escape_js(text: &str) -> String {
 /// implementation of six lines.
 #[must_use]
 pub fn base64_decode(text: &str) -> Option<Vec<u8>> {
-    fn value(byte: u8) -> Option<u8> {
+    const fn value(byte: u8) -> Option<u8> {
         match byte {
             b'A'..=b'Z' => Some(byte - b'A'),
             b'a'..=b'z' => Some(byte - b'a' + 26),

@@ -341,13 +341,13 @@ impl Traces {
 
     /// How many sessions the set holds.
     #[must_use]
-    pub fn len(&self) -> usize {
+    pub const fn len(&self) -> usize {
         self.rows.len()
     }
 
     /// Whether the set holds no session at all.
     #[must_use]
-    pub fn is_empty(&self) -> bool {
+    pub const fn is_empty(&self) -> bool {
         self.rows.is_empty()
     }
 
@@ -616,7 +616,7 @@ pub struct ClassRules {
 impl ClassRules {
     /// A table in the order given; the order is the priority.
     #[must_use]
-    pub fn new(rules: Vec<ClassRule>) -> Self {
+    pub const fn new(rules: Vec<ClassRule>) -> Self {
         Self { rules }
     }
 
@@ -764,7 +764,7 @@ impl Evidence {
     /// The verdict this evidence supports, given whether the skill's triggers
     /// still reach any recorded session's prose.
     #[must_use]
-    pub fn verdict(&self, reached: bool) -> SkillVerdict {
+    pub fn verdict(&self, reach: TriggerReach) -> SkillVerdict {
         let reason = if self.python && !self.clean_room.is_passed() {
             VerdictReason::NoCleanRoom
         } else if self
@@ -773,7 +773,7 @@ impl Evidence {
             .is_some_and(|recorded| recorded != &self.current)
         {
             VerdictReason::MaterialChanged
-        } else if !self.manual && !reached {
+        } else if !self.manual && matches!(reach, TriggerReach::Drifted) {
             VerdictReason::TriggerDrifted
         } else {
             VerdictReason::Proven
@@ -784,6 +784,15 @@ impl Evidence {
             reason,
         }
     }
+}
+
+/// Whether a skill's triggers still reach a recorded session.
+#[derive(Clone, Copy, PartialEq, Eq, Hash)]
+pub enum TriggerReach {
+    /// No recorded session reaches the skill.
+    Drifted,
+    /// At least one recorded session reaches the skill.
+    Reached,
 }
 
 /// One class's status in the matrix.
@@ -892,13 +901,13 @@ impl SkillVerdict {
 
     /// Its status.
     #[must_use]
-    pub fn status(&self) -> Status {
+    pub const fn status(&self) -> Status {
         self.status
     }
 
     /// Why it has that status.
     #[must_use]
-    pub fn reason(&self) -> VerdictReason {
+    pub const fn reason(&self) -> VerdictReason {
         self.reason
     }
 }
@@ -952,19 +961,19 @@ impl ClassRow {
 
     /// How many recorded sessions the class holds.
     #[must_use]
-    pub fn sessions(&self) -> u64 {
+    pub const fn sessions(&self) -> u64 {
         self.sessions
     }
 
     /// The class's status.
     #[must_use]
-    pub fn status(&self) -> Status {
+    pub const fn status(&self) -> Status {
         self.status
     }
 
     /// Why the class has that status.
     #[must_use]
-    pub fn reason(&self) -> VerdictReason {
+    pub const fn reason(&self) -> VerdictReason {
         self.reason
     }
 
@@ -1052,7 +1061,7 @@ pub struct CoverageTarget {
 impl CoverageTarget {
     /// The share in per mille, floored, so two hosts print the same digits.
     #[must_use]
-    pub fn permille(&self) -> u64 {
+    pub const fn permille(&self) -> u64 {
         if self.total == 0 {
             return 0;
         }
@@ -1161,13 +1170,13 @@ impl Coverage {
 
     /// How many recorded sessions no rule classified.
     #[must_use]
-    pub fn unclassified(&self) -> u64 {
+    pub const fn unclassified(&self) -> u64 {
         self.unclassified
     }
 
     /// How many sessions the trace set holds.
     #[must_use]
-    pub fn sessions(&self) -> u64 {
+    pub const fn sessions(&self) -> u64 {
         self.sessions
     }
 
@@ -1184,7 +1193,7 @@ impl Coverage {
 
     /// How many installed skills ship Python, and so need a clean-room pass.
     #[must_use]
-    pub fn code_skills(&self) -> u64 {
+    pub const fn code_skills(&self) -> u64 {
         self.code_skills
     }
 
@@ -1703,7 +1712,14 @@ fn class_row(
                     status: Status::Unknown,
                     reason: VerdictReason::NoCleanRoom,
                 },
-                |row| row.verdict(reached.contains(*name)),
+                |row| {
+                    let reach = if reached.contains(*name) {
+                        TriggerReach::Reached
+                    } else {
+                        TriggerReach::Drifted
+                    };
+                    row.verdict(reach)
+                },
             )
         })
         .collect();

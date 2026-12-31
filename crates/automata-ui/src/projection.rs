@@ -226,10 +226,6 @@ pub fn rewind_targets(snapshot: &Value) -> Vec<(usize, String)> {
 
 /// Move transcript messages after the kept prefix into the hidden archive.
 pub fn hide_rewound_suffix(
-    #[allow(
-        clippy::ptr_arg,
-        reason = "the transcript is a growing Vec; slicing it here would remove the push and drain the fold needs"
-    )]
     transcript: &mut Vec<Value>,
     hidden_transcript: &mut Vec<Value>,
     keep: usize,
@@ -241,10 +237,6 @@ pub fn hide_rewound_suffix(
 
 /// Restore the latest archived rewind batch to the active transcript.
 pub fn restore_rewound_suffix(
-    #[allow(
-        clippy::ptr_arg,
-        reason = "the transcript is a growing Vec; slicing it here would remove the push and drain the fold needs"
-    )]
     transcript: &mut Vec<Value>,
     hidden_transcript: &mut Vec<Value>,
     rewind_note_id: &mut Option<String>,
@@ -332,10 +324,6 @@ fn reasoning_seconds(data: &Value) -> Option<f64> {
 /// the call/attempt key matches. Any intervening cell, answer or system block
 /// closes it, so thoughts always render in call order and split per thought.
 pub fn apply_reasoning_delta(
-    #[allow(
-        clippy::ptr_arg,
-        reason = "the transcript is a growing Vec; slicing it here would remove the push and drain the fold needs"
-    )]
     transcript: &mut Vec<Value>,
     thought_block: &mut Option<usize>,
     reasoning_run: &mut Option<String>,
@@ -391,10 +379,6 @@ pub fn apply_reasoning_delta(
 
 /// Project an opaque/encrypted reasoning block as an unavailable thought block.
 pub fn apply_reasoning_block(
-    #[allow(
-        clippy::ptr_arg,
-        reason = "the transcript is a growing Vec; slicing it here would remove the push and drain the fold needs"
-    )]
     transcript: &mut Vec<Value>,
     thought_block: &mut Option<usize>,
     reasoning_run: &mut Option<String>,
@@ -446,11 +430,7 @@ pub fn apply_reasoning_block(
 /// true duration and still be corrected here. A finished event for a block
 /// that is already closed is a no-op.
 pub fn apply_reasoning_finished(
-    #[allow(
-        clippy::ptr_arg,
-        reason = "the transcript is a growing Vec; slicing it here would remove the push and drain the fold needs"
-    )]
-    transcript: &mut Vec<Value>,
+    transcript: &mut [Value],
     thought_block: &mut Option<usize>,
     reasoning_run: &mut Option<String>,
     data: &Value,
@@ -472,10 +452,6 @@ pub fn apply_reasoning_finished(
 
 /// Replace an open raw JSON say block with the authoritative closing display.
 pub fn apply_closing_display(
-    #[allow(
-        clippy::ptr_arg,
-        reason = "the transcript is a growing Vec; slicing it here would remove the push and drain the fold needs"
-    )]
     transcript: &mut Vec<Value>,
     delta_block: &mut Option<usize>,
     seq: u64,
@@ -533,7 +509,7 @@ mod tests {
             "dispatch": {"model": "m", "effort": "high", "agent": "build",
                          "permissions": "1 permission layer(s) evaluated"}
         }))
-        .expect("queue item");
+        .unwrap_or_else(|| panic!("{}", "queue item"));
         let label = item.label(1, None);
         assert!(label.contains("next model round"));
         assert!(label.contains("dispatched m/high build"));
@@ -587,7 +563,7 @@ mod tests {
             &mut say_transcript,
             &mut delta_block,
             9,
-            fact.as_object().expect("object"),
+            fact.as_object().unwrap_or_else(|| panic!("{}", "object")),
         );
         assert_eq!(say_transcript.len(), 1);
         assert_eq!(say_transcript[0]["type"], "closing");
@@ -627,7 +603,9 @@ mod tests {
         assert_eq!(
             transcript
                 .iter()
-                .map(|block| block["type"].as_str().expect("type"))
+                .map(|block| block["type"]
+                    .as_str()
+                    .unwrap_or_else(|| panic!("{}", "type")))
                 .collect::<Vec<_>>(),
             vec!["thought", "cell", "thought"]
         );

@@ -212,7 +212,8 @@ impl Research {
     /// [`ResearchError::InvalidArgument`] for an identifier the parser refuses,
     /// [`ResearchError::NotFound`] when the source has no record, and
     /// [`ResearchError::Unavailable`] when the source cannot be reached.
-    pub fn get(&self, id: &str, keep: bool, budget: u64) -> Result<Value, ResearchError> {
+    pub fn get(&self, id: &str, mode: KeepPolicy, budget: u64) -> Result<Value, ResearchError> {
+        let keep = matches!(mode, KeepPolicy::Keep);
         let identifier = Identifier::parse(id)?;
         let work = self.sources.get(&identifier)?;
         let store_report = if keep {
@@ -549,6 +550,15 @@ fn library_schema() -> Result<CapabilitySchema, SchemaError> {
     ))
 }
 
+/// Whether a get call stores the work or only refreshes its timestamp.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+pub enum KeepPolicy {
+    /// Keep the work in the local library.
+    Keep,
+    /// Read and touch the record without keeping it.
+    Refresh,
+}
+
 /// Declare every `research.*` capability on `bridge`, answered by `research`.
 ///
 /// # Errors
@@ -587,9 +597,14 @@ fn handler(name: &str, research: Research) -> Option<NativeHandler> {
             unexpired(context)?;
             let id = text(arguments, "id")?;
             let keep = optional_flag(arguments, "keep")?.unwrap_or(false);
+            let mode = if keep {
+                KeepPolicy::Keep
+            } else {
+                KeepPolicy::Refresh
+            };
             let budget = budget(arguments)?;
             research
-                .get(id, keep, budget)
+                .get(id, mode, budget)
                 .map_err(|error| error.to_envelope())
         }),
         "research.citations" => Box::new(move |arguments: &Value, context: &CallContext| {
@@ -955,7 +970,7 @@ mod tests {
 
         // `get` answers with the same pair, so a finding read from one work
         // cites it exactly as a search would have.
-        let read = research.get("doi:10.1145/x", false, 4_000)?;
+        let read = research.get("doi:10.1145/x", KeepPolicy::Refresh, 4_000)?;
         let read_item = &read["items"][0];
         assert_eq!(read_item["id"], "doi:10.1145/x");
         assert_eq!(
@@ -993,7 +1008,7 @@ mod tests {
     fn get_keeps_a_work_only_when_asked() -> Result<(), Box<dyn std::error::Error>> {
         let dir = TempDir::new("research-tools-keep")?;
         let research = research(&dir)?;
-        let read = research.get("doi:10.1145/x", false, 4_000)?;
+        let read = research.get("doi:10.1145/x", KeepPolicy::Refresh, 4_000)?;
         assert_eq!(read["kept"], Value::Bool(false));
         assert_eq!(read["store"]["kept"], Value::from(0));
         assert!(
@@ -1003,7 +1018,7 @@ mod tests {
                 .contains("doi:10.1145/x")
         );
 
-        let kept = research.get("10.1145/x", true, 4_000)?;
+        let kept = research.get("10.1145/x", KeepPolicy::Keep, 4_000)?;
         assert_eq!(kept["kept"], Value::Bool(true));
         assert_eq!(kept["store"]["kept"], Value::from(1));
 
@@ -1018,13 +1033,13 @@ mod tests {
         let dir = TempDir::new("research-tools-grow")?;
         let research = research(&dir)?;
         for _ in 0..3 {
-            research.get("doi:10.1145/x", false, 4_000)?;
+            research.get("doi:10.1145/x", KeepPolicy::Refresh, 4_000)?;
             research.search("x", Some("crossref"), 5, 4_000)?;
         }
         let library = research.library(None, 10, 4_000)?;
         assert_eq!(library["store"]["kept"], Value::from(0));
         assert_eq!(library["returned"], Value::from(0));
-        research.get("doi:10.1145/x", true, 4_000)?;
+        research.get("doi:10.1145/x", KeepPolicy::Keep, 4_000)?;
         let library = research.library(None, 10, 4_000)?;
         assert_eq!(library["store"]["kept"], Value::from(1));
         Ok(())
@@ -1046,7 +1061,7 @@ mod tests {
         let dir = TempDir::new("research-tools-badid")?;
         let research = research(&dir)?;
         let error = research
-            .get("two-layer sparse compression", false, 4_000)
+            .get("two-layer sparse compression", KeepPolicy::Refresh, 4_000)
             .err()
             .ok_or("a title must be refused")?;
         assert_eq!(error.code(), "research-invalid-argument");
@@ -1078,7 +1093,7 @@ mod tests {
             .with_sources(Sources::new(Arc::new(fetcher)))
             .with_store(Store::at(dir.path(), dir.join("kept.jsonl")));
         let error = research
-            .get("arxiv:not-an-id", true, 4_000)
+            .get("arxiv:not-an-id", KeepPolicy::Keep, 4_000)
             .err()
             .ok_or("an error entry must not answer as a work")?;
         assert_eq!(error.code(), "research-not-found", "{error}");
@@ -1099,7 +1114,7 @@ mod tests {
         let research = research(&dir)?;
         for raw in ["doi:", "arxiv:", "openalex:"] {
             let error = research
-                .get(raw, false, 4_000)
+                .get(raw, KeepPolicy::Refresh, 4_000)
                 .err()
                 .ok_or("a bare prefix must be refused before any request")?;
             assert_eq!(error.code(), "research-invalid-argument", "{raw}");

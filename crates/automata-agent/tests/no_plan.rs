@@ -22,6 +22,7 @@
 //!    the style `automata-roles`' `no_write_door.rs` uses: the loop's own source
 //!    names no role and no board, so there is nothing for it to match on.
 
+#[path = "support/no_plan.rs"]
 mod support;
 
 use std::error::Error;

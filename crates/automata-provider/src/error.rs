@@ -48,6 +48,7 @@ use crate::capability::Feature;
 pub const EXCERPT_LEN: usize = 512;
 
 /// Cut `text` to [`EXCERPT_LEN`] characters, on a character boundary.
+#[must_use]
 pub fn excerpt(text: &str) -> String {
     match text.char_indices().nth(EXCERPT_LEN) {
         None => text.to_owned(),
@@ -198,7 +199,8 @@ impl Error {
     /// the harness cannot match. `docs/errors.md` files both groups as a bug to
     /// report rather than a code to add quietly, and the module note says which is
     /// which.
-    pub fn code(&self) -> ErrorCode {
+    #[must_use]
+    pub const fn code(&self) -> ErrorCode {
         match self {
             Self::UnknownModel { .. } => ErrorCode::ProviderUnknownModel,
             Self::Unsupported { .. } => ErrorCode::ProviderUnsupportedCapability,
@@ -231,7 +233,8 @@ impl Error {
     /// beside it is the second source that can disagree. `provider.bad_response`
     /// is therefore retryable - one retry, then terminal - because that is the row
     /// the document gives it.
-    pub fn retryable(&self) -> bool {
+    #[must_use]
+    pub const fn retryable(&self) -> bool {
         self.code().retryable()
     }
 
@@ -253,7 +256,7 @@ impl Error {
 /// before the call. The other fifteen are the terminal `net.blocked` policy
 /// refusals its own `code` already gives them; no shape is left to a string or
 /// to a fallback.
-fn net_code(error: &automata_net::NetError) -> ErrorCode {
+const fn net_code(error: &automata_net::NetError) -> ErrorCode {
     use automata_net::NetError;
     match error {
         NetError::DnsFailed { .. } => ErrorCode::NetDnsFailed,

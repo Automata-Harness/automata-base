@@ -20,6 +20,7 @@
 //! as a literal, so a test does not encode how long the fence banner happens to
 //! be today.
 
+#[path = "support/compact.rs"]
 mod support;
 
 use automata_context::compact::MAX_IDENTIFIERS;

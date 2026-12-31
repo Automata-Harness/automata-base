@@ -109,22 +109,22 @@ pub enum CassetteError {
 impl fmt::Display for CassetteError {
     fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
-            CassetteError::Parse { reason } => {
+            Self::Parse { reason } => {
                 write!(formatter, "the cassette is not readable: {reason}")
             }
-            CassetteError::Version { found, supported } => write!(
+            Self::Version { found, supported } => write!(
                 formatter,
                 "cassette version {found} is not readable here: this build speaks {supported}"
             ),
-            CassetteError::Missing { app, path, action } => write!(
+            Self::Missing { app, path, action } => write!(
                 formatter,
                 "the cassette holds no `{action}` for `{path}` in `{app}`: the recording has drifted"
             ),
-            CassetteError::Unconsumed { app, path, action } => write!(
+            Self::Unconsumed { app, path, action } => write!(
                 formatter,
                 "the cassette holds `{action}` for `{path}` in `{app}`, which the run never asked for"
             ),
-            CassetteError::BadBytes { app } => {
+            Self::BadBytes { app } => {
                 write!(formatter, "`{app}`'s screenshot is not a hex string")
             }
         }
@@ -199,10 +199,9 @@ impl Cassette {
     /// [`CassetteError::Parse`] when the document is not this format, and
     /// [`CassetteError::Version`] when it names a version this build cannot read.
     pub fn parse(text: &str) -> Result<Self, CassetteError> {
-        let cassette: Cassette =
-            serde_json::from_str(text).map_err(|error| CassetteError::Parse {
-                reason: error.to_string(),
-            })?;
+        let cassette: Self = serde_json::from_str(text).map_err(|error| CassetteError::Parse {
+            reason: error.to_string(),
+        })?;
         if cassette.version != CASSETTE_VERSION {
             return Err(CassetteError::Version {
                 found: cassette.version,

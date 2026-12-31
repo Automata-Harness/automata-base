@@ -6,6 +6,12 @@ rust-version.workspace = true
 publish.workspace = true
 license = "MIT OR Apache-2.0"
 description = "SCIP indexes, the precise tier."
+documentation = "https://docs.rs/automata-scip"
+repository.workspace = true
+homepage.workspace = true
+readme = "README.md"
+keywords.workspace = true
+categories.workspace = true
 
 [dependencies]
 scip.workspace = true
@@ -21,3 +27,6 @@ automata-testkit = { version = "0.1.0", path = "../automata-testkit" }
 
 [lints]
 workspace = true
+
+[package.metadata.docs.rs]
+all-features = true

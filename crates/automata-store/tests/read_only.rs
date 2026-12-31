@@ -13,8 +13,6 @@
 //! shared-memory file. Both are tested here because both are what a reader is
 //! for.
 
-mod common;
-
 use std::error::Error;
 use std::fs;
 use std::os::unix::fs::FileTypeExt as _;
@@ -24,7 +22,7 @@ use std::process::Command;
 use automata_core::SessionId;
 use automata_events::{Actor, EventDraft, Payload, Timestamp};
 use automata_store::{Store, StoreError};
-use common::TempDir;
+use automata_testkit::TempDir;
 
 type Fallible = Result<(), Box<dyn Error>>;
 
@@ -35,7 +33,7 @@ fn session() -> Result<SessionId, Box<dyn Error>> {
     Ok(SessionId::parse("sess_0000000000000000000000000a")?)
 }
 
-fn ts() -> Timestamp {
+const fn ts() -> Timestamp {
     Timestamp::from_millis(1_700_000_000_000)
 }
 
@@ -133,7 +131,7 @@ fn assert_refused(log: &Path, at: &Path, plant: Plant, decoy: &Path, scratch: &P
     Ok(())
 }
 
-fn plant_name(plant: Plant) -> &'static str {
+const fn plant_name(plant: Plant) -> &'static str {
     match plant {
         Plant::Symlink => "symlink",
         Plant::Hardlink => "hardlink",
@@ -150,7 +148,7 @@ enum At {
 }
 
 impl At {
-    fn suffix(self) -> &'static str {
+    const fn suffix(self) -> &'static str {
         match self {
             Self::Log => "",
             Self::Wal => "-wal",

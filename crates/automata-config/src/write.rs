@@ -96,8 +96,8 @@ impl Layer {
     #[must_use]
     pub const fn as_str(self) -> &'static str {
         match self {
-            Layer::Global => "global",
-            Layer::Workspace => "workspace",
+            Self::Global => "global",
+            Self::Workspace => "workspace",
         }
     }
 }
@@ -249,19 +249,19 @@ pub enum WriteError {
 impl fmt::Display for WriteError {
     fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
-            WriteError::Credential { key } => write!(
+            Self::Credential { key } => write!(
                 formatter,
                 "`{key}` names the credentials store: a secret is not a setting, and a client \
                  writes the workspace layer only; use `automata auth set` for a credential"
             ),
-            WriteError::UnknownKey { key, suggestions } => {
+            Self::UnknownKey { key, suggestions } => {
                 write!(formatter, "`{key}` is not a configuration key{suggestions}")
             }
-            WriteError::NotALeaf { key } => write!(
+            Self::NotALeaf { key } => write!(
                 formatter,
                 "`{key}` names a table, not a value: set one of its keys instead"
             ),
-            WriteError::Duplicate { key, files } => {
+            Self::Duplicate { key, files } => {
                 let files: Vec<String> = files
                     .iter()
                     .map(|path| path.display().to_string())
@@ -273,7 +273,7 @@ impl fmt::Display for WriteError {
                     files.join(", ")
                 )
             }
-            WriteError::Unsupported { path, key, detail } => {
+            Self::Unsupported { path, key, detail } => {
                 if key.is_empty() {
                     write!(formatter, "{}: {detail}", path.display())
                 } else {
@@ -284,7 +284,7 @@ impl fmt::Display for WriteError {
                     )
                 }
             }
-            WriteError::Conflict {
+            Self::Conflict {
                 key,
                 path,
                 expected,
@@ -297,20 +297,20 @@ impl fmt::Display for WriteError {
                 expected.as_deref().unwrap_or("no file"),
                 found.as_deref().unwrap_or("no file"),
             ),
-            WriteError::Invalid { path, key, source } => write!(
+            Self::Invalid { path, key, source } => write!(
                 formatter,
                 "`{key}` was not written: the edit of {} would not validate: {source}",
                 path.display()
             ),
-            WriteError::Permission { key, source, .. } => {
+            Self::Permission { key, source, .. } => {
                 write!(formatter, "`{key}` was not written: {source}")
             }
-            WriteError::Foreign { path } => write!(
+            Self::Foreign { path } => write!(
                 formatter,
                 "{} belongs to another crate and is not a settings file",
                 path.display()
             ),
-            WriteError::Io { path, source } => {
+            Self::Io { path, source } => {
                 write!(formatter, "{}: {source}", path.display())
             }
         }
@@ -320,16 +320,16 @@ impl fmt::Display for WriteError {
 impl std::error::Error for WriteError {
     fn source(&self) -> Option<&(dyn std::error::Error + 'static)> {
         match self {
-            WriteError::Invalid { source, .. } => Some(source.as_ref()),
-            WriteError::Permission { source, .. } => Some(source.as_ref()),
-            WriteError::Io { source, .. } => Some(source),
-            WriteError::Credential { .. }
-            | WriteError::UnknownKey { .. }
-            | WriteError::NotALeaf { .. }
-            | WriteError::Duplicate { .. }
-            | WriteError::Unsupported { .. }
-            | WriteError::Conflict { .. }
-            | WriteError::Foreign { .. } => None,
+            Self::Invalid { source, .. } => Some(source.as_ref()),
+            Self::Permission { source, .. } => Some(source.as_ref()),
+            Self::Io { source, .. } => Some(source),
+            Self::Credential { .. }
+            | Self::UnknownKey { .. }
+            | Self::NotALeaf { .. }
+            | Self::Duplicate { .. }
+            | Self::Unsupported { .. }
+            | Self::Conflict { .. }
+            | Self::Foreign { .. } => None,
         }
     }
 }
@@ -339,17 +339,15 @@ impl WriteError {
     #[must_use]
     pub fn key(&self) -> Option<&str> {
         match self {
-            WriteError::Credential { key }
-            | WriteError::UnknownKey { key, .. }
-            | WriteError::NotALeaf { key }
-            | WriteError::Duplicate { key, .. }
-            | WriteError::Conflict { key, .. }
-            | WriteError::Permission { key, .. }
-            | WriteError::Invalid { key, .. } => Some(key),
-            WriteError::Unsupported { key, .. } if !key.is_empty() => Some(key),
-            WriteError::Unsupported { .. } | WriteError::Foreign { .. } | WriteError::Io { .. } => {
-                None
-            }
+            Self::Credential { key }
+            | Self::UnknownKey { key, .. }
+            | Self::NotALeaf { key }
+            | Self::Duplicate { key, .. }
+            | Self::Conflict { key, .. }
+            | Self::Permission { key, .. }
+            | Self::Invalid { key, .. } => Some(key),
+            Self::Unsupported { key, .. } if !key.is_empty() => Some(key),
+            Self::Unsupported { .. } | Self::Foreign { .. } | Self::Io { .. } => None,
         }
     }
 
@@ -357,16 +355,16 @@ impl WriteError {
     #[must_use]
     pub fn path(&self) -> Option<&Path> {
         match self {
-            WriteError::Unsupported { path, .. }
-            | WriteError::Conflict { path, .. }
-            | WriteError::Invalid { path, .. }
-            | WriteError::Foreign { path }
-            | WriteError::Io { path, .. } => Some(path),
-            WriteError::Credential { .. }
-            | WriteError::UnknownKey { .. }
-            | WriteError::NotALeaf { .. }
-            | WriteError::Duplicate { .. }
-            | WriteError::Permission { .. } => None,
+            Self::Unsupported { path, .. }
+            | Self::Conflict { path, .. }
+            | Self::Invalid { path, .. }
+            | Self::Foreign { path }
+            | Self::Io { path, .. } => Some(path),
+            Self::Credential { .. }
+            | Self::UnknownKey { .. }
+            | Self::NotALeaf { .. }
+            | Self::Duplicate { .. }
+            | Self::Permission { .. } => None,
         }
     }
 }
@@ -386,8 +384,8 @@ impl Writer {
     /// `<root>/<marker>/projects/<name>`, which this type never joins, so a write
     /// through it cannot land in a project layer.
     #[must_use]
-    pub fn workspace(root: &Path) -> Writer {
-        Writer {
+    pub fn workspace(root: &Path) -> Self {
+        Self {
             directory: root.join(WORKSPACE_MARKER),
             layer: Layer::Workspace,
             canonical: false,
@@ -396,8 +394,8 @@ impl Writer {
 
     /// A writer for the user's global layer, when the environment names one.
     #[must_use]
-    pub fn global() -> Option<Writer> {
-        global_config_dir().map(|directory| Writer {
+    pub fn global() -> Option<Self> {
+        global_config_dir().map(|directory| Self {
             directory,
             layer: Layer::Global,
             canonical: false,
@@ -409,8 +407,8 @@ impl Writer {
     /// Used by the CLI's `--root` handling and by tests; the two constructors
     /// above are the ones a caller should reach for.
     #[must_use]
-    pub fn in_directory(directory: impl Into<PathBuf>, layer: Layer) -> Writer {
-        Writer {
+    pub fn in_directory(directory: impl Into<PathBuf>, layer: Layer) -> Self {
+        Self {
             directory: directory.into(),
             layer,
             canonical: false,
@@ -423,14 +421,14 @@ impl Writer {
     /// The CLI uses this mode; legacy tests and migration tooling keep the
     /// compatibility default.
     #[must_use]
-    pub fn canonical(mut self) -> Self {
+    pub const fn canonical(mut self) -> Self {
         self.canonical = true;
         self
     }
 
     /// Whether this writer targets only the canonical two-file layer.
     #[must_use]
-    pub fn is_canonical(&self) -> bool {
+    pub const fn is_canonical(&self) -> bool {
         self.canonical
     }
 
@@ -442,7 +440,7 @@ impl Writer {
 
     /// Which layer this writer writes.
     #[must_use]
-    pub fn layer(&self) -> Layer {
+    pub const fn layer(&self) -> Layer {
         self.layer
     }
 
@@ -454,7 +452,7 @@ impl Writer {
     /// record). The list is names, never a path:
     /// this crate does not learn where the credentials file is, only what it is
     /// called in a directory the resolver may read.
-    fn foreign(&self) -> &'static [&'static str] {
+    const fn foreign(&self) -> &'static [&'static str] {
         match self.layer {
             Layer::Global => GLOBAL_FOREIGN,
             Layer::Workspace => FOREIGN,
@@ -940,7 +938,7 @@ impl Writer {
     /// A rule is only validated here, but the scope is still the layer's: a
     /// `Rule` built for the wrong scope is a rule the policy builder would
     /// refuse later, and the write should not manufacture one.
-    fn scope(&self) -> Scope {
+    const fn scope(&self) -> Scope {
         match self.layer {
             Layer::Global => Scope::Global,
             Layer::Workspace => Scope::Workspace,
@@ -1339,7 +1337,7 @@ fn line_number(text: &str, offset: usize) -> usize {
 }
 
 /// Skip spaces and tabs.
-fn skip_spaces(bytes: &[u8], mut pos: usize) -> usize {
+const fn skip_spaces(bytes: &[u8], mut pos: usize) -> usize {
     while pos < bytes.len() && (bytes[pos] == b' ' || bytes[pos] == b'\t') {
         pos += 1;
     }
@@ -1476,13 +1474,13 @@ fn value_end(bytes: &[u8], start: usize) -> Option<usize> {
     match bytes[pos] {
         b'"' => {
             if bytes[pos..].starts_with(b"\"\"\"") {
-                return delimited(bytes, pos + 3, b"\"\"\"", true);
+                return delimited(bytes, pos + 3, b"\"\"\"", EscapeStyle::Escaped);
             }
             string_end(bytes, pos + 1, b'"')
         }
         b'\'' => {
             if bytes[pos..].starts_with(b"'''") {
-                return delimited(bytes, pos + 3, b"'''", false);
+                return delimited(bytes, pos + 3, b"'''", EscapeStyle::Literal);
             }
             string_end(bytes, pos + 1, b'\'')
         }
@@ -1501,7 +1499,7 @@ fn value_end(bytes: &[u8], start: usize) -> Option<usize> {
 }
 
 /// The end of a single-line string whose body starts at `start`.
-fn string_end(bytes: &[u8], start: usize, quote: u8) -> Option<usize> {
+const fn string_end(bytes: &[u8], start: usize, quote: u8) -> Option<usize> {
     let mut pos = start;
     while pos < bytes.len() {
         if bytes[pos] == b'\\' && quote == b'"' {
@@ -1519,11 +1517,18 @@ fn string_end(bytes: &[u8], start: usize, quote: u8) -> Option<usize> {
     None
 }
 
+/// How escape sequences are treated inside a multi-line string.
+#[derive(Clone, Copy)]
+enum EscapeStyle {
+    Literal,
+    Escaped,
+}
+
 /// The end of a multi-line string whose body starts at `start`.
-fn delimited(bytes: &[u8], start: usize, delimiter: &[u8], escapes: bool) -> Option<usize> {
+fn delimited(bytes: &[u8], start: usize, delimiter: &[u8], escapes: EscapeStyle) -> Option<usize> {
     let mut pos = start;
     while pos + delimiter.len() <= bytes.len() {
-        if escapes && bytes[pos] == b'\\' {
+        if matches!(escapes, EscapeStyle::Escaped) && bytes[pos] == b'\\' {
             pos += 2;
             continue;
         }
@@ -1543,7 +1548,7 @@ fn balanced(bytes: &[u8], start: usize) -> Option<usize> {
         match bytes[pos] {
             b'"' => {
                 pos = if bytes[pos..].starts_with(b"\"\"\"") {
-                    delimited(bytes, pos + 3, b"\"\"\"", true)?
+                    delimited(bytes, pos + 3, b"\"\"\"", EscapeStyle::Escaped)?
                 } else {
                     string_end(bytes, pos + 1, b'"')?
                 };
@@ -1551,7 +1556,7 @@ fn balanced(bytes: &[u8], start: usize) -> Option<usize> {
             }
             b'\'' => {
                 pos = if bytes[pos..].starts_with(b"'''") {
-                    delimited(bytes, pos + 3, b"'''", false)?
+                    delimited(bytes, pos + 3, b"'''", EscapeStyle::Literal)?
                 } else {
                     string_end(bytes, pos + 1, b'\'')?
                 };

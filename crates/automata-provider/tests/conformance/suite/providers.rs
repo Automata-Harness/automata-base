@@ -400,7 +400,7 @@ pub const PROVIDERS: &[Provider] = &[
 impl Provider {
     /// Whether this build has an adapter that can speak this provider's
     /// protocol.
-    pub fn has_adapter(&self) -> bool {
+    pub const fn has_adapter(&self) -> bool {
         matches!(
             self.protocol,
             Protocol::ChatCompletions | Protocol::Responses | Protocol::Messages | Protocol::Gemini
@@ -529,7 +529,7 @@ fn one_call(id: &str, name: &str, arguments: &str, end: TurnEnd) -> Completion {
 }
 
 /// The usage a fixture's body reported, in the harness's shape.
-fn usage(input: u64, output: u64, reasoning: u64, cache_read: u64) -> Usage {
+const fn usage(input: u64, output: u64, reasoning: u64, cache_read: u64) -> Usage {
     Usage {
         input,
         output,
@@ -658,7 +658,7 @@ fn chat_body(lines: &[String]) -> String {
 }
 
 /// The cache members a chat provider puts in its usage object.
-fn chat_cache_fields(provider: &Provider) -> &'static str {
+const fn chat_cache_fields(provider: &Provider) -> &'static str {
     match provider.cache {
         // The messages protocol is the only explicit one, and it never reaches
         // this function; the `None` arm shares the empty answer.
@@ -1110,40 +1110,84 @@ fn chat_stream_cell(provider: &Provider, quirk: Quirk) -> Cell {
 }
 
 /// The Gemini native protocol's fixtures.
-#[expect(
-    clippy::too_many_lines,
-    reason = "one match lists the Gemini fixture per quirk"
-)]
 fn gemini_cell(_provider: &Provider, quirk: Quirk) -> Cell {
-    fn gemini(json: &Value) -> String {
-        format!("data: {json}\n\n")
-    }
-    fn text(value: &str) -> Value {
-        json!({"candidates":[{"content":{"role":"model","parts":[{"text":value}]}}]})
-    }
-    fn call(name: &str, args: Option<Value>) -> Value {
-        let mut function = serde_json::Map::new();
-        function.insert(String::from("name"), json!(name));
-        if let Some(args) = args {
-            function.insert(String::from("args"), args);
+    match quirk {
+        Quirk::StopReasonAfterToolCalls
+        | Quirk::ToolIdentifiedByName
+        | Quirk::SerializedParallelCalls
+        | Quirk::MissingToolArguments
+        | Quirk::NullToolArguments
+        | Quirk::TruncatedArguments => gemini_tool_cell(quirk),
+        Quirk::ReasoningInsideOutput | Quirk::ReasoningSeparate => gemini_reasoning_cell(quirk),
+        Quirk::CacheReported | Quirk::CacheUnreported | Quirk::CacheDoubleCounted => {
+            gemini_cache_cell(quirk)
         }
-        json!({"candidates":[{"content":{"role":"model","parts":[{"functionCall":Value::Object(function)}]}}]})
+        Quirk::KeepAliveAndEmptyDelta => Cell::Proven(Fixture::Turn {
+            body: [
+                String::from(": keepalive\n\n"),
+                gemini_event(&gemini_text("hello")),
+                gemini_event(&gemini_finish(gemini_text(""), "STOP")),
+            ]
+            .concat(),
+            expected: answer("hello", TurnEnd::Answer),
+        }),
+        Quirk::ErrorMidStream => Cell::Proven(Fixture::MidStream {
+            body: [
+                gemini_event(&gemini_text("half an ans")),
+                gemini_event(&json!({"error":{"code":500,"message":"upstream reset"}})),
+            ]
+            .concat(),
+            status: 500,
+            text: String::from("half an ans"),
+        }),
+        Quirk::RateLimited => Cell::Proven(Fixture::Refusal(Error::RateLimited {
+            retry_after: Some(std::time::Duration::from_secs(2)),
+        })),
     }
-    fn finish(mut body: Value, reason: &str) -> Value {
-        if let Some(candidate) = body
-            .get_mut("candidates")
-            .and_then(Value::as_array_mut)
-            .and_then(|items| items.first_mut())
-        {
-            candidate["finishReason"] = json!(reason);
-        }
-        body
+}
+
+/// One Gemini SSE frame for a payload.
+fn gemini_event(json: &Value) -> String {
+    format!("data: {json}\n\n")
+}
+
+/// One Gemini text part.
+fn gemini_text(value: &str) -> Value {
+    json!({"candidates":[{"content":{"role":"model","parts":[{"text":value}]}}]})
+}
+
+/// One Gemini function-call part.
+fn gemini_call(name: &str, args: Option<Value>) -> Value {
+    let mut function = serde_json::Map::new();
+    function.insert(String::from("name"), json!(name));
+    if let Some(args) = args {
+        function.insert(String::from("args"), args);
     }
+    json!({"candidates":[{"content":{"role":"model","parts":[{"functionCall":Value::Object(function)}]}}]})
+}
+
+/// The body with a finish reason on its first candidate.
+fn gemini_finish(mut body: Value, reason: &str) -> Value {
+    if let Some(candidate) = body
+        .get_mut("candidates")
+        .and_then(Value::as_array_mut)
+        .and_then(|items| items.first_mut())
+    {
+        candidate["finishReason"] = json!(reason);
+    }
+    body
+}
+
+/// The Gemini tool-call fixtures.
+fn gemini_tool_cell(quirk: Quirk) -> Cell {
     match quirk {
         Quirk::StopReasonAfterToolCalls => Cell::Proven(Fixture::Turn {
             body: [
-                gemini(&text("looking")),
-                gemini(&finish(call("repl", Some(json!({"code":"1 + 1"}))), "STOP")),
+                gemini_event(&gemini_text("looking")),
+                gemini_event(&gemini_finish(
+                    gemini_call("repl", Some(json!({"code":"1 + 1"}))),
+                    "STOP",
+                )),
             ]
             .concat(),
             expected: Completion {
@@ -1152,11 +1196,14 @@ fn gemini_cell(_provider: &Provider, quirk: Quirk) -> Cell {
             },
         }),
         Quirk::ToolIdentifiedByName => Cell::Proven(Fixture::Turn {
-            body: gemini(&finish(call("repl", Some(json!({"code":"2 + 2"}))), "STOP")),
+            body: gemini_event(&gemini_finish(
+                gemini_call("repl", Some(json!({"code":"2 + 2"}))),
+                "STOP",
+            )),
             expected: one_call("repl", "repl", "{\"code\":\"2 + 2\"}", TurnEnd::ToolCalls),
         }),
         Quirk::SerializedParallelCalls => Cell::Proven(Fixture::Turn {
-            body: gemini(&finish(
+            body: gemini_event(&gemini_finish(
                 json!({"candidates":[{"content":{"role":"model","parts":[
                     {"functionCall":{"name":"repl","args":{"code":"1"}}},
                     {"functionCall":{"name":"repl","args":{"code":"2"}}}
@@ -1173,25 +1220,35 @@ fn gemini_cell(_provider: &Provider, quirk: Quirk) -> Cell {
             },
         }),
         Quirk::MissingToolArguments => Cell::Proven(Fixture::Turn {
-            body: gemini(&finish(call("list_files", None), "STOP")),
+            body: gemini_event(&gemini_finish(gemini_call("list_files", None), "STOP")),
             expected: one_call("list_files", "list_files", "{}", TurnEnd::ToolCalls),
         }),
         Quirk::NullToolArguments => Cell::Proven(Fixture::Turn {
-            body: gemini(&finish(call("list_files", Some(Value::Null)), "STOP")),
+            body: gemini_event(&gemini_finish(
+                gemini_call("list_files", Some(Value::Null)),
+                "STOP",
+            )),
             expected: one_call("list_files", "list_files", "{}", TurnEnd::ToolCalls),
         }),
         Quirk::TruncatedArguments => Cell::NotApplicable(
             "Gemini functionCall args arrive as one JSON object, not fragmented deltas",
         ),
+        _ => unreachable!("not a Gemini tool cell: {quirk:?}"),
+    }
+}
+
+/// The Gemini reasoning fixtures.
+fn gemini_reasoning_cell(quirk: Quirk) -> Cell {
+    match quirk {
         Quirk::ReasoningInsideOutput => {
-            let mut body = finish(text("thinking"), "STOP");
+            let mut body = gemini_finish(gemini_text("thinking"), "STOP");
             body["usageMetadata"] = json!({
                 "promptTokenCount": 100,
                 "candidatesTokenCount": 40,
                 "thoughtsTokenCount": 10
             });
             Cell::Proven(Fixture::Turn {
-                body: gemini(&body),
+                body: gemini_event(&body),
                 expected: Completion {
                     text: String::from("thinking"),
                     usage: usage(100, 40, 10, 0),
@@ -1200,29 +1257,36 @@ fn gemini_cell(_provider: &Provider, quirk: Quirk) -> Cell {
             })
         }
         Quirk::ReasoningSeparate => {
-            let mut body = finish(text(""), "STOP");
+            let mut body = gemini_finish(gemini_text(""), "STOP");
             body["usageMetadata"] = json!({
                 "promptTokenCount": 100,
                 "candidatesTokenCount": 30,
                 "thoughtsTokenCount": 40
             });
             Cell::Proven(Fixture::Turn {
-                body: gemini(&body),
+                body: gemini_event(&body),
                 expected: Completion {
                     usage: usage(100, 70, 40, 0),
                     ..Completion::empty()
                 },
             })
         }
+        _ => unreachable!("not a Gemini reasoning cell: {quirk:?}"),
+    }
+}
+
+/// The Gemini cache-accounting fixtures.
+fn gemini_cache_cell(quirk: Quirk) -> Cell {
+    match quirk {
         Quirk::CacheReported => {
-            let mut body = finish(text("cached"), "STOP");
+            let mut body = gemini_finish(gemini_text("cached"), "STOP");
             body["usageMetadata"] = json!({
                 "promptTokenCount": 100,
                 "candidatesTokenCount": 20,
                 "cachedContentTokenCount": 64
             });
             Cell::Proven(Fixture::Turn {
-                body: gemini(&body),
+                body: gemini_event(&body),
                 expected: Completion {
                     text: String::from("cached"),
                     usage: usage(100, 20, 0, 64),
@@ -1231,13 +1295,13 @@ fn gemini_cell(_provider: &Provider, quirk: Quirk) -> Cell {
             })
         }
         Quirk::CacheUnreported => {
-            let mut body = finish(text("cached"), "STOP");
+            let mut body = gemini_finish(gemini_text("cached"), "STOP");
             body["usageMetadata"] = json!({
                 "promptTokenCount": 100,
                 "candidatesTokenCount": 20
             });
             Cell::Proven(Fixture::Turn {
-                body: gemini(&body),
+                body: gemini_event(&body),
                 expected: Completion {
                     text: String::from("cached"),
                     usage: usage(100, 20, 0, 0),
@@ -1246,27 +1310,7 @@ fn gemini_cell(_provider: &Provider, quirk: Quirk) -> Cell {
             })
         }
         Quirk::CacheDoubleCounted => Cell::Uncovered,
-        Quirk::KeepAliveAndEmptyDelta => Cell::Proven(Fixture::Turn {
-            body: [
-                String::from(": keepalive\n\n"),
-                gemini(&text("hello")),
-                gemini(&finish(text(""), "STOP")),
-            ]
-            .concat(),
-            expected: answer("hello", TurnEnd::Answer),
-        }),
-        Quirk::ErrorMidStream => Cell::Proven(Fixture::MidStream {
-            body: [
-                gemini(&text("half an ans")),
-                gemini(&json!({"error":{"code":500,"message":"upstream reset"}})),
-            ]
-            .concat(),
-            status: 500,
-            text: String::from("half an ans"),
-        }),
-        Quirk::RateLimited => Cell::Proven(Fixture::Refusal(Error::RateLimited {
-            retry_after: Some(std::time::Duration::from_secs(2)),
-        })),
+        _ => unreachable!("not a Gemini cache cell: {quirk:?}"),
     }
 }
 

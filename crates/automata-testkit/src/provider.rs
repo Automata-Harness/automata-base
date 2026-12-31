@@ -53,6 +53,7 @@ pub struct Request {
 
 impl Request {
     /// A non-streaming request for `model`.
+    #[must_use]
     pub fn new(model: &str) -> Self {
         Self {
             provider: String::from("mock"),
@@ -62,6 +63,7 @@ impl Request {
     }
 
     /// A streaming request for `model`.
+    #[must_use]
     pub fn streaming(model: &str) -> Self {
         Self {
             provider: String::from("mock"),
@@ -71,6 +73,7 @@ impl Request {
     }
 
     /// A short form for a guard message.
+    #[must_use]
     pub fn label(&self) -> String {
         format!("{}:{}", self.provider, self.model)
     }
@@ -158,6 +161,7 @@ pub enum StopReason {
 
 impl StopReason {
     /// The name a provider uses on the wire.
+    #[must_use]
     pub const fn label(self) -> &'static str {
         match self {
             Self::Stop => "stop",
@@ -219,6 +223,7 @@ pub struct Completion {
 
 impl Completion {
     /// A completion with nothing in it.
+    #[must_use]
     pub fn empty() -> Self {
         Self {
             text: String::new(),
@@ -241,11 +246,13 @@ pub struct Turn {
 
 impl Turn {
     /// A turn from its frames and its meaning.
-    pub fn new(frames: Vec<Frame>, completion: Completion) -> Self {
+    #[must_use]
+    pub const fn new(frames: Vec<Frame>, completion: Completion) -> Self {
         Self { frames, completion }
     }
 
     /// Whether the frames carry any tool call.
+    #[must_use]
     pub fn has_tool_call(&self) -> bool {
         self.frames
             .iter()
@@ -331,6 +338,7 @@ pub struct ScriptedProvider {
 
 impl ScriptedProvider {
     /// A provider that will answer with `steps`, in order.
+    #[must_use]
     pub fn new(steps: Vec<Step>) -> Self {
         Self {
             steps: steps.into(),
@@ -339,21 +347,25 @@ impl ScriptedProvider {
     }
 
     /// A provider that answers with one turn and then refuses.
+    #[must_use]
     pub fn once(turn: Turn) -> Self {
         Self::new(vec![Step::Turn(turn)])
     }
 
     /// A provider that plays `quirk`'s script.
+    #[must_use]
     pub fn for_quirk(quirk: Quirk) -> Self {
         Self::new(quirk.script())
     }
 
     /// The requests it was asked, in order. What the adapter under test sent.
+    #[must_use]
     pub fn requests(&self) -> &[Request] {
         &self.requests
     }
 
     /// How many steps are left unplayed.
+    #[must_use]
     pub fn remaining(&self) -> usize {
         self.steps.len()
     }
@@ -385,7 +397,7 @@ pub struct CountingProvider<P> {
 
 impl<P> CountingProvider<P> {
     /// Wrap `inner`.
-    pub fn new(inner: P) -> Self {
+    pub const fn new(inner: P) -> Self {
         Self {
             inner,
             calls: 0,
@@ -394,7 +406,7 @@ impl<P> CountingProvider<P> {
     }
 
     /// How many turns were asked for.
-    pub fn calls(&self) -> u64 {
+    pub const fn calls(&self) -> u64 {
         self.calls
     }
 
@@ -418,7 +430,7 @@ impl<P> CountingProvider<P> {
     }
 
     /// The provider underneath.
-    pub fn inner(&self) -> &P {
+    pub const fn inner(&self) -> &P {
         &self.inner
     }
 }
@@ -492,6 +504,7 @@ pub enum Quirk {
 
 impl Quirk {
     /// Every quirk, so a test can loop and miss none.
+    #[must_use]
     pub const fn all() -> &'static [Self] {
         &[
             Self::StopReasonAfterToolCalls,
@@ -512,6 +525,7 @@ impl Quirk {
     }
 
     /// The quirk's name, as a fixture file would.
+    #[must_use]
     pub const fn label(self) -> &'static str {
         match self {
             Self::StopReasonAfterToolCalls => "stop-reason-after-tool-calls",
@@ -535,6 +549,7 @@ impl Quirk {
     ///
     /// One step, except for [`Quirk::RateLimited`]: a 429 is a refusal before
     /// any frame, so it is a [`ProviderError`] and not a [`Turn`].
+    #[must_use]
     pub fn script(self) -> Vec<Step> {
         match self {
             Self::RateLimited => vec![Step::Fail(ProviderError::RateLimited {
@@ -549,6 +564,7 @@ impl Quirk {
     /// For [`Quirk::RateLimited`] the turn is the one that would have followed
     /// the refusal, because the refusal itself is a [`ProviderError`] and not a
     /// frame; [`Quirk::script`] is the form a test drives.
+    #[must_use]
     pub fn turn(self) -> Turn {
         match self {
             Self::StopReasonAfterToolCalls => turn_stop_reason_after_tool_calls(),
@@ -573,6 +589,7 @@ impl Quirk {
     /// Structural, not a label check: it reads the frames and the declared
     /// completion, so a fixture whose frames stopped showing the quirk would
     /// fail here instead of passing on its name.
+    #[must_use]
     pub fn exhibited_by(self, step: &Step) -> bool {
         if self == Self::RateLimited {
             return matches!(step, Step::Fail(ProviderError::RateLimited { .. }));
@@ -1010,7 +1027,7 @@ fn turn_rate_limited() -> Turn {
     )
 }
 
-fn exhibits_rate_limited(_turn: &Turn) -> bool {
+const fn exhibits_rate_limited(_turn: &Turn) -> bool {
     false
 }
 

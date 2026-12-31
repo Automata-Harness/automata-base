@@ -99,7 +99,7 @@ impl Target {
 
     /// The URL, as the transport dials it.
     #[must_use]
-    pub fn url(&self) -> &Url {
+    pub const fn url(&self) -> &Url {
         &self.url
     }
 
@@ -110,7 +110,7 @@ impl Target {
     /// `automata-tools::http` hands it to the broker unchanged, and the client's own
     /// allowlist is checked against it.
     #[must_use]
-    pub fn resource(&self) -> &NetworkTarget {
+    pub const fn resource(&self) -> &NetworkTarget {
         &self.resource
     }
 
@@ -128,7 +128,7 @@ impl Target {
 
     /// The port, explicit or the scheme's default.
     #[must_use]
-    pub fn port(&self) -> u16 {
+    pub const fn port(&self) -> u16 {
         self.resource.port()
     }
 

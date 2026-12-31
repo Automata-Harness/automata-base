@@ -140,7 +140,7 @@ impl Scope {
 
     /// The sources this scope asks, in report order.
     #[must_use]
-    pub fn names(self) -> &'static [&'static str] {
+    pub const fn names(self) -> &'static [&'static str] {
         match self {
             Self::All => &[CROSSREF, OPENALEX, ARXIV],
             Self::Crossref => &[CROSSREF],
@@ -151,7 +151,7 @@ impl Scope {
 
     /// The stable name used in payloads.
     #[must_use]
-    pub fn as_str(self) -> &'static str {
+    pub const fn as_str(self) -> &'static str {
         match self {
             Self::All => "all",
             Self::Crossref => "crossref",
@@ -183,7 +183,7 @@ impl Direction {
 
     /// The stable name used in payloads.
     #[must_use]
-    pub fn as_str(self) -> &'static str {
+    pub const fn as_str(self) -> &'static str {
         match self {
             Self::CitedBy => "cited_by",
             Self::References => "references",
@@ -235,7 +235,7 @@ pub struct RateLimit {
 impl RateLimit {
     /// A window of `interval`, with nothing recorded yet.
     #[must_use]
-    pub fn new(interval: Duration) -> Self {
+    pub const fn new(interval: Duration) -> Self {
         Self {
             interval,
             last: Mutex::new(None),
@@ -244,7 +244,7 @@ impl RateLimit {
 
     /// The window's width.
     #[must_use]
-    pub fn interval(&self) -> Duration {
+    pub const fn interval(&self) -> Duration {
         self.interval
     }
 

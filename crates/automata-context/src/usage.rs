@@ -164,7 +164,7 @@ impl ContextUsage {
     /// Never in practice: the fold builds one entry per [`SectionKind::ALL`],
     /// so the index is always in range.
     #[must_use]
-    pub fn section(&self, kind: SectionKind) -> &SectionUsage {
+    pub const fn section(&self, kind: SectionKind) -> &SectionUsage {
         &self.sections[kind.index()]
     }
 }

@@ -13,6 +13,7 @@
 //! done - exactly one file handed to the extractor - and the timing check lives
 //! in `one_line_edit_is_under_two_seconds`, labelled advisory.
 
+#[path = "common/indexing.rs"]
 mod common;
 
 use std::cell::{Cell, RefCell};

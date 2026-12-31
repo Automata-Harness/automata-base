@@ -82,23 +82,23 @@ pub enum ResumeError {
 impl fmt::Display for ResumeError {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
-            ResumeError::NoLog { path } => {
+            Self::NoLog { path } => {
                 write!(f, "no session log at {}", path.display())
             }
-            ResumeError::Log { path, error } => {
+            Self::Log { path, error } => {
                 write!(f, "{} could not be resumed: {error}", path.display())
             }
-            ResumeError::UnknownSession { session } => write!(
+            Self::UnknownSession { session } => write!(
                 f,
                 "the log holds no creation for {session}: a session is created by an \
                  event, and this one was not"
             ),
-            ResumeError::Foreign { session, log } => write!(
+            Self::Foreign { session, log } => write!(
                 f,
                 "the fact is about {session} and this is the log of {log}: one log \
                  holds one session"
             ),
-            ResumeError::Stale { cursor, head } => match head {
+            Self::Stale { cursor, head } => match head {
                 Some(head) => write!(
                     f,
                     "the log is at {head} and this session folded to {cursor}: it moved \
@@ -106,7 +106,7 @@ impl fmt::Display for ResumeError {
                 ),
                 None => write!(f, "the log is empty and this session folded to {cursor}"),
             },
-            ResumeError::Refused { error } => write!(
+            Self::Refused { error } => write!(
                 f,
                 "the fact was not written because the log would not project it: {error}"
             ),
@@ -117,8 +117,8 @@ impl fmt::Display for ResumeError {
 impl std::error::Error for ResumeError {
     fn source(&self) -> Option<&(dyn std::error::Error + 'static)> {
         match self {
-            ResumeError::Log { error, .. } => Some(error),
-            ResumeError::Refused { error } => Some(error),
+            Self::Log { error, .. } => Some(error),
+            Self::Refused { error } => Some(error),
             _ => None,
         }
     }
@@ -132,7 +132,7 @@ impl ResumeError {
     /// says "sqlite: no such table" without saying which log is a message the
     /// operator has to guess at.
     pub(crate) fn log(path: &std::path::Path, error: StoreError) -> Self {
-        ResumeError::Log {
+        Self::Log {
             path: path.to_path_buf(),
             error,
         }

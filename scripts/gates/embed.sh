@@ -8,9 +8,9 @@ command -v cargo >/dev/null || {
     echo "embed: cargo missing" >&2
     exit 2
 }
-root=$(cargo metadata --format-version 1 --no-deps --manifest-path examples/embed/Cargo.toml --offline | python3 -c 'import json,sys; print(json.load(sys.stdin)["workspace_root"])')
+root=$(cargo metadata --format-version 1 --no-deps --manifest-path examples/embed/Cargo.toml | python3 -c 'import json,sys; print(json.load(sys.stdin)["workspace_root"])')
 [ "$root" = "$ROOT/examples/embed" ] || {
     echo "embed: consumer unexpectedly joined workspace: $root" >&2
     exit 1
 }
-cargo run --locked --offline --manifest-path examples/embed/Cargo.toml
+cargo run --locked --manifest-path examples/embed/Cargo.toml

@@ -99,7 +99,7 @@ impl Request {
 
     /// The method.
     #[must_use]
-    pub fn method(&self) -> Method {
+    pub const fn method(&self) -> Method {
         self.method
     }
 
@@ -111,7 +111,7 @@ impl Request {
 
     /// The headers.
     #[must_use]
-    pub fn headers(&self) -> &Headers {
+    pub const fn headers(&self) -> &Headers {
         &self.headers
     }
 
@@ -121,7 +121,7 @@ impl Request {
     /// rewritten. The count is the signal: [`crate::Client`] logs it, and a
     /// caller can decide to fail the call instead.
     #[must_use]
-    pub fn refused_headers(&self) -> usize {
+    pub const fn refused_headers(&self) -> usize {
         self.refused_headers
     }
 
@@ -148,17 +148,17 @@ impl Artifact {
 
     /// How many bytes were written.
     #[must_use]
-    pub fn len(&self) -> u64 {
+    pub const fn len(&self) -> u64 {
         self.len
     }
 
     /// Whether the body was empty.
     #[must_use]
-    pub fn is_empty(&self) -> bool {
+    pub const fn is_empty(&self) -> bool {
         self.len == 0
     }
 
-    pub(crate) fn new(path: PathBuf, len: u64) -> Self {
+    pub(crate) const fn new(path: PathBuf, len: u64) -> Self {
         Self { path, len }
     }
 }
@@ -177,6 +177,7 @@ pub struct StreamResponse {
 
 impl StreamResponse {
     /// Build a streaming response from its parts.
+    #[must_use]
     pub fn new(status: u16, headers: Headers, body: Box<dyn Read + Send>) -> Self {
         Self {
             status,
@@ -187,17 +188,18 @@ impl StreamResponse {
 
     /// The status code.
     #[must_use]
-    pub fn status(&self) -> u16 {
+    pub const fn status(&self) -> u16 {
         self.status
     }
 
     /// The response headers.
     #[must_use]
-    pub fn headers(&self) -> &Headers {
+    pub const fn headers(&self) -> &Headers {
         &self.headers
     }
 
     /// Take the body reader.
+    #[must_use]
     pub fn into_body(self) -> Box<dyn Read + Send> {
         self.body
     }
@@ -229,19 +231,19 @@ pub struct Response {
 impl Response {
     /// The status code.
     #[must_use]
-    pub fn status(&self) -> u16 {
+    pub const fn status(&self) -> u16 {
         self.status
     }
 
     /// The response headers.
     #[must_use]
-    pub fn headers(&self) -> &Headers {
+    pub const fn headers(&self) -> &Headers {
         &self.headers
     }
 
     /// The body on disk.
     #[must_use]
-    pub fn body(&self) -> &Artifact {
+    pub const fn body(&self) -> &Artifact {
         &self.body
     }
 
@@ -251,7 +253,7 @@ impl Response {
         (200..300).contains(&self.status)
     }
 
-    pub(crate) fn new(status: u16, headers: Headers, body: Artifact) -> Self {
+    pub(crate) const fn new(status: u16, headers: Headers, body: Artifact) -> Self {
         Self {
             status,
             headers,

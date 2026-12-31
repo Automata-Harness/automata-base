@@ -395,13 +395,13 @@ impl Store {
     /// `None` for a writer's open and for an in-memory store: neither pinned a
     /// source inode to compare a later reopen against.
     #[must_use]
-    pub fn source_identity(&self) -> Option<LogIdentity> {
+    pub const fn source_identity(&self) -> Option<LogIdentity> {
         self.source_identity
     }
 
     /// Whether this store refuses writes.
     #[must_use]
-    pub fn is_read_only(&self) -> bool {
+    pub const fn is_read_only(&self) -> bool {
         self.read_only
     }
 
@@ -419,7 +419,7 @@ impl Store {
     /// Returns [`StoreError::ScratchRemove`] when the private copy cannot be
     /// removed. A store without a copy always succeeds.
     pub fn close(self) -> Result<(), StoreError> {
-        let Store { conn, scratch, .. } = self;
+        let Self { conn, scratch, .. } = self;
         // The copy is removed only once the connection that named it is gone.
         // The implicit `Drop` gets this from the field order; an explicit
         // close must not depend on a drop that has not run yet.

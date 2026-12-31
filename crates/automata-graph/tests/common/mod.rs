@@ -22,8 +22,6 @@
 //! a different part of it; the crate denies warnings, so the alternative is
 //! five near-copies of the same fixture.
 
-#![allow(dead_code)]
-
 use std::error::Error;
 
 use automata_graph::{
@@ -282,6 +280,10 @@ fn knowledge_batch(core: ProjectKey, open: &SymbolRef) -> Result<Snapshot, Box<d
 }
 
 /// Build the fixture.
+///
+/// # Errors
+///
+/// Returns an error when a fixture key or snapshot entry cannot be constructed.
 pub fn fixture() -> Result<Fixture, Box<dyn Error>> {
     let core = ProjectKey::parse(CORE)?;
     let app = ProjectKey::parse(APP)?;

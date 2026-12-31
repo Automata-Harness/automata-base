@@ -154,32 +154,32 @@ pub enum Containment {
 impl Containment {
     /// Whether containment is proven.
     #[must_use]
-    pub fn is_yes(&self) -> bool {
-        matches!(self, Containment::Yes)
+    pub const fn is_yes(&self) -> bool {
+        matches!(self, Self::Yes)
     }
 
     /// Whether a strict containment is disproven, with a witness.
     #[must_use]
-    pub fn is_no(&self) -> bool {
-        matches!(self, Containment::No { .. })
+    pub const fn is_no(&self) -> bool {
+        matches!(self, Self::No { .. })
     }
 
     /// The witness that disproves containment, when there is one.
     #[must_use]
     pub fn witness(&self) -> Option<&str> {
         match self {
-            Containment::No { witness } => Some(witness),
-            Containment::Yes | Containment::Unknown => None,
+            Self::No { witness } => Some(witness),
+            Self::Yes | Self::Unknown => None,
         }
     }
 
     /// The word an explanation uses.
     #[must_use]
-    pub fn as_str(&self) -> &'static str {
+    pub const fn as_str(&self) -> &'static str {
         match self {
-            Containment::Yes => "yes",
-            Containment::No { .. } => "no",
-            Containment::Unknown => "unknown",
+            Self::Yes => "yes",
+            Self::No { .. } => "no",
+            Self::Unknown => "unknown",
         }
     }
 }
@@ -187,7 +187,7 @@ impl Containment {
 impl fmt::Display for Containment {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
-            Containment::No { witness } => write!(f, "no (witness `{witness}`)"),
+            Self::No { witness } => write!(f, "no (witness `{witness}`)"),
             other => f.write_str(other.as_str()),
         }
     }
@@ -213,12 +213,12 @@ pub enum Shape {
 impl Shape {
     /// The word an explanation uses.
     #[must_use]
-    pub fn as_str(self) -> &'static str {
+    pub const fn as_str(self) -> &'static str {
         match self {
-            Shape::Exact => "exact",
-            Shape::Prefix => "prefix",
-            Shape::Glob => "glob",
-            Shape::Any => "any",
+            Self::Exact => "exact",
+            Self::Prefix => "prefix",
+            Self::Glob => "glob",
+            Self::Any => "any",
         }
     }
 }
@@ -247,8 +247,8 @@ pub enum Pattern {
 impl Pattern {
     /// An exact pattern.
     #[must_use]
-    pub fn exact(text: &str) -> Pattern {
-        Pattern::Exact(text.to_owned())
+    pub fn exact(text: &str) -> Self {
+        Self::Exact(text.to_owned())
     }
 
     /// A prefix pattern. A trailing `/` is removed so `src/` and `src` mean the
@@ -259,12 +259,12 @@ impl Pattern {
     /// prefix would be a second spelling of "everything", and two spellings of
     /// one set is the shape of bug this module exists to remove.
     #[must_use]
-    pub fn prefix(text: &str) -> Pattern {
+    pub fn prefix(text: &str) -> Self {
         let trimmed = text.trim_end_matches('/');
         if trimmed.is_empty() {
-            return Pattern::Any;
+            return Self::Any;
         }
-        Pattern::Prefix(trimmed.to_owned())
+        Self::Prefix(trimmed.to_owned())
     }
 
     /// A glob pattern. An empty pattern or one with a NUL is refused: an empty
@@ -274,7 +274,7 @@ impl Pattern {
     ///
     /// Returns [`PermissionError::MalformedGlob`] when `text` is empty or
     /// contains a NUL byte.
-    pub fn glob(text: &str) -> Result<Pattern, PermissionError> {
+    pub fn glob(text: &str) -> Result<Self, PermissionError> {
         if text.is_empty() {
             return Err(PermissionError::MalformedGlob {
                 pattern: text.to_owned(),
@@ -287,24 +287,24 @@ impl Pattern {
                 message: "it contains a NUL byte",
             });
         }
-        Ok(Pattern::Glob(text.to_owned()))
+        Ok(Self::Glob(text.to_owned()))
     }
 
     /// Every resource of the kind.
     #[must_use]
-    pub fn any() -> Pattern {
-        Pattern::Any
+    pub const fn any() -> Self {
+        Self::Any
     }
 
     /// How this pattern is spelled. Descriptive only: see [`Shape`].
     #[must_use]
-    pub fn shape(&self) -> Shape {
+    pub const fn shape(&self) -> Shape {
         match self {
-            Pattern::Exact(_) => Shape::Exact,
-            Pattern::Prefix(text) if text.is_empty() => Shape::Any,
-            Pattern::Prefix(_) => Shape::Prefix,
-            Pattern::Glob(_) => Shape::Glob,
-            Pattern::Any => Shape::Any,
+            Self::Exact(_) => Shape::Exact,
+            Self::Prefix(text) if text.is_empty() => Shape::Any,
+            Self::Prefix(_) => Shape::Prefix,
+            Self::Glob(_) => Shape::Glob,
+            Self::Any => Shape::Any,
         }
     }
 
@@ -313,8 +313,8 @@ impl Pattern {
     #[must_use]
     pub fn matches(&self, text: &str) -> bool {
         match self {
-            Pattern::Exact(pattern) => pattern == text,
-            Pattern::Prefix(prefix) => {
+            Self::Exact(pattern) => pattern == text,
+            Self::Prefix(prefix) => {
                 if prefix.is_empty() {
                     return true;
                 }
@@ -323,12 +323,12 @@ impl Pattern {
                         .strip_prefix(prefix)
                         .is_some_and(|rest| rest.starts_with('/'))
             }
-            Pattern::Glob(pattern) => {
+            Self::Glob(pattern) => {
                 let pattern: Vec<char> = pattern.chars().collect();
                 let text: Vec<char> = text.chars().collect();
                 glob_at(&pattern, &text)
             }
-            Pattern::Any => true,
+            Self::Any => true,
         }
     }
 
@@ -340,7 +340,7 @@ impl Pattern {
     /// rules, and everything else is a tie, so an incomplete answer is safe by
     /// construction rather than by argument.
     #[must_use]
-    pub fn contains(&self, other: &Pattern) -> Containment {
+    pub fn contains(&self, other: &Self) -> Containment {
         // The same text governs the same set, whatever the shape.
         if self == other {
             return Containment::Yes;
@@ -348,7 +348,7 @@ impl Pattern {
         // An `Exact` other is decided by the matcher, which is the definition of
         // "governs". This case is complete: either `self` matches the one
         // resource, or that resource is the witness.
-        if let Pattern::Exact(text) = other {
+        if let Self::Exact(text) = other {
             if self.matches(text) {
                 return Containment::Yes;
             }
@@ -375,7 +375,7 @@ impl Pattern {
     /// equality would be a claim the code cannot back; the pair is still a tie,
     /// which is what resolution cares about.
     #[must_use]
-    pub fn governs_same_set(&self, other: &Pattern) -> bool {
+    pub fn governs_same_set(&self, other: &Self) -> bool {
         self.contains(other).is_yes() && other.contains(self).is_yes()
     }
 
@@ -383,8 +383,8 @@ impl Pattern {
     #[must_use]
     pub fn as_str(&self) -> &str {
         match self {
-            Pattern::Exact(text) | Pattern::Prefix(text) | Pattern::Glob(text) => text,
-            Pattern::Any => "*",
+            Self::Exact(text) | Self::Prefix(text) | Self::Glob(text) => text,
+            Self::Any => "*",
         }
     }
 
@@ -396,7 +396,7 @@ impl Pattern {
     /// claim in a comment: a candidate that is not a witness produces `None`, so
     /// the caller falls through to the next candidate or to
     /// [`Containment::Unknown`].
-    fn no_if_witness(&self, other: &Pattern, candidate: &str) -> Option<Containment> {
+    fn no_if_witness(&self, other: &Self, candidate: &str) -> Option<Containment> {
         if other.matches(candidate) && !self.matches(candidate) {
             Some(Containment::No {
                 witness: candidate.to_owned(),
@@ -412,29 +412,29 @@ impl Pattern {
     /// its literal stem, and `head + "**"` matches every string beginning with
     /// `head`. Nothing here may answer `true` on a guess, because a `Yes` is
     /// used affirmatively - it lets a rule be dominated.
-    fn proven_yes(&self, other: &Pattern) -> bool {
+    fn proven_yes(&self, other: &Self) -> bool {
         match self {
-            Pattern::Any => true,
+            Self::Any => true,
             // A hand-built empty prefix matches everything; the constructor
             // normalizes it to `Any`, but this arm keeps the relation honest for
             // a `Prefix` that arrived from a deserialized event.
-            Pattern::Prefix(prefix) if prefix.is_empty() => true,
-            Pattern::Exact(text) => match other {
+            Self::Prefix(prefix) if prefix.is_empty() => true,
+            Self::Exact(text) => match other {
                 // A glob with no wildcard governs exactly one resource, so it is
                 // the same set as the exact pattern naming it.
-                Pattern::Glob(glob) => is_literal(glob) && glob == text,
+                Self::Glob(glob) => is_literal(glob) && glob == text,
                 _ => false,
             },
-            Pattern::Prefix(prefix) => match other {
-                Pattern::Prefix(inner) => inner.starts_with(&under(prefix)),
-                Pattern::Glob(glob) => literal_stem(glob).starts_with(&under(prefix)),
-                Pattern::Any | Pattern::Exact(_) => false,
+            Self::Prefix(prefix) => match other {
+                Self::Prefix(inner) => inner.starts_with(&under(prefix)),
+                Self::Glob(glob) => literal_stem(glob).starts_with(&under(prefix)),
+                Self::Any | Self::Exact(_) => false,
             },
-            Pattern::Glob(glob) => literal_head(glob).is_some_and(|head| match other {
-                Pattern::Any => head.is_empty(),
-                Pattern::Prefix(inner) => inner.starts_with(head),
-                Pattern::Glob(inner) => literal_stem(inner).starts_with(head),
-                Pattern::Exact(_) => false,
+            Self::Glob(glob) => literal_head(glob).is_some_and(|head| match other {
+                Self::Any => head.is_empty(),
+                Self::Prefix(inner) => inner.starts_with(head),
+                Self::Glob(inner) => literal_stem(inner).starts_with(head),
+                Self::Exact(_) => false,
             }),
         }
     }

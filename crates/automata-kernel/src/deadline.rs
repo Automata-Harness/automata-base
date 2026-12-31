@@ -53,7 +53,7 @@ impl Deadline {
     /// A deadline that never expires, for work whose bound belongs to the
     /// operation inside it rather than to the enclosing wait.
     #[must_use]
-    pub fn unbounded() -> Self {
+    pub const fn unbounded() -> Self {
         Self { at: None }
     }
 
@@ -65,7 +65,7 @@ impl Deadline {
 
     /// A deadline at an instant the caller already computed.
     #[must_use]
-    pub fn at(instant: Instant) -> Self {
+    pub const fn at(instant: Instant) -> Self {
         Self { at: Some(instant) }
     }
 

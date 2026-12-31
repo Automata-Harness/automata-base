@@ -364,6 +364,7 @@ fn response_json(response: Response) -> Result<Value, DiscoveryError> {
 
 /// Percent-encode one path segment, including `/`, so nested model ids stay
 /// one segment.
+#[must_use]
 pub fn encode_path_segment(text: &str) -> String {
     let mut encoded = String::new();
     for byte in text.bytes() {
@@ -377,6 +378,7 @@ pub fn encode_path_segment(text: &str) -> String {
 }
 
 /// Protocol headers discovery needs for an adapter kind.
+#[must_use]
 pub fn protocol_headers(protocol: Protocol) -> Vec<(String, String)> {
     match protocol {
         Protocol::Messages => vec![(

@@ -364,13 +364,7 @@ impl fmt::Display for LspError {
                 language,
                 known,
             } => fmt_unknown_server(f, name, language, known),
-            Self::Config { path, message } => {
-                write!(
-                    f,
-                    "{} is not a valid LSP registry: {message}",
-                    path.display()
-                )
-            }
+            Self::Config { path, message } => fmt_config(f, path, message),
             Self::TrustRefused { artifact, reason } => {
                 write!(f, "`{artifact}` is refused: {reason}")
             }
@@ -458,6 +452,15 @@ impl fmt::Display for LspError {
 }
 
 impl std::error::Error for LspError {}
+
+/// The invalid-registry refusal, kept out of `Display::fmt`.
+fn fmt_config(f: &mut fmt::Formatter<'_>, path: &Path, message: &str) -> fmt::Result {
+    write!(
+        f,
+        "{} is not a valid LSP registry: {message}",
+        path.display()
+    )
+}
 
 /// The `no server` refusal, naming every candidate and why it lost.
 fn fmt_no_server(

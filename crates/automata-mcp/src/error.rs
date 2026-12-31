@@ -212,7 +212,7 @@ impl McpError {
     /// does not claim; it is recorded as a suggestion rather than faked with a
     /// mapping that pretends the hint's words are this variant's.
     #[must_use]
-    pub fn code(&self) -> ErrorCode {
+    pub const fn code(&self) -> ErrorCode {
         match self {
             Self::Denied { .. } => ErrorCode::PermissionDenied,
             Self::NeedsConsent { .. } => ErrorCode::PermissionAskTimeout,

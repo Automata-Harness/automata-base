@@ -209,13 +209,13 @@ pub struct Budget {
 impl Budget {
     /// A budget of `tokens` estimated tokens.
     #[must_use]
-    pub fn new(tokens: usize) -> Self {
+    pub const fn new(tokens: usize) -> Self {
         Self { tokens }
     }
 
     /// The budget the answer was selected against.
     #[must_use]
-    pub fn tokens(&self) -> usize {
+    pub const fn tokens(&self) -> usize {
         self.tokens
     }
 }
@@ -268,7 +268,7 @@ impl Filters {
 
     /// The audience the answer is for.
     #[must_use]
-    pub fn audience(mut self, audience: Audience) -> Self {
+    pub const fn audience(mut self, audience: Audience) -> Self {
         self.audience = audience;
         self
     }
@@ -529,7 +529,7 @@ pub fn context_for_task(
     let mut capped = false;
 
     if tokens.is_empty() {
-        return Ok(assemble(candidates, budget, false));
+        return Ok(assemble(candidates, budget, ContextBound::Uncapped));
     }
 
     // The note leg. A decision is a note whose declaration says so, so both
@@ -583,7 +583,15 @@ pub fn context_for_task(
         excerpts(workspace, &roots, &symbols),
     );
 
-    Ok(assemble(candidates, budget, capped))
+    Ok(assemble(
+        candidates,
+        budget,
+        if capped {
+            ContextBound::Capped
+        } else {
+            ContextBound::Uncapped
+        },
+    ))
 }
 
 /// The fused answer anchored on a symbol and its neighbourhood.
@@ -622,10 +630,10 @@ pub fn context_for_symbol(
     let mut capped = false;
 
     let Some(anchor) = definition_seed(&reader, symbol)? else {
-        return Ok(assemble(candidates, budget, false));
+        return Ok(assemble(candidates, budget, ContextBound::Uncapped));
     };
     if !admitted_symbol(&reader, filters, symbol)? {
-        return Ok(assemble(candidates, budget, false));
+        return Ok(assemble(candidates, budget, ContextBound::Uncapped));
     }
     candidates.push(Candidate {
         seed: anchor.clone(),
@@ -646,7 +654,15 @@ pub fn context_for_symbol(
         excerpts(workspace, &roots, &symbols),
     );
 
-    Ok(assemble(candidates, budget, capped))
+    Ok(assemble(
+        candidates,
+        budget,
+        if capped {
+            ContextBound::Capped
+        } else {
+            ContextBound::Uncapped
+        },
+    ))
 }
 
 // ------------------------------------------------------------- the candidates
@@ -773,7 +789,14 @@ fn count_as_f64(value: usize) -> f64 {
 }
 
 /// Take the ranked prefix the budget admits, and report what was cut.
-fn assemble(candidates: Vec<Candidate>, budget: Budget, capped: bool) -> Context {
+#[derive(Clone, Copy)]
+enum ContextBound {
+    Capped,
+    Uncapped,
+}
+
+fn assemble(candidates: Vec<Candidate>, budget: Budget, bound: ContextBound) -> Context {
+    let capped = matches!(bound, ContextBound::Capped);
     let fused = fuse(candidates);
     let total = fused.len();
     let mut items = Vec::new();

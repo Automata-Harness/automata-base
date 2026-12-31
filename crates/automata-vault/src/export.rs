@@ -181,7 +181,7 @@ pub struct ExportFile {
 impl ExportFile {
     /// The note's vault-relative path, which is its identity in the artifact.
     #[must_use]
-    pub fn path(&self) -> &NotePath {
+    pub const fn path(&self) -> &NotePath {
         &self.path
     }
 
@@ -208,7 +208,7 @@ pub struct ManifestEntry {
 impl ManifestEntry {
     /// The file.
     #[must_use]
-    pub fn path(&self) -> &NotePath {
+    pub const fn path(&self) -> &NotePath {
         &self.path
     }
 
@@ -301,13 +301,13 @@ pub struct PublicEdge {
 impl PublicEdge {
     /// The exported note the edge starts at.
     #[must_use]
-    pub fn from(&self) -> &NotePath {
+    pub const fn from(&self) -> &NotePath {
         &self.from
     }
 
     /// What the edge points at.
     #[must_use]
-    pub fn to(&self) -> &ExportTarget {
+    pub const fn to(&self) -> &ExportTarget {
         &self.to
     }
 }
@@ -654,7 +654,7 @@ impl PublicExport {
 
     /// Whether the artifact publishes nothing.
     #[must_use]
-    pub fn is_empty(&self) -> bool {
+    pub const fn is_empty(&self) -> bool {
         self.files.is_empty()
     }
 

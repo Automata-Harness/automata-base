@@ -144,7 +144,7 @@ impl Lookup {
 
     /// The model change this lookup caused, when it caused one.
     #[must_use]
-    pub fn change(&self) -> Option<&ModelChange> {
+    pub const fn change(&self) -> Option<&ModelChange> {
         self.change.as_ref()
     }
 }
@@ -186,7 +186,7 @@ pub struct Insert {
 impl Insert {
     /// The slot this insertion displaced, when the cache was full.
     #[must_use]
-    pub fn evicted(&self) -> Option<&Evicted> {
+    pub const fn evicted(&self) -> Option<&Evicted> {
         self.evicted.as_ref()
     }
 }
@@ -291,7 +291,7 @@ impl EmbeddingCache {
 
     /// The model whose vectors the cache currently holds.
     #[must_use]
-    pub fn model(&self) -> Option<&ModelIdentity> {
+    pub const fn model(&self) -> Option<&ModelIdentity> {
         self.current.as_ref()
     }
 

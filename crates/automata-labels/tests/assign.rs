@@ -78,7 +78,7 @@ fn judged() -> Result<Registry, LabelError> {
     format::load(JUDGED)
 }
 
-fn at() -> Timestamp {
+const fn at() -> Timestamp {
     Timestamp::unix(1_763_000_000)
 }
 

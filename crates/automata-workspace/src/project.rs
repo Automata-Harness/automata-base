@@ -246,7 +246,7 @@ impl Project {
 
     /// The identity.
     #[must_use]
-    pub fn id(&self) -> &ProjectId {
+    pub const fn id(&self) -> &ProjectId {
         &self.id
     }
 
@@ -288,7 +288,7 @@ impl Project {
 
     /// The declared parent, when another project's root contains this one.
     #[must_use]
-    pub fn parent(&self) -> Option<&ProjectId> {
+    pub const fn parent(&self) -> Option<&ProjectId> {
         self.parent.as_ref()
     }
 

@@ -56,6 +56,7 @@ impl ToolCall {
     }
 
     /// Whether the provider had no call id, so the name is the handle.
+    #[must_use]
     pub fn identified_by_name(&self) -> bool {
         self.id == self.name
     }
@@ -77,6 +78,7 @@ pub enum TurnEnd {
 
 impl TurnEnd {
     /// Whether the caller has tools to run.
+    #[must_use]
     pub const fn wants_tools(self) -> bool {
         matches!(self, Self::ToolCalls)
     }
@@ -109,7 +111,8 @@ pub struct Completion {
 
 impl Completion {
     /// A turn with nothing in it.
-    pub fn empty() -> Self {
+    #[must_use]
+    pub const fn empty() -> Self {
         Self {
             text: String::new(),
             tool_calls: Vec::new(),
@@ -121,7 +124,8 @@ impl Completion {
     }
 
     /// Whether the caller has tools to run.
-    pub fn wants_tools(&self) -> bool {
+    #[must_use]
+    pub const fn wants_tools(&self) -> bool {
         self.end.wants_tools()
     }
 }

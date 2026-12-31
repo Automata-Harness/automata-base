@@ -94,12 +94,12 @@ Bad practices:
 
 /// The canonical automata module prompts supplied alongside the bridge prompts.
 #[must_use]
-pub fn canonical_prompts() -> [(&'static str, &'static str); 1] {
+pub const fn canonical_prompts() -> [(&'static str, &'static str); 1] {
     [("automata.fs", AUTOMATA_FS_PROMPT)]
 }
 
 /// The runtime-owned module prompts, in namespace order.
 #[must_use]
-pub fn prompts() -> [(&'static str, &'static str); 2] {
+pub const fn prompts() -> [(&'static str, &'static str); 2] {
     [("aio", AIO_PROMPT), ("stat", STAT_PROMPT)]
 }

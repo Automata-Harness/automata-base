@@ -102,13 +102,13 @@ pub mod triage;
 
 pub use ask::{
     AskAuthority, Askable, Choice, ImplementerAsker, PlanAsker, Question, QuestionDraft,
-    QuestionId, QuestionKind, QuestionRecord, RoleMarker,
+    QuestionId, QuestionKind, QuestionMode, QuestionRecord, RoleMarker,
 };
 pub use error::QuestionError;
 pub use event::{Answer, AnswerSource, DuplicateAsk, QuestionEvent};
 pub use inbox::{Inbox, InboxView, Merge, RecordedAnswer, State, Waiting};
 pub use report::{Suggestion, WorkerReport};
-pub use surface::{AcpRequest, Surface, Surfaces};
+pub use surface::{AcpRequest, Presence, Surface, Surfaces};
 pub use topup::{Pool, TopUp};
 pub use triage::{Policy, Route, Rule, Triage, When};
 

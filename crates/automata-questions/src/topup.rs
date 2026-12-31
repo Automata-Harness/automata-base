@@ -81,7 +81,7 @@ impl TopUp {
     /// when `increase` is zero - a top-up that raises nothing is not a top-up -
     /// and [`QuestionError::NoDeficit`](crate::QuestionError::NoDeficit) when
     /// the pool is not in deficit.
-    pub fn propose(pool: Pool, increase: u64) -> Result<Self, crate::QuestionError> {
+    pub const fn propose(pool: Pool, increase: u64) -> Result<Self, crate::QuestionError> {
         if !pool.is_in_deficit() {
             return Err(crate::QuestionError::NoDeficit {
                 capacity: pool.capacity,
@@ -181,7 +181,7 @@ impl TopUp {
     /// the mapping is by index and total: `None` for the decline, and `None` for
     /// an index the draft does not have.
     #[must_use]
-    pub fn increase_for(&self, choice: usize) -> Option<u64> {
+    pub const fn increase_for(&self, choice: usize) -> Option<u64> {
         match choice {
             0 => Some(self.deficit),
             1 => Some(self.deficit.saturating_mul(2)),

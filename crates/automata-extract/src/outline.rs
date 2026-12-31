@@ -653,7 +653,7 @@ fn import_name(text: &str) -> String {
 }
 
 /// The word a golden line spells a reference's shape with.
-fn reference_shape(reference: &ReferenceOut) -> &'static str {
+const fn reference_shape(reference: &ReferenceOut) -> &'static str {
     if reference.macro_call {
         "macro"
     } else if reference.call {

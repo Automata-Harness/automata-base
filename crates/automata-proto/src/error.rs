@@ -54,16 +54,16 @@ impl Class {
     /// Whether the same call may succeed later.
     #[must_use]
     pub const fn retryable(self) -> bool {
-        matches!(self, Class::Retryable)
+        matches!(self, Self::Retryable)
     }
 
     /// The class name, as `docs/errors.md` spells it.
     #[must_use]
     pub const fn text(self) -> &'static str {
         match self {
-            Class::Terminal => "terminal",
-            Class::Retryable => "retryable",
-            Class::NeedsHuman => "needs-human",
+            Self::Terminal => "terminal",
+            Self::Retryable => "retryable",
+            Self::NeedsHuman => "needs-human",
         }
     }
 }
@@ -163,23 +163,23 @@ impl Code {
     #[must_use]
     pub const fn text(self) -> &'static str {
         match self {
-            Code::MalformedFrame => "protocol.malformed_frame",
-            Code::FrameTooLarge => "protocol.frame_too_large",
-            Code::InvalidRequest => "protocol.invalid_request",
-            Code::UnknownField => "protocol.unknown_field",
-            Code::UnknownMethod => "protocol.unknown_method",
-            Code::InvalidParams => "protocol.invalid_params",
-            Code::VersionMismatch => "protocol.version_mismatch",
-            Code::HandshakeRequired => "protocol.handshake_required",
-            Code::UnsupportedMethod => "protocol.unsupported_method",
-            Code::UnknownSession => "protocol.unknown_session",
-            Code::UnknownAgent => "protocol.unknown_agent",
-            Code::BudgetExhausted => "budget.exhausted",
-            Code::ProviderNotAdmitted => "provider.not_admitted",
-            Code::TrustNotAccepted => "trust.not_accepted",
-            Code::PermissionDenied => "permission.denied",
-            Code::ToolFailed => "tool.failed",
-            Code::Internal => "internal.unexpected",
+            Self::MalformedFrame => "protocol.malformed_frame",
+            Self::FrameTooLarge => "protocol.frame_too_large",
+            Self::InvalidRequest => "protocol.invalid_request",
+            Self::UnknownField => "protocol.unknown_field",
+            Self::UnknownMethod => "protocol.unknown_method",
+            Self::InvalidParams => "protocol.invalid_params",
+            Self::VersionMismatch => "protocol.version_mismatch",
+            Self::HandshakeRequired => "protocol.handshake_required",
+            Self::UnsupportedMethod => "protocol.unsupported_method",
+            Self::UnknownSession => "protocol.unknown_session",
+            Self::UnknownAgent => "protocol.unknown_agent",
+            Self::BudgetExhausted => "budget.exhausted",
+            Self::ProviderNotAdmitted => "provider.not_admitted",
+            Self::TrustNotAccepted => "trust.not_accepted",
+            Self::PermissionDenied => "permission.denied",
+            Self::ToolFailed => "tool.failed",
+            Self::Internal => "internal.unexpected",
         }
     }
 
@@ -187,21 +187,21 @@ impl Code {
     #[must_use]
     pub const fn rpc(self) -> i32 {
         match self {
-            Code::MalformedFrame => PARSE_ERROR,
-            Code::InvalidRequest | Code::UnknownField | Code::FrameTooLarge => INVALID_REQUEST,
-            Code::UnknownMethod => METHOD_NOT_FOUND,
-            Code::InvalidParams => INVALID_PARAMS,
-            Code::VersionMismatch => SERVER_ERROR,
-            Code::HandshakeRequired => SERVER_ERROR - 1,
-            Code::UnsupportedMethod => SERVER_ERROR - 2,
-            Code::UnknownSession => SERVER_ERROR - 3,
-            Code::BudgetExhausted => SERVER_ERROR - 4,
-            Code::ProviderNotAdmitted => SERVER_ERROR - 5,
-            Code::UnknownAgent => SERVER_ERROR - 6,
-            Code::TrustNotAccepted => SERVER_ERROR - 7,
-            Code::PermissionDenied => SERVER_ERROR - 8,
-            Code::ToolFailed => SERVER_ERROR - 9,
-            Code::Internal => INTERNAL_ERROR,
+            Self::MalformedFrame => PARSE_ERROR,
+            Self::InvalidRequest | Self::UnknownField | Self::FrameTooLarge => INVALID_REQUEST,
+            Self::UnknownMethod => METHOD_NOT_FOUND,
+            Self::InvalidParams => INVALID_PARAMS,
+            Self::VersionMismatch => SERVER_ERROR,
+            Self::HandshakeRequired => SERVER_ERROR - 1,
+            Self::UnsupportedMethod => SERVER_ERROR - 2,
+            Self::UnknownSession => SERVER_ERROR - 3,
+            Self::BudgetExhausted => SERVER_ERROR - 4,
+            Self::ProviderNotAdmitted => SERVER_ERROR - 5,
+            Self::UnknownAgent => SERVER_ERROR - 6,
+            Self::TrustNotAccepted => SERVER_ERROR - 7,
+            Self::PermissionDenied => SERVER_ERROR - 8,
+            Self::ToolFailed => SERVER_ERROR - 9,
+            Self::Internal => INTERNAL_ERROR,
         }
     }
 
@@ -216,10 +216,10 @@ impl Code {
     #[must_use]
     pub const fn class(self) -> Class {
         match self {
-            Code::Internal
-            | Code::BudgetExhausted
-            | Code::ProviderNotAdmitted
-            | Code::TrustNotAccepted => Class::NeedsHuman,
+            Self::Internal
+            | Self::BudgetExhausted
+            | Self::ProviderNotAdmitted
+            | Self::TrustNotAccepted => Class::NeedsHuman,
             _ => Class::Terminal,
         }
     }
@@ -273,13 +273,13 @@ impl Refusal {
 
     /// Whether the same call may succeed later.
     #[must_use]
-    pub fn retryable(&self) -> bool {
+    pub const fn retryable(&self) -> bool {
         self.code.class().retryable()
     }
 
     /// The class of this refusal.
     #[must_use]
-    pub fn class(&self) -> Class {
+    pub const fn class(&self) -> Class {
         self.code.class()
     }
 
@@ -531,13 +531,13 @@ impl ErrorObject {
 
     /// The refusal inside.
     #[must_use]
-    pub fn refusal(&self) -> &Refusal {
+    pub const fn refusal(&self) -> &Refusal {
         &self.data
     }
 
     /// The stable code, for a client that only reads the string.
     #[must_use]
-    pub fn code(&self) -> Code {
+    pub const fn code(&self) -> Code {
         self.data.code
     }
 }

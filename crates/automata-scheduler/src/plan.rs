@@ -84,13 +84,13 @@ impl DeferralReason {
     #[must_use]
     pub const fn code(&self) -> &'static str {
         match self {
-            DeferralReason::QueueFull => "queue-full",
-            DeferralReason::NoLane => "no-lane",
-            DeferralReason::Deadline { .. } => "deadline",
-            DeferralReason::Conflict { .. } => "conflict",
-            DeferralReason::PlanCeiling { .. } => "plan-ceiling",
-            DeferralReason::Budget { .. } => "budget",
-            DeferralReason::RateLimited { .. } => "rate-limited",
+            Self::QueueFull => "queue-full",
+            Self::NoLane => "no-lane",
+            Self::Deadline { .. } => "deadline",
+            Self::Conflict { .. } => "conflict",
+            Self::PlanCeiling { .. } => "plan-ceiling",
+            Self::Budget { .. } => "budget",
+            Self::RateLimited { .. } => "rate-limited",
         }
     }
 }
@@ -98,15 +98,15 @@ impl DeferralReason {
 impl fmt::Display for DeferralReason {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
-            DeferralReason::QueueFull => f.write_str("the pending queue is full"),
-            DeferralReason::NoLane => f.write_str("every lane is held"),
-            DeferralReason::Deadline { at } => {
+            Self::QueueFull => f.write_str("the pending queue is full"),
+            Self::NoLane => f.write_str("every lane is held"),
+            Self::Deadline { at } => {
                 write!(f, "the wall-clock deadline at tick {at} has passed")
             }
-            DeferralReason::Conflict { item, conflict } => {
+            Self::Conflict { item, conflict } => {
                 write!(f, "conflicts with {item}: {conflict}")
             }
-            DeferralReason::PlanCeiling {
+            Self::PlanCeiling {
                 requested,
                 committed,
                 ceiling,
@@ -115,7 +115,7 @@ impl fmt::Display for DeferralReason {
                 "the plan would hold {requested} more credits on top of {committed}, past its \
                  ceiling of {ceiling}"
             ),
-            DeferralReason::Budget {
+            Self::Budget {
                 requested,
                 available,
             } => write!(
@@ -123,7 +123,7 @@ impl fmt::Display for DeferralReason {
                 "the pool cannot reserve {requested} weighted tokens; it can promise \
                  {available}"
             ),
-            DeferralReason::RateLimited { retry_after } => {
+            Self::RateLimited { retry_after } => {
                 write!(f, "the model is rate-limited for {retry_after} more ticks")
             }
         }
@@ -209,7 +209,7 @@ pub struct Schedule {
 impl Schedule {
     /// Whether the schedule dispatched nothing and deferred nothing.
     #[must_use]
-    pub fn is_empty(&self) -> bool {
+    pub const fn is_empty(&self) -> bool {
         self.dispatched.is_empty() && self.deferred.is_empty()
     }
 

@@ -274,7 +274,7 @@ impl Stage {
     }
 
     /// The next state on the linear path, when there is one.
-    fn follows(self) -> Option<Self> {
+    const fn follows(self) -> Option<Self> {
         match self {
             Self::Observed => Some(Self::Candidate),
             Self::Candidate => Some(Self::Distilling),
@@ -352,7 +352,7 @@ pub enum Approval {
 impl Approval {
     /// A reviewer approval.
     #[must_use]
-    pub fn reviewer(by: Actor) -> Self {
+    pub const fn reviewer(by: Actor) -> Self {
         Self::Reviewer { by }
     }
 
@@ -386,11 +386,22 @@ pub struct PromotionPolicy {
     allow_patch_update: bool,
 }
 
+/// Whether a tested, reviewed patch may update a skill without user approval.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+pub enum PatchUpdate {
+    /// A tested, reviewed patch may skip the user approval.
+    Allowed,
+    /// A patch update needs explicit user approval.
+    Forbidden,
+}
+
 impl PromotionPolicy {
     /// A policy that does or does not allow a tested, reviewed patch.
     #[must_use]
-    pub const fn new(allow_patch_update: bool) -> Self {
-        Self { allow_patch_update }
+    pub const fn new(patch_update: PatchUpdate) -> Self {
+        Self {
+            allow_patch_update: matches!(patch_update, PatchUpdate::Allowed),
+        }
     }
 
     /// Whether a tested, reviewed patch may skip the user approval.
@@ -411,7 +422,7 @@ pub struct PromotionRequest {
 impl PromotionRequest {
     /// A request for one target, with no approval and no test evidence yet.
     #[must_use]
-    pub fn new(target: Target) -> Self {
+    pub const fn new(target: Target) -> Self {
         Self {
             target,
             approval: None,
@@ -426,34 +437,34 @@ impl PromotionRequest {
         self
     }
 
-    /// Record whether the suite passed, for a patch update.
+    /// Record that the suite passed, for a patch update.
     #[must_use]
-    pub fn tests_passed(mut self, passed: bool) -> Self {
-        self.tests_passed = passed;
+    pub const fn tests_passed(mut self) -> Self {
+        self.tests_passed = true;
         self
     }
 
     /// The target.
     #[must_use]
-    pub fn target(&self) -> Target {
+    pub const fn target(&self) -> Target {
         self.target
     }
 
     /// The approval, when one was given.
     #[must_use]
-    pub fn approval(&self) -> Option<&Approval> {
+    pub const fn approval(&self) -> Option<&Approval> {
         self.approval.as_ref()
     }
 
     /// Whether the request carries the human decision.
     #[must_use]
-    pub fn user_approved(&self) -> bool {
+    pub const fn user_approved(&self) -> bool {
         matches!(self.approval, Some(Approval::User))
     }
 
     /// The reviewer, when the approval came from one.
     #[must_use]
-    pub fn reviewer(&self) -> Option<&Actor> {
+    pub const fn reviewer(&self) -> Option<&Actor> {
         match &self.approval {
             Some(Approval::Reviewer { by }) => Some(by),
             Some(Approval::User) | None => None,
@@ -462,7 +473,7 @@ impl PromotionRequest {
 
     /// Whether the request says the suite passed.
     #[must_use]
-    pub fn passed_tests(&self) -> bool {
+    pub const fn passed_tests(&self) -> bool {
         self.tests_passed
     }
 }
@@ -494,25 +505,25 @@ impl Export {
 
     /// Whether the declaration says it may be published.
     #[must_use]
-    pub fn public(&self) -> bool {
+    pub const fn public(&self) -> bool {
         self.public
     }
 
     /// Whether the clean room passed.
     #[must_use]
-    pub fn clean_room(&self) -> bool {
+    pub const fn clean_room(&self) -> bool {
         self.clean_room
     }
 
     /// Whether the trust record is signed.
     #[must_use]
-    pub fn signed(&self) -> bool {
+    pub const fn signed(&self) -> bool {
         self.signed
     }
 
     /// Whether every check passed.
     #[must_use]
-    pub fn is_clean(&self) -> bool {
+    pub const fn is_clean(&self) -> bool {
         self.public && self.clean_room && self.signed
     }
 
@@ -660,31 +671,31 @@ pub struct Transition {
 impl Transition {
     /// When it happened, as supplied by the caller.
     #[must_use]
-    pub fn at(&self) -> Timestamp {
+    pub const fn at(&self) -> Timestamp {
         self.at
     }
 
     /// The skill it is about.
     #[must_use]
-    pub fn name(&self) -> &SkillName {
+    pub const fn name(&self) -> &SkillName {
         &self.name
     }
 
     /// The state it came from. `None` is the first observation.
     #[must_use]
-    pub fn from(&self) -> Option<Stage> {
+    pub const fn from(&self) -> Option<Stage> {
         self.from
     }
 
     /// The state it went to.
     #[must_use]
-    pub fn to(&self) -> Stage {
+    pub const fn to(&self) -> Stage {
         self.to
     }
 
     /// Who did it.
     #[must_use]
-    pub fn actor(&self) -> &Actor {
+    pub const fn actor(&self) -> &Actor {
         &self.actor
     }
 
@@ -702,7 +713,7 @@ impl Transition {
 
     /// Why it happened.
     #[must_use]
-    pub fn cause(&self) -> &Cause {
+    pub const fn cause(&self) -> &Cause {
         &self.cause
     }
 }
@@ -719,7 +730,7 @@ pub struct History {
 impl History {
     /// The current stage.
     #[must_use]
-    pub fn stage(&self) -> Stage {
+    pub const fn stage(&self) -> Stage {
         self.stage
     }
 
@@ -794,7 +805,7 @@ pub enum Verdict {
 impl Verdict {
     /// Whether the skill may run.
     #[must_use]
-    pub fn is_trusted(&self) -> bool {
+    pub const fn is_trusted(&self) -> bool {
         matches!(self, Self::Trusted)
     }
 }
@@ -822,6 +833,18 @@ pub struct Lifecycle {
     histories: BTreeMap<SkillName, History>,
 }
 
+#[derive(Clone, Copy)]
+enum PromotionKind {
+    Initial,
+    Patch,
+}
+
+impl PromotionKind {
+    const fn is_patch(self) -> bool {
+        matches!(self, Self::Patch)
+    }
+}
+
 impl Lifecycle {
     /// Open the journal under `root`, replaying every transition.
     ///
@@ -842,7 +865,7 @@ impl Lifecycle {
 
     /// Use `policy` for later promotions.
     #[must_use]
-    pub fn with_policy(mut self, policy: PromotionPolicy) -> Self {
+    pub const fn with_policy(mut self, policy: PromotionPolicy) -> Self {
         self.policy = policy;
         self
     }
@@ -1155,7 +1178,12 @@ impl Lifecycle {
             None => false,
         };
         let export = Export::of(skill, &material);
-        self.decide(&name, request, patch, export)?;
+        let kind = if patch {
+            PromotionKind::Patch
+        } else {
+            PromotionKind::Initial
+        };
+        self.decide(&name, request, kind, export)?;
         let facts = Facts {
             version: material.version().to_owned(),
             digest: material.digest().to_owned(),
@@ -1457,9 +1485,10 @@ impl Lifecycle {
         &self,
         name: &SkillName,
         request: &PromotionRequest,
-        patch: bool,
+        kind: PromotionKind,
         export: Export,
     ) -> Result<(), LifecycleError> {
+        let patch = kind.is_patch();
         match request.target {
             Target::Project => {
                 if patch && self.policy.allows_patch_update() {
@@ -1816,7 +1845,7 @@ fn cause_json(cause: &Cause) -> Json {
                     .map_or(Json::Null, |approval| Json::text(approval.as_wire())),
             ),
             ("kind", Json::text("promoted")),
-            ("patch", Json::bool(*patch)),
+            ("patch", Json::from(*patch)),
             ("target", Json::text(target.as_str())),
         ]),
         Cause::Rejected { reason } => Json::object([
@@ -2147,7 +2176,7 @@ pub enum LifecycleError {
 impl LifecycleError {
     /// The stable, machine-readable code, from the set in `docs/errors.md`.
     #[must_use]
-    pub fn code(&self) -> &'static str {
+    pub const fn code(&self) -> &'static str {
         match self {
             Self::Name { .. }
             | Self::Corrupt { .. }
@@ -2181,7 +2210,7 @@ impl LifecycleError {
 
     /// The error class, as `docs/errors.md` defines it.
     #[must_use]
-    pub fn class(&self) -> &'static str {
+    pub const fn class(&self) -> &'static str {
         match self {
             Self::MaterialStale { .. }
             | Self::NoMaterial { .. }
@@ -2355,7 +2384,8 @@ mod tests {
 
     use super::{
         Approval, Cause, CleanRoom, Deprecation, JOURNAL_FORMAT, Lifecycle, LifecycleError,
-        PromotionPolicy, PromotionRequest, Stage, Target, Untrusted, UnusedFor, Verdict,
+        PatchUpdate, PromotionPolicy, PromotionRequest, Stage, Target, Untrusted, UnusedFor,
+        Verdict,
     };
     use crate::catalog::{Catalog, Layers, skills_dir};
     use crate::manifest::MANIFEST;
@@ -2584,7 +2614,7 @@ mod tests {
         let (mut life, skill) = reviewed(fixture.path())?;
         let refused = PromotionRequest::new(Target::Project)
             .approved(Approval::reviewer(reviewer()))
-            .tests_passed(true);
+            .tests_passed();
         let Err(error) = life.promote(&skill, &refused, AT, Actor::System) else {
             return Err("a reviewer cannot make the first activation alone".into());
         };
@@ -2628,7 +2658,7 @@ mod tests {
         let (mut life, skill) = patch_ready(fixture.path(), PromotionPolicy::default())?;
         let request = PromotionRequest::new(Target::Project)
             .approved(Approval::reviewer(reviewer()))
-            .tests_passed(true);
+            .tests_passed();
         let Err(error) = life.promote(&skill, &request, AT, Actor::System) else {
             return Err("the default policy delegates nothing".into());
         };
@@ -2643,8 +2673,9 @@ mod tests {
     #[test]
     fn lifecycle_patch_update_under_policy_needs_tests_and_a_reviewer() -> TestResult {
         let fixture = temp_dir("lifecycle-patch-policy");
-        let (mut life, skill) = patch_ready(fixture.path(), PromotionPolicy::new(true))?;
-        let no_reviewer = PromotionRequest::new(Target::Project).tests_passed(true);
+        let (mut life, skill) =
+            patch_ready(fixture.path(), PromotionPolicy::new(PatchUpdate::Allowed))?;
+        let no_reviewer = PromotionRequest::new(Target::Project).tests_passed();
         let Err(error) = life.promote(&skill, &no_reviewer, AT, Actor::System) else {
             return Err("a tested patch still needs a reviewer".into());
         };
@@ -2663,7 +2694,7 @@ mod tests {
         );
         let both = PromotionRequest::new(Target::Project)
             .approved(Approval::reviewer(reviewer()))
-            .tests_passed(true);
+            .tests_passed();
         assert_eq!(
             life.promote(&skill, &both, AT, Actor::System)?,
             Stage::Active
@@ -2841,7 +2872,7 @@ mod tests {
             .material("triage")?
             .ok_or("the new version must be hashed")?;
         assert_eq!(material.version(), "0.2.0");
-        life = life.with_policy(PromotionPolicy::new(true));
+        life = life.with_policy(PromotionPolicy::new(PatchUpdate::Allowed));
         life.record_test("triage", CleanRoom::Passed, AT, Actor::System)?;
         life.review(
             "triage",
@@ -2852,7 +2883,7 @@ mod tests {
         )?;
         let request = PromotionRequest::new(Target::Project)
             .approved(Approval::reviewer(reviewer()))
-            .tests_passed(true);
+            .tests_passed();
         assert_eq!(
             life.promote(&next, &request, AT, Actor::System)?,
             Stage::Active,

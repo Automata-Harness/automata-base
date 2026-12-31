@@ -89,7 +89,7 @@ pub enum Spend {
 impl Spend {
     /// The weighted tokens this attempt cost, zero when nothing was spent.
     #[must_use]
-    pub fn charged(&self) -> u64 {
+    pub const fn charged(&self) -> u64 {
         match self {
             Self::Charged(settlement) => settlement.actual,
             Self::Released => 0,
@@ -98,7 +98,7 @@ impl Spend {
 
     /// The settlement, when there was one.
     #[must_use]
-    pub fn settlement(&self) -> Option<&Settlement> {
+    pub const fn settlement(&self) -> Option<&Settlement> {
         match self {
             Self::Charged(settlement) => Some(settlement),
             Self::Released => None,
@@ -133,7 +133,7 @@ pub enum AttemptOutcome {
 impl AttemptOutcome {
     /// The failure, when there was one.
     #[must_use]
-    pub fn error(&self) -> Option<&ProviderError> {
+    pub const fn error(&self) -> Option<&ProviderError> {
         match self {
             Self::Answered => None,
             Self::Refused { error } | Self::Failed { error } => Some(error),
@@ -142,7 +142,7 @@ impl AttemptOutcome {
 
     /// Whether this attempt produced the answer.
     #[must_use]
-    pub fn answered(&self) -> bool {
+    pub const fn answered(&self) -> bool {
         matches!(self, Self::Answered)
     }
 }
@@ -158,25 +158,25 @@ pub struct Attempt {
 impl Attempt {
     /// The model that was tried.
     #[must_use]
-    pub fn route(&self) -> &Route {
+    pub const fn route(&self) -> &Route {
         &self.route
     }
 
     /// How it ended.
     #[must_use]
-    pub fn outcome(&self) -> &AttemptOutcome {
+    pub const fn outcome(&self) -> &AttemptOutcome {
         &self.outcome
     }
 
     /// What it cost.
     #[must_use]
-    pub fn spend(&self) -> &Spend {
+    pub const fn spend(&self) -> &Spend {
         &self.spend
     }
 
     /// The weighted tokens this attempt was charged.
     #[must_use]
-    pub fn charged(&self) -> u64 {
+    pub const fn charged(&self) -> u64 {
         self.spend.charged()
     }
 }
@@ -192,7 +192,7 @@ pub struct Outcome {
 impl Outcome {
     /// What the model said.
     #[must_use]
-    pub fn completion(&self) -> &Completion {
+    pub const fn completion(&self) -> &Completion {
         &self.completion
     }
 
@@ -214,19 +214,19 @@ impl Outcome {
     /// are set from one route in one constructor, so they cannot disagree, and
     /// `the_used_model_is_the_last_attempt` holds them to it.
     #[must_use]
-    pub fn used(&self) -> &Route {
+    pub const fn used(&self) -> &Route {
         &self.used
     }
 
     /// How many models were tried before one answered, counting the one.
     #[must_use]
-    pub fn tried(&self) -> usize {
+    pub const fn tried(&self) -> usize {
         self.attempts.len()
     }
 
     /// Whether a fallback happened.
     #[must_use]
-    pub fn fell_back(&self) -> bool {
+    pub const fn fell_back(&self) -> bool {
         self.attempts.len() > 1
     }
 
@@ -321,7 +321,7 @@ impl<'a> Cascade<'a> {
 
     /// The same cascade, reserving `reserve` weighted tokens per model call.
     #[must_use]
-    pub fn with_reserve(mut self, reserve: u64) -> Self {
+    pub const fn with_reserve(mut self, reserve: u64) -> Self {
         self.reserve = reserve;
         self
     }
@@ -481,7 +481,7 @@ impl<'a> Cascade<'a> {
 /// crate owns the other, and `automata-agent` has the same five lines for the same
 /// reason. A shared type would be the right answer if one crate owned both
 /// vocabularies, and no crate does.
-fn budget_usage(usage: automata_provider::Usage) -> automata_budget::Usage {
+const fn budget_usage(usage: automata_provider::Usage) -> automata_budget::Usage {
     automata_budget::Usage {
         input: usage.input,
         cache_read: usage.cache_read,

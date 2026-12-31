@@ -273,7 +273,7 @@ impl Language {
 
     /// The word this language is written as in a diagnostic.
     #[must_use]
-    pub fn name(self) -> &'static str {
+    pub const fn name(self) -> &'static str {
         match self {
             Self::Rust => "rust",
             Self::Python => "python",
@@ -291,7 +291,7 @@ impl Language {
     }
 
     /// Whether `//` and `/* */` are comments.
-    fn slash_comments(self) -> bool {
+    const fn slash_comments(self) -> bool {
         !matches!(self, Self::Python | Self::Json)
     }
 }
@@ -322,31 +322,31 @@ impl Fingerprint {
     /// The declaration's hash: name, parameters, return type, generics,
     /// visibility and doc.
     #[must_use]
-    pub fn signature(&self) -> &Hash {
+    pub const fn signature(&self) -> &Hash {
         &self.signature
     }
 
     /// The body's hash.
     #[must_use]
-    pub fn body(&self) -> &Hash {
+    pub const fn body(&self) -> &Hash {
         &self.body
     }
 
     /// The hash of the signatures this symbol directly references.
     #[must_use]
-    pub fn deps(&self) -> &Hash {
+    pub const fn deps(&self) -> &Hash {
         &self.deps
     }
 
     /// The public-API hash, on the manifest's symbols only.
     #[must_use]
-    pub fn api(&self) -> Option<&Hash> {
+    pub const fn api(&self) -> Option<&Hash> {
         self.api.as_ref()
     }
 
     /// The fence's own hash, on a snippet claim only.
     #[must_use]
-    pub fn snippet(&self) -> Option<&Hash> {
+    pub const fn snippet(&self) -> Option<&Hash> {
         self.snippet.as_ref()
     }
 
@@ -359,7 +359,7 @@ impl Fingerprint {
 
     /// A fingerprint read back from the lockfile.
     #[must_use]
-    pub fn from_parts(
+    pub const fn from_parts(
         signature: Hash,
         body: Hash,
         deps: Hash,
@@ -419,13 +419,13 @@ impl ClaimFingerprint {
 
     /// The claim's aggregate hash.
     #[must_use]
-    pub fn hash(&self) -> &Hash {
+    pub const fn hash(&self) -> &Hash {
         &self.hash
     }
 
     /// The nodes, in symbol-identity order.
     #[must_use]
-    pub fn nodes(&self) -> &BTreeMap<SymbolRef, Fingerprint> {
+    pub const fn nodes(&self) -> &BTreeMap<SymbolRef, Fingerprint> {
         &self.nodes
     }
 
@@ -450,7 +450,7 @@ impl ClaimFingerprint {
     ///
     /// [`Lockfile`]: crate::lock::Lockfile
     #[must_use]
-    pub fn from_parts(hash: Hash, nodes: BTreeMap<SymbolRef, Fingerprint>) -> Self {
+    pub const fn from_parts(hash: Hash, nodes: BTreeMap<SymbolRef, Fingerprint>) -> Self {
         Self { hash, nodes }
     }
 }
@@ -470,6 +470,15 @@ pub struct SourceFile {
     /// scan, which makes every symbol in it `unknown` rather than guessed.
     macros: Option<Vec<(usize, usize)>>,
     text: String,
+}
+
+/// Whether a symbol is part of the public API manifest.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+pub enum ApiVisibility {
+    /// The symbol is public API.
+    Public,
+    /// The symbol is internal.
+    Private,
 }
 
 impl SourceFile {
@@ -505,7 +514,7 @@ impl SourceFile {
 
     /// The language the path named.
     #[must_use]
-    pub fn language(&self) -> Language {
+    pub const fn language(&self) -> Language {
         self.language
     }
 
@@ -517,7 +526,7 @@ impl SourceFile {
 
     /// Whether a generated-code marker was found near the top of the file.
     #[must_use]
-    pub fn generated(&self) -> bool {
+    pub const fn generated(&self) -> bool {
         self.generated
     }
 
@@ -551,8 +560,9 @@ impl SourceFile {
         &self,
         range: Range,
         deps: &Hash,
-        public: bool,
+        visibility: ApiVisibility,
     ) -> Result<Fingerprint, HashDefect> {
+        let public = matches!(visibility, ApiVisibility::Public);
         let parts = self.parts(range)?;
         let signature = hash_signature(&parts.declared, &parts.doc);
         let api = public.then(|| {
@@ -764,7 +774,7 @@ enum Kind {
 }
 
 impl Kind {
-    fn tag(self) -> char {
+    const fn tag(self) -> char {
         match self {
             Self::Word => 'w',
             Self::Number => 'n',
@@ -1065,7 +1075,7 @@ fn scan(language: Language, text: &str, rename: Rename) -> Result<Vec<Token>, Ha
 }
 
 /// The end of the line that starts at `from`.
-fn end_of_line(bytes: &[u8], from: usize) -> usize {
+const fn end_of_line(bytes: &[u8], from: usize) -> usize {
     let mut index = from;
     while index < bytes.len() && bytes[index] != b'\n' {
         index += 1;
@@ -1074,7 +1084,7 @@ fn end_of_line(bytes: &[u8], from: usize) -> usize {
 }
 
 /// The byte length of a Rust block comment, honouring nesting.
-fn nested_block_end(rest: &str) -> Option<usize> {
+const fn nested_block_end(rest: &str) -> Option<usize> {
     let bytes = rest.as_bytes();
     let mut depth = 0usize;
     let mut index = 0usize;
@@ -1129,7 +1139,7 @@ fn ident_len(rest: &str) -> usize {
 }
 
 /// The byte length of the number at the start of `rest`.
-fn number_len(rest: &str) -> usize {
+const fn number_len(rest: &str) -> usize {
     let bytes = rest.as_bytes();
     let mut len = 0;
     while len < bytes.len() {
@@ -1624,13 +1634,24 @@ fn scan_indented(text: &str) -> Result<Vec<Token>, HashDefect> {
         index += length;
         line_has_token = true;
     }
-    finish_line(&mut tokens, line_has_token, text.len());
+    let line = if line_has_token {
+        LineTokens::NonEmpty
+    } else {
+        LineTokens::Empty
+    };
+    finish_line(&mut tokens, line, text.len());
     Ok(tokens)
 }
 
+#[derive(Clone, Copy)]
+enum LineTokens {
+    Empty,
+    NonEmpty,
+}
+
 /// Close a final logical line that has no trailing newline.
-fn finish_line(tokens: &mut Vec<Token>, line_has_token: bool, at: usize) {
-    if line_has_token {
+fn finish_line(tokens: &mut Vec<Token>, line: LineTokens, at: usize) {
+    if matches!(line, LineTokens::NonEmpty) {
         tokens.push(Token {
             kind: Kind::Newline,
             text: String::new(),
@@ -2140,8 +2161,12 @@ mod hash_tests {
         to: &str,
     ) -> std::result::Result<Fingerprint, Box<dyn std::error::Error>> {
         let file = SourceFile::parse(path, text)?;
-        file.fingerprint(range_of(text, from, to)?, &Hash::of("none"), false)
-            .map_err(Into::into)
+        file.fingerprint(
+            range_of(text, from, to)?,
+            &Hash::of("none"),
+            ApiVisibility::Private,
+        )
+        .map_err(Into::into)
     }
 
     #[test]
@@ -2391,7 +2416,7 @@ pub fn open(path: &str, retries: u32) -> bool {
         let file = SourceFile::parse("src/generated.rs", text)?;
         let range = range_of(text, "pub fn open", "\n")?;
         assert_eq!(
-            file.fingerprint(range, &Hash::of("none"), false),
+            file.fingerprint(range, &Hash::of("none"), ApiVisibility::Private),
             Err(HashDefect::Generated)
         );
         Ok(())
@@ -2403,7 +2428,7 @@ pub fn open(path: &str, retries: u32) -> bool {
         let file = SourceFile::parse("src/macros.rs", text)?;
         let range = range_of(text, "pub fn open", "\n")?;
         assert_eq!(
-            file.fingerprint(range, &Hash::of("none"), false),
+            file.fingerprint(range, &Hash::of("none"), ApiVisibility::Private),
             Err(HashDefect::Macro)
         );
         Ok(())
@@ -2415,7 +2440,7 @@ pub fn open(path: &str, retries: u32) -> bool {
         let file = SourceFile::parse("src/lib.rs", text)?;
         let beyond = Range::new(9, 0, 9, 1)?;
         assert_eq!(
-            file.fingerprint(beyond, &Hash::of("none"), false),
+            file.fingerprint(beyond, &Hash::of("none"), ApiVisibility::Private),
             Err(HashDefect::Unlocated)
         );
         Ok(())
@@ -2427,7 +2452,7 @@ pub fn open(path: &str, retries: u32) -> bool {
         let file = SourceFile::parse("src/lib.rs", text)?;
         let inside = Range::new(0, 4, 0, 5)?;
         assert_eq!(
-            file.fingerprint(inside, &Hash::of("none"), false),
+            file.fingerprint(inside, &Hash::of("none"), ApiVisibility::Private),
             Err(HashDefect::Unlocated)
         );
         Ok(())
@@ -2439,7 +2464,7 @@ pub fn open(path: &str, retries: u32) -> bool {
         let file = SourceFile::parse("src/lib.rs", text)?;
         let whole = Range::new(0, 0, 0, u32::try_from(text.len())?)?;
         assert!(matches!(
-            file.fingerprint(whole, &Hash::of("none"), false),
+            file.fingerprint(whole, &Hash::of("none"), ApiVisibility::Private),
             Err(HashDefect::Unparsed(_))
         ));
         Ok(())
@@ -2491,8 +2516,8 @@ pub fn open(path: &str, retries: u32) -> bool {
         let text = "pub fn open() {}\n";
         let file = SourceFile::parse("src/lib.rs", text)?;
         let range = range_of(text, "pub fn open", "\n")?;
-        let private = file.fingerprint(range, &Hash::of("none"), false)?;
-        let public = file.fingerprint(range, &Hash::of("none"), true)?;
+        let private = file.fingerprint(range, &Hash::of("none"), ApiVisibility::Private)?;
+        let public = file.fingerprint(range, &Hash::of("none"), ApiVisibility::Public)?;
         assert_eq!(private.api(), None);
         assert_eq!(public.signature(), private.signature());
         assert!(public.api().is_some());
@@ -2506,7 +2531,7 @@ pub fn open(path: &str, retries: u32) -> bool {
         let file = SourceFile::parse("src/lib.rs", text)?;
         let range = Range::new(0, 0, 0, 0)?;
         assert_eq!(
-            file.fingerprint(range, &Hash::of("none"), false),
+            file.fingerprint(range, &Hash::of("none"), ApiVisibility::Private),
             Err(HashDefect::Empty)
         );
         Ok(())

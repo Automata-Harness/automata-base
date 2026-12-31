@@ -106,15 +106,15 @@ impl BudgetError {
     #[must_use]
     pub const fn code(&self) -> &'static str {
         match self {
-            BudgetError::Insufficient { .. } => "insufficient",
-            BudgetError::ZeroReservation => "zero-reservation",
-            BudgetError::UnknownReservation { .. } => "unknown-reservation",
-            BudgetError::GrantExceedsParent { .. } => "grant-exceeds-parent",
-            BudgetError::AttributionIncomplete { .. } => "attribution-incomplete",
-            BudgetError::WeightNotPositive { .. } => "weight-not-positive",
-            BudgetError::WeightOutOfOrder { .. } => "weight-out-of-order",
-            BudgetError::PoolNotPositive { .. } => "pool-not-positive",
-            BudgetError::PoolOverflow { .. } => "pool-overflow",
+            Self::Insufficient { .. } => "insufficient",
+            Self::ZeroReservation => "zero-reservation",
+            Self::UnknownReservation { .. } => "unknown-reservation",
+            Self::GrantExceedsParent { .. } => "grant-exceeds-parent",
+            Self::AttributionIncomplete { .. } => "attribution-incomplete",
+            Self::WeightNotPositive { .. } => "weight-not-positive",
+            Self::WeightOutOfOrder { .. } => "weight-out-of-order",
+            Self::PoolNotPositive { .. } => "pool-not-positive",
+            Self::PoolOverflow { .. } => "pool-overflow",
         }
     }
 }
@@ -122,7 +122,7 @@ impl BudgetError {
 impl fmt::Display for BudgetError {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
-            BudgetError::Insufficient {
+            Self::Insufficient {
                 requested,
                 available,
             } => write!(
@@ -131,15 +131,15 @@ impl fmt::Display for BudgetError {
                  {available}; nothing was reserved, so the same call at {available} or less \
                  is admitted"
             ),
-            BudgetError::ZeroReservation => {
+            Self::ZeroReservation => {
                 f.write_str("a reservation must be for at least one weighted token")
             }
-            BudgetError::UnknownReservation { reservation } => write!(
+            Self::UnknownReservation { reservation } => write!(
                 f,
                 "reservation {reservation} is not live in this ledger: it was settled or \
                  released already, or it belongs to another ledger"
             ),
-            BudgetError::GrantExceedsParent {
+            Self::GrantExceedsParent {
                 parent,
                 requested,
                 outstanding,
@@ -149,16 +149,16 @@ impl fmt::Display for BudgetError {
                  {outstanding} left; a grant moves credits inside the parent's reservation \
                  and cannot widen the pool"
             ),
-            BudgetError::AttributionIncomplete { field } => write!(
+            Self::AttributionIncomplete { field } => write!(
                 f,
                 "every spend is attributable, and `{field}` was missing or blank"
             ),
-            BudgetError::WeightNotPositive { class } => write!(
+            Self::WeightNotPositive { class } => write!(
                 f,
                 "the weight for `{class}` is zero, which would make that class of token \
                  free; every class must cost something"
             ),
-            BudgetError::WeightOutOfOrder {
+            Self::WeightOutOfOrder {
                 class,
                 weight,
                 fresh_input,
@@ -168,12 +168,12 @@ impl fmt::Display for BudgetError {
                  input: SPEC.md section 6 puts cached input below fresh input and output \
                  above it"
             ),
-            BudgetError::PoolNotPositive { field } => write!(
+            Self::PoolNotPositive { field } => write!(
                 f,
                 "the pool's `{field}` is zero, which admits nothing; a pool must be able \
                  to hold at least one credit"
             ),
-            BudgetError::PoolOverflow {
+            Self::PoolOverflow {
                 credits,
                 tokens_per_credit,
             } => write!(

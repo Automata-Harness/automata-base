@@ -13,8 +13,6 @@
 //! here too, because a refusal that also refused the host's own log would pass
 //! every probe and write nothing at all.
 
-mod common;
-
 use std::error::Error;
 use std::fs;
 use std::os::unix::fs::MetadataExt as _;
@@ -24,7 +22,7 @@ use std::process::Command;
 use automata_core::SessionId;
 use automata_events::{Actor, EventDraft, Payload, Seq, Timestamp};
 use automata_store::{LogIdentity, Store, StoreError};
-use common::TempDir;
+use automata_testkit::TempDir;
 
 type Fallible = Result<(), Box<dyn Error>>;
 
@@ -35,7 +33,7 @@ fn session() -> Result<SessionId, Box<dyn Error>> {
     Ok(SessionId::parse("sess_0000000000000000000000000a")?)
 }
 
-fn ts() -> Timestamp {
+const fn ts() -> Timestamp {
     Timestamp::from_millis(1_700_000_000_000)
 }
 
@@ -85,7 +83,7 @@ enum Plant {
 }
 
 impl Plant {
-    fn name(self) -> &'static str {
+    const fn name(self) -> &'static str {
         match self {
             Self::Symlink => "symlink",
             Self::Hardlink => "hardlink",

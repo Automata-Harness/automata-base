@@ -166,7 +166,7 @@ pub enum Status {
 impl Status {
     /// The spelling the lockfile and the reports use.
     #[must_use]
-    pub fn as_str(self) -> &'static str {
+    pub const fn as_str(self) -> &'static str {
         match self {
             Self::Fresh => "fresh",
             Self::Stale(StaleReason::Signature) => "stale:signature",
@@ -204,7 +204,7 @@ impl Status {
     /// and an unknown one is a status the compiler refuses to trust. This is
     /// what "`unknown` never counts as covered" means in code.
     #[must_use]
-    pub fn is_covered(self) -> bool {
+    pub const fn is_covered(self) -> bool {
         matches!(self, Self::Fresh | Self::Stale(_))
     }
 
@@ -215,7 +215,7 @@ impl Status {
     /// has not been reviewed; neither is a claim state the graph vocabulary
     /// has, so both answer `None` rather than being folded into `unknown`.
     #[must_use]
-    pub fn graph_status(self) -> Option<CoverageStatus> {
+    pub const fn graph_status(self) -> Option<CoverageStatus> {
         match self {
             Self::Fresh => Some(CoverageStatus::Fresh),
             Self::Stale(_) => Some(CoverageStatus::Stale),
@@ -248,7 +248,7 @@ pub enum StaleReason {
 impl StaleReason {
     /// The word a detail uses.
     #[must_use]
-    pub fn as_str(self) -> &'static str {
+    pub const fn as_str(self) -> &'static str {
         match self {
             Self::Signature => "signature",
             Self::Body => "body",
@@ -292,7 +292,7 @@ pub enum UnknownReason {
 impl UnknownReason {
     /// The word a detail uses.
     #[must_use]
-    pub fn as_str(self) -> &'static str {
+    pub const fn as_str(self) -> &'static str {
         match self {
             Self::NoSuchSymbol => "no-such-symbol",
             Self::Ambiguous => "ambiguous",
@@ -486,25 +486,25 @@ pub struct CompiledClaim {
 impl CompiledClaim {
     /// The claim's lockfile identity.
     #[must_use]
-    pub fn id(&self) -> &ClaimId {
+    pub const fn id(&self) -> &ClaimId {
         &self.id
     }
 
     /// The note that declares it.
     #[must_use]
-    pub fn note(&self) -> &NotePath {
+    pub const fn note(&self) -> &NotePath {
         &self.note
     }
 
     /// The line the claim is written on.
     #[must_use]
-    pub fn line(&self) -> usize {
+    pub const fn line(&self) -> usize {
         self.line
     }
 
     /// What it names.
     #[must_use]
-    pub fn kind(&self) -> ClaimKind {
+    pub const fn kind(&self) -> ClaimKind {
         self.kind
     }
 
@@ -516,19 +516,19 @@ impl CompiledClaim {
 
     /// The compiled status.
     #[must_use]
-    pub fn status(&self) -> Status {
+    pub const fn status(&self) -> Status {
         self.status
     }
 
     /// The aggregate hash of what the claim names now, when it hashed.
     #[must_use]
-    pub fn hash(&self) -> Option<&Hash> {
+    pub const fn hash(&self) -> Option<&Hash> {
         self.hash.as_ref()
     }
 
     /// The per-node fingerprints computed now, when the claim hashed.
     #[must_use]
-    pub fn fingerprint(&self) -> Option<&ClaimFingerprint> {
+    pub const fn fingerprint(&self) -> Option<&ClaimFingerprint> {
         self.fingerprint.as_ref()
     }
 
@@ -540,7 +540,7 @@ impl CompiledClaim {
 
     /// Why the status says what it says, when there is more to say.
     #[must_use]
-    pub fn detail(&self) -> Option<&Detail> {
+    pub const fn detail(&self) -> Option<&Detail> {
         self.detail.as_ref()
     }
 }
@@ -555,7 +555,7 @@ pub struct Uncovered {
 impl Uncovered {
     /// The symbol.
     #[must_use]
-    pub fn symbol(&self) -> &SymbolRef {
+    pub const fn symbol(&self) -> &SymbolRef {
         &self.symbol
     }
 
@@ -567,7 +567,7 @@ impl Uncovered {
 
     /// The status this row stands for: always [`Status::Uncovered`].
     #[must_use]
-    pub fn status(&self) -> Status {
+    pub const fn status(&self) -> Status {
         Status::Uncovered
     }
 }
@@ -601,7 +601,7 @@ impl CompileReport {
 
     /// Whether the compile refused nothing.
     #[must_use]
-    pub fn is_clean(&self) -> bool {
+    pub const fn is_clean(&self) -> bool {
         self.refusals.is_empty()
     }
 
@@ -639,19 +639,19 @@ pub struct Reviewed {
 impl Reviewed {
     /// The claim the review is about.
     #[must_use]
-    pub fn id(&self) -> &ClaimId {
+    pub const fn id(&self) -> &ClaimId {
         &self.id
     }
 
     /// The note that declares it.
     #[must_use]
-    pub fn note(&self) -> &NotePath {
+    pub const fn note(&self) -> &NotePath {
         &self.note
     }
 
     /// What it names.
     #[must_use]
-    pub fn kind(&self) -> ClaimKind {
+    pub const fn kind(&self) -> ClaimKind {
         self.kind
     }
 
@@ -663,7 +663,7 @@ impl Reviewed {
 
     /// The fingerprint at review time.
     #[must_use]
-    pub fn hashes(&self) -> &ClaimFingerprint {
+    pub const fn hashes(&self) -> &ClaimFingerprint {
         &self.hashes
     }
 
@@ -715,13 +715,13 @@ pub struct NoteDocument {
 impl NoteDocument {
     /// A note at `path` holding `source`.
     #[must_use]
-    pub fn new(path: NotePath, source: String) -> Self {
+    pub const fn new(path: NotePath, source: String) -> Self {
         Self { path, source }
     }
 
     /// The note's path.
     #[must_use]
-    pub fn path(&self) -> &NotePath {
+    pub const fn path(&self) -> &NotePath {
         &self.path
     }
 
@@ -765,7 +765,7 @@ impl MemorySources {
 
     /// The files, in path order.
     #[must_use]
-    pub fn files(&self) -> &BTreeMap<String, String> {
+    pub const fn files(&self) -> &BTreeMap<String, String> {
         &self.files
     }
 }
@@ -1104,9 +1104,13 @@ impl Compiler {
             let definition = &self.catalog[index];
             let file = self.file(definition.file())?;
             let deps = self.deps_of(symbol);
-            let public = self.public_api.contains(symbol);
+            let visibility = if self.public_api.contains(symbol) {
+                crate::hash::ApiVisibility::Public
+            } else {
+                crate::hash::ApiVisibility::Private
+            };
             let mut fingerprint = file
-                .fingerprint(definition.range(), &deps, public)
+                .fingerprint(definition.range(), &deps, visibility)
                 .map_err(|defect| Failure::Unhashable(unknown_reason(&defect)))?;
             if snippet {
                 let (language, text) = Self::fence(note, seed, definition)?;
@@ -1347,7 +1351,7 @@ enum Failure {
 }
 
 impl Failure {
-    fn reason(self) -> UnknownReason {
+    const fn reason(self) -> UnknownReason {
         match self {
             Self::Unresolved(reason) | Self::Unhashable(reason) => reason,
         }
@@ -1367,7 +1371,7 @@ fn one<'a>(candidates: &[&'a CodeSymbol]) -> Result<&'a CodeSymbol, Failure> {
 }
 
 /// The compiler's reason for a hash the scanner could not take.
-fn unknown_reason(defect: &HashDefect) -> UnknownReason {
+const fn unknown_reason(defect: &HashDefect) -> UnknownReason {
     match defect {
         HashDefect::UnsupportedLanguage(_) => UnknownReason::UnsupportedLanguage,
         HashDefect::Generated => UnknownReason::Generated,
@@ -1644,7 +1648,7 @@ fn accept_claim(
 }
 
 /// The lockfile kind a selector names.
-fn kind_of(selector: &Selector) -> ClaimKind {
+const fn kind_of(selector: &Selector) -> ClaimKind {
     match selector {
         Selector::Symbol(_) => ClaimKind::Symbol,
         Selector::File { .. } => ClaimKind::File,

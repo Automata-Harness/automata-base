@@ -28,6 +28,7 @@ pub const BASE_MILLIS: u64 = 1_700_000_000_000;
 ///
 /// `ts(0)` is the base, `ts(1)` is one millisecond later, and the order of the
 /// arguments is the order of the timestamps.
+#[must_use]
 pub const fn ts(n: u64) -> u64 {
     BASE_MILLIS.saturating_add(n)
 }
@@ -83,11 +84,13 @@ pub fn item(n: usize) -> Result<ItemId, IdError> {
 }
 
 /// The protocol version this fixture was written against.
+#[must_use]
 pub const fn protocol() -> automata_core::Version {
     PROTOCOL
 }
 
 /// The schema version this fixture was written against.
+#[must_use]
 pub const fn schema() -> automata_core::Version {
     SCHEMA
 }

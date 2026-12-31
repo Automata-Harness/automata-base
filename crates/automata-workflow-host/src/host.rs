@@ -237,13 +237,40 @@ fn remaining_note(pid: Pid) -> String {
     )
 }
 
+/// Whether a deadline left a process outside its effect group alive.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+pub enum Detachment {
+    /// No surviving detached process was observed.
+    Attached,
+    /// A process outside the effect group was alive at the deadline.
+    Detached,
+}
+
+impl From<bool> for Detachment {
+    fn from(value: bool) -> Self {
+        if value {
+            Self::Detached
+        } else {
+            Self::Attached
+        }
+    }
+}
+
 /// The terminal `workflow.finished` data for one run.
 ///
 /// The daemon's run thread owns the executor's state and step count; the host
 /// owns the one fact the executor cannot know - whether a deadline left a
 /// process outside its effect's group alive. The shape lives beside that fact
 /// so the event and the measurement are tested together.
-pub fn finished_event(run: RunId, state: &str, steps: usize, item: &str, detached: bool) -> Value {
+#[must_use]
+pub fn finished_event(
+    run: RunId,
+    state: &str,
+    steps: usize,
+    item: &str,
+    detachment: Detachment,
+) -> Value {
+    let detached = matches!(detachment, Detachment::Detached);
     automata_proto::serde_json::json!({
         "run": run.to_string(),
         "state": state,
@@ -270,7 +297,7 @@ struct ProcStat {
 
 impl ProcStat {
     /// Whether the row describes a process that cannot run again.
-    fn dead(self) -> bool {
+    const fn dead(self) -> bool {
         matches!(self.state, 'Z' | 'X' | 'x')
     }
 }
@@ -634,9 +661,8 @@ impl WorkflowHost {
     }
 
     /// The same host with a process deadline.
-    #[allow(dead_code)]
     #[must_use]
-    pub fn with_timeout(mut self, timeout: Duration) -> Self {
+    pub const fn with_timeout(mut self, timeout: Duration) -> Self {
         self.timeout = timeout;
         self
     }
@@ -650,7 +676,7 @@ impl WorkflowHost {
 
     /// The same host running the agent and human effects for one session.
     #[must_use]
-    pub fn with_run(mut self, session: SessionId, run: RunId) -> Self {
+    pub const fn with_run(mut self, session: SessionId, run: RunId) -> Self {
         self.session = Some(session);
         self.run = Some(run);
         self
@@ -714,9 +740,8 @@ impl WorkflowHost {
     }
 
     /// The item's fields as the host last read them.
-    #[allow(dead_code)]
     #[must_use]
-    pub fn facts(&self) -> &BTreeMap<String, String> {
+    pub const fn facts(&self) -> &BTreeMap<String, String> {
         &self.facts
     }
 
@@ -1560,7 +1585,7 @@ pub struct Opened {
 impl Questions {
     /// An empty question log and no waiters.
     #[must_use]
-    pub fn new() -> Self {
+    pub const fn new() -> Self {
         Self {
             state: Mutex::new(QuestionState {
                 inbox: Inbox::empty(),
@@ -1837,7 +1862,6 @@ impl Questions {
     }
 
     /// The facts the log holds, in order.
-    #[allow(dead_code)]
     #[must_use]
     pub fn events(&self) -> Vec<QuestionEvent> {
         self.lock().log.clone()
@@ -2002,7 +2026,7 @@ mod tests {
         std::fs::create_dir_all(&scripts).unwrap_or_else(|error| panic!("{error}"));
         std::fs::write(
             scripts.join("dispatch.py"),
-            include_str!("../../../scripts/coord/dispatch.py"),
+            include_str!("../tests/fixtures/coord/dispatch.py"),
         )
         .unwrap_or_else(|error| panic!("{error}"));
         // `dispatch.py` imports `workspace`, the one runtime resolver. The
@@ -2010,12 +2034,12 @@ mod tests {
         // beside them; it is the repository's own file, embedded the same way.
         std::fs::write(
             scripts.join("workspace.py"),
-            include_str!("../../../scripts/coord/workspace.py"),
+            include_str!("../tests/fixtures/coord/workspace.py"),
         )
         .unwrap_or_else(|error| panic!("{error}"));
         std::fs::write(
             scripts.join("evidence.py"),
-            include_str!("../../../scripts/coord/evidence.py"),
+            include_str!("../tests/fixtures/coord/evidence.py"),
         )
         .unwrap_or_else(|error| panic!("{error}"));
         std::fs::create_dir_all(path.join(WORKSPACE_MARKER).join("todo"))
@@ -2033,7 +2057,11 @@ mod tests {
             root,
             root,
             "A6.host",
-            RunIdentity::new("board", "0123456789abcdef", true),
+            RunIdentity::new(
+                "board",
+                "0123456789abcdef",
+                automata_orchestrator::workflow::SealStatus::Sealed,
+            ),
         )
         .unwrap_or_else(|refusal| panic!("{refusal}"))
     }
@@ -2371,7 +2399,11 @@ mod tests {
             &root,
             &root,
             "A6.host",
-            RunIdentity::new("board", "0123456789abcdef", false),
+            RunIdentity::new(
+                "board",
+                "0123456789abcdef",
+                automata_orchestrator::workflow::SealStatus::Unsealed,
+            ),
         )
         .unwrap_or_else(|refusal| panic!("{refusal}"));
         for argv in [
@@ -2408,7 +2440,11 @@ mod tests {
             &root,
             &root,
             "A6.host",
-            RunIdentity::new("board", "0123456789abcdef", false),
+            RunIdentity::new(
+                "board",
+                "0123456789abcdef",
+                automata_orchestrator::workflow::SealStatus::Unsealed,
+            ),
         )
         .unwrap_or_else(|refusal| panic!("{refusal}"));
         host.record_workflow_line()
@@ -2750,7 +2786,7 @@ mod tests {
             "workflow-command-timed-out",
             1,
             "A6.host",
-            host.detached(),
+            Detachment::from(host.detached()),
         );
         assert_eq!(
             event.get("detached").and_then(Value::as_bool),
@@ -2937,7 +2973,11 @@ mod tests {
             &root,
             &root,
             "A6.host",
-            RunIdentity::new("board", "0123456789abcdef", true),
+            RunIdentity::new(
+                "board",
+                "0123456789abcdef",
+                automata_orchestrator::workflow::SealStatus::Sealed,
+            ),
         )
         .err()
         .unwrap_or_else(|| panic!("an unreadable item must refuse the host"));
@@ -3011,7 +3051,11 @@ mod tests {
             &root,
             &root,
             "A6.host",
-            RunIdentity::new("board", "0123456789abcdef", true),
+            RunIdentity::new(
+                "board",
+                "0123456789abcdef",
+                automata_orchestrator::workflow::SealStatus::Sealed,
+            ),
         )
         .unwrap_or_else(|refusal| panic!("{refusal}"))
         .with_cancel(cancel.clone())
@@ -3090,7 +3134,11 @@ mod tests {
             root,
             root,
             "A6.host",
-            RunIdentity::new("answer", "0123456789abcdef", true),
+            RunIdentity::new(
+                "answer",
+                "0123456789abcdef",
+                automata_orchestrator::workflow::SealStatus::Sealed,
+            ),
         )
         .unwrap_or_else(|refusal| panic!("{refusal}"))
         .with_run(SessionId::generate(), RunId::generate())
@@ -3104,7 +3152,14 @@ mod tests {
         )
     }
 
-    fn answer_document(yields_verdict: bool) -> String {
+    #[derive(Clone, Copy)]
+    enum VerdictYield {
+        Yes,
+        No,
+    }
+
+    fn answer_document(yields: VerdictYield) -> String {
+        let yields_verdict = matches!(yields, VerdictYield::Yes);
         format!(
             r#"
 version = 1
@@ -3127,10 +3182,10 @@ on_enter = [
         )
     }
 
-    fn answer_workflow(yields_verdict: bool) -> Workflow {
+    fn answer_workflow(yields: VerdictYield) -> Workflow {
         let mut vocabulary = WorkflowVocabulary::new();
         vocabulary.insert_role("implementer");
-        Workflow::load(&answer_document(yields_verdict), &vocabulary)
+        Workflow::load(&answer_document(yields), &vocabulary)
             .unwrap_or_else(|error| panic!("{error}"))
     }
 
@@ -3140,10 +3195,14 @@ on_enter = [
         // No evidence: the host refuses before the artifact reaches the
         // executor.
         let mut host = host_with_answers(&root, vec![r#"{"value":"pass"}"#]);
-        let workflow = answer_workflow(false);
+        let workflow = answer_workflow(VerdictYield::No);
         let refused = Executor::new(
             &workflow,
-            RunIdentity::new("answer", "0123456789abcdef", true),
+            RunIdentity::new(
+                "answer",
+                "0123456789abcdef",
+                automata_orchestrator::workflow::SealStatus::Sealed,
+            ),
             BTreeMap::new(),
             &mut host,
         )
@@ -3155,10 +3214,14 @@ on_enter = [
         // Evidence but no verdict: the host produces the artifact, and the
         // executor's own typed refusal stops the node.
         let mut host = host_with_answers(&root, vec![r#"{"value":"pass","evidence":"the diff"}"#]);
-        let workflow = answer_workflow(true);
+        let workflow = answer_workflow(VerdictYield::Yes);
         let refused = Executor::new(
             &workflow,
-            RunIdentity::new("answer", "0123456789abcdef", true),
+            RunIdentity::new(
+                "answer",
+                "0123456789abcdef",
+                automata_orchestrator::workflow::SealStatus::Sealed,
+            ),
             BTreeMap::new(),
             &mut host,
         )
@@ -3172,10 +3235,14 @@ on_enter = [
             &root,
             vec![r#"{"value":"pass","verdict":"pass","evidence":"the diff"}"#],
         );
-        let workflow = answer_workflow(true);
+        let workflow = answer_workflow(VerdictYield::Yes);
         let report = Executor::new(
             &workflow,
-            RunIdentity::new("answer", "0123456789abcdef", true),
+            RunIdentity::new(
+                "answer",
+                "0123456789abcdef",
+                automata_orchestrator::workflow::SealStatus::Sealed,
+            ),
             BTreeMap::new(),
             &mut host,
         )

@@ -77,13 +77,13 @@ impl AuthFailure {
     #[must_use]
     pub const fn reason(&self) -> &'static str {
         match self {
-            AuthFailure::Missing => "missing_token",
-            AuthFailure::Invalid => "invalid_token",
-            AuthFailure::Expired => "expired_token",
-            AuthFailure::Revoked => "revoked_token",
-            AuthFailure::Replayed => "replayed_pairing_code",
-            AuthFailure::Scope { .. } => "insufficient_scope",
-            AuthFailure::Session => "cross_principal_session",
+            Self::Missing => "missing_token",
+            Self::Invalid => "invalid_token",
+            Self::Expired => "expired_token",
+            Self::Revoked => "revoked_token",
+            Self::Replayed => "replayed_pairing_code",
+            Self::Scope { .. } => "insufficient_scope",
+            Self::Session => "cross_principal_session",
         }
     }
 
@@ -91,23 +91,21 @@ impl AuthFailure {
     #[must_use]
     pub fn refusal(&self, resource: &str) -> Refusal {
         let reason = match self {
-            AuthFailure::Missing => {
+            Self::Missing => {
                 "an authenticated remote listener requires a bearer token in hello.auth".to_owned()
             }
-            AuthFailure::Invalid => "the bearer token is not valid for this daemon".to_owned(),
-            AuthFailure::Expired => {
+            Self::Invalid => "the bearer token is not valid for this daemon".to_owned(),
+            Self::Expired => {
                 "the bearer token has expired; issue a new token or pair again".to_owned()
             }
-            AuthFailure::Revoked => {
+            Self::Revoked => {
                 "the bearer token was revoked; issue a new token or pair again".to_owned()
             }
-            AuthFailure::Replayed => {
-                "the one-time pairing code was already used; pair again".to_owned()
-            }
-            AuthFailure::Scope { required } => {
+            Self::Replayed => "the one-time pairing code was already used; pair again".to_owned(),
+            Self::Scope { required } => {
                 format!("the token lacks the required scope '{required}'")
             }
-            AuthFailure::Session => "the session belongs to another principal".to_owned(),
+            Self::Session => "the session belongs to another principal".to_owned(),
         };
         Refusal::permission_denied("auth", resource, reason)
     }
@@ -125,7 +123,7 @@ pub struct AuthGrant {
 impl AuthGrant {
     /// Build a grant for an existing durable token.
     #[must_use]
-    pub fn new(principal: Principal) -> Self {
+    pub const fn new(principal: Principal) -> Self {
         Self {
             principal,
             issued_token: None,
@@ -176,9 +174,9 @@ impl RequiredScope {
     #[must_use]
     pub const fn name(self) -> &'static str {
         match self {
-            RequiredScope::Read => SCOPE_READ,
-            RequiredScope::Write => SCOPE_WRITE,
-            RequiredScope::Admin => SCOPE_ADMIN,
+            Self::Read => SCOPE_READ,
+            Self::Write => SCOPE_WRITE,
+            Self::Admin => SCOPE_ADMIN,
         }
     }
 }
@@ -270,7 +268,9 @@ mod tests {
     fn read_scope_cannot_mutate_and_write_scope_cannot_administer() {
         let read = Principal::new("r", [SCOPE_READ]);
         assert!(authorize(&read, Method::SessionList).is_ok());
-        let err = authorize(&read, Method::SessionPrompt).expect_err("write must be refused");
+        let err = authorize(&read, Method::SessionPrompt)
+            .err()
+            .unwrap_or_else(|| panic!("{}", "write must be refused"));
         assert_eq!(
             err,
             AuthFailure::Scope {
@@ -279,7 +279,9 @@ mod tests {
         );
         let write = Principal::new("w", [SCOPE_WRITE]);
         assert!(authorize(&write, Method::SessionPrompt).is_ok());
-        let err = authorize(&write, Method::ConfigSet).expect_err("admin must be refused");
+        let err = authorize(&write, Method::ConfigSet)
+            .err()
+            .unwrap_or_else(|| panic!("{}", "admin must be refused"));
         assert_eq!(
             err,
             AuthFailure::Scope {

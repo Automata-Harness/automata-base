@@ -459,7 +459,7 @@ impl Graph {
     /// [`Graph::write`] and [`Graph::rebuild`]. The query API is the one reader,
     /// and it prepares `SELECT`s.
     #[must_use]
-    pub(crate) fn connection(&self) -> &Connection {
+    pub(crate) const fn connection(&self) -> &Connection {
         &self.conn
     }
 
@@ -702,7 +702,13 @@ impl Graph {
         kind: EdgeKind,
     ) -> Result<Vec<EdgeRecord>, GraphError> {
         let dst = symbol_id(&self.conn, target)?;
-        self.traverse(queries::REVERSE_TRAVERSAL, dst, target, kind, true)
+        self.traverse(
+            queries::REVERSE_TRAVERSAL,
+            dst,
+            target,
+            kind,
+            TraversalDirection::Reverse,
+        )
     }
 
     /// The edges that leave `src`, of one kind.
@@ -716,7 +722,13 @@ impl Graph {
         kind: EdgeKind,
     ) -> Result<Vec<EdgeRecord>, GraphError> {
         let id = symbol_id(&self.conn, src)?;
-        self.traverse(queries::FORWARD_TRAVERSAL, id, src, kind, false)
+        self.traverse(
+            queries::FORWARD_TRAVERSAL,
+            id,
+            src,
+            kind,
+            TraversalDirection::Forward,
+        )
     }
 
     fn traverse(
@@ -725,8 +737,9 @@ impl Graph {
         id: i64,
         known: &SymbolRef,
         kind: EdgeKind,
-        reverse: bool,
+        direction: TraversalDirection,
     ) -> Result<Vec<EdgeRecord>, GraphError> {
+        let reverse = matches!(direction, TraversalDirection::Reverse);
         let mut statement = self.conn.prepare(sql)?;
         let mut rows = statement.query(params![id, kind.tag()])?;
         let mut found = Vec::new();
@@ -1292,6 +1305,12 @@ fn file_path(conn: &Connection, id: i64) -> Result<String, GraphError> {
     // is a corrupt database rather than a case to describe. A fabricated
     // project name in the refusal would hide that.
     Ok(conn.query_row(FILE_PATH, [id], |row| row.get(0))?)
+}
+
+#[derive(Clone, Copy)]
+enum TraversalDirection {
+    Forward,
+    Reverse,
 }
 
 fn symbol_id(conn: &Connection, symbol: &SymbolRef) -> Result<i64, GraphError> {

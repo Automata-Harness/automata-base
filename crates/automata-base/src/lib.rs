@@ -55,13 +55,13 @@ pub struct Harness {
 impl Harness {
     /// The resolved effective configuration.
     #[must_use]
-    pub fn config(&self) -> &config::Effective {
+    pub const fn config(&self) -> &config::Effective {
         &self.config
     }
 
     /// The configured layers, for permission-layer discovery.
     #[must_use]
-    pub fn layers(&self) -> &config::Layers {
+    pub const fn layers(&self) -> &config::Layers {
         &self.layers
     }
 

@@ -364,9 +364,9 @@ enum Write {
 
 impl Write {
     /// The item the write is about.
-    fn item(&self) -> &WorkItem {
+    const fn item(&self) -> &WorkItem {
         match self {
-            Write::Create(item) | Write::Revise(item) => item,
+            Self::Create(item) | Self::Revise(item) => item,
         }
     }
 
@@ -376,8 +376,8 @@ impl Write {
     /// and the only role that asks through this surface is the Plan agent.
     fn command(self) -> Command {
         match self {
-            Write::Create(item) => Command::Create { actor: ACTOR, item },
-            Write::Revise(item) => Command::Revise { actor: ACTOR, item },
+            Self::Create(item) => Command::Create { actor: ACTOR, item },
+            Self::Revise(item) => Command::Revise { actor: ACTOR, item },
         }
     }
 }
@@ -416,7 +416,7 @@ impl Draft {
 
     /// A draft with a whole revision.
     #[must_use]
-    pub fn of(plan: PlanId, creator: Creator, content: Revision) -> Self {
+    pub const fn of(plan: PlanId, creator: Creator, content: Revision) -> Self {
         Self {
             id: None,
             plan,
@@ -427,7 +427,7 @@ impl Draft {
 
     /// Keep an identifier the caller already has.
     #[must_use]
-    pub fn with_id(mut self, id: ItemId) -> Self {
+    pub const fn with_id(mut self, id: ItemId) -> Self {
         self.id = Some(id);
         self
     }
@@ -585,14 +585,14 @@ impl Revision {
 
     /// Set the declared budget reserve.
     #[must_use]
-    pub fn with_reserve(mut self, reserve: i64) -> Self {
+    pub const fn with_reserve(mut self, reserve: i64) -> Self {
         self.budget_reserve = reserve;
         self
     }
 
     /// Set the attempt ceiling.
     #[must_use]
-    pub fn with_max_attempts(mut self, ceiling: u32) -> Self {
+    pub const fn with_max_attempts(mut self, ceiling: u32) -> Self {
         self.max_attempts = ceiling;
         self
     }
@@ -681,10 +681,10 @@ pub enum Standing {
 
 impl Standing {
     /// Whether a readiness answer has this standing.
-    fn accepts(self, readiness: &Readiness) -> bool {
+    const fn accepts(self, readiness: &Readiness) -> bool {
         match self {
-            Standing::Ready => readiness.is_ready(),
-            Standing::NotReady => !readiness.is_ready(),
+            Self::Ready => readiness.is_ready(),
+            Self::NotReady => !readiness.is_ready(),
         }
     }
 }
@@ -701,13 +701,13 @@ pub struct Listing {
 impl Listing {
     /// How many items the filter selected.
     #[must_use]
-    pub fn len(&self) -> usize {
+    pub const fn len(&self) -> usize {
         self.rows.len()
     }
 
     /// Whether the filter selected nothing.
     #[must_use]
-    pub fn is_empty(&self) -> bool {
+    pub const fn is_empty(&self) -> bool {
         self.rows.is_empty()
     }
 

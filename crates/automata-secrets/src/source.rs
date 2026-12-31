@@ -36,9 +36,9 @@ impl Source {
 impl fmt::Display for Source {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
-            Source::Keyring => f.write_str("keyring"),
-            Source::File { path } => write!(f, "file {}", path.display()),
-            Source::Environment { variable } => write!(f, "environment {variable}"),
+            Self::Keyring => f.write_str("keyring"),
+            Self::File { path } => write!(f, "file {}", path.display()),
+            Self::Environment { variable } => write!(f, "environment {variable}"),
         }
     }
 }

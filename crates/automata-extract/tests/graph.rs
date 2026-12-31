@@ -9,7 +9,12 @@
 //! to symbols in the same batch, and no edge that claims more than the
 //! approximate tier knows.
 
-mod common;
+#[path = "common/fixture.rs"]
+mod fixture;
+#[path = "common/fixtures.rs"]
+mod fixtures;
+#[path = "common/tests_dir.rs"]
+mod tests_dir;
 
 use automata_extract::{Language, extract};
 use automata_graph::{
@@ -19,7 +24,7 @@ use automata_graph::{
 #[test]
 fn a_rust_outline_writes_into_the_graph() -> Result<(), Box<dyn std::error::Error>> {
     let path = "tests/fixtures/rust/demo.rs";
-    let source = common::fixture(path)?;
+    let source = fixture::fixture(path)?;
     let outline = extract(Language::Rust, path, &source)?;
     let project = ProjectKey::parse("demo")?;
 
@@ -78,7 +83,7 @@ fn a_production_call_draws_an_edge_without_a_test_in_the_file()
 
 #[test]
 fn every_fixture_writes_without_a_dangling_reference() -> Result<(), Box<dyn std::error::Error>> {
-    for fixture in common::fixtures()? {
+    for fixture in fixtures::fixtures()? {
         let outline = extract(fixture.language, &fixture.path, &fixture.source)?;
         let project = ProjectKey::parse("demo")?;
         let mut batch = Snapshot::new();

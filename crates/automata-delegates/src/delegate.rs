@@ -70,13 +70,13 @@ pub struct RunRecord {
 impl RunRecord {
     /// The child's own session.
     #[must_use]
-    pub fn session(&self) -> SessionId {
+    pub const fn session(&self) -> SessionId {
         self.session
     }
 
     /// The role record an event log writes for this run.
     #[must_use]
-    pub fn role(&self) -> &RoleRecord {
+    pub const fn role(&self) -> &RoleRecord {
         &self.role
     }
 }
@@ -95,7 +95,7 @@ pub struct Handoff {
 impl Handoff {
     /// The child's session.
     #[must_use]
-    pub fn session(&self) -> SessionId {
+    pub const fn session(&self) -> SessionId {
         self.session
     }
 
@@ -118,25 +118,25 @@ pub struct ChildRun {
 impl ChildRun {
     /// The child's session id.
     #[must_use]
-    pub fn session(&self) -> SessionId {
+    pub const fn session(&self) -> SessionId {
         self.record.session
     }
 
     /// The role record for this run.
     #[must_use]
-    pub fn record(&self) -> &RunRecord {
+    pub const fn record(&self) -> &RunRecord {
         &self.record
     }
 
     /// The child's process id.
     #[must_use]
-    pub fn pid(&self) -> u32 {
+    pub const fn pid(&self) -> u32 {
         self.process.pid()
     }
 
     /// Accept at most `limit` bytes of summary.
     #[must_use]
-    pub fn summary_limit(mut self, limit: usize) -> Self {
+    pub const fn summary_limit(mut self, limit: usize) -> Self {
         self.summary_limit = limit;
         self
     }

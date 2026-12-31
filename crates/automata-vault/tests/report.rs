@@ -17,6 +17,7 @@
 //! its own and is answerable to nobody, which is what makes a vault-level
 //! README legal.
 
+#[path = "common/report.rs"]
 mod common;
 
 use std::error::Error;

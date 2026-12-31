@@ -600,14 +600,14 @@ pub enum Linter {
 
 impl Linter {
     /// Every linter, in the order a report lists them.
-    pub const ALL: [Linter; 2] = [Linter::Ruff, Linter::Pyright];
+    pub const ALL: [Self; 2] = [Self::Ruff, Self::Pyright];
 
     /// The name the result carries.
     #[must_use]
     pub const fn as_str(self) -> &'static str {
         match self {
-            Linter::Ruff => "ruff",
-            Linter::Pyright => "pyright",
+            Self::Ruff => "ruff",
+            Self::Pyright => "pyright",
         }
     }
 }
@@ -715,7 +715,7 @@ impl RoomSpec {
     /// bound under one millisecond is rounded up to one rather than disabling
     /// the timer; a zero bound disables it.
     #[must_use]
-    pub fn with_timeout(mut self, timeout: Duration) -> Self {
+    pub const fn with_timeout(mut self, timeout: Duration) -> Self {
         self.timeout = Some(timeout);
         self
     }
@@ -733,7 +733,7 @@ pub struct RoomReport {
 impl RoomReport {
     /// The skill the room ran.
     #[must_use]
-    pub fn skill(&self) -> &SkillName {
+    pub const fn skill(&self) -> &SkillName {
         &self.skill
     }
 
@@ -759,7 +759,7 @@ impl RoomReport {
 
     /// The permissions the room actually held after the intersection.
     #[must_use]
-    pub fn permissions(&self) -> &EffectivePermissions {
+    pub const fn permissions(&self) -> &EffectivePermissions {
         &self.permissions
     }
 
@@ -791,7 +791,7 @@ pub struct RoomResult {
 }
 
 impl RoomResult {
-    fn new(
+    const fn new(
         name: String,
         status: TestStatus,
         duration_ms: u64,
@@ -813,7 +813,7 @@ impl RoomResult {
 
     /// The result's status, one of `pass`, `fail`, `error` and `skipped`.
     #[must_use]
-    pub fn status(&self) -> TestStatus {
+    pub const fn status(&self) -> TestStatus {
         self.status
     }
 
@@ -825,13 +825,13 @@ impl RoomResult {
 
     /// How long the result took, in whole milliseconds.
     #[must_use]
-    pub fn duration_ms(&self) -> u64 {
+    pub const fn duration_ms(&self) -> u64 {
         self.duration_ms
     }
 
     /// The typed refusal when the result did not pass.
     #[must_use]
-    pub fn refusal(&self) -> Option<&TestRefusal> {
+    pub const fn refusal(&self) -> Option<&TestRefusal> {
         self.refusal.as_ref()
     }
 
@@ -869,20 +869,20 @@ impl TestStatus {
     #[must_use]
     pub const fn as_str(self) -> &'static str {
         match self {
-            TestStatus::Pass => "pass",
-            TestStatus::Fail => "fail",
-            TestStatus::Error => "error",
-            TestStatus::Skipped => "skipped",
+            Self::Pass => "pass",
+            Self::Fail => "fail",
+            Self::Error => "error",
+            Self::Skipped => "skipped",
         }
     }
 
     /// Parse the event's spelling, which the bootstrap writes.
     fn parse(text: &str) -> Option<Self> {
         match text {
-            "pass" => Some(TestStatus::Pass),
-            "fail" => Some(TestStatus::Fail),
-            "error" => Some(TestStatus::Error),
-            "skipped" => Some(TestStatus::Skipped),
+            "pass" => Some(Self::Pass),
+            "fail" => Some(Self::Fail),
+            "error" => Some(Self::Error),
+            "skipped" => Some(Self::Skipped),
             _ => None,
         }
     }
@@ -920,21 +920,21 @@ pub enum TestRefusal {
 impl TestRefusal {
     /// The stable, machine-readable code, from the set in `docs/errors.md`.
     #[must_use]
-    pub fn code(&self) -> &'static str {
+    pub const fn code(&self) -> &'static str {
         match self {
-            TestRefusal::Failed { .. } | TestRefusal::Error { .. } => "gate.failed",
-            TestRefusal::Timeout { .. } => "kernel.timeout",
-            TestRefusal::Unavailable { .. } => "gate.cannot_run",
+            Self::Failed { .. } | Self::Error { .. } => "gate.failed",
+            Self::Timeout { .. } => "kernel.timeout",
+            Self::Unavailable { .. } => "gate.cannot_run",
         }
     }
 
     /// The error class, as `docs/errors.md` defines it.
     #[must_use]
-    pub fn class(&self) -> &'static str {
+    pub const fn class(&self) -> &'static str {
         match self {
-            TestRefusal::Unavailable { .. } => "needs-human",
-            TestRefusal::Timeout { .. } => "retryable",
-            TestRefusal::Failed { .. } | TestRefusal::Error { .. } => "terminal",
+            Self::Unavailable { .. } => "needs-human",
+            Self::Timeout { .. } => "retryable",
+            Self::Failed { .. } | Self::Error { .. } => "terminal",
         }
     }
 
@@ -942,11 +942,11 @@ impl TestRefusal {
     #[must_use]
     pub fn message(&self) -> String {
         match self {
-            TestRefusal::Failed { message } | TestRefusal::Error { message } => message.clone(),
-            TestRefusal::Timeout { bound_ms } => {
+            Self::Failed { message } | Self::Error { message } => message.clone(),
+            Self::Timeout { bound_ms } => {
                 format!("the test exceeded the clean room's {bound_ms} ms bound")
             }
-            TestRefusal::Unavailable { reason } => reason.clone(),
+            Self::Unavailable { reason } => reason.clone(),
         }
     }
 }
@@ -1869,8 +1869,8 @@ fn copy_tree(source: &Path, destination: &Path) -> io::Result<()> {
 fn default_caller(workspace: &Path) -> PermissionSet {
     PermissionSet::empty()
         .write(workspace)
-        .with_network(true)
-        .with_subprocess(true)
+        .with_network(crate::HostPermission::Allowed)
+        .with_subprocess(crate::HostPermission::Allowed)
 }
 
 /// The pinned skill directories, the root's first.

@@ -19,6 +19,7 @@
 //! inside the checkout, and the committed vault under `fixtures/vault` is read
 //! and never written.
 
+#[path = "common/index.rs"]
 mod common;
 
 use std::collections::BTreeMap;

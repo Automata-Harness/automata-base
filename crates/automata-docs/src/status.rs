@@ -51,6 +51,7 @@ impl Status {
     }
 
     /// Read a tag back, refusing one this crate does not write.
+    #[must_use]
     pub fn parse(text: &str) -> Option<Self> {
         Self::ALL
             .iter()
@@ -64,15 +65,24 @@ impl Status {
     /// `present` is only consulted when the versions agree; see the module
     /// header for why.
     #[must_use]
-    pub fn classify(documented: &str, pinned: &str, present: bool) -> Self {
+    pub fn classify(documented: &str, pinned: &str, presence: Presence) -> Self {
         if documented != pinned {
             Self::VersionMismatch
-        } else if present {
+        } else if matches!(presence, Presence::Present) {
             Self::Current
         } else {
             Self::SymbolAbsent
         }
     }
+}
+
+/// Whether a documented symbol is present in the document.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+pub enum Presence {
+    /// The symbol is present.
+    Present,
+    /// The symbol is absent from the document.
+    Absent,
 }
 
 impl std::fmt::Display for Status {

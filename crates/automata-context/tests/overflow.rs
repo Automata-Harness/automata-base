@@ -12,6 +12,7 @@
 //! not - because a policy that silently did something else would pass a test
 //! that only read one side.
 
+#[path = "support/overflow.rs"]
 mod support;
 
 use automata_context::{

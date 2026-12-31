@@ -290,7 +290,7 @@ impl Lsp {
 
     /// Replace the session bounds.
     #[must_use]
-    pub fn with_config(mut self, config: SessionConfig) -> Self {
+    pub const fn with_config(mut self, config: SessionConfig) -> Self {
         self.config = config;
         self
     }
@@ -404,8 +404,7 @@ impl Lsp {
                 "textDocument/definition",
                 &path,
                 &language,
-                line,
-                character,
+                crate::session::Position { line, character },
                 None,
                 cancel,
             )?;
@@ -449,8 +448,7 @@ impl Lsp {
                 "textDocument/references",
                 &path,
                 &language,
-                line,
-                character,
+                crate::session::Position { line, character },
                 Some(json!({"context": {"includeDeclaration": true}})),
                 cancel,
             )?;
@@ -494,8 +492,7 @@ impl Lsp {
                 "textDocument/implementation",
                 &path,
                 &language,
-                line,
-                character,
+                crate::session::Position { line, character },
                 None,
                 cancel,
             )?;
@@ -539,8 +536,7 @@ impl Lsp {
                 "textDocument/hover",
                 &path,
                 &language,
-                line,
-                character,
+                crate::session::Position { line, character },
                 None,
                 cancel,
             )?;
@@ -707,8 +703,7 @@ impl Lsp {
                 "textDocument/codeAction",
                 &path,
                 &language,
-                line,
-                character,
+                crate::session::Position { line, character },
                 Some(json!({"context": {"diagnostics": []}})),
                 cancel,
             )?;
@@ -762,8 +757,7 @@ impl Lsp {
                     "textDocument/rename",
                     &path,
                     &language,
-                    line,
-                    character,
+                    crate::session::Position { line, character },
                     Some(json!({"newName": request.new_name})),
                     cancel,
                 )?;
@@ -823,8 +817,7 @@ impl Lsp {
                     "textDocument/prepareCallHierarchy",
                     &path,
                     &language,
-                    line,
-                    character,
+                    crate::session::Position { line, character },
                     None,
                     cancel,
                 )?;
@@ -1357,6 +1350,6 @@ pub fn workspace_artifact(root: &Path, name: &str) -> Result<Artifact, LspError>
 /// Whether an entry came from the workspace layer; a small convenience for a
 /// caller that has only a name.
 #[must_use]
-pub fn layer_name(layer: Layer) -> &'static str {
+pub const fn layer_name(layer: Layer) -> &'static str {
     layer.as_str()
 }

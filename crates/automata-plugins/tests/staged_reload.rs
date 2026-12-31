@@ -1,12 +1,4 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
-#![allow(
-    clippy::assert_is_empty,
-    clippy::expect_used,
-    clippy::items_after_statements,
-    clippy::literal_string_with_formatting_args,
-    clippy::too_many_lines,
-    clippy::unwrap_used
-)]
 //! T-27 staged plugin reload, drain, rollback and backoff tests.
 
 use std::fs;
@@ -134,21 +126,24 @@ fn manifest(version: &str, entry: &str) -> String {
 
 fn write_script(directory: &Path) {
     let script = directory.join("fixture");
-    fs::write(&script, SCRIPT).expect("write fixture script");
+    fs::write(&script, SCRIPT)
+        .unwrap_or_else(|error| panic!("{}: {error:?}", "write fixture script"));
     #[cfg(unix)]
     {
         use std::os::unix::fs::PermissionsExt;
-        fs::set_permissions(&script, fs::Permissions::from_mode(0o755)).expect("chmod");
+        fs::set_permissions(&script, fs::Permissions::from_mode(0o755))
+            .unwrap_or_else(|error| panic!("{}: {error:?}", "chmod"));
     }
 }
 
 fn write_manifest(directory: &Path, version: &str, entry: &str) {
-    fs::write(directory.join("plugin.toml"), manifest(version, entry)).expect("write manifest");
+    fs::write(directory.join("plugin.toml"), manifest(version, entry))
+        .unwrap_or_else(|error| panic!("{}: {error:?}", "write manifest"));
 }
 
 fn write_plugin(workspace: &Path, version: &str) {
     let directory = workspace.join(".automata/plugins/fixture");
-    fs::create_dir_all(&directory).expect("plugin dir");
+    fs::create_dir_all(&directory).unwrap_or_else(|error| panic!("{}: {error:?}", "plugin dir"));
     write_script(&directory);
     write_manifest(&directory, version, "fixture");
 }
@@ -161,9 +156,10 @@ fn fixture_with_timeout(
     version: &str,
     timeout_ms: u64,
 ) -> (automata_testkit::TempDir, PathBuf, Arc<PluginRuntime>) {
-    let dir = automata_testkit::TempDir::new("plugin-staged").expect("temp dir");
+    let dir = automata_testkit::TempDir::new("plugin-staged")
+        .unwrap_or_else(|error| panic!("{}: {error:?}", "temp dir"));
     let workspace = dir.path().join("workspace");
-    fs::create_dir_all(&workspace).expect("workspace");
+    fs::create_dir_all(&workspace).unwrap_or_else(|error| panic!("{}: {error:?}", "workspace"));
     write_plugin(&workspace, version);
     let state_root = workspace.join(".automata/state");
     let runtime = Arc::new(PluginRuntime::load_with_options(
@@ -209,7 +205,7 @@ fn wait_for_log(workspace: &Path, prefix: &str) -> String {
 fn plugin_generation(runtime: &PluginRuntime, name: &str) -> u64 {
     runtime.projection_json()["plugins"]
         .as_array()
-        .expect("plugins")
+        .unwrap_or_else(|| panic!("{}", "plugins"))
         .iter()
         .find(|item| item["name"] == name)
         .and_then(|item| item["generation"].as_u64())
@@ -219,7 +215,7 @@ fn plugin_generation(runtime: &PluginRuntime, name: &str) -> u64 {
 fn plugin_status(runtime: &PluginRuntime, name: &str) -> String {
     runtime.projection_json()["plugins"]
         .as_array()
-        .expect("plugins")
+        .unwrap_or_else(|| panic!("{}", "plugins"))
         .iter()
         .find(|item| item["name"] == name)
         .and_then(|item| item["status"].as_str())
@@ -234,10 +230,16 @@ fn live_swap_updates_tools_ui_and_keeps_inflight_call_on_old_process() {
     assert_eq!(plugin_generation(&runtime, "fixture"), 1);
     let first = runtime
         .call_tool("fixture", "echo", json!({"text": "hello"}))
-        .expect("initial tool");
-    let first_output = first["output"].as_str().expect("output");
+        .unwrap_or_else(|error| panic!("{}: {error:?}", "initial tool"));
+    let first_output = first["output"]
+        .as_str()
+        .unwrap_or_else(|| panic!("{}", "output"));
     assert!(first_output.starts_with("0.1.0:hello:"), "{first_output}");
-    let old_pid = first_output.rsplit(':').next().expect("pid").to_owned();
+    let old_pid = first_output
+        .rsplit(':')
+        .next()
+        .unwrap_or_else(|| panic!("{}", "pid"))
+        .to_owned();
     assert!(
         runtime.call_tool("fixture", "added", json!({})).is_err(),
         "v1 does not register the added tool"
@@ -247,7 +249,7 @@ fn live_swap_updates_tools_ui_and_keeps_inflight_call_on_old_process() {
         .into_iter()
         .find(|plugin| plugin.name == "fixture")
         .and_then(|plugin| plugin.control)
-        .expect("control v1");
+        .unwrap_or_else(|| panic!("{}", "control v1"));
     assert_eq!(control_before["label"], "control-0.1.0");
 
     let slow_runtime = Arc::clone(&runtime);
@@ -258,7 +260,8 @@ fn live_swap_updates_tools_ui_and_keeps_inflight_call_on_old_process() {
 
     let directory = plugin_dir(&workspace);
     let script = directory.join("fixture");
-    fs::write(&script, format!("{SCRIPT}\n# v2\n")).expect("update script bytes");
+    fs::write(&script, format!("{SCRIPT}\n# v2\n"))
+        .unwrap_or_else(|error| panic!("{}: {error:?}", "update script bytes"));
     write_manifest(&directory, "0.2.0", "fixture");
     let report = runtime.reload_staged(2, Duration::from_millis(500));
     assert_eq!(report.generation, 2);
@@ -272,8 +275,10 @@ fn live_swap_updates_tools_ui_and_keeps_inflight_call_on_old_process() {
 
     let added = runtime
         .call_tool("fixture", "added", json!({}))
-        .expect("new tool");
-    let added_output = added["output"].as_str().expect("output");
+        .unwrap_or_else(|error| panic!("{}: {error:?}", "new tool"));
+    let added_output = added["output"]
+        .as_str()
+        .unwrap_or_else(|| panic!("{}", "output"));
     assert!(added_output.starts_with("added:0.2.0:"), "{added_output}");
     assert_ne!(added_output.rsplit(':').next().unwrap_or(""), old_pid);
     let control_after = runtime
@@ -281,14 +286,16 @@ fn live_swap_updates_tools_ui_and_keeps_inflight_call_on_old_process() {
         .into_iter()
         .find(|plugin| plugin.name == "fixture")
         .and_then(|plugin| plugin.control)
-        .expect("control v2");
+        .unwrap_or_else(|| panic!("{}", "control v2"));
     assert_eq!(control_after["label"], "control-0.2.0");
 
     let old_result = slow
         .join()
-        .expect("slow call thread")
-        .expect("old call completes");
-    let old_output = old_result["output"].as_str().expect("old output");
+        .unwrap_or_else(|error| panic!("{}: {error:?}", "slow call thread"))
+        .unwrap_or_else(|error| panic!("{}: {error:?}", "old call completes"));
+    let old_output = old_result["output"]
+        .as_str()
+        .unwrap_or_else(|| panic!("{}", "old output"));
     assert!(
         old_output.starts_with("0.1.0:slow:"),
         "in-flight call must finish on the old process: {old_output}"
@@ -298,7 +305,7 @@ fn live_swap_updates_tools_ui_and_keeps_inflight_call_on_old_process() {
     let drain = drains
         .iter()
         .find(|record| record.plugin == "fixture" && record.generation == 2)
-        .expect("drain record");
+        .unwrap_or_else(|| panic!("{}", "drain record"));
     assert_eq!(drain.outcome, "graceful");
     assert!(
         lifecycle(&workspace)
@@ -319,6 +326,48 @@ fn live_swap_updates_tools_ui_and_keeps_inflight_call_on_old_process() {
     );
 }
 
+fn assert_crash_loop_backoff(directory: &Path, workspace: &Path, runtime: &PluginRuntime) {
+    // Crash-loop backoff: repeated reloads of the same failing key skip spawning.
+    write_manifest(directory, "0.6.0", "fixture");
+    fs::write(directory.join("mode"), "reject").unwrap_or_else(|error| panic!("{error:?}"));
+    let first = runtime.reload_staged(9, Duration::from_millis(50));
+    assert_eq!(first.failed.len(), 1, "{first:?}");
+    let starts_after_first = lifecycle(workspace)
+        .iter()
+        .filter(|line| line.starts_with("start:"))
+        .count();
+    for generation in 10..13 {
+        let skipped = runtime.reload_staged(generation, Duration::from_millis(50));
+        assert!(
+            skipped.skipped_backoff.contains(&String::from("fixture")),
+            "expected backoff skip at generation {generation}: {skipped:?}"
+        );
+    }
+    let starts_after_skips = lifecycle(workspace)
+        .iter()
+        .filter(|line| line.starts_with("start:"))
+        .count();
+    assert_eq!(
+        starts_after_first, starts_after_skips,
+        "backoff must stop restart storms"
+    );
+    fs::remove_file(directory.join("mode")).unwrap_or_else(|error| panic!("{error:?}"));
+    write_manifest(directory, "0.7.0", "fixture");
+    let recovered = runtime.reload_staged(13, Duration::from_millis(50));
+    assert_eq!(
+        recovered.reloaded,
+        vec![String::from("fixture")],
+        "{recovered:?}"
+    );
+    assert!(
+        runtime
+            .call_tool("fixture", "echo", json!({"text": "old"}))
+            .unwrap_or_else(|error| panic!("{}: {error:?}", "old plugin stays callable"))["output"]
+            .as_str()
+            .is_some_and(|text| text.starts_with("0.7.0:old:"))
+    );
+}
+
 #[test]
 fn failure_matrix_keeps_old_plugin_callable_and_cleans_staged_processes() {
     let (_dir, workspace, runtime) = fixture("0.1.0");
@@ -327,7 +376,7 @@ fn failure_matrix_keeps_old_plugin_callable_and_cleans_staged_processes() {
     let echo = |runtime: &PluginRuntime| {
         runtime
             .call_tool("fixture", "echo", json!({"text": "old"}))
-            .expect("old plugin stays callable")
+            .unwrap_or_else(|error| panic!("{}: {error:?}", "old plugin stays callable"))
     };
     assert!(
         echo(&runtime)["output"]
@@ -340,7 +389,7 @@ fn failure_matrix_keeps_old_plugin_callable_and_cleans_staged_processes() {
         directory.join("plugin.toml"),
         "name = \"fixture\"\n[broken\n",
     )
-    .unwrap();
+    .unwrap_or_else(|error| panic!("{error:?}"));
     let report = runtime.reload_staged(2, Duration::from_millis(50));
     assert_eq!(report.failed.len(), 1, "{report:?}");
     assert_eq!(report.failed[0].plugin, "fixture");
@@ -368,7 +417,8 @@ fn failure_matrix_keeps_old_plugin_callable_and_cleans_staged_processes() {
             manifest("0.1.0", "fixture").replace("[ui.web]", "[ui.web]\ntargets = []"),
         ),
     ] {
-        fs::write(directory.join("plugin.toml"), broken).unwrap();
+        fs::write(directory.join("plugin.toml"), broken)
+            .unwrap_or_else(|error| panic!("{error:?}"));
         let report = runtime.reload_staged(generation, Duration::from_millis(50));
         assert!(!report.failed.is_empty(), "{report:?}");
         assert!(report.failed[0].kept_old);
@@ -397,7 +447,7 @@ fn failure_matrix_keeps_old_plugin_callable_and_cleans_staged_processes() {
         (8_u64, "0.5.0", "hang_register"),
     ] {
         write_manifest(&directory, version, "fixture");
-        fs::write(directory.join("mode"), mode).unwrap();
+        fs::write(directory.join("mode"), mode).unwrap_or_else(|error| panic!("{error:?}"));
         let report = runtime.reload_staged(generation, Duration::from_millis(50));
         assert_eq!(report.failed.len(), 1, "{mode}: {report:?}");
         assert!(report.failed[0].kept_old, "{mode}: {report:?}");
@@ -407,46 +457,10 @@ fn failure_matrix_keeps_old_plugin_callable_and_cleans_staged_processes() {
                 .is_some_and(|text| text.starts_with("0.1.0:old:")),
             "{mode} lost the old plugin"
         );
-        fs::remove_file(directory.join("mode")).unwrap();
+        fs::remove_file(directory.join("mode")).unwrap_or_else(|error| panic!("{error:?}"));
     }
 
-    // Crash-loop backoff: repeated reloads of the same failing key skip spawning.
-    write_manifest(&directory, "0.6.0", "fixture");
-    fs::write(directory.join("mode"), "reject").unwrap();
-    let first = runtime.reload_staged(9, Duration::from_millis(50));
-    assert_eq!(first.failed.len(), 1, "{first:?}");
-    let starts_after_first = lifecycle(&workspace)
-        .iter()
-        .filter(|line| line.starts_with("start:"))
-        .count();
-    for generation in 10..13 {
-        let skipped = runtime.reload_staged(generation, Duration::from_millis(50));
-        assert!(
-            skipped.skipped_backoff.contains(&String::from("fixture")),
-            "expected backoff skip at generation {generation}: {skipped:?}"
-        );
-    }
-    let starts_after_skips = lifecycle(&workspace)
-        .iter()
-        .filter(|line| line.starts_with("start:"))
-        .count();
-    assert_eq!(
-        starts_after_first, starts_after_skips,
-        "backoff must stop restart storms"
-    );
-    fs::remove_file(directory.join("mode")).unwrap();
-    write_manifest(&directory, "0.7.0", "fixture");
-    let recovered = runtime.reload_staged(13, Duration::from_millis(50));
-    assert_eq!(
-        recovered.reloaded,
-        vec![String::from("fixture")],
-        "{recovered:?}"
-    );
-    assert!(
-        echo(&runtime)["output"]
-            .as_str()
-            .is_some_and(|text| text.starts_with("0.7.0:old:"))
-    );
+    assert_crash_loop_backoff(&directory, &workspace, &runtime);
     let _ = original_manifest;
 }
 
@@ -456,17 +470,19 @@ fn drain_kills_stuck_call_and_repeated_swaps_leave_no_old_process() {
     let directory = plugin_dir(&workspace);
     runtime
         .kv_write("fixture", "persisted", &json!({"count": 7}))
-        .expect("kv write");
+        .unwrap_or_else(|error| panic!("{}: {error:?}", "kv write"));
 
     // Graceful swap: persistent KV and plugin state file survive.
     let script = directory.join("fixture");
-    fs::write(&script, format!("{SCRIPT}\n# swap 1\n")).unwrap();
+    fs::write(&script, format!("{SCRIPT}\n# swap 1\n")).unwrap_or_else(|error| panic!("{error:?}"));
     write_manifest(&directory, "0.2.0", "fixture");
     let report = runtime.reload_staged(2, Duration::from_millis(80));
     assert_eq!(report.reloaded, vec![String::from("fixture")]);
     assert!(runtime.wait_for_drains(Duration::from_secs(3)));
     assert_eq!(
-        runtime.kv_read("fixture", "persisted").expect("kv read"),
+        runtime
+            .kv_read("fixture", "persisted")
+            .unwrap_or_else(|error| panic!("{}: {error:?}", "kv read")),
         Some(json!({"count": 7}))
     );
     assert!(
@@ -482,7 +498,8 @@ fn drain_kills_stuck_call_and_repeated_swaps_leave_no_old_process() {
         .filter_map(|line| line.split(':').nth(1).map(str::to_owned))
         .collect();
     for (index, version) in ["0.3.0", "0.4.0", "0.5.0"].into_iter().enumerate() {
-        fs::write(&script, format!("{SCRIPT}\n# swap {}\n", index + 2)).unwrap();
+        fs::write(&script, format!("{SCRIPT}\n# swap {}\n", index + 2))
+            .unwrap_or_else(|error| panic!("{error:?}"));
         write_manifest(&directory, version, "fixture");
         let report = runtime.reload_staged(3 + index as u64, Duration::from_millis(60));
         assert_eq!(report.reloaded, vec![String::from("fixture")], "{report:?}");
@@ -494,7 +511,7 @@ fn drain_kills_stuck_call_and_repeated_swaps_leave_no_old_process() {
     }
     let live_pid = runtime
         .call_tool("fixture", "echo", json!({"text": "live"}))
-        .expect("live tool")["output"]
+        .unwrap_or_else(|error| panic!("{}: {error:?}", "live tool"))["output"]
         .as_str()
         .unwrap_or_default()
         .rsplit(':')
@@ -513,14 +530,15 @@ fn drain_kills_stuck_call_and_repeated_swaps_leave_no_old_process() {
     assert!(runtime.drain_records().len() >= 4);
 
     // Stuck call: forced kill after grace with typed drain record.
-    fs::write(directory.join("mode"), "stuck").unwrap();
+    fs::write(directory.join("mode"), "stuck").unwrap_or_else(|error| panic!("{error:?}"));
     let stuck_runtime = Arc::clone(&runtime);
     let started = Instant::now();
     let stuck = std::thread::spawn(move || {
         stuck_runtime.call_tool("fixture", "echo", json!({"slow": true}))
     });
     wait_for_log(&workspace, "stuck-start:");
-    fs::write(&script, format!("{SCRIPT}\n# swap stuck\n")).unwrap();
+    fs::write(&script, format!("{SCRIPT}\n# swap stuck\n"))
+        .unwrap_or_else(|error| panic!("{error:?}"));
     write_manifest(&directory, "0.6.0", "fixture");
     let report = runtime.reload_staged(7, Duration::from_millis(100));
     assert_eq!(report.reloaded, vec![String::from("fixture")], "{report:?}");
@@ -529,9 +547,11 @@ fn drain_kills_stuck_call_and_repeated_swaps_leave_no_old_process() {
         .drain_records()
         .into_iter()
         .find(|record| record.generation == 7)
-        .expect("forced drain record");
+        .unwrap_or_else(|| panic!("{}", "forced drain record"));
     assert_eq!(forced.outcome, "forced");
-    let stuck_result = stuck.join().expect("stuck thread");
+    let stuck_result = stuck
+        .join()
+        .unwrap_or_else(|error| panic!("{}: {error:?}", "stuck thread"));
     assert!(
         stuck_result.is_err(),
         "stuck call must fail after force kill"
@@ -546,16 +566,18 @@ fn drain_kills_stuck_call_and_repeated_swaps_leave_no_old_process() {
 
 #[test]
 fn changed_untrusted_plugin_bytes_refused_until_trust_accept() {
-    let dir = automata_testkit::TempDir::new("plugin-trust-staged").expect("temp dir");
+    let dir = automata_testkit::TempDir::new("plugin-trust-staged")
+        .unwrap_or_else(|error| panic!("{}: {error:?}", "temp dir"));
     let workspace = dir.path().join("workspace");
-    fs::create_dir_all(&workspace).expect("workspace");
+    fs::create_dir_all(&workspace).unwrap_or_else(|error| panic!("{}: {error:?}", "workspace"));
     let directory = workspace.join(".automata/plugins/fixture");
-    fs::create_dir_all(&directory).expect("plugin dir");
+    fs::create_dir_all(&directory).unwrap_or_else(|error| panic!("{}: {error:?}", "plugin dir"));
     write_script(&directory);
     let script_path = directory.join("fixture");
     let absolute = script_path.to_string_lossy().to_string();
     write_manifest(&directory, "0.1.0", &absolute);
-    let record = automata_testkit::TempDir::new("plugin-trust-record").expect("trust dir");
+    let record = automata_testkit::TempDir::new("plugin-trust-record")
+        .unwrap_or_else(|error| panic!("{}: {error:?}", "trust dir"));
     let trust_path = record.path().join("trust.toml");
     let state_root = workspace.join(".automata/state");
     let runtime =
@@ -567,10 +589,13 @@ fn changed_untrusted_plugin_bytes_refused_until_trust_accept() {
             .is_err()
     );
 
-    let mut gate = automata_config::TrustGate::new(&workspace, &trust_path).expect("gate");
-    for artifact in automata_config::inventory(&workspace).expect("inventory") {
+    let mut gate = automata_config::TrustGate::new(&workspace, &trust_path)
+        .unwrap_or_else(|error| panic!("{}: {error:?}", "gate"));
+    for artifact in automata_config::inventory(&workspace)
+        .unwrap_or_else(|error| panic!("{}: {error:?}", "inventory"))
+    {
         gate.accept(&artifact, "2026-12-25T00:00:00Z")
-            .expect("accept");
+            .unwrap_or_else(|error| panic!("{}: {error:?}", "accept"));
     }
     let accepted = runtime.reload_staged(2, Duration::from_millis(50));
     assert_eq!(
@@ -581,7 +606,7 @@ fn changed_untrusted_plugin_bytes_refused_until_trust_accept() {
     assert_eq!(plugin_status(&runtime, "fixture"), "running");
     let trusted = runtime
         .call_tool("fixture", "echo", json!({"text": "trusted"}))
-        .expect("trusted tool");
+        .unwrap_or_else(|error| panic!("{}: {error:?}", "trusted tool"));
     assert!(
         trusted["output"]
             .as_str()
@@ -599,17 +624,20 @@ fn changed_untrusted_plugin_bytes_refused_until_trust_accept() {
     );
     let still_old = runtime
         .call_tool("fixture", "echo", json!({"text": "still"}))
-        .expect("old trusted plugin callable");
+        .unwrap_or_else(|error| panic!("{}: {error:?}", "old trusted plugin callable"));
     assert!(
         still_old["output"]
             .as_str()
             .is_some_and(|text| text.starts_with("0.1.0:still:"))
     );
 
-    let mut gate = automata_config::TrustGate::new(&workspace, &trust_path).expect("gate");
-    for artifact in automata_config::inventory(&workspace).expect("inventory") {
+    let mut gate = automata_config::TrustGate::new(&workspace, &trust_path)
+        .unwrap_or_else(|error| panic!("{}: {error:?}", "gate"));
+    for artifact in automata_config::inventory(&workspace)
+        .unwrap_or_else(|error| panic!("{}: {error:?}", "inventory"))
+    {
         gate.accept(&artifact, "2026-12-25T00:00:01Z")
-            .expect("accept new");
+            .unwrap_or_else(|error| panic!("{}: {error:?}", "accept new"));
     }
     let accepted = runtime.reload_staged(4, Duration::from_millis(50));
     assert_eq!(
@@ -619,7 +647,7 @@ fn changed_untrusted_plugin_bytes_refused_until_trust_accept() {
     );
     let updated = runtime
         .call_tool("fixture", "echo", json!({"text": "new"}))
-        .expect("new trusted tool");
+        .unwrap_or_else(|error| panic!("{}: {error:?}", "new trusted tool"));
     assert!(
         updated["output"]
             .as_str()
@@ -628,10 +656,10 @@ fn changed_untrusted_plugin_bytes_refused_until_trust_accept() {
     let projection = runtime.projection_json();
     let entry = projection["plugins"]
         .as_array()
-        .expect("plugins")
+        .unwrap_or_else(|| panic!("{}", "plugins"))
         .iter()
         .find(|item| item["name"] == "fixture")
-        .expect("fixture");
+        .unwrap_or_else(|| panic!("{}", "fixture"));
     assert_eq!(entry["consent"], "trusted_pin");
     assert_eq!(entry["generation"], 4);
     assert!(

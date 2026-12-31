@@ -71,7 +71,7 @@ impl Precondition {
 
     /// What must hold.
     #[must_use]
-    pub fn requirement(&self) -> &Requirement {
+    pub const fn requirement(&self) -> &Requirement {
         &self.requirement
     }
 
@@ -179,7 +179,7 @@ impl Violation {
 
     /// Which of the six checks failed.
     #[must_use]
-    pub fn check(&self) -> Check {
+    pub const fn check(&self) -> Check {
         self.check
     }
 
@@ -218,19 +218,19 @@ impl Violations {
     }
 
     /// Add every violation of another list.
-    pub fn extend(&mut self, other: Violations) {
+    pub fn extend(&mut self, other: Self) {
         self.items.extend(other.items);
     }
 
     /// Whether the action was accepted.
     #[must_use]
-    pub fn is_empty(&self) -> bool {
+    pub const fn is_empty(&self) -> bool {
         self.items.is_empty()
     }
 
     /// How many violations there are.
     #[must_use]
-    pub fn len(&self) -> usize {
+    pub const fn len(&self) -> usize {
         self.items.len()
     }
 
@@ -289,7 +289,7 @@ pub struct Validated {
 impl Validated {
     /// The action that may now be written as an event.
     #[must_use]
-    pub fn action(&self) -> &Action {
+    pub const fn action(&self) -> &Action {
         &self.action
     }
 }
@@ -305,7 +305,7 @@ pub struct Review<'a> {
 impl<'a> Review<'a> {
     /// Assemble the review.
     #[must_use]
-    pub fn new(
+    pub const fn new(
         request: &'a DecisionRequest,
         context: &'a Context,
         event: &'a Event,
@@ -321,25 +321,25 @@ impl<'a> Review<'a> {
 
     /// The request the proposal answers.
     #[must_use]
-    pub fn request(&self) -> &DecisionRequest {
+    pub const fn request(&self) -> &DecisionRequest {
         self.request
     }
 
     /// The facts in force.
     #[must_use]
-    pub fn context(&self) -> &Context {
+    pub const fn context(&self) -> &Context {
         self.context
     }
 
     /// The trigger.
     #[must_use]
-    pub fn event(&self) -> &Event {
+    pub const fn event(&self) -> &Event {
         self.event
     }
 
     /// The ladder that handed the question over.
     #[must_use]
-    pub fn policies(&self) -> &PolicySet {
+    pub const fn policies(&self) -> &PolicySet {
         self.policies
     }
 }

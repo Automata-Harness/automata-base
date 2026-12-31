@@ -218,7 +218,7 @@ impl BrowserAdapter {
 
     /// The profile this session runs in.
     #[must_use]
-    pub fn profile(&self) -> &Profile {
+    pub const fn profile(&self) -> &Profile {
         &self.profile
     }
 
@@ -992,6 +992,6 @@ fn bounded_network(entries: &[NetworkEntry]) -> Value {
 /// when the node inside it is a canvas. It exists so a caller reading a
 /// recorded tree sees the same word the adapter acts on.
 #[must_use]
-pub fn reachable(node: &PageNode) -> bool {
+pub const fn reachable(node: &PageNode) -> bool {
     matches!(node.reach, Reach::Tree)
 }

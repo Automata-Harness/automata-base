@@ -56,7 +56,7 @@ impl Refusal {
 
     /// The stable code a tool result carries.
     #[must_use]
-    pub fn code(&self) -> &'static str {
+    pub const fn code(&self) -> &'static str {
         self.code
     }
 

@@ -176,13 +176,13 @@ pub enum GraphError {
 impl fmt::Display for GraphError {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
-            GraphError::Sqlite(error) => write!(f, "sqlite: {error}"),
-            GraphError::Io(error) => write!(f, "the graph path is unusable: {error}"),
-            GraphError::SchemaTooNew { found, supported } => write!(
+            Self::Sqlite(error) => write!(f, "sqlite: {error}"),
+            Self::Io(error) => write!(f, "the graph path is unusable: {error}"),
+            Self::SchemaTooNew { found, supported } => write!(
                 f,
                 "the graph schema is version {found} and this build writes {supported}"
             ),
-            GraphError::MigrationEdited {
+            Self::MigrationEdited {
                 version,
                 recorded,
                 actual,
@@ -191,40 +191,40 @@ impl fmt::Display for GraphError {
                 "migration {version} was edited after it was applied: \
                  recorded {recorded}, this build carries {actual}"
             ),
-            GraphError::Fts5Unavailable => write!(
+            Self::Fts5Unavailable => write!(
                 f,
                 "this build of SQLite has no FTS5: the graph cannot be opened without it"
             ),
-            GraphError::WrongFormat { found } => write!(
+            Self::WrongFormat { found } => write!(
                 f,
                 "the file at the graph path is `{found}`, not `{}`",
                 crate::schema::FORMAT
             ),
-            GraphError::ForeignTables { tables } => write!(
+            Self::ForeignTables { tables } => write!(
                 f,
                 "the file at the graph path is not a graph: it holds `{}`",
                 tables.join("`, `")
             ),
-            GraphError::Unrecorded => write!(
+            Self::Unrecorded => write!(
                 f,
                 "the file at the graph path holds the graph's tables but no record \
                  of a migration, so no build of this crate wrote it"
             ),
-            GraphError::Vocabulary { field, found } => {
+            Self::Vocabulary { field, found } => {
                 write!(f, "`{found}` is not a {field}")
             }
-            GraphError::InvalidSlug { found } => write!(
+            Self::InvalidSlug { found } => write!(
                 f,
                 "`{found}` is not a project slug: a lowercase letter, then \
                  lowercase letters, digits, `-` and `_`, at most {} characters",
                 crate::model::MAX_SLUG
             ),
-            GraphError::Empty { field } => write!(f, "`{field}` is empty"),
-            GraphError::LocalScipSymbol { symbol } => write!(
+            Self::Empty { field } => write!(f, "`{field}` is empty"),
+            Self::LocalScipSymbol { symbol } => write!(
                 f,
                 "`{symbol}` is a file-local SCIP symbol and cannot identify a node"
             ),
-            GraphError::InvalidRange {
+            Self::InvalidRange {
                 start_line,
                 start_col,
                 end_line,
@@ -234,35 +234,35 @@ impl fmt::Display for GraphError {
                 "the range ends at {end_line}:{end_col}, before it starts at \
                  {start_line}:{start_col}"
             ),
-            GraphError::UnknownProject { project } => {
+            Self::UnknownProject { project } => {
                 write!(f, "project `{project}` is not in the graph")
             }
-            GraphError::UnknownFile { project, path } => {
+            Self::UnknownFile { project, path } => {
                 write!(f, "`{path}` is not a file of project `{project}`")
             }
-            GraphError::UnknownSymbol { project, key } => {
+            Self::UnknownSymbol { project, key } => {
                 write!(f, "`{key}` is not a symbol of project `{project}`")
             }
-            GraphError::UnknownNote { path } => write!(f, "`{path}` is not a note"),
-            GraphError::UnknownLabel { name } => write!(f, "`{name}` is not a label"),
-            GraphError::UnknownClaim { note, anchor } => {
+            Self::UnknownNote { path } => write!(f, "`{path}` is not a note"),
+            Self::UnknownLabel { name } => write!(f, "`{name}` is not a label"),
+            Self::UnknownClaim { note, anchor } => {
                 write!(f, "`{note}` has no claim at anchor `{anchor}`")
             }
-            GraphError::Number { field } => {
+            Self::Number { field } => {
                 write!(f, "the value in `{field}` does not fit its column")
             }
-            GraphError::StaleGraph { indexed, head } => write!(
+            Self::StaleGraph { indexed, head } => write!(
                 f,
                 "the graph was built from commit {indexed} and the tree is at {head}; \
                  rebuild the index rather than read another tree's tests"
             ),
-            GraphError::NotATest { symbol } => {
+            Self::NotATest { symbol } => {
                 write!(
                     f,
                     "`{symbol}` is not a test: its reach is a different question"
                 )
             }
-            GraphError::ScanCapped { cap } => write!(
+            Self::ScanCapped { cap } => write!(
                 f,
                 "the graph holds more than {cap} symbols, which is more than one scan reads"
             ),
@@ -273,8 +273,8 @@ impl fmt::Display for GraphError {
 impl std::error::Error for GraphError {
     fn source(&self) -> Option<&(dyn std::error::Error + 'static)> {
         match self {
-            GraphError::Sqlite(error) => Some(error),
-            GraphError::Io(error) => Some(error),
+            Self::Sqlite(error) => Some(error),
+            Self::Io(error) => Some(error),
             _ => None,
         }
     }
@@ -282,12 +282,12 @@ impl std::error::Error for GraphError {
 
 impl From<rusqlite::Error> for GraphError {
     fn from(error: rusqlite::Error) -> Self {
-        GraphError::Sqlite(error)
+        Self::Sqlite(error)
     }
 }
 
 impl From<std::io::Error> for GraphError {
     fn from(error: std::io::Error) -> Self {
-        GraphError::Io(error)
+        Self::Io(error)
     }
 }

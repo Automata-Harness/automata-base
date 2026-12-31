@@ -72,6 +72,21 @@ struct OpenReasoning {
     signature: String,
 }
 
+/// Whether the stream's own terminator arrived.
+#[derive(Clone, Copy)]
+pub enum StreamEnd {
+    /// The connection stopped without a terminator.
+    Stopped,
+    /// The stream saw its own terminator.
+    SawDone,
+}
+
+#[derive(Clone, Copy)]
+enum Strictness {
+    Lenient,
+    Strict,
+}
+
 /// Assembles one turn from its frames.
 #[derive(Clone, Debug, Default)]
 pub struct TurnBuilder {
@@ -178,7 +193,7 @@ impl TurnBuilder {
                     // An end for a call that was already closed by the start
                     // of the next one: the wire is repeating itself, not
                     // ending a call.
-                    |position| self.close(position, true),
+                    |position| self.close(position, Strictness::Strict),
                 )
             }
             Frame::Finish(reason) => {
@@ -197,14 +212,19 @@ impl TurnBuilder {
     /// `saw_done` is whether the stream's own terminator arrived, which is what
     /// separates "the provider said it was finished" from "the connection
     /// stopped".
-    pub(crate) fn finish(&mut self, saw_done: bool) -> Result<Vec<Event>, Error> {
+    pub(crate) fn finish(&mut self, end: StreamEnd) -> Result<Vec<Event>, Error> {
+        let saw_done = matches!(end, StreamEnd::SawDone);
         if self.ended {
             return Ok(Vec::new());
         }
         self.ended = true;
         let cut = self.finish.is_some_and(WireFinish::is_cut);
         let claimed = self.finish.is_some_and(WireFinish::is_known);
-        let strict = !cut && (claimed || saw_done);
+        let strict = if !cut && (claimed || saw_done) {
+            Strictness::Strict
+        } else {
+            Strictness::Lenient
+        };
         if !claimed && !saw_done {
             // The stream stopped without saying anything this adapter can read
             // as an ending: the turn is a prefix of one, whatever the calls
@@ -256,12 +276,12 @@ impl TurnBuilder {
     }
 
     /// Mark the turn as cut off, for a failure the stream reported.
-    pub(crate) fn mark_truncated(&mut self) {
+    pub(crate) const fn mark_truncated(&mut self) {
         self.truncated = true;
     }
 
     /// How the turn ended, from what was assembled rather than from the wire.
-    fn end(&self) -> TurnEnd {
+    const fn end(&self) -> TurnEnd {
         if !self.calls.is_empty() {
             return TurnEnd::ToolCalls;
         }
@@ -299,7 +319,7 @@ impl TurnBuilder {
             // A new call at a position that is already taken: the provider
             // serialised them, or reused the slot. The earlier one is
             // complete.
-            let events = self.close(position, true)?;
+            let events = self.close(position, Strictness::Strict)?;
             self.open.push(OpenCall {
                 index,
                 id,
@@ -355,7 +375,7 @@ impl TurnBuilder {
     }
 
     /// Close the open call at `position`.
-    fn close(&mut self, position: usize, strict: bool) -> Result<Vec<Event>, Error> {
+    fn close(&mut self, position: usize, strict: Strictness) -> Result<Vec<Event>, Error> {
         if position >= self.open.len() {
             return Ok(Vec::new());
         }
@@ -366,7 +386,7 @@ impl TurnBuilder {
                 Ok(vec![Event::ToolCall(call)])
             }
             Err((broken, reason)) => {
-                if strict {
+                if matches!(strict, Strictness::Strict) {
                     let name = if broken.name.is_empty() {
                         "<unnamed>"
                     } else {
@@ -414,7 +434,7 @@ fn normalise_arguments(raw: &str) -> String {
 
 #[cfg(test)]
 mod tests {
-    use super::TurnBuilder;
+    use super::{StreamEnd, TurnBuilder};
     use crate::completion::{Event, ToolCall, TurnEnd};
     use crate::frame::{Frame, WireFinish};
     use crate::usage::Usage;
@@ -443,7 +463,7 @@ mod tests {
             fragment: String::from("hi"),
         })?;
         builder.apply(Frame::Finish(WireFinish::Stop))?;
-        builder.finish(true)?;
+        builder.finish(StreamEnd::SawDone)?;
         assert_eq!(builder.completion().end, TurnEnd::Answer);
         assert_eq!(builder.completion().text, "hi");
         Ok(())
@@ -455,7 +475,7 @@ mod tests {
         builder.apply(start("call_1", "repl"))?;
         builder.apply(arguments("{}"))?;
         builder.apply(Frame::Finish(WireFinish::Stop))?;
-        builder.finish(true)?;
+        builder.finish(StreamEnd::SawDone)?;
         let completion = builder.completion();
         assert_eq!(completion.end, TurnEnd::ToolCalls);
         assert_eq!(completion.tool_calls.len(), 1);
@@ -484,7 +504,7 @@ mod tests {
             fragment: String::from("{\"n\":1}"),
         })?;
         builder.apply(Frame::Finish(WireFinish::ToolCalls))?;
-        builder.finish(true)?;
+        builder.finish(StreamEnd::SawDone)?;
         let ids: Vec<String> = builder
             .completion()
             .tool_calls
@@ -511,7 +531,7 @@ mod tests {
         })?;
         builder.apply(arguments("{\"n\":2}"))?;
         builder.apply(Frame::Finish(WireFinish::ToolCalls))?;
-        builder.finish(true)?;
+        builder.finish(StreamEnd::SawDone)?;
         assert_eq!(builder.completion().tool_calls.len(), 2);
         Ok(())
     }
@@ -526,7 +546,7 @@ mod tests {
         })?;
         builder.apply(arguments("{}"))?;
         builder.apply(Frame::Finish(WireFinish::ToolCalls))?;
-        builder.finish(true)?;
+        builder.finish(StreamEnd::SawDone)?;
         let calls = builder.completion().tool_calls;
         assert_eq!(calls, vec![ToolCall::new("repl", "repl", "{}")]);
         Ok(())
@@ -538,7 +558,7 @@ mod tests {
         builder.apply(start("c", "list_files"))?;
         builder.apply(arguments("null"))?;
         builder.apply(Frame::Finish(WireFinish::ToolCalls))?;
-        builder.finish(true)?;
+        builder.finish(StreamEnd::SawDone)?;
         assert_eq!(builder.completion().tool_calls[0].arguments, "{}");
         Ok(())
     }
@@ -549,7 +569,7 @@ mod tests {
         builder.apply(start("c", "write_file"))?;
         builder.apply(arguments("{\"path\": \"/tmp/x\", \"contents\": \"half"))?;
         builder.apply(Frame::Finish(WireFinish::Length))?;
-        builder.finish(true)?;
+        builder.finish(StreamEnd::SawDone)?;
         let completion = builder.completion();
         assert!(completion.truncated);
         assert!(
@@ -566,7 +586,7 @@ mod tests {
         builder.apply(start("c", "write_file"))?;
         builder.apply(arguments("{\"path\":"))?;
         builder.apply(Frame::Finish(WireFinish::Stop))?;
-        let error = builder.finish(true).err();
+        let error = builder.finish(StreamEnd::SawDone).err();
         assert!(
             matches!(error, Some(crate::error::Error::BadResponse { .. })),
             "unexpected: {error:?}"
@@ -580,7 +600,7 @@ mod tests {
         builder.apply(Frame::Text {
             fragment: String::from("half an ans"),
         })?;
-        builder.finish(false)?;
+        builder.finish(StreamEnd::Stopped)?;
         let completion = builder.completion();
         assert!(completion.truncated);
         assert_eq!(completion.text, "half an ans");
@@ -638,9 +658,9 @@ mod tests {
     fn finishing_twice_emits_no_second_end() -> Fallible {
         let mut builder = TurnBuilder::new();
         builder.apply(Frame::Finish(WireFinish::Stop))?;
-        let first = builder.finish(true)?;
+        let first = builder.finish(StreamEnd::SawDone)?;
         assert_eq!(first, vec![Event::End(TurnEnd::Answer)]);
-        assert_eq!(builder.finish(true)?, []);
+        assert_eq!(builder.finish(StreamEnd::SawDone)?, []);
         Ok(())
     }
 

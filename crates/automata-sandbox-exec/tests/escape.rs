@@ -22,6 +22,7 @@
 //! them: `cargo test --quiet`, which is what the gate runs, captures the line a
 //! skip printed, and the suite then went green with no coverage at all.
 
+#[path = "common/escape.rs"]
 mod common;
 
 use std::error::Error;
@@ -328,8 +329,12 @@ fn escape_socket_path_guard_refuses_only_a_path_over_the_kernel_limit() {
     // so a guard that refused every path would redden here as well.
     let over_limit = std::path::PathBuf::from(format!("/{}.sock", "a".repeat(PATH_LIMIT - 5)));
     assert_eq!(over_limit.as_os_str().len(), PATH_LIMIT + 1);
-    let refused = socket_path_fits(&over_limit)
-        .expect_err("a path one byte over the kernel's limit must be refused before bind");
+    let refused = socket_path_fits(&over_limit).err().unwrap_or_else(|| {
+        panic!(
+            "{}",
+            "a path one byte over the kernel's limit must be refused before bind"
+        )
+    });
     let message = refused.to_string();
     assert!(
         message.contains(&format!(

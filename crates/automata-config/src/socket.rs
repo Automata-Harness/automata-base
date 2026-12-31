@@ -29,6 +29,7 @@ use std::error::Error;
 use std::fmt;
 use std::fs;
 use std::io;
+#[cfg(unix)]
 use std::os::unix::fs::{DirBuilderExt, PermissionsExt};
 use std::path::{Path, PathBuf};
 
@@ -166,10 +167,10 @@ pub enum WorkspaceSocketError {
 impl fmt::Display for WorkspaceSocketError {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
-            WorkspaceSocketError::Config { source } => {
+            Self::Config { source } => {
                 write!(f, "cannot resolve the configuration: {source}")
             }
-            WorkspaceSocketError::Socket { source } => write!(f, "{source}"),
+            Self::Socket { source } => write!(f, "{source}"),
         }
     }
 }
@@ -177,8 +178,8 @@ impl fmt::Display for WorkspaceSocketError {
 impl Error for WorkspaceSocketError {
     fn source(&self) -> Option<&(dyn Error + 'static)> {
         match self {
-            WorkspaceSocketError::Config { source } => Some(source),
-            WorkspaceSocketError::Socket { source } => Some(source),
+            Self::Config { source } => Some(source),
+            Self::Socket { source } => Some(source),
         }
     }
 }
@@ -325,24 +326,24 @@ pub enum RunDirError {
 impl fmt::Display for RunDirError {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
-            RunDirError::Symlink { path } => write!(
+            Self::Symlink { path } => write!(
                 f,
                 "{} is a symbolic link: the socket's directory must be a real directory",
                 path.display(),
             ),
-            RunDirError::NotADirectory { path } => {
+            Self::NotADirectory { path } => {
                 write!(f, "{} exists and is not a directory", path.display())
             }
-            RunDirError::SharedDirectory { path, found } => write!(
+            Self::SharedDirectory { path, found } => write!(
                 f,
                 "{} is {found:04o} and world-writable, so it is not the daemon's to tighten: \
                  point --socket at a directory of its own",
                 path.display(),
             ),
-            RunDirError::Create { path, source } => {
+            Self::Create { path, source } => {
                 write!(f, "cannot create {}: {source}", path.display())
             }
-            RunDirError::Mode { path, source } => {
+            Self::Mode { path, source } => {
                 write!(f, "cannot set the mode of {}: {source}", path.display())
             }
         }
@@ -352,10 +353,10 @@ impl fmt::Display for RunDirError {
 impl Error for RunDirError {
     fn source(&self) -> Option<&(dyn Error + 'static)> {
         match self {
-            RunDirError::Create { source, .. } | RunDirError::Mode { source, .. } => Some(source),
-            RunDirError::Symlink { .. }
-            | RunDirError::NotADirectory { .. }
-            | RunDirError::SharedDirectory { .. } => None,
+            Self::Create { source, .. } | Self::Mode { source, .. } => Some(source),
+            Self::Symlink { .. } | Self::NotADirectory { .. } | Self::SharedDirectory { .. } => {
+                None
+            }
         }
     }
 }
@@ -375,6 +376,7 @@ impl Error for RunDirError {
 ///
 /// [`RunDirError`] for a link, a non-directory, a world-writable directory, or
 /// a filesystem refusal.
+#[cfg(unix)]
 pub fn ensure_run_directory(directory: &Path) -> Result<(), RunDirError> {
     match fs::symlink_metadata(directory) {
         Ok(metadata) => {
@@ -421,8 +423,39 @@ pub fn ensure_run_directory(directory: &Path) -> Result<(), RunDirError> {
     }
 }
 
+/// Create the socket directory on platforms without Unix permission bits.
+#[cfg(not(unix))]
+pub fn ensure_run_directory(directory: &Path) -> Result<(), RunDirError> {
+    match fs::symlink_metadata(directory) {
+        Ok(metadata) => {
+            if metadata.file_type().is_symlink() {
+                return Err(RunDirError::Symlink {
+                    path: directory.to_path_buf(),
+                });
+            }
+            if metadata.is_dir() {
+                Ok(())
+            } else {
+                Err(RunDirError::NotADirectory {
+                    path: directory.to_path_buf(),
+                })
+            }
+        }
+        Err(error) if error.kind() == io::ErrorKind::NotFound => fs::create_dir_all(directory)
+            .map_err(|source| RunDirError::Create {
+                path: directory.to_path_buf(),
+                source,
+            }),
+        Err(source) => Err(RunDirError::Create {
+            path: directory.to_path_buf(),
+            source,
+        }),
+    }
+}
+
 /// Set the permission bits of a path, without following a symbolic link at the
 /// leaf (the caller has already refused one).
+#[cfg(unix)]
 fn set_mode(path: &Path, mode: u32) -> Result<(), RunDirError> {
     let mut permissions = fs::symlink_metadata(path)
         .map_err(|source| RunDirError::Mode {
@@ -437,7 +470,7 @@ fn set_mode(path: &Path, mode: u32) -> Result<(), RunDirError> {
     })
 }
 
-#[cfg(test)]
+#[cfg(all(test, unix))]
 mod tests {
     use super::*;
     use automata_core::WORKSPACE_MARKER;

@@ -92,7 +92,7 @@ impl Rejection {
 
     /// Why it was rejected.
     #[must_use]
-    pub fn reason(&self) -> &Reason {
+    pub const fn reason(&self) -> &Reason {
         &self.reason
     }
 
@@ -201,7 +201,11 @@ pub struct Decision {
 }
 
 impl Decision {
-    pub(crate) fn new(criteria: Criteria, chain: Vec<Route>, rejected: Vec<Rejection>) -> Self {
+    pub(crate) const fn new(
+        criteria: Criteria,
+        chain: Vec<Route>,
+        rejected: Vec<Rejection>,
+    ) -> Self {
         Self {
             criteria,
             chain,
@@ -211,7 +215,7 @@ impl Decision {
 
     /// The criteria this answers.
     #[must_use]
-    pub fn criteria(&self) -> &Criteria {
+    pub const fn criteria(&self) -> &Criteria {
         &self.criteria
     }
 
@@ -240,7 +244,7 @@ impl Decision {
 
     /// Whether no model survived.
     #[must_use]
-    pub fn is_empty(&self) -> bool {
+    pub const fn is_empty(&self) -> bool {
         self.chain.is_empty()
     }
 

@@ -17,7 +17,8 @@
 //! before a file is created, and the partial body of an oversized response is
 //! named rather than deleted.
 
-mod support;
+#[path = "support/transport.rs"]
+pub mod support;
 
 use std::io::{Read, Write};
 use std::net::TcpListener;

@@ -13,6 +13,7 @@
 //! saturated request can have. Asserting equality would assert that the
 //! compiler pads, which it does not and should not.
 
+#[path = "support/budget.rs"]
 mod support;
 
 use automata_context::{

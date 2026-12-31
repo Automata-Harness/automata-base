@@ -6,7 +6,7 @@
 //! different integers to the same symbols and a byte comparison of the file
 //! would fail on a correct rebuild.
 
-mod common;
+pub mod common;
 
 use std::error::Error;
 

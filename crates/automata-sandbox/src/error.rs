@@ -41,7 +41,7 @@ pub enum GrantRefusal {
 impl GrantRefusal {
     /// The reason, as one clause a sentence can carry.
     #[must_use]
-    pub fn sentence(self) -> &'static str {
+    pub const fn sentence(self) -> &'static str {
         match self {
             Self::NotAbsolute => "it is not an absolute path",
             Self::NotFound => "it does not exist, so there is no inode to write a rule for",
@@ -161,7 +161,7 @@ impl SandboxError {
     ///
     /// Both codes are terminal, and both mean the kernel does not start.
     #[must_use]
-    pub fn code(&self) -> &'static str {
+    pub const fn code(&self) -> &'static str {
         match self {
             Self::Missing { .. } | Self::Wire { .. } | Self::StateEscaped { .. } => PROFILE_MISSING,
             Self::GrantRefused { .. } | Self::NetworkRefused { .. } | Self::Unsupported { .. } => {

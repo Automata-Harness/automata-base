@@ -72,8 +72,8 @@ pub struct EnvAllowlist {
 impl EnvAllowlist {
     /// An empty allowlist: the child sees no environment at all.
     #[must_use]
-    pub fn none() -> EnvAllowlist {
-        EnvAllowlist { names: Vec::new() }
+    pub const fn none() -> Self {
+        Self { names: Vec::new() }
     }
 
     /// The names one server declared, in declaration order.
@@ -83,7 +83,7 @@ impl EnvAllowlist {
     /// Returns [`McpError::Config`] when a name is empty, carries `=` or a NUL,
     /// or is `*`. A wildcard is refused rather than expanded: `*` is the ambient
     /// environment, and a server that wants a variable names it.
-    pub fn from_names(names: &[&str]) -> Result<EnvAllowlist, McpError> {
+    pub fn from_names(names: &[&str]) -> Result<Self, McpError> {
         let mut kept: Vec<String> = Vec::with_capacity(names.len());
         for name in names {
             let name = name.trim();
@@ -102,7 +102,7 @@ impl EnvAllowlist {
                 kept.push(name.to_owned());
             }
         }
-        Ok(EnvAllowlist { names: kept })
+        Ok(Self { names: kept })
     }
 
     /// The names, in declaration order.
@@ -113,7 +113,7 @@ impl EnvAllowlist {
 
     /// Whether the list is empty.
     #[must_use]
-    pub fn is_empty(&self) -> bool {
+    pub const fn is_empty(&self) -> bool {
         self.names.is_empty()
     }
 
@@ -173,7 +173,7 @@ impl ChildSpec {
         launcher: &Launcher,
         profile: Vec<OsString>,
         program: impl Into<OsString>,
-    ) -> Result<ChildSpec, McpError> {
+    ) -> Result<Self, McpError> {
         let server = server.into();
         let program = program.into();
         if program.as_os_str().is_empty() {
@@ -190,7 +190,7 @@ impl ChildSpec {
                     .to_owned(),
             });
         }
-        Ok(ChildSpec {
+        Ok(Self {
             stderr: PathBuf::new(),
             server,
             launcher: launcher.clone(),
@@ -204,21 +204,21 @@ impl ChildSpec {
 
     /// The program's arguments.
     #[must_use]
-    pub fn with_args(mut self, args: Vec<OsString>) -> ChildSpec {
+    pub fn with_args(mut self, args: Vec<OsString>) -> Self {
         self.args = args;
         self
     }
 
     /// The variables the child may see.
     #[must_use]
-    pub fn with_env(mut self, env: EnvAllowlist) -> ChildSpec {
+    pub fn with_env(mut self, env: EnvAllowlist) -> Self {
         self.env = env;
         self
     }
 
     /// The child's working directory, inside a grant the profile carries.
     #[must_use]
-    pub fn with_cwd(mut self, cwd: impl Into<PathBuf>) -> ChildSpec {
+    pub fn with_cwd(mut self, cwd: impl Into<PathBuf>) -> Self {
         self.cwd = Some(cwd.into());
         self
     }
@@ -228,7 +228,7 @@ impl ChildSpec {
     /// Required, not optional: a server that dies silently is a server nobody can
     /// diagnose, and the file is the artifact that says why.
     #[must_use]
-    pub fn with_stderr(mut self, path: impl Into<PathBuf>) -> ChildSpec {
+    pub fn with_stderr(mut self, path: impl Into<PathBuf>) -> Self {
         self.stderr = path.into();
         self
     }
@@ -265,7 +265,7 @@ impl ChildSpec {
 
     /// The variables the child may see.
     #[must_use]
-    pub fn env(&self) -> &EnvAllowlist {
+    pub const fn env(&self) -> &EnvAllowlist {
         &self.env
     }
 
@@ -665,7 +665,7 @@ mod tests {
     struct Scratch(std::path::PathBuf);
 
     impl Scratch {
-        fn new(label: &str) -> std::io::Result<Scratch> {
+        fn new(label: &str) -> std::io::Result<Self> {
             let root = std::env::var_os("AUTOMATA_TEST_TMPDIR")
                 .map_or_else(|| std::path::PathBuf::from("/tmp/opencode"), Into::into);
             std::fs::create_dir_all(&root)?;
@@ -677,7 +677,7 @@ mod tests {
                 std::process::id()
             ));
             std::fs::create_dir(&path)?;
-            Ok(Scratch(path))
+            Ok(Self(path))
         }
 
         fn join(&self, name: &str) -> std::path::PathBuf {

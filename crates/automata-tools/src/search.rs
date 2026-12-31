@@ -103,6 +103,15 @@ pub const BINARY_SNIFF_BYTES: usize = 8 * 1024;
 /// reported as `truncated`, never as a quiet success.
 pub const MAX_FILES: usize = 50_000;
 
+/// Whether a pattern match is case-sensitive.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+pub enum CaseSensitivity {
+    /// Match the exact case.
+    Sensitive,
+    /// Fold ASCII case while matching.
+    Insensitive,
+}
+
 impl Workspace {
     /// Search a tree for a regular expression.
     ///
@@ -129,10 +138,10 @@ impl Workspace {
         pattern: &str,
         path: &str,
         glob: Option<&str>,
-        case_sensitive: bool,
+        sensitivity: CaseSensitivity,
         max_matches: Option<usize>,
     ) -> Result<Value, Refusal> {
-        self.grep_with(pattern, path, glob, case_sensitive, max_matches, None)
+        self.grep_with(pattern, path, glob, sensitivity, max_matches, None)
     }
 
     /// [`grep`](Workspace::grep), with a cell's context to bound the work.
@@ -151,13 +160,13 @@ impl Workspace {
         pattern: &str,
         path: &str,
         glob: Option<&str>,
-        case_sensitive: bool,
+        sensitivity: CaseSensitivity,
         max_matches: Option<usize>,
         context: Option<&CallContext>,
     ) -> Result<Value, Refusal> {
         let root = self.authorize(Action::FsRead, path)?;
         let root = root.absolute().to_path_buf();
-        let matcher = compile(pattern, case_sensitive)?;
+        let matcher = compile(pattern, sensitivity)?;
         let globs = glob
             .map(|glob| Self::glob_matcher(&root, glob))
             .transpose()?;
@@ -472,7 +481,7 @@ struct GrepWalk<'a> {
 
 impl<'a> GrepWalk<'a> {
     /// A walk with nothing collected yet.
-    fn new(
+    const fn new(
         workspace: &'a Workspace,
         pattern: &'a str,
         matcher: &'a grep_regex::RegexMatcher,
@@ -626,7 +635,10 @@ impl<'a> GrepWalk<'a> {
 /// a regex that does not compile is an argument the caller got wrong, not a
 /// tool failure, and a search for the broken text as a literal would silently
 /// answer a question nobody asked.
-fn compile(pattern: &str, case_sensitive: bool) -> Result<grep_regex::RegexMatcher, Refusal> {
+fn compile(
+    pattern: &str,
+    sensitivity: CaseSensitivity,
+) -> Result<grep_regex::RegexMatcher, Refusal> {
     if pattern.is_empty() {
         return Err(Refusal::argument(
             "pattern",
@@ -634,7 +646,7 @@ fn compile(pattern: &str, case_sensitive: bool) -> Result<grep_regex::RegexMatch
         ));
     }
     RegexMatcherBuilder::new()
-        .case_insensitive(!case_sensitive)
+        .case_insensitive(matches!(sensitivity, CaseSensitivity::Insensitive))
         .build(pattern)
         .map_err(|error| {
             Refusal::argument(
@@ -760,6 +772,11 @@ fn handler(name: &str, workspace: Workspace) -> Option<NativeHandler> {
             let case_sensitive = crate::fs::boolean(arguments, "case_sensitive")
                 .map_err(refuse)?
                 .unwrap_or(true);
+            let sensitivity = if case_sensitive {
+                CaseSensitivity::Sensitive
+            } else {
+                CaseSensitivity::Insensitive
+            };
             let max_matches = crate::fs::integer(arguments, "max_matches")
                 .map_err(refuse)?
                 .map(|value| {
@@ -773,7 +790,7 @@ fn handler(name: &str, workspace: Workspace) -> Option<NativeHandler> {
                     pattern,
                     &path,
                     glob.as_deref(),
-                    case_sensitive,
+                    sensitivity,
                     max_matches,
                     Some(context),
                 )
@@ -824,8 +841,13 @@ fn handler(name: &str, workspace: Workspace) -> Option<NativeHandler> {
             let dry_run = crate::fs::boolean(arguments, "dry_run")
                 .map_err(refuse)?
                 .unwrap_or(true);
+            let mode = if dry_run {
+                crate::search_ast::RewriteMode::DryRun
+            } else {
+                crate::search_ast::RewriteMode::Apply
+            };
             workspace
-                .ast_rewrite(pattern, rewrite, &path, language, glob, dry_run)
+                .ast_rewrite(pattern, rewrite, &path, language, glob, mode)
                 .map_err(refuse)
         }),
         _ => return None,
@@ -1022,8 +1044,8 @@ mod tests {
         tree(&dir)?;
         let workspace = workspace(&dir)?;
 
-        let first = workspace.grep("needle", ".", None, true, None)?;
-        let second = workspace.grep("needle", ".", None, true, None)?;
+        let first = workspace.grep("needle", ".", None, CaseSensitivity::Sensitive, None)?;
+        let second = workspace.grep("needle", ".", None, CaseSensitivity::Sensitive, None)?;
         assert_eq!(
             first, second,
             "the same query over the same tree must agree"
@@ -1053,7 +1075,13 @@ mod tests {
         tree(&dir)?;
         let workspace = workspace(&dir)?;
 
-        let found = workspace.grep("needle", "src/main.rs", None, true, None)?;
+        let found = workspace.grep(
+            "needle",
+            "src/main.rs",
+            None,
+            CaseSensitivity::Sensitive,
+            None,
+        )?;
         let matches = found["matches"]
             .as_array()
             .ok_or("matches must be a list")?;
@@ -1077,7 +1105,7 @@ mod tests {
         tree(&dir)?;
         let workspace = workspace(&dir)?;
 
-        let found = workspace.grep("needle", ".", None, true, None)?;
+        let found = workspace.grep("needle", ".", None, CaseSensitivity::Sensitive, None)?;
         let paths: Vec<&str> = found["matches"]
             .as_array()
             .ok_or("matches must be a list")?
@@ -1101,11 +1129,23 @@ mod tests {
         tree(&dir)?;
         let workspace = workspace(&dir)?;
 
-        let narrowed = workspace.grep("needle", ".", Some("*.md"), true, None)?;
+        let narrowed = workspace.grep(
+            "needle",
+            ".",
+            Some("*.md"),
+            CaseSensitivity::Sensitive,
+            None,
+        )?;
         assert_eq!(narrowed["count"], 0, "no Markdown file holds the needle");
         assert_eq!(narrowed["files_searched"], 1);
 
-        let only_src = workspace.grep("needle", ".", Some("src/**"), true, None)?;
+        let only_src = workspace.grep(
+            "needle",
+            ".",
+            Some("src/**"),
+            CaseSensitivity::Sensitive,
+            None,
+        )?;
         assert_eq!(only_src["count"], 2);
         Ok(())
     }
@@ -1116,9 +1156,9 @@ mod tests {
         std::fs::write(dir.join("a.txt"), "Needle\nneedle\nNEEDLE\n")?;
         let workspace = workspace(&dir)?;
 
-        let exact = workspace.grep("needle", ".", None, true, None)?;
+        let exact = workspace.grep("needle", ".", None, CaseSensitivity::Sensitive, None)?;
         assert_eq!(exact["count"], 1);
-        let folded = workspace.grep("needle", ".", None, false, None)?;
+        let folded = workspace.grep("needle", ".", None, CaseSensitivity::Insensitive, None)?;
         assert_eq!(folded["count"], 3);
         Ok(())
     }
@@ -1133,7 +1173,7 @@ mod tests {
         std::fs::write(dir.join("a.txt"), body)?;
         let workspace = workspace(&dir)?;
 
-        let bounded = workspace.grep("needle", ".", None, true, Some(5))?;
+        let bounded = workspace.grep("needle", ".", None, CaseSensitivity::Sensitive, Some(5))?;
         assert_eq!(bounded["count"], 5);
         assert_eq!(bounded["truncated"], true);
         assert_eq!(bounded["stopped"], "max_matches");
@@ -1152,7 +1192,7 @@ mod tests {
         std::fs::write(root.join("inside.txt"), "needle inside\n")?;
         let workspace = Workspace::open(&root)?;
 
-        let found = workspace.grep("needle", ".", None, true, None)?;
+        let found = workspace.grep("needle", ".", None, CaseSensitivity::Sensitive, None)?;
         let paths: Vec<&str> = found["matches"]
             .as_array()
             .ok_or("matches must be a list")?
@@ -1200,7 +1240,7 @@ mod tests {
         )?;
         let workspace = Workspace::open(dir.path())?.with_policy(policy);
 
-        let found = workspace.grep("needle", ".", None, true, None)?;
+        let found = workspace.grep("needle", ".", None, CaseSensitivity::Sensitive, None)?;
         let paths: Vec<&str> = found["matches"]
             .as_array()
             .ok_or("matches must be a list")?
@@ -1256,7 +1296,7 @@ mod tests {
         std::fs::write(dir.join("a.txt"), "needle\n")?;
         let workspace = workspace(&dir)?;
 
-        let found = workspace.grep("needle", ".", None, true, None)?;
+        let found = workspace.grep("needle", ".", None, CaseSensitivity::Sensitive, None)?;
         assert_eq!(found["count"], 1);
         assert_eq!(found["files_skipped_binary"], 1);
         Ok(())
@@ -1291,7 +1331,8 @@ mod tests {
         std::fs::write(dir.join("a.txt"), "haystack\n")?;
         let workspace = workspace(&dir)?;
 
-        let found_nothing = workspace.grep("needle", ".", None, true, None)?;
+        let found_nothing =
+            workspace.grep("needle", ".", None, CaseSensitivity::Sensitive, None)?;
         assert_eq!(found_nothing["count"], 0, "{found_nothing}");
         assert!(
             found_nothing["matches"]
@@ -1304,7 +1345,13 @@ mod tests {
 
         // And the refusal is not an empty list: it is a code, with a class that
         // says the same call cannot succeed.
-        let refused = workspace.grep("needle", "../outside", None, true, None);
+        let refused = workspace.grep(
+            "needle",
+            "../outside",
+            None,
+            CaseSensitivity::Sensitive,
+            None,
+        );
         let refusal = refused
             .err()
             .ok_or("a path outside the workspace was searched")?;
@@ -1384,19 +1431,19 @@ mod tests {
         )?;
         let workspace = workspace(&dir)?;
 
-        let word = workspace.grep(r"\bneedle\b", ".", None, true, None)?;
+        let word = workspace.grep(r"\bneedle\b", ".", None, CaseSensitivity::Sensitive, None)?;
         assert_eq!(word["count"], 1, "`\\b` excludes `needles`: {word}");
         assert_eq!(word["matches"][0]["line"], 1);
 
-        let either = workspace.grep("foo|bar", ".", None, true, None)?;
+        let either = workspace.grep("foo|bar", ".", None, CaseSensitivity::Sensitive, None)?;
         assert_eq!(either["count"], 1, "one match per line: {either}");
 
-        let anchored = workspace.grep("^needle", ".", None, true, None)?;
+        let anchored = workspace.grep("^needle", ".", None, CaseSensitivity::Sensitive, None)?;
         assert_eq!(anchored["count"], 2, "`^` anchors to the line: {anchored}");
 
         // A pattern that is not a regex is an argument error naming it, not a
         // literal search that matches nothing.
-        let refused = workspace.grep("a(b", ".", None, true, None);
+        let refused = workspace.grep("a(b", ".", None, CaseSensitivity::Sensitive, None);
         let refusal = refused.err().ok_or("an invalid regex was accepted")?;
         assert_eq!(refusal.code(), ErrorCode::ToolInvalidArgument);
         assert!(
@@ -1412,7 +1459,7 @@ mod tests {
         let dir = TempDir::new("search-regex-column")?;
         std::fs::write(dir.join("a.txt"), "xxx foo yyy\n")?;
         let workspace = workspace(&dir)?;
-        let found = workspace.grep("fo+", ".", None, true, None)?;
+        let found = workspace.grep("fo+", ".", None, CaseSensitivity::Sensitive, None)?;
         assert_eq!(found["matches"][0]["column"], 5, "`foo` starts at byte 5");
         Ok(())
     }

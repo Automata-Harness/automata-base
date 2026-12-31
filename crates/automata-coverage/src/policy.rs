@@ -151,7 +151,7 @@ pub enum Requirement {
 impl Requirement {
     /// The spelling the policy file uses.
     #[must_use]
-    pub fn as_str(self) -> &'static str {
+    pub const fn as_str(self) -> &'static str {
         match self {
             Self::Required => "required",
             Self::Reported => "reported",
@@ -200,7 +200,7 @@ impl Tier {
 
     /// The spelling the policy file uses.
     #[must_use]
-    pub fn as_str(self) -> &'static str {
+    pub const fn as_str(self) -> &'static str {
         match self {
             Self::High => "high",
             Self::Medium => "medium",
@@ -257,7 +257,7 @@ impl CriticalCategory {
 
     /// The spelling the policy file uses.
     #[must_use]
-    pub fn as_str(self) -> &'static str {
+    pub const fn as_str(self) -> &'static str {
         match self {
             Self::Kernel => "kernel",
             Self::Security => "security",
@@ -305,7 +305,7 @@ pub enum TargetShape {
 impl TargetShape {
     /// The spelling a claim uses for this shape.
     #[must_use]
-    pub fn as_str(self) -> &'static str {
+    pub const fn as_str(self) -> &'static str {
         match self {
             Self::Symbol => "symbol",
             Self::File => "file",
@@ -348,7 +348,7 @@ pub enum OverviewRule {
 impl OverviewRule {
     /// The spelling the policy file uses.
     #[must_use]
-    pub fn as_str(self) -> &'static str {
+    pub const fn as_str(self) -> &'static str {
         match self {
             Self::None => "none",
             Self::Path => "path",
@@ -406,7 +406,7 @@ impl Provenance {
     /// The spelling the policy file uses for this provenance, when it is one an
     /// exemption can name.
     #[must_use]
-    pub fn as_str(self) -> &'static str {
+    pub const fn as_str(self) -> &'static str {
         match self {
             Self::Authored => "authored",
             Self::Generated => "generated",
@@ -417,7 +417,7 @@ impl Provenance {
 
     /// The exemption kind that covers this provenance, when one can.
     #[must_use]
-    pub fn exemption_kind(self) -> Option<ExemptionKind> {
+    pub const fn exemption_kind(self) -> Option<ExemptionKind> {
         match self {
             Self::Authored => None,
             Self::Generated => Some(ExemptionKind::Generated),
@@ -447,7 +447,7 @@ pub enum ExemptionKind {
 impl ExemptionKind {
     /// The spelling the policy file uses.
     #[must_use]
-    pub fn as_str(self) -> &'static str {
+    pub const fn as_str(self) -> &'static str {
         match self {
             Self::Generated => "generated",
             Self::Vendored => "vendored",
@@ -489,19 +489,19 @@ pub struct ReviewDate {
 impl ReviewDate {
     /// The year.
     #[must_use]
-    pub fn year(self) -> u32 {
+    pub const fn year(self) -> u32 {
         self.year
     }
 
     /// The month, 1-based.
     #[must_use]
-    pub fn month(self) -> u32 {
+    pub const fn month(self) -> u32 {
         self.month
     }
 
     /// The day of the month, 1-based.
     #[must_use]
-    pub fn day(self) -> u32 {
+    pub const fn day(self) -> u32 {
         self.day
     }
 
@@ -540,7 +540,7 @@ fn digits(bytes: &[u8]) -> Option<u32> {
 }
 
 /// The last day of `month`, or `None` when the month is not 1..=12.
-fn days_in_month(year: u32, month: u32) -> Option<u32> {
+const fn days_in_month(year: u32, month: u32) -> Option<u32> {
     match month {
         1 | 3 | 5 | 7 | 8 | 10 | 12 => Some(31),
         4 | 6 | 9 | 11 => Some(30),
@@ -550,7 +550,7 @@ fn days_in_month(year: u32, month: u32) -> Option<u32> {
 }
 
 /// Whether `year` is a leap year in the Gregorian calendar.
-fn is_leap(year: u32) -> bool {
+const fn is_leap(year: u32) -> bool {
     (year.is_multiple_of(4) && !year.is_multiple_of(100)) || year.is_multiple_of(400)
 }
 
@@ -576,7 +576,7 @@ impl Exemption {
 
     /// Why the path is exempt.
     #[must_use]
-    pub fn kind(&self) -> ExemptionKind {
+    pub const fn kind(&self) -> ExemptionKind {
         self.kind
     }
 
@@ -588,7 +588,7 @@ impl Exemption {
 
     /// The day a human must review the exemption again.
     #[must_use]
-    pub fn review_date(&self) -> ReviewDate {
+    pub const fn review_date(&self) -> ReviewDate {
         self.review_date
     }
 }
@@ -614,7 +614,7 @@ impl Override {
 
     /// The tier this override names.
     #[must_use]
-    pub fn tier(&self) -> Tier {
+    pub const fn tier(&self) -> Tier {
         self.tier
     }
 }
@@ -656,7 +656,7 @@ impl Metric {
 
     /// The key the policy file uses.
     #[must_use]
-    pub fn as_str(self) -> &'static str {
+    pub const fn as_str(self) -> &'static str {
         match self {
             Self::PublicApi => "public_api",
             Self::Critical => "critical",
@@ -814,7 +814,7 @@ impl Policy {
 
     /// The critical categories the file declares, which are all four.
     #[must_use]
-    pub fn critical(&self) -> &BTreeSet<CriticalCategory> {
+    pub const fn critical(&self) -> &BTreeSet<CriticalCategory> {
         &self.critical
     }
 
@@ -826,13 +826,13 @@ impl Policy {
 
     /// The module-overview rule.
     #[must_use]
-    pub fn overview_rule(&self) -> OverviewRule {
+    pub const fn overview_rule(&self) -> OverviewRule {
         self.overview
     }
 
     /// The metrics switches.
     #[must_use]
-    pub fn metrics(&self) -> &Metrics {
+    pub const fn metrics(&self) -> &Metrics {
         &self.metrics
     }
 
@@ -1189,13 +1189,13 @@ impl PolicyError {
 
     /// The 1-based line, when the error is about one.
     #[must_use]
-    pub fn line(&self) -> Option<usize> {
+    pub const fn line(&self) -> Option<usize> {
         self.line
     }
 
     /// What is wrong.
     #[must_use]
-    pub fn kind(&self) -> &PolicyErrorKind {
+    pub const fn kind(&self) -> &PolicyErrorKind {
         &self.kind
     }
 }
@@ -1226,12 +1226,18 @@ struct Table {
     entries: Vec<Entry>,
 }
 
+#[derive(Clone, Copy)]
+enum TableShape {
+    Single,
+    Array,
+}
+
 impl Table {
-    fn new(name: String, line: usize, array: bool) -> Self {
+    const fn new(name: String, line: usize, shape: TableShape) -> Self {
         Self {
             name,
             line,
-            array,
+            array: matches!(shape, TableShape::Array),
             entries: Vec::new(),
         }
     }
@@ -1272,7 +1278,7 @@ const ARRAY_TABLES: [&str; 2] = ["exemptions", "overrides"];
 /// Parse the document into tables, in file order.
 fn parse_document(file: &Path, text: &str) -> Result<Vec<Table>, PolicyError> {
     let lines: Vec<&str> = text.lines().collect();
-    let mut tables = vec![Table::new(String::new(), 1, false)];
+    let mut tables = vec![Table::new(String::new(), 1, TableShape::Single)];
     let mut index = 0;
     while index < lines.len() {
         let number = index + 1;
@@ -1299,7 +1305,7 @@ fn parse_document(file: &Path, text: &str) -> Result<Vec<Table>, PolicyError> {
                     "expected a table name made of letters, digits, `_`, `-` or `.`",
                 ));
             }
-            tables.push(Table::new(name.to_owned(), number, true));
+            tables.push(Table::new(name.to_owned(), number, TableShape::Array));
             continue;
         }
         if let Some(rest) = line.strip_prefix('[') {
@@ -1314,7 +1320,7 @@ fn parse_document(file: &Path, text: &str) -> Result<Vec<Table>, PolicyError> {
                     "expected a table name made of letters, digits, `_`, `-` or `.`",
                 ));
             }
-            tables.push(Table::new(name.to_owned(), number, false));
+            tables.push(Table::new(name.to_owned(), number, TableShape::Single));
             continue;
         }
         let Some((key, value)) = line.split_once('=') else {

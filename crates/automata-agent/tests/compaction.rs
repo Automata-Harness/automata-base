@@ -14,6 +14,7 @@
 //! Nothing here reaches a provider: the transport plays a recorded SSE body, the
 //! clock is a double and the tools answer from a script.
 
+#[path = "support/compaction.rs"]
 mod support;
 
 use std::cell::RefCell;
@@ -52,7 +53,7 @@ struct Recorder<'a> {
 }
 
 impl<'a> Recorder<'a> {
-    fn new(inner: &'a CompatibleProvider<ScriptedTransport>) -> Self {
+    const fn new(inner: &'a CompatibleProvider<ScriptedTransport>) -> Self {
         Self {
             inner,
             seen: RefCell::new(Vec::new()),

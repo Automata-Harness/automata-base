@@ -276,7 +276,7 @@ pub enum Relation {
 impl Relation {
     /// The stable machine-readable name.
     #[must_use]
-    pub fn as_str(self) -> &'static str {
+    pub const fn as_str(self) -> &'static str {
         match self {
             Self::GovernedBy => "governed-by",
             Self::Supersedes => "supersedes",
@@ -320,7 +320,7 @@ pub enum Direction {
 impl Direction {
     /// The stable machine-readable name.
     #[must_use]
-    pub fn as_str(self) -> &'static str {
+    pub const fn as_str(self) -> &'static str {
         match self {
             Self::Out => "out",
             Self::In => "in",
@@ -476,19 +476,19 @@ impl Freshness {
 
     /// Whether a document the edge was computed against has changed or gone.
     #[must_use]
-    pub fn is_stale(&self) -> bool {
+    pub const fn is_stale(&self) -> bool {
         matches!(self, Self::Stale { .. })
     }
 
     /// Whether the edge named no hash for a document end.
     #[must_use]
-    pub fn is_unknown(&self) -> bool {
+    pub const fn is_unknown(&self) -> bool {
         matches!(self, Self::Unknown)
     }
 
     /// The stable machine-readable name.
     #[must_use]
-    pub fn as_str(&self) -> &'static str {
+    pub const fn as_str(&self) -> &'static str {
         match self {
             Self::Fresh => "fresh",
             Self::Stale { .. } => "stale",
@@ -607,13 +607,13 @@ pub struct Truncation {
 impl Truncation {
     /// Whether the cap cut anything.
     #[must_use]
-    pub fn truncated(self) -> bool {
+    pub const fn truncated(self) -> bool {
         self.found > self.cap
     }
 
     /// How many neighbours the cap hid.
     #[must_use]
-    pub fn hidden(self) -> usize {
+    pub const fn hidden(self) -> usize {
         self.found.saturating_sub(self.cap)
     }
 }
@@ -671,7 +671,7 @@ pub enum Governing {
 impl Governing {
     /// The stable machine-readable name.
     #[must_use]
-    pub fn as_str(self) -> &'static str {
+    pub const fn as_str(self) -> &'static str {
         match self {
             Self::Recorded => "recorded",
             Self::Unrecorded => "unrecorded",
@@ -716,7 +716,7 @@ pub struct CoverageRow {
 impl CoverageRow {
     /// Whether the row names a governing decision.
     #[must_use]
-    pub fn governed(&self) -> bool {
+    pub const fn governed(&self) -> bool {
         !self.decisions.is_empty()
     }
 }
@@ -787,7 +787,7 @@ pub enum GraphDefect {
 impl GraphDefect {
     /// The code this refusal carries, from the closed set in `docs/errors.md`.
     #[must_use]
-    pub fn code(&self) -> &'static str {
+    pub const fn code(&self) -> &'static str {
         match self {
             Self::UnreadableFrontmatter { .. } => "schema.invalid",
         }

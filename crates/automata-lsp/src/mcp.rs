@@ -119,7 +119,7 @@ fn property(parameter: &Parameter) -> Value {
 }
 
 /// The JSON Schema type of one parameter, or `None` for the any-value kind.
-fn json_type(kind: automata_bridge::ValueKind) -> Option<&'static str> {
+const fn json_type(kind: automata_bridge::ValueKind) -> Option<&'static str> {
     match kind {
         automata_bridge::ValueKind::Any => None,
         automata_bridge::ValueKind::String => Some("string"),

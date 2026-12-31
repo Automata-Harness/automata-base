@@ -55,15 +55,15 @@ pub enum NameError {
 impl fmt::Display for NameError {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
-            NameError::Empty { what } => write!(f, "a {what} cannot be empty"),
-            NameError::TooLong { what, len, max } => {
+            Self::Empty { what } => write!(f, "a {what} cannot be empty"),
+            Self::TooLong { what, len, max } => {
                 write!(f, "a {what} is {len} bytes, the limit is {max}")
             }
-            NameError::First { what, found } => write!(
+            Self::First { what, found } => write!(
                 f,
                 "a {what} starts with `{found}`, it must start with a lowercase letter"
             ),
-            NameError::Character { what, found, index } => write!(
+            Self::Character { what, found, index } => write!(
                 f,
                 "a {what} contains `{found}` at character {index}; \
                  only lowercase letters, digits, `.`, `_` and `-` are allowed"

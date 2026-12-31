@@ -63,21 +63,21 @@ impl Attribution {
 
     /// Attribute to a plan as well.
     #[must_use]
-    pub fn with_plan(mut self, plan: PlanId) -> Self {
+    pub const fn with_plan(mut self, plan: PlanId) -> Self {
         self.plan = Some(plan);
         self
     }
 
     /// Attribute to a board item as well.
     #[must_use]
-    pub fn with_item(mut self, item: ItemId) -> Self {
+    pub const fn with_item(mut self, item: ItemId) -> Self {
         self.item = Some(item);
         self
     }
 
     /// The session the reservation belongs to.
     #[must_use]
-    pub fn session(&self) -> SessionId {
+    pub const fn session(&self) -> SessionId {
         self.session
     }
 
@@ -89,13 +89,13 @@ impl Attribution {
 
     /// The plan, when the work belongs to one.
     #[must_use]
-    pub fn plan(&self) -> Option<PlanId> {
+    pub const fn plan(&self) -> Option<PlanId> {
         self.plan
     }
 
     /// The item, when the work belongs to one.
     #[must_use]
-    pub fn item(&self) -> Option<ItemId> {
+    pub const fn item(&self) -> Option<ItemId> {
         self.item
     }
 }
@@ -129,13 +129,13 @@ impl Charge {
     /// overrun shows up in [`Charge::overrun`] instead, which is the same rule
     /// `automata-store`'s `BudgetSummary` follows.
     #[must_use]
-    pub fn outstanding(&self) -> u64 {
+    pub const fn outstanding(&self) -> u64 {
         self.reserved.saturating_sub(self.settled)
     }
 
     /// How much was spent beyond what was reserved and settled.
     #[must_use]
-    pub fn overrun(&self) -> u64 {
+    pub const fn overrun(&self) -> u64 {
         self.spent.saturating_sub(self.settled)
     }
 }

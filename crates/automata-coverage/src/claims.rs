@@ -200,7 +200,7 @@ pub enum Selector {
 impl Selector {
     /// The kind word, as the canonical spelling uses it.
     #[must_use]
-    pub fn kind(&self) -> &'static str {
+    pub const fn kind(&self) -> &'static str {
         match self {
             Self::Symbol(_) => "symbol",
             Self::File { .. } => "file",
@@ -375,26 +375,26 @@ pub struct Claim {
 impl Claim {
     /// The note that declares the claim.
     #[must_use]
-    pub fn note(&self) -> &NotePath {
+    pub const fn note(&self) -> &NotePath {
         &self.note
     }
 
     /// The line the claim is written on, 1-based, counted from the note's first
     /// line.
     #[must_use]
-    pub fn line(&self) -> usize {
+    pub const fn line(&self) -> usize {
         self.line
     }
 
     /// What the claim names.
     #[must_use]
-    pub fn selector(&self) -> &Selector {
+    pub const fn selector(&self) -> &Selector {
         &self.selector
     }
 
     /// Where the note declared it.
     #[must_use]
-    pub fn origin(&self) -> Origin {
+    pub const fn origin(&self) -> Origin {
         self.origin
     }
 }
@@ -452,13 +452,13 @@ impl ClaimError {
 
     /// The note the claim is in.
     #[must_use]
-    pub fn note(&self) -> &NotePath {
+    pub const fn note(&self) -> &NotePath {
         &self.note
     }
 
     /// The line the error is on, 1-based.
     #[must_use]
-    pub fn line(&self) -> usize {
+    pub const fn line(&self) -> usize {
         self.line
     }
 
@@ -470,7 +470,7 @@ impl ClaimError {
 
     /// What is wrong.
     #[must_use]
-    pub fn kind(&self) -> &ClaimErrorKind {
+    pub const fn kind(&self) -> &ClaimErrorKind {
         &self.kind
     }
 }
@@ -1320,7 +1320,7 @@ fn backticked(text: &str) -> Option<Vec<&str>> {
 ///
 /// A run longer than `length` does not close a span of that length: a code span
 /// closes only on a run of its own size.
-fn closing_run(text: &str, length: usize) -> Option<usize> {
+const fn closing_run(text: &str, length: usize) -> Option<usize> {
     let bytes = text.as_bytes();
     let mut index = 0;
     while index < bytes.len() {
@@ -1357,16 +1357,22 @@ fn code_span_content(content: &str) -> &str {
 }
 
 /// Whether `path` is repository-relative, optionally allowing glob characters.
-fn relative(path: &str, glob: bool) -> bool {
+fn relative(path: &str, vocabulary: PathVocabulary) -> bool {
     if path.is_empty()
         || path.starts_with('/')
         || path.contains('\\')
-        || (!glob && path.contains(['*', '?', '[']))
+        || (matches!(vocabulary, PathVocabulary::File) && path.contains(['*', '?', '[']))
     {
         return false;
     }
     path.split('/')
         .all(|part| !part.is_empty() && part != "." && part != "..")
+}
+
+#[derive(Clone, Copy)]
+enum PathVocabulary {
+    File,
+    Glob,
 }
 
 /// The symbol selector's grammar.
@@ -1398,7 +1404,7 @@ fn file(value: &str) -> Result<Selector, SelectorDefect> {
         Some((path, ast)) => (path.trim(), Some(ast.trim())),
         None => (value, None),
     };
-    if path.is_empty() || ast == Some("") || !relative(path, false) {
+    if path.is_empty() || ast == Some("") || !relative(path, PathVocabulary::File) {
         return Err(SelectorDefect::NotAFile);
     }
     Ok(Selector::File {
@@ -1412,7 +1418,7 @@ fn path(value: &str) -> Result<Selector, SelectorDefect> {
     if value.is_empty() {
         return Err(SelectorDefect::MissingValue(String::from("path")));
     }
-    if !relative(value, true) {
+    if !relative(value, PathVocabulary::Glob) {
         return Err(SelectorDefect::NotAPath);
     }
     Ok(Selector::Path(value.to_owned()))

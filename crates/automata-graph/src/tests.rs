@@ -472,13 +472,13 @@ pub struct TestSelection {
 impl TestSelection {
     /// Every test the answer names, attributed and not.
     #[must_use]
-    pub fn all_tests(&self) -> usize {
+    pub const fn all_tests(&self) -> usize {
         self.direct.len() + self.transitive.len() + self.unattributed.len()
     }
 
     /// The attributed tests, direct and transitive.
     #[must_use]
-    pub fn attributed(&self) -> usize {
+    pub const fn attributed(&self) -> usize {
         self.direct.len() + self.transitive.len()
     }
 }
@@ -524,7 +524,7 @@ pub struct TestQuery {
 impl TestQuery {
     /// A query over these symbols at the default depth and cap.
     #[must_use]
-    pub fn new(symbols: Vec<SymbolRef>) -> Self {
+    pub const fn new(symbols: Vec<SymbolRef>) -> Self {
         Self {
             symbols,
             depth: DEFAULT_DEPTH,
@@ -535,14 +535,14 @@ impl TestQuery {
 
     /// Walk `depth` hops.
     #[must_use]
-    pub fn at_depth(mut self, depth: u32) -> Self {
+    pub const fn at_depth(mut self, depth: u32) -> Self {
         self.depth = depth;
         self
     }
 
     /// Raise the row cap, explicitly.
     #[must_use]
-    pub fn unlimited(mut self) -> Self {
+    pub const fn unlimited(mut self) -> Self {
         self.no_limit = true;
         self
     }
@@ -720,7 +720,7 @@ fn freshness(conn: &Connection, root: &Path, head: Option<&str>) -> Result<Fresh
 }
 
 /// Whether an edge asserts a use, so the walk may follow it.
-fn attributes(kind: EdgeKind) -> bool {
+const fn attributes(kind: EdgeKind) -> bool {
     matches!(
         kind,
         EdgeKind::Calls
@@ -738,7 +738,7 @@ fn attributes(kind: EdgeKind) -> bool {
 }
 
 /// Whether an edge names a symbol without using it.
-fn names_only(kind: EdgeKind) -> bool {
+const fn names_only(kind: EdgeKind) -> bool {
     matches!(kind, EdgeKind::References)
 }
 
@@ -1197,18 +1197,30 @@ pub fn tests_of(root: impl AsRef<Path>, query: &TestQuery) -> Result<TestSelecti
     } else {
         Some(MAX_TESTS)
     };
-    select(&conn, &nodes, query, fresh, cap, query.no_limit)
+    let warn = if query.no_limit {
+        HalfSuiteWarning::Enabled
+    } else {
+        HalfSuiteWarning::Disabled
+    };
+    select(&conn, &nodes, query, fresh, cap, warn)
 }
 
 /// The selection over an open reader, shared by `tests_of` and the diff call.
+#[derive(Clone, Copy)]
+enum HalfSuiteWarning {
+    Enabled,
+    Disabled,
+}
+
 fn select(
     conn: &Connection,
     nodes: &Nodes,
     query: &TestQuery,
     fresh: Freshness,
     cap: Option<usize>,
-    warn_at_half: bool,
+    warn: HalfSuiteWarning,
 ) -> Result<TestSelection, GraphError> {
+    let warn_at_half = matches!(warn, HalfSuiteWarning::Enabled);
     let mut seeds: BTreeSet<i64> = BTreeSet::new();
     for symbol in &query.symbols {
         let id = match nodes.by_ref.get(symbol) {
@@ -1368,7 +1380,14 @@ pub fn tests_for_paths(
     // union of several files would otherwise be cut at the single-symbol bound
     // before the diff bound could name itself.
     let query = TestQuery::new(symbols);
-    let mut selection = select(&conn, &nodes, &query, fresh, None, false)?;
+    let mut selection = select(
+        &conn,
+        &nodes,
+        &query,
+        fresh,
+        None,
+        HalfSuiteWarning::Disabled,
+    )?;
     selection.unknown.extend(extra);
     selection.unknown.sort();
     selection.unknown.dedup();

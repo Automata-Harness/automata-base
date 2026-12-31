@@ -78,8 +78,8 @@ impl Launcher {
     ///
     /// Returns [`path`]'s message when nothing is found; both the search and
     /// this type refuse a candidate that is not named [`LAUNCHER`].
-    pub fn resolve() -> Result<Launcher, String> {
-        Launcher::at(path()?)
+    pub fn resolve() -> Result<Self, String> {
+        Self::at(path()?)
     }
 
     /// A launcher at a path the caller already resolved.
@@ -92,7 +92,7 @@ impl Launcher {
     /// Returns a message naming the path and the rule it broke when the file is
     /// not named [`LAUNCHER`], is a symlink, is not a file, or is not
     /// executable.
-    pub fn at(path: impl Into<PathBuf>) -> Result<Launcher, String> {
+    pub fn at(path: impl Into<PathBuf>) -> Result<Self, String> {
         let path = path.into();
         if path.file_name().is_none_or(|name| name != LAUNCHER) {
             return Err(format!(
@@ -117,7 +117,7 @@ impl Launcher {
                 path.display()
             ));
         }
-        Ok(Launcher { path })
+        Ok(Self { path })
     }
 
     /// The path the launcher is at.

@@ -116,7 +116,7 @@ impl Context {
     /// session leaves this unset, because its last message is one turn among
     /// many and may be summarised like any other.
     #[must_use]
-    pub fn with_protect_last_user(mut self) -> Self {
+    pub const fn with_protect_last_user(mut self) -> Self {
         self.protect_last_user = true;
         self
     }
@@ -187,7 +187,7 @@ impl Context {
 
     /// The same context with a request budget.
     #[must_use]
-    pub fn with_limits(mut self, limits: Limits) -> Self {
+    pub const fn with_limits(mut self, limits: Limits) -> Self {
         self.limits = limits;
         self
     }
@@ -217,13 +217,13 @@ impl Context {
 
     /// The budget every request of the run is compiled to fit.
     #[must_use]
-    pub fn limits(&self) -> &Limits {
+    pub const fn limits(&self) -> &Limits {
         &self.limits
     }
 
     /// The filter the loop runs over the summarization request.
     #[must_use]
-    pub fn redactor(&self) -> &Redactor {
+    pub const fn redactor(&self) -> &Redactor {
         &self.redactor
     }
 
@@ -273,6 +273,7 @@ impl Context {
     ///
     /// Never: `split` is the index of the first message that is not a system
     /// message, which is a valid slice bound by construction.
+    #[must_use]
     pub fn input(&self, tools: &[ToolDefinition], messages: &[Message]) -> Input {
         let split = messages
             .iter()
@@ -334,7 +335,7 @@ mod tests {
         let injected = Arc::new(Mutex::new(vec![ContextPart::new(
             "vars",
             "alpha = 1",
-            false,
+            automata_context::ContextRetention::Evict,
         )]));
         let context = Context::new().with_injected(Arc::clone(&injected));
         let mut state = context.input(&[], &[]);
@@ -344,10 +345,16 @@ mod tests {
         assert!(first.contains("alpha = 1"), "{first}");
 
         match injected.lock() {
-            Ok(mut guard) => guard.push(ContextPart::new("later", "beta = 2", false)),
-            Err(poisoned) => poisoned
-                .into_inner()
-                .push(ContextPart::new("later", "beta = 2", false)),
+            Ok(mut guard) => guard.push(ContextPart::new(
+                "later",
+                "beta = 2",
+                automata_context::ContextRetention::Evict,
+            )),
+            Err(poisoned) => poisoned.into_inner().push(ContextPart::new(
+                "later",
+                "beta = 2",
+                automata_context::ContextRetention::Evict,
+            )),
         }
         context.refresh(&mut state);
         let second = compiler.compile(&state)?.text();

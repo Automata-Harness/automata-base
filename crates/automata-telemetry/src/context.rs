@@ -308,7 +308,7 @@ impl CacheReport {
     /// denominator is the provider's whole prompt, which includes both cache
     /// reads and writes.
     #[must_use]
-    pub fn read_percent(&self) -> Option<u64> {
+    pub const fn read_percent(&self) -> Option<u64> {
         if self.input == 0 {
             return None;
         }

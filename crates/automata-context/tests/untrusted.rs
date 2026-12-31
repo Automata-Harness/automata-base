@@ -12,6 +12,7 @@
 //! not check that a known-bad string was escaped, it checks that the escape is
 //! structural.
 
+#[path = "support/untrusted.rs"]
 mod support;
 
 use automata_context::{Compiler, DataBlock, Input, Limits, SectionKind};

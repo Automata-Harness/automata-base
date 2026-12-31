@@ -109,7 +109,7 @@ impl LineIndex {
 
     /// How many lines the source has.
     #[must_use]
-    pub fn line_count(&self) -> usize {
+    pub const fn line_count(&self) -> usize {
         self.starts.len()
     }
 

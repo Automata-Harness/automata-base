@@ -33,26 +33,26 @@ pub enum Origin {
 impl Origin {
     /// A file origin.
     pub fn file(path: impl Into<PathBuf>) -> Self {
-        Origin::File(path.into())
+        Self::File(path.into())
     }
 
     /// A managed-policy file origin.
     pub fn managed(path: impl Into<PathBuf>) -> Self {
-        Origin::Managed(path.into())
+        Self::Managed(path.into())
     }
 
     /// Whether this origin is the organization-managed policy layer.
     #[must_use]
-    pub fn is_managed(&self) -> bool {
-        matches!(self, Origin::Managed(_))
+    pub const fn is_managed(&self) -> bool {
+        matches!(self, Self::Managed(_))
     }
 
     /// The path behind this origin, when it is a file.
     #[must_use]
     pub fn path(&self) -> Option<&Path> {
         match self {
-            Origin::File(path) | Origin::Managed(path) => Some(path),
-            Origin::SessionFlag { .. } | Origin::Builtin => None,
+            Self::File(path) | Self::Managed(path) => Some(path),
+            Self::SessionFlag { .. } | Self::Builtin => None,
         }
     }
 }
@@ -60,10 +60,10 @@ impl Origin {
 impl fmt::Display for Origin {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
-            Origin::File(path) => write!(f, "{}", path.display()),
-            Origin::Managed(path) => write!(f, "managed policy {}", path.display()),
-            Origin::SessionFlag { flag } => write!(f, "session flag `{flag}`"),
-            Origin::Builtin => f.write_str("built-in defaults"),
+            Self::File(path) => write!(f, "{}", path.display()),
+            Self::Managed(path) => write!(f, "managed policy {}", path.display()),
+            Self::SessionFlag { flag } => write!(f, "session flag `{flag}`"),
+            Self::Builtin => f.write_str("built-in defaults"),
         }
     }
 }
@@ -78,19 +78,19 @@ pub struct Line(Option<usize>);
 impl Line {
     /// A located line.
     #[must_use]
-    pub fn at(line: usize) -> Self {
+    pub const fn at(line: usize) -> Self {
         Self(Some(line))
     }
 
     /// A line that could not be located.
     #[must_use]
-    pub fn unknown() -> Self {
+    pub const fn unknown() -> Self {
         Self(None)
     }
 
     /// The number, when one was located.
     #[must_use]
-    pub fn number(self) -> Option<usize> {
+    pub const fn number(self) -> Option<usize> {
         self.0
     }
 }
@@ -111,7 +111,7 @@ pub struct Suggestions(Vec<String>);
 impl Suggestions {
     /// Build a suggestion tail from the nearest known keys.
     #[must_use]
-    pub fn new(keys: Vec<String>) -> Self {
+    pub const fn new(keys: Vec<String>) -> Self {
         Self(keys)
     }
 
@@ -210,31 +210,31 @@ pub enum ConfigError {
 impl fmt::Display for ConfigError {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
-            ConfigError::Read {
+            Self::Read {
                 origin,
                 line,
                 source,
             } => write!(f, "{origin}{line}: cannot be read: {source}"),
-            ConfigError::Syntax {
+            Self::Syntax {
                 origin,
                 line,
                 column,
                 message,
             } => write!(f, "{origin}:{line}:{column}: {message}"),
-            ConfigError::UnknownKey { origin, line, key } => write!(
+            Self::UnknownKey { origin, line, key } => write!(
                 f,
                 "{origin}{line}: unknown key `{key}`; a mistyped key is an error, not a default"
             ),
-            ConfigError::Invalid {
+            Self::Invalid {
                 origin,
                 line,
                 message,
             } => write!(f, "{origin}{line}: {message}"),
-            ConfigError::UnknownKeyRequest { key, suggestions } => {
+            Self::UnknownKeyRequest { key, suggestions } => {
                 write!(f, "`{key}` is not a configuration key{suggestions}")
             }
-            ConfigError::Version { origin, source } => write!(f, "{origin}: {source}"),
-            ConfigError::Incomplete { source } => write!(f, "{source}"),
+            Self::Version { origin, source } => write!(f, "{origin}: {source}"),
+            Self::Incomplete { source } => write!(f, "{source}"),
         }
     }
 }
@@ -242,9 +242,9 @@ impl fmt::Display for ConfigError {
 impl std::error::Error for ConfigError {
     fn source(&self) -> Option<&(dyn std::error::Error + 'static)> {
         match self {
-            ConfigError::Read { source, .. } => Some(source),
-            ConfigError::Version { source, .. } => Some(source),
-            ConfigError::Incomplete { source } => Some(source),
+            Self::Read { source, .. } => Some(source),
+            Self::Version { source, .. } => Some(source),
+            Self::Incomplete { source } => Some(source),
             _ => None,
         }
     }
@@ -255,21 +255,17 @@ impl ConfigError {
     #[must_use]
     pub fn key(&self) -> Option<&str> {
         match self {
-            ConfigError::UnknownKey { key, .. } | ConfigError::UnknownKeyRequest { key, .. } => {
-                Some(key)
-            }
+            Self::UnknownKey { key, .. } | Self::UnknownKeyRequest { key, .. } => Some(key),
             _ => None,
         }
     }
 
     /// The line the error is about, when one was located.
     #[must_use]
-    pub fn line(&self) -> Option<usize> {
+    pub const fn line(&self) -> Option<usize> {
         match self {
-            ConfigError::UnknownKey { line, .. } | ConfigError::Invalid { line, .. } => {
-                line.number()
-            }
-            ConfigError::Syntax { line, .. } => Some(*line),
+            Self::UnknownKey { line, .. } | Self::Invalid { line, .. } => line.number(),
+            Self::Syntax { line, .. } => Some(*line),
             _ => None,
         }
     }
@@ -278,12 +274,12 @@ impl ConfigError {
     #[must_use]
     pub fn path(&self) -> Option<&Path> {
         let origin = match self {
-            ConfigError::Read { origin, .. }
-            | ConfigError::Syntax { origin, .. }
-            | ConfigError::UnknownKey { origin, .. }
-            | ConfigError::Invalid { origin, .. }
-            | ConfigError::Version { origin, .. } => origin,
-            ConfigError::UnknownKeyRequest { .. } | ConfigError::Incomplete { .. } => return None,
+            Self::Read { origin, .. }
+            | Self::Syntax { origin, .. }
+            | Self::UnknownKey { origin, .. }
+            | Self::Invalid { origin, .. }
+            | Self::Version { origin, .. } => origin,
+            Self::UnknownKeyRequest { .. } | Self::Incomplete { .. } => return None,
         };
         origin.path()
     }

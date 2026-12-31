@@ -54,9 +54,9 @@ pub enum Json {
     Text(String),
     /// An array, in the order it was written. Arrays are the one place where
     /// order is data, so it is preserved rather than sorted.
-    Array(Vec<Json>),
+    Array(Vec<Self>),
     /// An object, with its members ordered by key.
-    Object(BTreeMap<String, Json>),
+    Object(BTreeMap<String, Self>),
 }
 
 impl Json {
@@ -65,36 +65,30 @@ impl Json {
     /// The members are inserted into an ordered map, so the order they are
     /// written in here does not reach the wire.
     #[must_use]
-    pub fn object<const N: usize>(fields: [(&str, Json); N]) -> Self {
+    pub fn object<const N: usize>(fields: [(&str, Self); N]) -> Self {
         let mut members = BTreeMap::new();
         for (key, value) in fields {
             let _ = members.insert(key.to_owned(), value);
         }
-        Json::Object(members)
+        Self::Object(members)
     }
 
     /// A string value.
     pub fn text(value: impl Into<String>) -> Self {
-        Json::Text(value.into())
+        Self::Text(value.into())
     }
 
     /// An integer value.
     #[must_use]
     pub fn int(value: impl Into<i128>) -> Self {
-        Json::Int(value.into())
-    }
-
-    /// A boolean value.
-    #[must_use]
-    pub fn bool(value: bool) -> Self {
-        Json::Bool(value)
+        Self::Int(value.into())
     }
 
     /// The member named `key`, when this is an object that has one.
     #[must_use]
-    pub fn get(&self, key: &str) -> Option<&Json> {
+    pub fn get(&self, key: &str) -> Option<&Self> {
         match self {
-            Json::Object(members) => members.get(key),
+            Self::Object(members) => members.get(key),
             _ => None,
         }
     }
@@ -103,25 +97,25 @@ impl Json {
     #[must_use]
     pub fn as_text(&self) -> Option<&str> {
         match self {
-            Json::Text(text) => Some(text),
+            Self::Text(text) => Some(text),
             _ => None,
         }
     }
 
     /// The boolean behind this value, when it is one.
     #[must_use]
-    pub fn as_bool(&self) -> Option<bool> {
+    pub const fn as_bool(&self) -> Option<bool> {
         match self {
-            Json::Bool(value) => Some(*value),
+            Self::Bool(value) => Some(*value),
             _ => None,
         }
     }
 
     /// The integer behind this value, when it is one.
     #[must_use]
-    pub fn as_int(&self) -> Option<i128> {
+    pub const fn as_int(&self) -> Option<i128> {
         match self {
-            Json::Int(value) => Some(*value),
+            Self::Int(value) => Some(*value),
             _ => None,
         }
     }
@@ -133,7 +127,7 @@ impl Json {
     #[must_use]
     pub fn as_u64(&self) -> Option<u64> {
         match self {
-            Json::Int(value) => u64::try_from(*value).ok(),
+            Self::Int(value) => u64::try_from(*value).ok(),
             _ => None,
         }
     }
@@ -158,7 +152,7 @@ impl Json {
     /// integer, an escape the grammar does not allow, a `\u` escape that is not
     /// a scalar value, a raw control byte in a string, or nesting deeper than
     /// [`MAX_DEPTH`].
-    pub fn parse(text: &str) -> Result<Json, JsonError> {
+    pub fn parse(text: &str) -> Result<Self, JsonError> {
         let mut parser = Parser {
             bytes: text.as_bytes(),
             pos: 0,
@@ -174,12 +168,12 @@ impl Json {
 
     fn write(&self, out: &mut String) {
         match self {
-            Json::Null => out.push_str("null"),
-            Json::Bool(true) => out.push_str("true"),
-            Json::Bool(false) => out.push_str("false"),
-            Json::Int(value) => out.push_str(&value.to_string()),
-            Json::Text(text) => write_text(text, out),
-            Json::Array(items) => {
+            Self::Null => out.push_str("null"),
+            Self::Bool(true) => out.push_str("true"),
+            Self::Bool(false) => out.push_str("false"),
+            Self::Int(value) => out.push_str(&value.to_string()),
+            Self::Text(text) => write_text(text, out),
+            Self::Array(items) => {
                 out.push('[');
                 for (index, item) in items.iter().enumerate() {
                     if index > 0 {
@@ -189,7 +183,7 @@ impl Json {
                 }
                 out.push(']');
             }
-            Json::Object(members) => {
+            Self::Object(members) => {
                 out.push('{');
                 for (index, (key, value)) in members.iter().enumerate() {
                     if index > 0 {
@@ -202,6 +196,12 @@ impl Json {
                 out.push('}');
             }
         }
+    }
+}
+
+impl From<bool> for Json {
+    fn from(value: bool) -> Self {
+        Self::Bool(value)
     }
 }
 
@@ -285,33 +285,33 @@ pub enum JsonError {
 impl fmt::Display for JsonError {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
-            JsonError::Unexpected { offset, expected } => {
+            Self::Unexpected { offset, expected } => {
                 write!(f, "byte {offset}: expected {expected}")
             }
-            JsonError::UnexpectedEnd { expected } => {
+            Self::UnexpectedEnd { expected } => {
                 write!(f, "the text ended early: expected {expected}")
             }
-            JsonError::Trailing { offset } => {
+            Self::Trailing { offset } => {
                 write!(f, "byte {offset}: trailing text after the value")
             }
-            JsonError::Depth { limit } => write!(f, "nesting deeper than {limit} levels"),
-            JsonError::Number { offset } => {
+            Self::Depth { limit } => write!(f, "nesting deeper than {limit} levels"),
+            Self::Number { offset } => {
                 write!(f, "byte {offset}: a number must be a bare integer")
             }
-            JsonError::Escape { offset, byte } => {
+            Self::Escape { offset, byte } => {
                 write!(
                     f,
                     "byte {offset}: `\\{}` is not an escape",
                     char::from(*byte)
                 )
             }
-            JsonError::Surrogate { offset } => {
+            Self::Surrogate { offset } => {
                 write!(f, "byte {offset}: `\\u` escape is not a scalar value")
             }
-            JsonError::Control { offset, byte } => {
+            Self::Control { offset, byte } => {
                 write!(f, "byte {offset}: raw control byte {byte:#04x} in a string")
             }
-            JsonError::Encoding { offset } => {
+            Self::Encoding { offset } => {
                 write!(f, "byte {offset}: the decoded string is not UTF-8")
             }
         }
@@ -331,7 +331,7 @@ impl Parser<'_> {
         self.bytes.get(self.pos).copied()
     }
 
-    fn bump(&mut self) {
+    const fn bump(&mut self) {
         self.pos += 1;
     }
 
@@ -609,8 +609,8 @@ mod tests {
     #[test]
     fn scalars_render_canonically() {
         assert_eq!(Json::Null.to_text(), "null");
-        assert_eq!(Json::bool(true).to_text(), "true");
-        assert_eq!(Json::bool(false).to_text(), "false");
+        assert_eq!(Json::from(true).to_text(), "true");
+        assert_eq!(Json::from(false).to_text(), "false");
         assert_eq!(Json::int(-17).to_text(), "-17");
         assert_eq!(Json::int(0).to_text(), "0");
         assert_eq!(Json::text("").to_text(), "\"\"");
@@ -670,7 +670,7 @@ mod tests {
                     Json::int(1),
                     Json::text("two"),
                     Json::Null,
-                    Json::object([("deep", Json::bool(true))]),
+                    Json::object([("deep", Json::from(true))]),
                 ]),
             ),
             ("empty", Json::Array(Vec::new())),

@@ -91,7 +91,7 @@ impl<T> CompatibleProvider<T> {
 
     /// The same adapter, speaking `protocol`.
     #[must_use]
-    pub fn with_protocol(mut self, protocol: Protocol) -> Self {
+    pub const fn with_protocol(mut self, protocol: Protocol) -> Self {
         self.protocol = protocol;
         self
     }
@@ -107,7 +107,7 @@ impl<T> CompatibleProvider<T> {
     }
 
     /// The capability records it holds.
-    pub fn table(&self) -> &CapabilityTable {
+    pub const fn table(&self) -> &CapabilityTable {
         &self.capabilities
     }
 
@@ -115,7 +115,7 @@ impl<T> CompatibleProvider<T> {
     ///
     /// Exposed so a test can assert what was sent, and so the daemon can reach
     /// a transport it handed over without keeping a second handle.
-    pub fn transport(&self) -> &T {
+    pub const fn transport(&self) -> &T {
         &self.transport
     }
 

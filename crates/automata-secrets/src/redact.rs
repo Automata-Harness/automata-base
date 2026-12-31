@@ -113,7 +113,7 @@ pub struct Redactor {
 impl Redactor {
     /// A filter with no known values: the patterns only.
     #[must_use]
-    pub fn new() -> Self {
+    pub const fn new() -> Self {
         Self { known: Vec::new() }
     }
 
@@ -141,13 +141,13 @@ impl Redactor {
 
     /// How many forms are being matched.
     #[must_use]
-    pub fn len(&self) -> usize {
+    pub const fn len(&self) -> usize {
         self.known.len()
     }
 
     /// Whether only the patterns are active.
     #[must_use]
-    pub fn is_empty(&self) -> bool {
+    pub const fn is_empty(&self) -> bool {
         self.known.is_empty()
     }
 
@@ -408,22 +408,22 @@ fn sk_at(bytes: &[u8], index: usize) -> Option<(usize, String)> {
 
 /// Whether `index` starts a word, so a pattern inside a longer word is not
 /// mistaken for a credential.
-fn at_boundary(bytes: &[u8], index: usize) -> bool {
+const fn at_boundary(bytes: &[u8], index: usize) -> bool {
     index == 0 || !is_word_byte(bytes[index - 1])
 }
 
-fn is_word_byte(byte: u8) -> bool {
+const fn is_word_byte(byte: u8) -> bool {
     byte.is_ascii_alphanumeric() || byte == b'_'
 }
 
 /// A byte a token can be made of: base64, base64url and the punctuation of a
 /// JWT or an API key.
-fn is_token_byte(byte: u8) -> bool {
+const fn is_token_byte(byte: u8) -> bool {
     byte.is_ascii_alphanumeric() || matches!(byte, b'-' | b'_' | b'.' | b'~' | b'+' | b'/' | b'=')
 }
 
 /// A byte that ends a parameter value.
-fn is_parameter_delimiter(byte: u8) -> bool {
+const fn is_parameter_delimiter(byte: u8) -> bool {
     byte.is_ascii_whitespace()
         || matches!(
             byte,

@@ -129,7 +129,13 @@ macro_rules! text_newtype {
 /// `wildcards` says whether `*`, `?` and `[` are part of the vocabulary. A
 /// scope glob has them; a worktree path does not, because a lane is a
 /// directory that exists rather than a pattern that matches.
-fn check_relative_path(text: &str, wildcards: bool) -> Result<(), &'static str> {
+#[derive(Clone, Copy)]
+enum PathVocabulary {
+    Glob,
+    Plain,
+}
+
+fn check_relative_path(text: &str, vocabulary: PathVocabulary) -> Result<(), &'static str> {
     if text.is_empty() {
         return Err("it is empty");
     }
@@ -139,7 +145,7 @@ fn check_relative_path(text: &str, wildcards: bool) -> Result<(), &'static str> 
     if text.contains('\\') {
         return Err("it uses a backslash separator");
     }
-    if !wildcards && text.contains(['*', '?', '[']) {
+    if matches!(vocabulary, PathVocabulary::Plain) && text.contains(['*', '?', '[']) {
         return Err("it names a wildcard");
     }
     for component in text.split('/') {
@@ -186,7 +192,7 @@ text_newtype!(
     /// only guarantees that each one is a path inside the workspace.
     Glob,
     kind = "scope glob",
-    check = |text: &str| check_relative_path(text, true)
+    check = |text: &str| check_relative_path(text, PathVocabulary::Glob)
 );
 
 text_newtype!(
@@ -280,7 +286,7 @@ text_newtype!(
     /// else.
     WorktreePath,
     kind = "worktree path",
-    check = |text: &str| check_relative_path(text, false)
+    check = |text: &str| check_relative_path(text, PathVocabulary::Plain)
 );
 
 /// A commit, as the reviewer attested it.
@@ -402,7 +408,10 @@ impl Finding {
     ///
     /// Returns [`ShapeError`] when the text is blank.
     pub fn blocking(text: impl Into<String>) -> Result<Self, ShapeError> {
-        Self::new(true, text)
+        Self::validate(Self {
+            blocking: true,
+            text: text.into(),
+        })
     }
 
     /// A finding that does not block the merge.
@@ -411,24 +420,26 @@ impl Finding {
     ///
     /// Returns [`ShapeError`] when the text is blank.
     pub fn advisory(text: impl Into<String>) -> Result<Self, ShapeError> {
-        Self::new(false, text)
+        Self::validate(Self {
+            blocking: false,
+            text: text.into(),
+        })
     }
 
-    fn new(blocking: bool, text: impl Into<String>) -> Result<Self, ShapeError> {
-        let text = text.into();
-        if text.trim().is_empty() {
+    fn validate(finding: Self) -> Result<Self, ShapeError> {
+        if finding.text.trim().is_empty() {
             return Err(ShapeError {
                 kind: "finding",
-                text,
+                text: finding.text,
                 reason: "it is blank",
             });
         }
-        Ok(Self { blocking, text })
+        Ok(finding)
     }
 
     /// Whether any finding in a list blocks.
     #[must_use]
-    pub fn any_blocking(findings: &[Finding]) -> bool {
+    pub fn any_blocking(findings: &[Self]) -> bool {
         findings.iter().any(|finding| finding.blocking)
     }
 }
@@ -437,7 +448,7 @@ impl Finding {
 ///
 /// `pub(crate)` because the tool surface's [`crate::tools::Revision`] states the
 /// same default for a draft, and two places saying `3` is two places to forget.
-pub(crate) fn default_max_attempts() -> u32 {
+pub(crate) const fn default_max_attempts() -> u32 {
     3
 }
 
@@ -447,7 +458,7 @@ pub(crate) fn default_max_attempts() -> u32 {
 /// field existed. A required field would have made every lane unvalidatable
 /// between the schema change and the migration, and a default that guessed per
 /// item would be worse than one that states its own history.
-pub(crate) fn default_kind() -> Kind {
+pub(crate) const fn default_kind() -> Kind {
     Kind::Implement
 }
 
@@ -659,7 +670,7 @@ impl WorkItem {
     /// provenance is an item the human gates cannot read, and the only way to
     /// reach that state is a hand-edited document that validation refuses.
     #[must_use]
-    pub fn with_creator(mut self, creator: Creator) -> Self {
+    pub const fn with_creator(mut self, creator: Creator) -> Self {
         self.creator = Some(creator);
         self
     }
@@ -718,28 +729,28 @@ impl WorkItem {
 
     /// Set the size, which also moves the effort floor.
     #[must_use]
-    pub fn with_size(mut self, size: Size) -> Self {
+    pub const fn with_size(mut self, size: Size) -> Self {
         self.size = size;
         self
     }
 
     /// Set the effort.
     #[must_use]
-    pub fn with_effort(mut self, effort: Effort) -> Self {
+    pub const fn with_effort(mut self, effort: Effort) -> Self {
         self.effort = effort;
         self
     }
 
     /// Set what kind of work the item is.
     #[must_use]
-    pub fn with_kind(mut self, kind: Kind) -> Self {
+    pub const fn with_kind(mut self, kind: Kind) -> Self {
         self.kind = kind;
         self
     }
 
     /// Set the declared budget reserve.
     #[must_use]
-    pub fn with_reserve(mut self, reserve: i64) -> Self {
+    pub const fn with_reserve(mut self, reserve: i64) -> Self {
         self.budget_reserve = reserve;
         self
     }

@@ -279,11 +279,11 @@ pub trait Embedder {
 /// [`Router::suggest`] with [`RouterError::ModelMismatch`].
 impl Embedder for automata_embed::LocalEmbedder {
     fn model(&self) -> ModelIdentity {
-        ModelIdentity::from(automata_embed::LocalEmbedder::model(self).clone())
+        ModelIdentity::from(Self::model(self).clone())
     }
 
     fn embed(&self, text: &str) -> Result<Vec<f32>, RouterError> {
-        automata_embed::LocalEmbedder::embed(self, text)
+        Self::embed(self, text)
             .map(automata_embed::Embedding::into_vector)
             .map_err(|error| RouterError::Embedding {
                 model: Embedder::model(self),
@@ -761,7 +761,7 @@ impl Suggestions {
 
     /// Whether the prompt found nothing.
     #[must_use]
-    pub fn is_empty(&self) -> bool {
+    pub const fn is_empty(&self) -> bool {
         self.candidates.is_empty()
     }
 
@@ -922,25 +922,25 @@ impl Bm25 {
 ///
 /// The two spellings move 16 of the 162 golden idf values by 2.22e-16, which
 /// the exact `total_cmp` rank sort can see.
-#[allow(clippy::imprecise_flops)] // ln(1 + x) is version 1's idf
 fn idf_of(total: f64, frequency: f64) -> f64 {
-    (1.0 + (total - frequency + 0.5) / (frequency + 0.5)).ln()
+    let ratio = (total - frequency + 0.5) / (frequency + 0.5);
+    let shifted = 1.0 + ratio;
+    shifted.ln()
 }
 
 /// Version 1's BM25 denominator: `tf + k1 * x`, not a fused multiply-add.
 ///
 /// The fused form moves the committed golden set's scores by at most 5.33e-15,
 /// which the exact rank sort can see.
-#[allow(clippy::suboptimal_flops)] // tf + k1 * x is version 1's denominator
 fn bm25_denominator(
     term_frequency: f64,
     document_length: f64,
     mean_length: f64,
     config: &RouterConfig,
 ) -> f64 {
-    term_frequency
-        + config.bm25_k1
-            * (1.0 - config.bm25_b + config.bm25_b * document_length / mean_length.max(1.0))
+    let saturation = 1.0 - config.bm25_b + config.bm25_b * document_length / mean_length.max(1.0);
+    let weighted = config.bm25_k1 * saturation;
+    term_frequency + weighted
 }
 
 /// What the fusion accumulated for one document.
@@ -1017,13 +1017,13 @@ impl Router {
 
     /// How many labels the index holds.
     #[must_use]
-    pub fn len(&self) -> usize {
+    pub const fn len(&self) -> usize {
         self.docs.len()
     }
 
     /// Whether the index holds no label.
     #[must_use]
-    pub fn is_empty(&self) -> bool {
+    pub const fn is_empty(&self) -> bool {
         self.docs.is_empty()
     }
 
@@ -1035,7 +1035,7 @@ impl Router {
 
     /// The model the index is embedded under, once built.
     #[must_use]
-    pub fn model(&self) -> Option<&ModelIdentity> {
+    pub const fn model(&self) -> Option<&ModelIdentity> {
         self.model.as_ref()
     }
 

@@ -107,10 +107,10 @@ impl Plan {
         launcher: &Launcher,
         profile: Vec<OsString>,
         program: impl Into<OsString>,
-    ) -> Result<Plan, McpError> {
+    ) -> Result<Self, McpError> {
         let server = server.into();
         let spec = ChildSpec::new(server.clone(), launcher, profile, program)?;
-        Ok(Plan {
+        Ok(Self {
             server,
             launch: Launch::Stdio(spec),
             restarts: DEFAULT_RESTARTS,
@@ -123,14 +123,14 @@ impl Plan {
     ///
     /// Returns [`McpError::Config`] when the URL is not `http://` or `https://`
     /// with a host.
-    pub fn http(server: impl Into<String>, url: impl Into<String>) -> Result<Plan, McpError> {
+    pub fn http(server: impl Into<String>, url: impl Into<String>) -> Result<Self, McpError> {
         let server = server.into();
         let url = url.into();
         // The endpoint is checked now rather than at the first send: a
         // declaration is read once, and an endpoint that is not a URL is a
         // refusal an author can act on, not a call that fails at use.
         let _checked = HttpTransport::new(server.clone(), url.clone(), Box::new(NoExchange))?;
-        Ok(Plan {
+        Ok(Self {
             server,
             launch: Launch::Http {
                 url,
@@ -161,7 +161,7 @@ impl Plan {
     /// # Errors
     ///
     /// Returns [`McpError::Config`] when the plan is an `http` server.
-    pub fn with_args(mut self, args: Vec<OsString>) -> Result<Plan, McpError> {
+    pub fn with_args(mut self, args: Vec<OsString>) -> Result<Self, McpError> {
         match self.launch {
             Launch::Stdio(spec) => {
                 self.launch = Launch::Stdio(spec.with_args(args));
@@ -182,7 +182,7 @@ impl Plan {
     /// a name is empty, carries `=` or a NUL, or is `*` - the same refusal
     /// [`EnvAllowlist::from_names`] makes, asked at the moment the declaration
     /// becomes a launch.
-    pub fn with_env(mut self, names: &[&str]) -> Result<Plan, McpError> {
+    pub fn with_env(mut self, names: &[&str]) -> Result<Self, McpError> {
         if matches!(self.launch, Launch::Http { .. }) {
             return Err(
                 self.stdio_only("env", "an `http` server inherits nothing from this harness")
@@ -200,7 +200,7 @@ impl Plan {
     /// # Errors
     ///
     /// Returns [`McpError::Config`] when the plan is an `http` server.
-    pub fn with_stderr(mut self, path: impl Into<PathBuf>) -> Result<Plan, McpError> {
+    pub fn with_stderr(mut self, path: impl Into<PathBuf>) -> Result<Self, McpError> {
         match self.launch {
             Launch::Stdio(spec) => {
                 self.launch = Launch::Stdio(spec.with_stderr(path));
@@ -218,7 +218,7 @@ impl Plan {
     /// # Errors
     ///
     /// Returns [`McpError::Config`] when the plan is an `http` server.
-    pub fn with_cwd(mut self, cwd: impl Into<PathBuf>) -> Result<Plan, McpError> {
+    pub fn with_cwd(mut self, cwd: impl Into<PathBuf>) -> Result<Self, McpError> {
         match self.launch {
             Launch::Stdio(spec) => {
                 self.launch = Launch::Stdio(spec.with_cwd(cwd));
@@ -241,7 +241,7 @@ impl Plan {
     /// Returns [`McpError::Config`] when the plan is a `stdio` server, which has
     /// no credential of its own: a variable it needs is named in `with_env`, and
     /// the value comes from the parent's environment.
-    pub fn with_credential(mut self, credential: Credential) -> Result<Plan, McpError> {
+    pub fn with_credential(mut self, credential: Credential) -> Result<Self, McpError> {
         let server = self.server.clone();
         match &mut self.launch {
             Launch::Http {
@@ -263,7 +263,7 @@ impl Plan {
 
     /// How many restarts the server may attempt before it stays dead.
     #[must_use]
-    pub fn with_restarts(mut self, restarts: u32) -> Plan {
+    pub const fn with_restarts(mut self, restarts: u32) -> Self {
         self.restarts = restarts;
         self
     }
@@ -276,7 +276,7 @@ impl Plan {
 
     /// The spec a `stdio` server is spawned from, when this is one.
     #[must_use]
-    pub fn child_spec(&self) -> Option<&ChildSpec> {
+    pub const fn child_spec(&self) -> Option<&ChildSpec> {
         match &self.launch {
             Launch::Stdio(spec) => Some(spec),
             Launch::Http { .. } => None,
@@ -294,7 +294,7 @@ impl Plan {
 
     /// The credential's broker key, when the endpoint needs one.
     #[must_use]
-    pub fn credential(&self) -> Option<&Credential> {
+    pub const fn credential(&self) -> Option<&Credential> {
         match &self.launch {
             Launch::Stdio(_) => None,
             Launch::Http { credential, .. } => credential.as_ref(),
@@ -303,7 +303,7 @@ impl Plan {
 
     /// The restart bound handed to [`Plan::client`].
     #[must_use]
-    pub fn restarts(&self) -> u32 {
+    pub const fn restarts(&self) -> u32 {
         self.restarts
     }
 

@@ -208,26 +208,26 @@ pub enum RecordingError {
 impl fmt::Display for RecordingError {
     fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
-            RecordingError::Parse { reason } => {
+            Self::Parse { reason } => {
                 write!(formatter, "the recording is not readable: {reason}")
             }
-            RecordingError::Version { found, supported } => write!(
+            Self::Version { found, supported } => write!(
                 formatter,
                 "recording version {found} is not readable here: this build speaks {supported}"
             ),
-            RecordingError::Tolerance { found, supported } => write!(
+            Self::Tolerance { found, supported } => write!(
                 formatter,
                 "the recording claims `{found}` determinism and this build can only replay `{supported}`"
             ),
-            RecordingError::Lengths { actions, digests } => write!(
+            Self::Lengths { actions, digests } => write!(
                 formatter,
                 "the recording holds {actions} actions and {digests} digests: a replay checks one digest per action"
             ),
-            RecordingError::Ticks { index } => write!(
+            Self::Ticks { index } => write!(
                 formatter,
                 "entry {index} advances no ticks, so it has no state to check"
             ),
-            RecordingError::Target { target, known } => write!(
+            Self::Target { target, known } => write!(
                 formatter,
                 "the recording names `{target}` and the adapter answers for {}",
                 if known.is_empty() {
@@ -236,11 +236,11 @@ impl fmt::Display for RecordingError {
                     known.join(", ")
                 }
             ),
-            RecordingError::Refused { index, reason } => match index {
+            Self::Refused { index, reason } => match index {
                 Some(index) => write!(formatter, "entry {index} was refused: {reason}"),
                 None => write!(formatter, "the adapter refused to answer: {reason}"),
             },
-            RecordingError::Postcondition {
+            Self::Postcondition {
                 index,
                 action,
                 expected,
@@ -249,7 +249,7 @@ impl fmt::Display for RecordingError {
                 formatter,
                 "entry {index} (`{action}`) recorded `ok: {expected}` and replayed `ok: {observed}`"
             ),
-            RecordingError::Digest {
+            Self::Digest {
                 index,
                 tick,
                 expected,
@@ -273,7 +273,7 @@ impl Recording {
     /// [`RecordingError::Version`] when it names a version this build cannot
     /// read.
     pub fn parse(text: &str) -> Result<Self, RecordingError> {
-        let recording: Recording =
+        let recording: Self =
             serde_json::from_str(text).map_err(|error| RecordingError::Parse {
                 reason: error.to_string(),
             })?;

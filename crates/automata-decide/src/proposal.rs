@@ -69,13 +69,13 @@ impl Proposal {
 
     /// The action name the proposal chose.
     #[must_use]
-    pub fn action(&self) -> &ActionName {
+    pub const fn action(&self) -> &ActionName {
         &self.action
     }
 
     /// What the action is aimed at.
     #[must_use]
-    pub fn target(&self) -> &Target {
+    pub const fn target(&self) -> &Target {
         &self.target
     }
 
@@ -95,7 +95,7 @@ impl Proposal {
     /// here: a number outside the range is a violation to report, not a parse
     /// error to hide.
     #[must_use]
-    pub fn confidence(&self) -> f64 {
+    pub const fn confidence(&self) -> f64 {
         self.confidence
     }
 

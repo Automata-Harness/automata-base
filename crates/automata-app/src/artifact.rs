@@ -51,16 +51,16 @@ pub enum ArtifactError {
 impl fmt::Display for ArtifactError {
     fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
-            ArtifactError::InvalidName { name } => write!(
+            Self::InvalidName { name } => write!(
                 formatter,
                 "`{name}` is not one file name: an artifact names a single component"
             ),
-            ArtifactError::Outside { path } => write!(
+            Self::Outside { path } => write!(
                 formatter,
                 "{} is outside the workspace, so an artifact may not be written there",
                 path.display()
             ),
-            ArtifactError::Write { path, reason } => {
+            Self::Write { path, reason } => {
                 write!(formatter, "cannot write {}: {reason}", path.display())
             }
         }

@@ -108,7 +108,7 @@ impl Validation {
     /// The action is `None` when the request's closed set did not contain the
     /// name that was proposed: there is no spec, so there is no action.
     #[must_use]
-    pub fn refused(action: Option<Action>, by: ValidatedBy, violations: Violations) -> Self {
+    pub const fn refused(action: Option<Action>, by: ValidatedBy, violations: Violations) -> Self {
         Self {
             action,
             by,
@@ -118,25 +118,25 @@ impl Validation {
 
     /// The action that was checked, when it had a spec.
     #[must_use]
-    pub fn action(&self) -> Option<&Action> {
+    pub const fn action(&self) -> Option<&Action> {
         self.action.as_ref()
     }
 
     /// Who said so.
     #[must_use]
-    pub fn by(&self) -> &ValidatedBy {
+    pub const fn by(&self) -> &ValidatedBy {
         &self.by
     }
 
     /// Everything that was wrong. Empty means accepted.
     #[must_use]
-    pub fn violations(&self) -> &Violations {
+    pub const fn violations(&self) -> &Violations {
         &self.violations
     }
 
     /// Whether the action was accepted.
     #[must_use]
-    pub fn is_accepted(&self) -> bool {
+    pub const fn is_accepted(&self) -> bool {
         self.violations.is_empty()
     }
 }
@@ -151,19 +151,19 @@ pub struct Proposed {
 impl Proposed {
     /// Record an answer.
     #[must_use]
-    pub fn new(attempt: u32, proposal: Proposal) -> Self {
+    pub const fn new(attempt: u32, proposal: Proposal) -> Self {
         Self { attempt, proposal }
     }
 
     /// The attempt number, 1-based.
     #[must_use]
-    pub fn attempt(&self) -> u32 {
+    pub const fn attempt(&self) -> u32 {
         self.attempt
     }
 
     /// What was proposed.
     #[must_use]
-    pub fn proposal(&self) -> &Proposal {
+    pub const fn proposal(&self) -> &Proposal {
         &self.proposal
     }
 }
@@ -189,7 +189,7 @@ impl Rejected {
 
     /// The rung that refused.
     #[must_use]
-    pub fn rung(&self) -> Rung {
+    pub const fn rung(&self) -> Rung {
         self.rung
     }
 
@@ -201,7 +201,7 @@ impl Rejected {
 
     /// Why.
     #[must_use]
-    pub fn reason(&self) -> &Reason {
+    pub const fn reason(&self) -> &Reason {
         &self.reason
     }
 }
@@ -226,14 +226,14 @@ pub enum DecisionEvent {
 impl DecisionEvent {
     /// The tag this fact is written under.
     #[must_use]
-    pub fn kind(&self) -> &'static str {
+    pub const fn kind(&self) -> &'static str {
         match self {
-            DecisionEvent::Requested(_) => kinds::REQUESTED,
-            DecisionEvent::Proposed(_) => kinds::PROPOSED,
-            DecisionEvent::Validated(_) => kinds::VALIDATED,
-            DecisionEvent::Rejected(_) => kinds::REJECTED,
-            DecisionEvent::Applied(_) => kinds::APPLIED,
-            DecisionEvent::Escalated(_) => kinds::ESCALATED,
+            Self::Requested(_) => kinds::REQUESTED,
+            Self::Proposed(_) => kinds::PROPOSED,
+            Self::Validated(_) => kinds::VALIDATED,
+            Self::Rejected(_) => kinds::REJECTED,
+            Self::Applied(_) => kinds::APPLIED,
+            Self::Escalated(_) => kinds::ESCALATED,
         }
     }
 
@@ -249,12 +249,12 @@ impl DecisionEvent {
     /// [`serde_json::Error`] when a payload fails to serialize to JSON.
     pub fn body(&self) -> Result<String, serde_json::Error> {
         match self {
-            DecisionEvent::Requested(payload) => serde_json::to_string(payload),
-            DecisionEvent::Proposed(payload) => serde_json::to_string(payload),
-            DecisionEvent::Validated(payload) => serde_json::to_string(payload),
-            DecisionEvent::Rejected(payload) => serde_json::to_string(payload),
-            DecisionEvent::Applied(payload) => serde_json::to_string(payload),
-            DecisionEvent::Escalated(payload) => serde_json::to_string(payload),
+            Self::Requested(payload) => serde_json::to_string(payload),
+            Self::Proposed(payload) => serde_json::to_string(payload),
+            Self::Validated(payload) => serde_json::to_string(payload),
+            Self::Rejected(payload) => serde_json::to_string(payload),
+            Self::Applied(payload) => serde_json::to_string(payload),
+            Self::Escalated(payload) => serde_json::to_string(payload),
         }
     }
 }

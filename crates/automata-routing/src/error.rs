@@ -103,7 +103,7 @@ pub enum RouteError {
 impl RouteError {
     /// The dotted name a report and a log line agree on.
     #[must_use]
-    pub fn code(&self) -> &str {
+    pub const fn code(&self) -> &str {
         match self {
             Self::NoViableRoute { .. } => "routing.no_viable_route",
             Self::Incomplete { .. } => "routing.incomplete_entry",

@@ -6,18 +6,18 @@
 //! first under budget pressure. Any omission is visible to the model.
 
 use automata_context::{
-    Compiler, ContextPart, DataBlock, Input, Limits, Outcome, OverflowPolicy, SectionKind,
-    SectionLimit, Tokens,
+    Compiler, ContextPart, ContextRetention, DataBlock, Input, Limits, Outcome, OverflowPolicy,
+    SectionKind, SectionLimit, Tokens,
 };
 
 type Fallible = Result<(), Box<dyn std::error::Error>>;
 
-fn big(label: &str, keep: bool) -> ContextPart {
-    ContextPart::new(label, "x".repeat(400), keep)
+fn big(label: &str, retention: ContextRetention) -> ContextPart {
+    ContextPart::new(label, "x".repeat(400), retention)
 }
 
-fn small(label: &str, keep: bool) -> ContextPart {
-    ContextPart::new(label, format!("body of {label}"), keep)
+fn small(label: &str, retention: ContextRetention) -> ContextPart {
+    ContextPart::new(label, format!("body of {label}"), retention)
 }
 
 fn input_with(parts: Vec<ContextPart>) -> Input {
@@ -54,7 +54,7 @@ fn context_is_its_own_fenced_section_in_the_volatile_tail() -> Fallible {
     let input = Input::new()
         .with_system("SYS")
         .with_activated(vec![DataBlock::new("activated skills", "SKILL BODY")])
-        .with_context(vec![small("vars", false)]);
+        .with_context(vec![small("vars", ContextRetention::Evict)]);
     let request = compiler.compile(&input)?;
     let text = request.text();
 
@@ -77,8 +77,8 @@ fn context_is_its_own_fenced_section_in_the_volatile_tail() -> Fallible {
 fn context_keeps_insertion_order() -> Fallible {
     let compiler = Compiler::new(Limits::default())?;
     let request = compiler.compile(&input_with(vec![
-        small("first", false),
-        small("second", false),
+        small("first", ContextRetention::Evict),
+        small("second", ContextRetention::Evict),
     ]))?;
     let text = request.text();
     let first = text.find("[first]").ok_or("first missing")?;
@@ -90,9 +90,9 @@ fn context_keeps_insertion_order() -> Fallible {
 #[test]
 fn context_evicts_oldest_unpinned_with_a_visible_marker() -> Fallible {
     let input = input_with(vec![
-        big("old", false),
-        small("middle", false),
-        small("new", true),
+        big("old", ContextRetention::Evict),
+        small("middle", ContextRetention::Evict),
+        small("new", ContextRetention::Keep),
     ]);
     let whole = whole_context_share(&input)?;
     let request = with_context_share(&input, Tokens::new(whole.get() - 1))?;
@@ -131,7 +131,10 @@ fn context_evicts_oldest_unpinned_with_a_visible_marker() -> Fallible {
 
 #[test]
 fn context_drops_unpinned_before_pinned_and_pinned_oldest_first() -> Fallible {
-    let mixed = input_with(vec![big("pinned-old", true), big("unpinned-new", false)]);
+    let mixed = input_with(vec![
+        big("pinned-old", ContextRetention::Keep),
+        big("unpinned-new", ContextRetention::Evict),
+    ]);
     let whole = whole_context_share(&mixed)?;
     let request = with_context_share(&mixed, Tokens::new(whole.get() - 1))?;
     let text = request.text();
@@ -145,7 +148,10 @@ fn context_drops_unpinned_before_pinned_and_pinned_oldest_first() -> Fallible {
     );
     assert!(text.contains("[context omitted]"), "{text}");
 
-    let pinned = input_with(vec![big("pinned-a", true), small("pinned-b", true)]);
+    let pinned = input_with(vec![
+        big("pinned-a", ContextRetention::Keep),
+        small("pinned-b", ContextRetention::Keep),
+    ]);
     let whole = whole_context_share(&pinned)?;
     let request = with_context_share(&pinned, Tokens::new(whole.get() - 1))?;
     let text = request.text();
@@ -165,7 +171,7 @@ fn context_drops_unpinned_before_pinned_and_pinned_oldest_first() -> Fallible {
 fn showing_a_context_part_does_not_move_the_cached_prefix() -> Fallible {
     let compiler = Compiler::new(Limits::default())?;
     let idle = compiler.compile(&input_with(Vec::new()))?;
-    let shown = compiler.compile(&input_with(vec![small("vars", false)]))?;
+    let shown = compiler.compile(&input_with(vec![small("vars", ContextRetention::Evict)]))?;
     assert_eq!(idle.prefix(), shown.prefix(), "the cached prefix moved");
     assert_eq!(
         idle.messages()[0].content.text(),

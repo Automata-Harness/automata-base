@@ -47,6 +47,7 @@ pub enum Feature {
 
 impl Feature {
     /// Every feature, so a test can loop and miss none.
+    #[must_use]
     pub const fn all() -> &'static [Self] {
         &[
             Self::Tools,
@@ -61,6 +62,7 @@ impl Feature {
     }
 
     /// The name a refusal uses, which is the name in `docs/providers.md`.
+    #[must_use]
     pub const fn label(self) -> &'static str {
         match self {
             Self::Tools => "tools",
@@ -100,11 +102,13 @@ pub enum Reasoning {
 
 impl Reasoning {
     /// Whether the model has any reasoning control at all.
+    #[must_use]
     pub const fn is_supported(self) -> bool {
         !matches!(self, Self::None)
     }
 
     /// The name `docs/providers.md` uses.
+    #[must_use]
     pub const fn label(self) -> &'static str {
         match self {
             Self::None => "n/a",
@@ -131,11 +135,13 @@ pub enum CacheReporting {
 
 impl CacheReporting {
     /// Whether the provider says anything about caching.
+    #[must_use]
     pub const fn is_supported(self) -> bool {
         !matches!(self, Self::None)
     }
 
     /// The name `docs/providers.md` uses.
+    #[must_use]
     pub const fn label(self) -> &'static str {
         match self {
             Self::Automatic => "automatic",
@@ -190,6 +196,7 @@ impl Capability {
     /// the record an unmeasured provider is admitted with - that one keeps tools
     /// and streaming on, because an admitted provider that cannot call a tool is
     /// the same wall one call later. See [`Self::unproven`].
+    #[must_use]
     pub const fn minimal() -> Self {
         Self {
             tools: ToolSupport {
@@ -226,6 +233,7 @@ impl Capability {
     /// It is deliberately **not** [`Self::minimal`]: that record turns tools
     /// off, so a provider would be admitted and then unable to do the work.
     /// Raising any cell is proving the provider, which is a fixture.
+    #[must_use]
     pub const fn unproven() -> Self {
         Self {
             tools: ToolSupport {
@@ -249,6 +257,7 @@ impl Capability {
     /// is a round number a test can reason about; no configuration field sets
     /// it - `ProviderEntry` carries only `kind`, `base_url` and `default_model`
     /// - so a record that wants a real limit needs a fixture that measured one.
+    #[must_use]
     pub const fn reference() -> Self {
         Self {
             tools: ToolSupport {
@@ -269,6 +278,7 @@ impl Capability {
     ///
     /// `ParallelTools` and `StreamingTools` both imply `Tools`: a model that
     /// cannot call a tool cannot call two of them, or stream one.
+    #[must_use]
     pub const fn supports(&self, feature: Feature) -> bool {
         match feature {
             Feature::Tools => self.tools.enabled,
@@ -283,6 +293,7 @@ impl Capability {
     }
 
     /// Every feature this record does not carry.
+    #[must_use]
     pub fn missing(&self) -> Vec<Feature> {
         Feature::all()
             .iter()
@@ -299,6 +310,7 @@ impl Capability {
     /// what will really be honoured, and carries the answer on the
     /// [`crate::EventStream::clamped`] it returns, so the caller learns the
     /// limit instead of meeting a silent cut.
+    #[must_use]
     pub const fn bound_max_output(&self, requested: u32) -> Bounded {
         if requested > self.max_output {
             Bounded {
@@ -367,6 +379,7 @@ impl Field {
     ];
 
     /// The name `docs/providers.md` and the report use.
+    #[must_use]
     pub const fn label(self) -> &'static str {
         match self {
             Self::Tools => "tools",
@@ -386,24 +399,36 @@ impl Field {
     /// A boolean prints `yes` or `no`, the two enums print their own label, and
     /// the limit prints its number. The rendering is display only: a value is
     /// never re-read as configuration.
+    #[must_use]
     pub fn value(self, capability: &Capability) -> String {
         match self {
-            Self::Tools => yes_no(capability.tools.enabled),
-            Self::ParallelTools => yes_no(capability.tools.parallel),
-            Self::StreamingTools => yes_no(capability.tools.streaming),
-            Self::StrictSchema => yes_no(capability.strict_schema),
-            Self::JsonMode => yes_no(capability.json_mode),
+            Self::Tools => String::from(if capability.tools.enabled {
+                "yes"
+            } else {
+                "no"
+            }),
+            Self::ParallelTools => String::from(if capability.tools.parallel {
+                "yes"
+            } else {
+                "no"
+            }),
+            Self::StreamingTools => String::from(if capability.tools.streaming {
+                "yes"
+            } else {
+                "no"
+            }),
+            Self::StrictSchema => String::from(if capability.strict_schema {
+                "yes"
+            } else {
+                "no"
+            }),
+            Self::JsonMode => String::from(if capability.json_mode { "yes" } else { "no" }),
             Self::Reasoning => capability.reasoning.label().to_owned(),
             Self::Cache => capability.cache.label().to_owned(),
-            Self::ImageInput => yes_no(capability.image_input),
+            Self::ImageInput => String::from(if capability.image_input { "yes" } else { "no" }),
             Self::MaxOutput => capability.max_output.to_string(),
         }
     }
-}
-
-/// `yes` or `no`, the vocabulary the quirk matrix and the report use.
-fn yes_no(flag: bool) -> String {
-    String::from(if flag { "yes" } else { "no" })
 }
 
 /// Where a capability value came from.
@@ -418,6 +443,7 @@ pub enum Provenance {
 
 impl Provenance {
     /// The word the report prints.
+    #[must_use]
     pub const fn label(self) -> &'static str {
         match self {
             Self::Measured => "measured",
@@ -447,6 +473,7 @@ pub struct Quirks {
 
 impl Quirks {
     /// The conservative record: every field is a default.
+    #[must_use]
     pub const fn conservative() -> Self {
         Self {
             capability: Capability::unproven(),
@@ -460,6 +487,7 @@ impl Quirks {
     /// an unmeasured cell never reads as a measurement. The constructor cannot
     /// enforce that at compile time, so the conformance suite asserts it for
     /// every row it publishes.
+    #[must_use]
     pub const fn measured(capability: Capability, measured: &'static [Field]) -> Self {
         Self {
             capability,
@@ -468,16 +496,19 @@ impl Quirks {
     }
 
     /// The record the adapter reads.
+    #[must_use]
     pub const fn capability(&self) -> Capability {
         self.capability
     }
 
     /// The fields a fixture measured.
+    #[must_use]
     pub const fn measured_fields(&self) -> &'static [Field] {
         self.measured
     }
 
     /// Where `field` comes from.
+    #[must_use]
     pub fn provenance(&self, field: Field) -> Provenance {
         if self.measured.contains(&field) {
             Provenance::Measured
@@ -495,6 +526,7 @@ pub struct CapabilityTable {
 
 impl CapabilityTable {
     /// An empty table. Every model lookup refuses.
+    #[must_use]
     pub fn new() -> Self {
         Self::default()
     }
@@ -512,6 +544,7 @@ impl CapabilityTable {
     }
 
     /// The record for `model`, when the table has one.
+    #[must_use]
     pub fn get(&self, model: &str) -> Option<Capability> {
         self.entries.get(model).copied()
     }
@@ -522,11 +555,13 @@ impl CapabilityTable {
     }
 
     /// How many records the table holds.
+    #[must_use]
     pub fn len(&self) -> usize {
         self.entries.len()
     }
 
     /// Whether the table holds nothing.
+    #[must_use]
     pub fn is_empty(&self) -> bool {
         self.entries.is_empty()
     }

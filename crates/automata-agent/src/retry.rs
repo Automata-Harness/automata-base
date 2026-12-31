@@ -85,7 +85,7 @@ impl Classification {
 
 /// Classify a provider failure.
 #[must_use]
-pub fn classify(error: &Error) -> Classification {
+pub const fn classify(error: &Error) -> Classification {
     if error.retryable() {
         Classification::Retryable
     } else {
@@ -195,7 +195,7 @@ impl RetryPolicy {
     /// A base above the cap is not refused: the cap wins, which is the
     /// arithmetic a reader expects from `min`.
     #[must_use]
-    pub fn with_backoff(mut self, base: Millis, cap: Millis) -> Self {
+    pub const fn with_backoff(mut self, base: Millis, cap: Millis) -> Self {
         self.base = base;
         self.cap = cap;
         self
@@ -203,21 +203,21 @@ impl RetryPolicy {
 
     /// The same policy with up to `jitter` of spread, added to each delay.
     #[must_use]
-    pub fn with_jitter(mut self, jitter: Millis) -> Self {
+    pub const fn with_jitter(mut self, jitter: Millis) -> Self {
         self.jitter = jitter;
         self
     }
 
     /// The same policy drawing its jitter from `seed`.
     #[must_use]
-    pub fn with_seed(mut self, seed: u64) -> Self {
+    pub const fn with_seed(mut self, seed: u64) -> Self {
         self.seed = seed;
         self
     }
 
     /// How many attempts are allowed, counting the first.
     #[must_use]
-    pub fn attempts(&self) -> u32 {
+    pub const fn attempts(&self) -> u32 {
         self.attempts
     }
 

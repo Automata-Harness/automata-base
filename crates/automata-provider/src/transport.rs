@@ -49,6 +49,7 @@ pub enum HttpMethod {
 
 impl HttpMethod {
     /// The method as it is written on the wire.
+    #[must_use]
     pub const fn as_str(self) -> &'static str {
         match self {
             Self::Get => "GET",
@@ -88,21 +89,25 @@ impl HttpRequest {
     }
 
     /// The HTTP method.
+    #[must_use]
     pub const fn method(&self) -> HttpMethod {
         self.method
     }
 
     /// Where it goes.
+    #[must_use]
     pub fn url(&self) -> &str {
         &self.url
     }
 
     /// The headers, in order.
+    #[must_use]
     pub fn headers(&self) -> &[(String, String)] {
         &self.headers
     }
 
     /// The value of a header, when it is set.
+    #[must_use]
     pub fn header(&self, name: &str) -> Option<&str> {
         self.headers
             .iter()
@@ -111,11 +116,13 @@ impl HttpRequest {
     }
 
     /// The body.
+    #[must_use]
     pub fn body(&self) -> &[u8] {
         &self.body
     }
 
     /// The body as JSON, for a test or a log that wants to read it.
+    #[must_use]
     pub fn json(&self) -> Option<serde_json::Value> {
         serde_json::from_slice(&self.body).ok()
     }
@@ -223,6 +230,7 @@ pub struct Response {
 
 impl Response {
     /// A response from its parts.
+    #[must_use]
     pub fn new(status: u16, headers: Vec<(String, String)>, body: Box<dyn Read + Send>) -> Self {
         Self {
             status,
@@ -232,21 +240,25 @@ impl Response {
     }
 
     /// A `200` whose body is `bytes`.
+    #[must_use]
     pub fn ok(bytes: Vec<u8>) -> Self {
         Self::new(200, Vec::new(), Box::new(std::io::Cursor::new(bytes)))
     }
 
     /// The status.
-    pub fn status(&self) -> u16 {
+    #[must_use]
+    pub const fn status(&self) -> u16 {
         self.status
     }
 
     /// The headers, in order.
+    #[must_use]
     pub fn headers(&self) -> &[(String, String)] {
         &self.headers
     }
 
     /// The value of a header, when it is set.
+    #[must_use]
     pub fn header(&self, name: &str) -> Option<&str> {
         self.headers
             .iter()
@@ -255,11 +267,13 @@ impl Response {
     }
 
     /// Whether the status is a success.
+    #[must_use]
     pub fn is_success(&self) -> bool {
         (200..300).contains(&self.status)
     }
 
     /// Take the body.
+    #[must_use]
     pub fn into_body(self) -> Box<dyn Read + Send> {
         self.body
     }

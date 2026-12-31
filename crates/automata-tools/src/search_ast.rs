@@ -112,27 +112,27 @@ pub enum Language {
 
 impl Language {
     /// Every language, for the error message and for a test.
-    pub const ALL: [Language; 7] = [
-        Language::Rust,
-        Language::Python,
-        Language::TypeScript,
-        Language::Tsx,
-        Language::Cpp,
-        Language::Bash,
-        Language::Json,
+    pub const ALL: [Self; 7] = [
+        Self::Rust,
+        Self::Python,
+        Self::TypeScript,
+        Self::Tsx,
+        Self::Cpp,
+        Self::Bash,
+        Self::Json,
     ];
 
     /// The name a caller writes.
     #[must_use]
-    pub fn as_str(self) -> &'static str {
+    pub const fn as_str(self) -> &'static str {
         match self {
-            Language::Rust => "rust",
-            Language::Python => "python",
-            Language::TypeScript => "typescript",
-            Language::Tsx => "tsx",
-            Language::Cpp => "cpp",
-            Language::Bash => "bash",
-            Language::Json => "json",
+            Self::Rust => "rust",
+            Self::Python => "python",
+            Self::TypeScript => "typescript",
+            Self::Tsx => "tsx",
+            Self::Cpp => "cpp",
+            Self::Bash => "bash",
+            Self::Json => "json",
         }
     }
 
@@ -167,13 +167,13 @@ impl Language {
     pub fn from_path(path: &Path) -> Option<Self> {
         let extension = path.extension()?.to_str()?.to_ascii_lowercase();
         match extension.as_str() {
-            "rs" => Some(Language::Rust),
-            "py" | "pyi" => Some(Language::Python),
-            "ts" | "mts" | "cts" => Some(Language::TypeScript),
-            "tsx" => Some(Language::Tsx),
-            "c" | "cc" | "cpp" | "cxx" | "h" | "hh" | "hpp" | "hxx" => Some(Language::Cpp),
-            "sh" | "bash" => Some(Language::Bash),
-            "json" => Some(Language::Json),
+            "rs" => Some(Self::Rust),
+            "py" | "pyi" => Some(Self::Python),
+            "ts" | "mts" | "cts" => Some(Self::TypeScript),
+            "tsx" => Some(Self::Tsx),
+            "c" | "cc" | "cpp" | "cxx" | "h" | "hh" | "hpp" | "hxx" => Some(Self::Cpp),
+            "sh" | "bash" => Some(Self::Bash),
+            "json" => Some(Self::Json),
             _ => None,
         }
     }
@@ -181,13 +181,13 @@ impl Language {
     /// The tree-sitter grammar.
     fn ts_language(self) -> TSLanguage {
         match self {
-            Language::Rust => tree_sitter_rust::LANGUAGE.into(),
-            Language::Python => tree_sitter_python::LANGUAGE.into(),
-            Language::TypeScript => tree_sitter_typescript::LANGUAGE_TYPESCRIPT.into(),
-            Language::Tsx => tree_sitter_typescript::LANGUAGE_TSX.into(),
-            Language::Cpp => tree_sitter_cpp::LANGUAGE.into(),
-            Language::Bash => tree_sitter_bash::LANGUAGE.into(),
-            Language::Json => tree_sitter_json::LANGUAGE.into(),
+            Self::Rust => tree_sitter_rust::LANGUAGE.into(),
+            Self::Python => tree_sitter_python::LANGUAGE.into(),
+            Self::TypeScript => tree_sitter_typescript::LANGUAGE_TYPESCRIPT.into(),
+            Self::Tsx => tree_sitter_typescript::LANGUAGE_TSX.into(),
+            Self::Cpp => tree_sitter_cpp::LANGUAGE.into(),
+            Self::Bash => tree_sitter_bash::LANGUAGE.into(),
+            Self::Json => tree_sitter_json::LANGUAGE.into(),
         }
     }
 }
@@ -211,13 +211,13 @@ impl AstLanguage for Language {
     }
 
     fn from_path<P: AsRef<Path>>(path: P) -> Option<Self> {
-        Language::from_path(path.as_ref())
+        Self::from_path(path.as_ref())
     }
 
     fn expando_char(&self) -> char {
         match self {
-            Language::Python | Language::Rust => 'µ',
-            Language::Cpp => '\u{10000}',
+            Self::Python | Self::Rust => 'µ',
+            Self::Cpp => '\u{10000}',
             _ => '$',
         }
     }
@@ -329,6 +329,15 @@ pub(crate) struct AstFound {
     pub(crate) text: String,
     /// The blake3 of the matched source.
     pub(crate) hash: String,
+}
+
+/// Whether a rewrite reports its plan or writes the tree.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+pub enum RewriteMode {
+    /// Report the planned edits without writing.
+    DryRun,
+    /// Apply the planned edits.
+    Apply,
 }
 
 impl Workspace {
@@ -562,8 +571,9 @@ impl Workspace {
         path: &str,
         language: Option<&str>,
         glob: Option<&str>,
-        dry_run: bool,
+        mode: RewriteMode,
     ) -> Result<Value, Refusal> {
+        let dry_run = matches!(mode, RewriteMode::DryRun);
         let root = self.authorize(Action::FsRead, path)?;
         let root = root.absolute().to_path_buf();
         let forced = language.map(Language::parse).transpose()?;
@@ -1073,7 +1083,7 @@ mod tests {
             ".",
             Some("rust"),
             Some("*.rs"),
-            true,
+            RewriteMode::DryRun,
         )?;
         assert_eq!(rust_rewrite["files_changed"], 1, "{rust_rewrite}");
         Ok(())
@@ -1130,7 +1140,7 @@ mod tests {
             ),
             (
                 "rewrite",
-                workspace.ast_rewrite("fn (", "x", ".", None, None, true),
+                workspace.ast_rewrite("fn (", "x", ".", None, None, RewriteMode::DryRun),
             ),
         ] {
             let refusal = refused.err().ok_or_else(|| {
@@ -1166,8 +1176,14 @@ mod tests {
         std::fs::write(dir.join("a.rs"), "fn f() { todo!() }\n")?;
         let workspace = workspace(&dir)?;
 
-        let preview =
-            workspace.ast_rewrite("todo!()", "unimplemented!()", ".", None, None, true)?;
+        let preview = workspace.ast_rewrite(
+            "todo!()",
+            "unimplemented!()",
+            ".",
+            None,
+            None,
+            RewriteMode::DryRun,
+        )?;
         assert_eq!(preview["applied"], false);
         assert_eq!(preview["written"], 0);
         assert_eq!(preview["files_changed"], 1);
@@ -1237,8 +1253,14 @@ mod tests {
         let workspace = workspace(&dir)?;
 
         let before_a = std::fs::read(dir.join("src/a.rs"))?;
-        let preview =
-            workspace.ast_rewrite("todo!()", "unimplemented!()", ".", None, None, true)?;
+        let preview = workspace.ast_rewrite(
+            "todo!()",
+            "unimplemented!()",
+            ".",
+            None,
+            None,
+            RewriteMode::DryRun,
+        )?;
         assert_eq!(preview["applied"], false);
         assert_eq!(preview["written"], 0);
         assert_eq!(preview["files_changed"], 2);
@@ -1248,8 +1270,14 @@ mod tests {
             "a preview must leave the tree byte-for-byte as it was"
         );
 
-        let applied =
-            workspace.ast_rewrite("todo!()", "unimplemented!()", ".", None, None, false)?;
+        let applied = workspace.ast_rewrite(
+            "todo!()",
+            "unimplemented!()",
+            ".",
+            None,
+            None,
+            RewriteMode::Apply,
+        )?;
         assert_eq!(applied["applied"], true);
         assert_eq!(
             applied["files"], preview["files"],
@@ -1374,8 +1402,14 @@ mod tests {
         std::fs::write(dir.join("a.rs"), "fn f() { foo(1, 2); foo(3, 4); }\n")?;
         let workspace = workspace(&dir)?;
 
-        let applied =
-            workspace.ast_rewrite("foo($A, $B)", "bar($A, $B)", ".", None, None, false)?;
+        let applied = workspace.ast_rewrite(
+            "foo($A, $B)",
+            "bar($A, $B)",
+            ".",
+            None,
+            None,
+            RewriteMode::Apply,
+        )?;
         assert_eq!(applied["applied"], true);
         assert_eq!(applied["written"], 1);
         assert_eq!(applied["files"][0]["edits"], 2);
@@ -1397,7 +1431,14 @@ mod tests {
         std::fs::write(dir.join("b-bad.rs"), [0x66, 0x6e, 0x20, 0xff, 0xfe, 0x0a])?;
         let workspace = workspace(&dir)?;
 
-        let refused = workspace.ast_rewrite("todo!()", "unimplemented!()", ".", None, None, false);
+        let refused = workspace.ast_rewrite(
+            "todo!()",
+            "unimplemented!()",
+            ".",
+            None,
+            None,
+            RewriteMode::Apply,
+        );
         let refusal = refused
             .err()
             .ok_or("a rewrite over an undecodable file was applied")?;
@@ -1448,7 +1489,14 @@ mod tests {
         )?;
         let workspace = Workspace::open(dir.path())?.with_policy(policy);
 
-        let refused = workspace.ast_rewrite("todo!()", "unimplemented!()", ".", None, None, false);
+        let refused = workspace.ast_rewrite(
+            "todo!()",
+            "unimplemented!()",
+            ".",
+            None,
+            None,
+            RewriteMode::Apply,
+        );
         let refusal = refused
             .err()
             .ok_or("a denied file did not stop the rewrite")?;
@@ -1466,8 +1514,14 @@ mod tests {
         let dir = TempDir::new("ast-nomatch")?;
         std::fs::write(dir.join("a.rs"), "fn f() {}\n")?;
         let workspace = workspace(&dir)?;
-        let applied =
-            workspace.ast_rewrite("todo!()", "unimplemented!()", ".", None, None, false)?;
+        let applied = workspace.ast_rewrite(
+            "todo!()",
+            "unimplemented!()",
+            ".",
+            None,
+            None,
+            RewriteMode::Apply,
+        )?;
         assert_eq!(applied["written"], 0);
         assert_eq!(applied["files_changed"], 0);
         assert_eq!(std::fs::read(dir.join("a.rs"))?, b"fn f() {}\n");
@@ -1483,7 +1537,8 @@ mod tests {
         let dir = TempDir::new("ast-nested")?;
         std::fs::write(dir.join("a.rs"), "fn f() { foo(bar(1)); }\n")?;
         let workspace = workspace(&dir)?;
-        let applied = workspace.ast_rewrite("bar($A)", "baz($A)", ".", None, None, false)?;
+        let applied =
+            workspace.ast_rewrite("bar($A)", "baz($A)", ".", None, None, RewriteMode::Apply)?;
         assert_eq!(applied["written"], 1);
         assert_eq!(
             std::fs::read(dir.join("a.rs"))?,
@@ -1501,7 +1556,14 @@ mod tests {
         let workspace = workspace(&dir)?;
 
         // Two sibling nodes are not a pattern: a match is one node.
-        let refused = workspace.ast_rewrite("fn a() {}\nfn b() {}", "x", ".", None, None, true);
+        let refused = workspace.ast_rewrite(
+            "fn a() {}\nfn b() {}",
+            "x",
+            ".",
+            None,
+            None,
+            RewriteMode::DryRun,
+        );
         let refusal = refused.err().ok_or("a two-node pattern was accepted")?;
         assert_eq!(refusal.code(), ErrorCode::ToolInvalidArgument);
         assert!(
@@ -1511,12 +1573,12 @@ mod tests {
         );
 
         // An empty pattern has nothing to match.
-        let refused = workspace.ast_rewrite("", "x", ".", None, None, true);
+        let refused = workspace.ast_rewrite("", "x", ".", None, None, RewriteMode::DryRun);
         assert!(refused.is_err(), "an empty pattern was accepted");
 
         // A bare ellipsis has no parent to be matched against, and `ast-grep`
         // asserts that invariant - so it is refused here, before it can.
-        let refused = workspace.ast_rewrite("$$$", "x", ".", None, None, true);
+        let refused = workspace.ast_rewrite("$$$", "x", ".", None, None, RewriteMode::DryRun);
         let refusal = refused.err().ok_or("a bare ellipsis was accepted")?;
         assert_eq!(refusal.code(), ErrorCode::ToolInvalidArgument);
         assert!(

@@ -43,7 +43,11 @@ impl TokenBucket {
     /// [`SetupError::BucketZero`] when the capacity, the refill amount or the
     /// refill interval is zero. Each one makes a bucket that can never admit
     /// anything or can never refill.
-    pub fn new(capacity: u64, refill_amount: u64, refill_every: u64) -> Result<Self, SetupError> {
+    pub const fn new(
+        capacity: u64,
+        refill_amount: u64,
+        refill_every: u64,
+    ) -> Result<Self, SetupError> {
         if capacity == 0 {
             return Err(SetupError::BucketZero { field: "capacity" });
         }
@@ -68,13 +72,13 @@ impl TokenBucket {
 
     /// The bucket's ceiling in requests.
     #[must_use]
-    pub fn capacity(&self) -> u64 {
+    pub const fn capacity(&self) -> u64 {
         self.capacity
     }
 
     /// The requests currently held.
     #[must_use]
-    pub fn tokens(&self) -> u64 {
+    pub const fn tokens(&self) -> u64 {
         self.tokens
     }
 

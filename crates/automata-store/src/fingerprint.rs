@@ -41,7 +41,7 @@ impl Fingerprint {
     /// Fingerprint a canonical rendering.
     #[must_use]
     pub fn of(text: &str) -> Self {
-        Fingerprint(fnv1a64(text.as_bytes()))
+        Self(fnv1a64(text.as_bytes()))
     }
 
     /// The raw value.

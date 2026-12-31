@@ -1238,11 +1238,11 @@ enum Standing {
 
 impl Standing {
     /// How the digest prints it.
-    fn as_str(self) -> &'static str {
+    const fn as_str(self) -> &'static str {
         match self {
-            Standing::Met => "ok",
-            Standing::ExpectedFailure => "xfail",
-            Standing::Below => "BELOW FLOOR",
+            Self::Met => "ok",
+            Self::ExpectedFailure => "xfail",
+            Self::Below => "BELOW FLOOR",
         }
     }
 }

@@ -72,19 +72,19 @@ pub enum ProfileError {
 impl fmt::Display for ProfileError {
     fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
-            ProfileError::InvalidSession { session } => write!(
+            Self::InvalidSession { session } => write!(
                 formatter,
                 "`{session}` is not a session id: a profile name is one path component"
             ),
-            ProfileError::Operator { path } => write!(
+            Self::Operator { path } => write!(
                 formatter,
                 "{} is inside the operator's browser profile, and a session never shares it",
                 path.display()
             ),
-            ProfileError::Exists { path } => {
+            Self::Exists { path } => {
                 write!(formatter, "a profile already exists at {}", path.display())
             }
-            ProfileError::Io { path, reason } => {
+            Self::Io { path, reason } => {
                 write!(
                     formatter,
                     "cannot create the profile at {}: {reason}",

@@ -88,7 +88,7 @@ pub enum ValueKind {
 impl ValueKind {
     /// The Python annotation a stub carries.
     #[must_use]
-    pub fn annotation(self) -> &'static str {
+    pub const fn annotation(self) -> &'static str {
         match self {
             Self::Any => "object",
             Self::String => "str",
@@ -106,7 +106,7 @@ impl ValueKind {
 
     /// The spelling the generated manifest uses.
     #[must_use]
-    pub fn as_str(self) -> &'static str {
+    pub const fn as_str(self) -> &'static str {
         match self {
             Self::Any => "any",
             Self::String => "string",
@@ -217,7 +217,7 @@ impl CapabilitySchema {
     /// the determinism declaration, so a deterministic capability cannot claim
     /// one.
     #[must_use]
-    pub fn deferring(mut self, deferral: Deferral) -> Self {
+    pub const fn deferring(mut self, deferral: Deferral) -> Self {
         self.deferral = deferral;
         self
     }
@@ -228,9 +228,10 @@ impl CapabilitySchema {
     /// interrupted; a pure in-memory transform is `never` and has no job to
     /// cancel. The flag is what a later cell and the TUI read before offering a
     /// kill.
+    /// Declare that a running job can be cancelled.
     #[must_use]
-    pub fn cancellable(mut self, cancellable: bool) -> Self {
-        self.cancellable = cancellable;
+    pub const fn cancellable(mut self) -> Self {
+        self.cancellable = true;
         self
     }
 
@@ -311,11 +312,15 @@ impl CapabilitySchema {
     /// [`SchemaError::Descriptor`] when the schema's name is not a
     /// `namespace.member` capability name.
     pub fn descriptor(&self) -> Result<CapabilityDescriptor, SchemaError> {
-        Ok(
+        let descriptor =
             CapabilityDescriptor::new(self.name.clone(), self.determinism, self.summary.clone())?
-                .deferring(self.deferral)
-                .cancellable(self.cancellable),
-        )
+                .deferring(self.deferral);
+        let descriptor = if self.cancellable {
+            descriptor.cancellable()
+        } else {
+            descriptor
+        };
+        Ok(descriptor)
     }
 
     /// Check a call's arguments against the schema.

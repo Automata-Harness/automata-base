@@ -172,7 +172,7 @@ pub enum ClaimKind {
 impl ClaimKind {
     /// The spelling the lockfile writes.
     #[must_use]
-    pub fn as_str(self) -> &'static str {
+    pub const fn as_str(self) -> &'static str {
         match self {
             Self::Symbol => "symbol",
             Self::File => "file",
@@ -218,19 +218,19 @@ pub struct LockEntry {
 impl LockEntry {
     /// The claim's identity.
     #[must_use]
-    pub fn id(&self) -> &ClaimId {
+    pub const fn id(&self) -> &ClaimId {
         &self.id
     }
 
     /// The note that declares it.
     #[must_use]
-    pub fn note(&self) -> &NotePath {
+    pub const fn note(&self) -> &NotePath {
         &self.note
     }
 
     /// What it names.
     #[must_use]
-    pub fn kind(&self) -> ClaimKind {
+    pub const fn kind(&self) -> ClaimKind {
         self.kind
     }
 
@@ -254,7 +254,7 @@ impl LockEntry {
 
     /// The fingerprint recorded at review time, when it was reviewed.
     #[must_use]
-    pub fn hashes(&self) -> Option<&ClaimFingerprint> {
+    pub const fn hashes(&self) -> Option<&ClaimFingerprint> {
         self.hashes.as_ref()
     }
 

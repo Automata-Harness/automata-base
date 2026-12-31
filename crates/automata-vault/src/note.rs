@@ -142,7 +142,7 @@ impl Note {
 
     /// The note's path.
     #[must_use]
-    pub fn path(&self) -> &NotePath {
+    pub const fn path(&self) -> &NotePath {
         &self.path
     }
 
@@ -154,7 +154,7 @@ impl Note {
 
     /// The parsed document.
     #[must_use]
-    pub fn document(&self) -> &Document {
+    pub const fn document(&self) -> &Document {
         &self.document
     }
 

@@ -108,7 +108,6 @@ pub(super) fn decode(event: &SseEvent) -> Result<Decoded, Error> {
 }
 
 /// Decode one event by the name it carries.
-#[allow(clippy::too_many_lines)]
 fn dispatch(name: &str, data: &str) -> Result<Decoded, Error> {
     match name {
         "message_start" => {
@@ -120,77 +119,8 @@ fn dispatch(name: &str, data: &str) -> Result<Decoded, Error> {
                     Ok(Decoded::Frames(vec![Frame::Usage(usage.normalised())]))
                 })
         }
-        "content_block_start" => {
-            let event: BlockStart = parse(data)?;
-            let Some(block) = event.content_block else {
-                return Ok(Decoded::Ignored);
-            };
-            match block.kind.as_deref() {
-                Some(kind @ ("thinking" | "redacted_thinking")) => {
-                    let payload = if kind == "thinking" {
-                        block.thinking.unwrap_or_default()
-                    } else {
-                        block.data.unwrap_or_default()
-                    };
-                    return Ok(Decoded::Frames(vec![Frame::ReasoningStart {
-                        index: event.index,
-                        kind: kind.to_owned(),
-                        payload,
-                    }]));
-                }
-                // A text block opens nothing a caller acts on; unknown kinds
-                // are ignored by the catch-all below.
-                Some("tool_use") => {}
-                _ => return Ok(Decoded::Ignored),
-            }
-            Ok(Decoded::Frames(vec![Frame::ToolCallStart {
-                index: event.index,
-                id: block.id,
-                name: block.name.unwrap_or_default(),
-            }]))
-        }
-        "content_block_delta" => {
-            let event: BlockDelta = parse(data)?;
-            let Some(delta) = event.delta else {
-                return Ok(Decoded::Ignored);
-            };
-            match delta.kind.as_deref() {
-                Some("text_delta") => match delta.text {
-                    Some(text) if !text.is_empty() => {
-                        Ok(Decoded::Frames(vec![Frame::Text { fragment: text }]))
-                    }
-                    _ => Ok(Decoded::Ignored),
-                },
-                Some("input_json_delta") => match delta.partial_json {
-                    Some(fragment) if !fragment.is_empty() => {
-                        Ok(Decoded::Frames(vec![Frame::ToolCallArguments {
-                            index: event.index,
-                            fragment,
-                        }]))
-                    }
-                    _ => Ok(Decoded::Ignored),
-                },
-                Some("thinking_delta") => match delta.thinking {
-                    Some(fragment) if !fragment.is_empty() => {
-                        Ok(Decoded::Frames(vec![Frame::ReasoningText {
-                            index: event.index,
-                            fragment,
-                        }]))
-                    }
-                    _ => Ok(Decoded::Ignored),
-                },
-                Some("signature_delta") => match delta.signature {
-                    Some(signature) if !signature.is_empty() => {
-                        Ok(Decoded::Frames(vec![Frame::ReasoningSignature {
-                            index: event.index,
-                            signature,
-                        }]))
-                    }
-                    _ => Ok(Decoded::Ignored),
-                },
-                _ => Ok(Decoded::Ignored),
-            }
-        }
+        "content_block_start" => decode_block_start(data),
+        "content_block_delta" => decode_block_delta(data),
         "content_block_stop" => {
             let event: BlockStop = parse(data)?;
             // Only a block that carries an index can close a call, and the
@@ -206,17 +136,7 @@ fn dispatch(name: &str, data: &str) -> Result<Decoded, Error> {
                 ]))
             })
         }
-        "message_delta" => {
-            let event: MessageDelta = parse(data)?;
-            let mut frames = Vec::new();
-            if let Some(usage) = event.usage {
-                frames.push(Frame::Usage(usage.normalised()));
-            }
-            if let Some(reason) = event.delta.and_then(|delta| delta.stop_reason) {
-                frames.push(Frame::Finish(stop_reason(&reason)));
-            }
-            Ok(Decoded::Frames(frames))
-        }
+        "message_delta" => decode_message_delta(data),
         "message_stop" => Ok(Decoded::Done(Vec::new())),
         "error" => {
             // A payload that is not JSON still has to fail the turn rather than
@@ -242,6 +162,93 @@ fn dispatch(name: &str, data: &str) -> Result<Decoded, Error> {
         // act on.
         _ => Ok(Decoded::Ignored),
     }
+}
+
+/// Decode a `content_block_start` payload into its opening frame.
+fn decode_block_start(data: &str) -> Result<Decoded, Error> {
+    let event: BlockStart = parse(data)?;
+    let Some(block) = event.content_block else {
+        return Ok(Decoded::Ignored);
+    };
+    match block.kind.as_deref() {
+        Some(kind @ ("thinking" | "redacted_thinking")) => {
+            let payload = if kind == "thinking" {
+                block.thinking.unwrap_or_default()
+            } else {
+                block.data.unwrap_or_default()
+            };
+            Ok(Decoded::Frames(vec![Frame::ReasoningStart {
+                index: event.index,
+                kind: kind.to_owned(),
+                payload,
+            }]))
+        }
+        // A text block opens nothing a caller acts on; unknown kinds are
+        // ignored.
+        Some("tool_use") => Ok(Decoded::Frames(vec![Frame::ToolCallStart {
+            index: event.index,
+            id: block.id,
+            name: block.name.unwrap_or_default(),
+        }])),
+        _ => Ok(Decoded::Ignored),
+    }
+}
+
+/// Decode a `content_block_delta` payload into its fragment frame.
+fn decode_block_delta(data: &str) -> Result<Decoded, Error> {
+    let event: BlockDelta = parse(data)?;
+    let Some(delta) = event.delta else {
+        return Ok(Decoded::Ignored);
+    };
+    match delta.kind.as_deref() {
+        Some("text_delta") => match delta.text {
+            Some(text) if !text.is_empty() => {
+                Ok(Decoded::Frames(vec![Frame::Text { fragment: text }]))
+            }
+            _ => Ok(Decoded::Ignored),
+        },
+        Some("input_json_delta") => match delta.partial_json {
+            Some(fragment) if !fragment.is_empty() => {
+                Ok(Decoded::Frames(vec![Frame::ToolCallArguments {
+                    index: event.index,
+                    fragment,
+                }]))
+            }
+            _ => Ok(Decoded::Ignored),
+        },
+        Some("thinking_delta") => match delta.thinking {
+            Some(fragment) if !fragment.is_empty() => {
+                Ok(Decoded::Frames(vec![Frame::ReasoningText {
+                    index: event.index,
+                    fragment,
+                }]))
+            }
+            _ => Ok(Decoded::Ignored),
+        },
+        Some("signature_delta") => match delta.signature {
+            Some(signature) if !signature.is_empty() => {
+                Ok(Decoded::Frames(vec![Frame::ReasoningSignature {
+                    index: event.index,
+                    signature,
+                }]))
+            }
+            _ => Ok(Decoded::Ignored),
+        },
+        _ => Ok(Decoded::Ignored),
+    }
+}
+
+/// Decode a `message_delta` payload into its usage and finish frames.
+fn decode_message_delta(data: &str) -> Result<Decoded, Error> {
+    let event: MessageDelta = parse(data)?;
+    let mut frames = Vec::new();
+    if let Some(usage) = event.usage {
+        frames.push(Frame::Usage(usage.normalised()));
+    }
+    if let Some(reason) = event.delta.and_then(|delta| delta.stop_reason) {
+        frames.push(Frame::Finish(stop_reason(&reason)));
+    }
+    Ok(Decoded::Frames(frames))
 }
 
 /// Parse one event's payload.
@@ -417,7 +424,7 @@ struct Emitted {
 
 impl Emitted {
     /// A message with one origin per block.
-    fn new(role: &'static str, blocks: Vec<Value>, origins: Vec<usize>) -> Self {
+    const fn new(role: &'static str, blocks: Vec<Value>, origins: Vec<usize>) -> Self {
         Self {
             role,
             blocks,
@@ -1776,7 +1783,7 @@ mod tests {
                 builder.apply(frame)?;
             }
         }
-        builder.finish(false)?;
+        builder.finish(crate::turn::StreamEnd::Stopped)?;
         let completion = builder.completion();
         assert_eq!(completion.text, "");
         assert_eq!(completion.reasoning.len(), 1);
@@ -1792,18 +1799,22 @@ mod tests {
         conversation.assistant(&completion);
         conversation
             .tool_result(ToolResult::for_call("toolu_1", "42"))
-            .expect("tool result");
+            .unwrap_or_else(|error| panic!("{}: {error:?}", "tool result"));
         let request = CompletionRequest::new("m").with_conversation(&conversation);
         let body = body(&request, &capability());
         let messages = sent(&body);
         assert_eq!(messages.len(), 3);
-        let assistant = messages[1]["content"].as_array().expect("assistant blocks");
+        let assistant = messages[1]["content"]
+            .as_array()
+            .unwrap_or_else(|| panic!("{}", "assistant blocks"));
         assert_eq!(assistant[0]["type"], "thinking");
         assert_eq!(assistant[0]["thinking"], "weigh options");
         assert_eq!(assistant[0]["signature"], "sig-1");
         assert_eq!(assistant[1]["type"], "tool_use");
         assert_eq!(assistant[1]["id"], "toolu_1");
-        let result = messages[2]["content"].as_array().expect("result blocks");
+        let result = messages[2]["content"]
+            .as_array()
+            .unwrap_or_else(|| panic!("{}", "result blocks"));
         assert_eq!(result[0]["type"], "tool_result");
         assert_eq!(result[0]["tool_use_id"], "toolu_1");
         Ok(())

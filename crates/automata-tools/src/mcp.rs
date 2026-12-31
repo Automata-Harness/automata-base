@@ -127,7 +127,7 @@ pub enum Route {
 impl Route {
     /// The transport's name, as a refusal spells it.
     #[must_use]
-    pub fn kind(&self) -> &'static str {
+    pub const fn kind(&self) -> &'static str {
         match self {
             Self::Stdio { .. } => "stdio",
             Self::Http => "http",
@@ -159,7 +159,7 @@ pub enum CallOutcome {
 impl CallOutcome {
     /// The word the audit line carries.
     #[must_use]
-    pub fn as_str(self) -> &'static str {
+    pub const fn as_str(self) -> &'static str {
         match self {
             Self::Answered => "answered",
             Self::Refused => "refused",
@@ -194,13 +194,13 @@ impl AuditLine {
 
     /// Whether the call reached the server.
     #[must_use]
-    pub fn outcome(&self) -> CallOutcome {
+    pub const fn outcome(&self) -> CallOutcome {
         self.outcome
     }
 
     /// The code the call was refused with, or `None` when it was answered.
     #[must_use]
-    pub fn code(&self) -> Option<ErrorCode> {
+    pub const fn code(&self) -> Option<ErrorCode> {
         self.code
     }
 
@@ -292,8 +292,8 @@ impl Mcp {
     /// so there is no path from a capability here to a transport that skips the
     /// question.
     #[must_use]
-    pub fn new(gate: Arc<dyn Gate>) -> Mcp {
-        Mcp {
+    pub fn new(gate: Arc<dyn Gate>) -> Self {
+        Self {
             inner: Arc::new(Inner {
                 gate,
                 servers: Mutex::new(Servers::new()),
@@ -313,8 +313,8 @@ impl Mcp {
     /// answer - no human - because a workspace's is private to it; a caller that
     /// needs different values builds [`BrokerGate`] itself.
     #[must_use]
-    pub fn for_workspace(workspace: &Workspace) -> Mcp {
-        Mcp::new(Arc::new(BrokerGate::new(workspace.broker().clone())))
+    pub fn for_workspace(workspace: &Workspace) -> Self {
+        Self::new(Arc::new(BrokerGate::new(workspace.broker().clone())))
     }
 
     /// Start a server's transport, handshake, discover its tools, and hold it.
@@ -1028,8 +1028,8 @@ mod tests {
     use automata_kernel::deadline::Deadline;
     use automata_kernel::protocol::{CallEvent, CallId, CellId};
     use automata_mcp::{
-        Basis, Call as McpCall, Decision as McpDecision, Id, Message, Outcome, PROTOCOL_VERSION,
-        SecretBroker, SecretRefusal, Transport,
+        Basis, Call as McpCall, Decision as McpDecision, Destructive, Id, Message, Outcome,
+        PROTOCOL_VERSION, SecretBroker, SecretRefusal, Transport,
     };
     use automata_permissions::{Broker, Decision, Pattern, Policy, Rule, Scope};
     use automata_secrets::{Broker as Secrets, CredentialsFile};
@@ -1118,7 +1118,7 @@ mod tests {
                 });
             }
             (
-                Box::new(Scripted {
+                Box::new(Self {
                     server: server.to_owned(),
                     replies,
                     sent: Arc::clone(&sent),
@@ -1477,7 +1477,7 @@ mod tests {
     fn mcp_the_gate_maps_the_brokers_answer_and_what_it_rests_on() -> TestResult {
         let root = TempDir::new("mcp-gate")?;
         let gate = allowing(&root, "notes/echo")?;
-        let allowed = gate.decide(&McpCall::new("notes", "echo", false));
+        let allowed = gate.decide(&McpCall::new("notes", "echo", Destructive::No));
         assert_eq!(allowed.decision(), McpDecision::Allow);
         assert_eq!(
             allowed.basis(),
@@ -1485,8 +1485,11 @@ mod tests {
             "an exact rule is what allowed it, not the class default"
         );
 
-        let denied = BrokerGate::new(Broker::new(root.path())?)
-            .decide(&McpCall::new("notes", "echo", false));
+        let denied = BrokerGate::new(Broker::new(root.path())?).decide(&McpCall::new(
+            "notes",
+            "echo",
+            Destructive::No,
+        ));
         assert_eq!(denied.decision(), McpDecision::Deny);
         assert_eq!(
             denied.basis(),

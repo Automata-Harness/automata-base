@@ -90,7 +90,7 @@ impl ProxyEndpoint {
 
     /// The port.
     #[must_use]
-    pub fn port(&self) -> u16 {
+    pub const fn port(&self) -> u16 {
         self.port
     }
 
@@ -165,7 +165,7 @@ impl NetworkMode {
     /// default that reaches the network is a default that leaks, and a request
     /// that nobody chose is a request nobody can replay.
     #[must_use]
-    pub fn default_for_client() -> Self {
+    pub const fn default_for_client() -> Self {
         Self::Off
     }
 
@@ -208,7 +208,7 @@ impl NetworkMode {
 
     /// Whether a request may be made at all.
     #[must_use]
-    pub fn allows_requests(&self) -> bool {
+    pub const fn allows_requests(&self) -> bool {
         !matches!(self, Self::Off)
     }
 

@@ -111,7 +111,7 @@ impl Declaration {
 
     /// How the server is reached.
     #[must_use]
-    pub fn transport(&self) -> Transport {
+    pub const fn transport(&self) -> Transport {
         self.transport
     }
 
@@ -191,7 +191,7 @@ impl Declaration {
     /// [`Capability::Subprocess`]; an `http` server opens a socket, so it needs
     /// [`Capability::Network`].
     #[must_use]
-    pub fn capability(&self) -> Capability {
+    pub const fn capability(&self) -> Capability {
         match self.transport {
             Transport::Stdio => Capability::Subprocess,
             Transport::Http => Capability::Network,
@@ -299,7 +299,7 @@ pub enum Reach {
 impl Reach {
     /// The word a notice spells it with.
     #[must_use]
-    pub fn as_str(self) -> &'static str {
+    pub const fn as_str(self) -> &'static str {
         match self {
             Self::Allow => "allow",
             Self::Ask => "ask",
@@ -321,7 +321,7 @@ impl Capability {
     /// The word a refusal spells it with, which is also the `[permissions]`
     /// key the skill has to declare.
     #[must_use]
-    pub fn as_str(self) -> &'static str {
+    pub const fn as_str(self) -> &'static str {
         match self {
             Self::Subprocess => "subprocess",
             Self::Network => "network",
@@ -330,7 +330,7 @@ impl Capability {
 
     /// Whether `set` holds it.
     #[must_use]
-    pub fn held(self, set: &PermissionSet) -> bool {
+    pub const fn held(self, set: &PermissionSet) -> bool {
         match self {
             Self::Subprocess => set.subprocess(),
             Self::Network => set.network(),
@@ -338,7 +338,7 @@ impl Capability {
     }
 
     /// Why a server of this kind needs it.
-    fn because(self) -> &'static str {
+    const fn because(self) -> &'static str {
         match self {
             Self::Subprocess => {
                 "a `stdio` server is a process the harness spawns, and the caller holds no \
@@ -387,8 +387,8 @@ pub enum Refusal {
 
 impl Refusal {
     /// A server the caller cannot run.
-    fn capability(subject: String, capability: Capability) -> Refusal {
-        Refusal::Capability {
+    fn capability(subject: String, capability: Capability) -> Self {
+        Self::Capability {
             subject,
             capability,
             reason: capability.because().to_owned(),
@@ -396,8 +396,8 @@ impl Refusal {
     }
 
     /// A tool the caller's profile denies.
-    fn tool(subject: String) -> Refusal {
-        Refusal::Tool {
+    fn tool(subject: String) -> Self {
+        Self::Tool {
             subject,
             reason: "the caller's profile denies it, so the skill may not offer it".to_owned(),
         }
@@ -422,7 +422,7 @@ impl Refusal {
 
     /// The capability that was missing, when that is why it was refused.
     #[must_use]
-    pub fn capability_needed(&self) -> Option<Capability> {
+    pub const fn capability_needed(&self) -> Option<Capability> {
         match self {
             Self::Capability { capability, .. } => Some(*capability),
             Self::Tool { .. } => None,
@@ -473,13 +473,13 @@ impl ToolGrant {
 
     /// Whether the tool declares itself destructive, or said nothing.
     #[must_use]
-    pub fn destructive(&self) -> bool {
+    pub const fn destructive(&self) -> bool {
         self.destructive
     }
 
     /// What the intersection says about it.
     #[must_use]
-    pub fn reach(&self) -> Reach {
+    pub const fn reach(&self) -> Reach {
         self.reach
     }
 }
@@ -605,7 +605,7 @@ impl Degradation {
     /// so the record carries the checked name rather than a string the notice
     /// layer would have to parse again.
     #[must_use]
-    pub fn skill_name(&self) -> &SkillName {
+    pub const fn skill_name(&self) -> &SkillName {
         &self.skill
     }
 
@@ -675,8 +675,8 @@ pub struct Degradations {
 impl Degradations {
     /// Nothing has failed.
     #[must_use]
-    pub fn new() -> Degradations {
-        Degradations::default()
+    pub fn new() -> Self {
+        Self::default()
     }
 
     /// Attempt every server one skill declares, and record the ones that did not
@@ -1601,7 +1601,7 @@ mod tests {
     /// it passed on the shapes it was written to require.
     #[test]
     fn skill_mcp_the_document_names_every_key_the_reader_accepts() {
-        let document = include_str!("../../../docs/skills.md");
+        let document = include_str!("../tests/fixtures/skills.md");
         let block = mcp_block(document);
         assert!(
             !block.is_empty(),
@@ -1826,7 +1826,7 @@ mod tests {
 
         // The same declaration, with the capability the caller holds, is handed
         // over - and the tool is named for the model.
-        let caller = PermissionSet::empty().with_subprocess(true);
+        let caller = PermissionSet::empty().with_subprocess(crate::HostPermission::Allowed);
         let granted = skill.effective_mcp(&caller, listed, &NoOpinion)?;
         assert_eq!(granted.len(), 1);
         assert_eq!(granted[0].exposed(), "triage.obsidian.read_note");
@@ -1855,7 +1855,7 @@ mod tests {
         assert!(
             notes
                 .effective_mcp(
-                    &PermissionSet::empty().with_network(true),
+                    &PermissionSet::empty().with_network(crate::HostPermission::Allowed),
                     listed,
                     &NoOpinion
                 )

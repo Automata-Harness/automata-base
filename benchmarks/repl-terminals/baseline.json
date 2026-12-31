@@ -540,14 +540,14 @@
     "cargo": "cargo 1.100.0 (3acc79c0c 2026-11-05)",
     "cpu_count": 16,
     "cpu_model": "AMD Ryzen 7 2700X Eight-Core Processor",
-    "cwd": "/home/fluffy/workspace/automata/wt-pr/automata-base",
+    "cwd": "/workspace/automata-base",
     "git_commit": "063597a6e84252713fdad50df6888a319eb92dd0",
     "machine": "x86_64",
     "memory_total": "32776456 kB",
     "platform": "Linux-7.3.10-arch1-1-x86_64-with-glibc2.44",
     "processor": "",
     "python": "3.14.10",
-    "python_executable": "/home/fluffy/workspace/automata/wt-pr/automata-base/.venv/bin/python3",
+    "python_executable": "/workspace/automata-base/.venv/bin/python3",
     "release": "7.3.10-arch1-1",
     "rustc": "rustc 1.100.0 (0ef1bc386 2026-11-09)",
     "system": "Linux",
@@ -746,15 +746,15 @@
           "kind": "tool_call",
           "ok": true,
           "refused": false,
-          "result": "{\"argv\": [\"/home/fluffy/workspace/automata/wt-pr/automata-base/.venv/bin/python3\", \"test_calc.py\"], \"artifacts\": [{\"bytes\": 8, \"name\": \"prog-program-1-stdout.txt\", \"sha256\": \"d0d2b3ad10866b576ea67bc97ff629b5724e00b464884b114aa18b68065dc61c\"}], \"cursor\": \"c0:2\", \"cwd\": \".\", \"duration_ms\": 19, \"exit_status\": 0, \"id\": \"prog\", \"interrupted\": false, \"run_state\": \"ok\", \"schema\": \"automata.program-terminal-result.v1\", \"state\": \"exited\", \"stderr_text\": \"\", \"stdout_text\": \"test ok\\n\", \"terminal_id\": \"prog\", \"timed_out\": false, \"truncated\": false}",
-          "text": "terminal_start({\"argv\": [\"/home/fluffy/workspace/automata/wt-pr/automata-base/.venv/bin/python3\", \"test_calc.py\"], \"id\": \"prog\"})",
+          "result": "{\"argv\": [\"/workspace/automata-base/.venv/bin/python3\", \"test_calc.py\"], \"artifacts\": [{\"bytes\": 8, \"name\": \"prog-program-1-stdout.txt\", \"sha256\": \"d0d2b3ad10866b576ea67bc97ff629b5724e00b464884b114aa18b68065dc61c\"}], \"cursor\": \"c0:2\", \"cwd\": \".\", \"duration_ms\": 19, \"exit_status\": 0, \"id\": \"prog\", \"interrupted\": false, \"run_state\": \"ok\", \"schema\": \"automata.program-terminal-result.v1\", \"state\": \"exited\", \"stderr_text\": \"\", \"stdout_text\": \"test ok\\n\", \"terminal_id\": \"prog\", \"timed_out\": false, \"truncated\": false}",
+          "text": "terminal_start({\"argv\": [\"/workspace/automata-base/.venv/bin/python3\", \"test_calc.py\"], \"id\": \"prog\"})",
           "tool_call": true
         },
         {
           "kind": "tool_call",
           "ok": true,
           "refused": false,
-          "result": "{\"cancelled\": false, \"cursor\": \"c0:2\", \"id\": \"prog\", \"met\": true, \"program_result\": {\"argv\": [\"/home/fluffy/workspace/automata/wt-pr/automata-base/.venv/bin/python3\", \"test_calc.py\"], \"artifacts\": [{\"bytes\": 8, \"name\": \"prog-program-1-stdout.txt\", \"sha256\": \"d0d2b3ad10866b576ea67bc97ff629b5724e00b464884b114aa18b68065dc61c\"}], \"cursor\": \"c0:2\", \"cwd\": \".\", \"duration_ms\": 19, \"exit_status\": 0, \"id\": \"prog\", \"interrupted\": false, \"run_state\": \"ok\", \"schema\": \"automata.program-terminal-result.v1\", \"state\": \"exited\", \"stderr_text\": \"\", \"stdout_text\": \"test ok\\n\", \"terminal_id\": \"prog\", \"timed_out\": false, \"truncated\": false}, \"read_only\": false, \"run\": null, \"state\": \"exited\", \"timed_out\": false}",
+          "result": "{\"cancelled\": false, \"cursor\": \"c0:2\", \"id\": \"prog\", \"met\": true, \"program_result\": {\"argv\": [\"/workspace/automata-base/.venv/bin/python3\", \"test_calc.py\"], \"artifacts\": [{\"bytes\": 8, \"name\": \"prog-program-1-stdout.txt\", \"sha256\": \"d0d2b3ad10866b576ea67bc97ff629b5724e00b464884b114aa18b68065dc61c\"}], \"cursor\": \"c0:2\", \"cwd\": \".\", \"duration_ms\": 19, \"exit_status\": 0, \"id\": \"prog\", \"interrupted\": false, \"run_state\": \"ok\", \"schema\": \"automata.program-terminal-result.v1\", \"state\": \"exited\", \"stderr_text\": \"\", \"stdout_text\": \"test ok\\n\", \"terminal_id\": \"prog\", \"timed_out\": false, \"truncated\": false}, \"read_only\": false, \"run\": null, \"state\": \"exited\", \"timed_out\": false}",
           "text": "terminal_wait({\"id\": \"prog\", \"timeout_ms\": 2000})",
           "tool_call": true
         },
@@ -1004,15 +1004,15 @@
           "kind": "tool_call",
           "ok": true,
           "refused": false,
-          "result": "{\"argv\": [\"/home/fluffy/workspace/automata/wt-pr/automata-base/.venv/bin/python3\", \"test_calc.py\"], \"artifacts\": [{\"bytes\": 8, \"name\": \"prog-program-1-stdout.txt\", \"sha256\": \"d0d2b3ad10866b576ea67bc97ff629b5724e00b464884b114aa18b68065dc61c\"}], \"cursor\": \"c0:2\", \"cwd\": \".\", \"duration_ms\": 18, \"exit_status\": 0, \"id\": \"prog\", \"interrupted\": false, \"run_state\": \"ok\", \"schema\": \"automata.program-terminal-result.v1\", \"state\": \"exited\", \"stderr_text\": \"\", \"stdout_text\": \"test ok\\n\", \"terminal_id\": \"prog\", \"timed_out\": false, \"truncated\": false}",
-          "text": "terminal_start({\"argv\": [\"/home/fluffy/workspace/automata/wt-pr/automata-base/.venv/bin/python3\", \"test_calc.py\"], \"id\": \"prog\"})",
+          "result": "{\"argv\": [\"/workspace/automata-base/.venv/bin/python3\", \"test_calc.py\"], \"artifacts\": [{\"bytes\": 8, \"name\": \"prog-program-1-stdout.txt\", \"sha256\": \"d0d2b3ad10866b576ea67bc97ff629b5724e00b464884b114aa18b68065dc61c\"}], \"cursor\": \"c0:2\", \"cwd\": \".\", \"duration_ms\": 18, \"exit_status\": 0, \"id\": \"prog\", \"interrupted\": false, \"run_state\": \"ok\", \"schema\": \"automata.program-terminal-result.v1\", \"state\": \"exited\", \"stderr_text\": \"\", \"stdout_text\": \"test ok\\n\", \"terminal_id\": \"prog\", \"timed_out\": false, \"truncated\": false}",
+          "text": "terminal_start({\"argv\": [\"/workspace/automata-base/.venv/bin/python3\", \"test_calc.py\"], \"id\": \"prog\"})",
           "tool_call": true
         },
         {
           "kind": "tool_call",
           "ok": true,
           "refused": false,
-          "result": "{\"cancelled\": false, \"cursor\": \"c0:2\", \"id\": \"prog\", \"met\": true, \"program_result\": {\"argv\": [\"/home/fluffy/workspace/automata/wt-pr/automata-base/.venv/bin/python3\", \"test_calc.py\"], \"artifacts\": [{\"bytes\": 8, \"name\": \"prog-program-1-stdout.txt\", \"sha256\": \"d0d2b3ad10866b576ea67bc97ff629b5724e00b464884b114aa18b68065dc61c\"}], \"cursor\": \"c0:2\", \"cwd\": \".\", \"duration_ms\": 18, \"exit_status\": 0, \"id\": \"prog\", \"interrupted\": false, \"run_state\": \"ok\", \"schema\": \"automata.program-terminal-result.v1\", \"state\": \"exited\", \"stderr_text\": \"\", \"stdout_text\": \"test ok\\n\", \"terminal_id\": \"prog\", \"timed_out\": false, \"truncated\": false}, \"read_only\": false, \"run\": null, \"state\": \"exited\", \"timed_out\": false}",
+          "result": "{\"cancelled\": false, \"cursor\": \"c0:2\", \"id\": \"prog\", \"met\": true, \"program_result\": {\"argv\": [\"/workspace/automata-base/.venv/bin/python3\", \"test_calc.py\"], \"artifacts\": [{\"bytes\": 8, \"name\": \"prog-program-1-stdout.txt\", \"sha256\": \"d0d2b3ad10866b576ea67bc97ff629b5724e00b464884b114aa18b68065dc61c\"}], \"cursor\": \"c0:2\", \"cwd\": \".\", \"duration_ms\": 18, \"exit_status\": 0, \"id\": \"prog\", \"interrupted\": false, \"run_state\": \"ok\", \"schema\": \"automata.program-terminal-result.v1\", \"state\": \"exited\", \"stderr_text\": \"\", \"stdout_text\": \"test ok\\n\", \"terminal_id\": \"prog\", \"timed_out\": false, \"truncated\": false}, \"read_only\": false, \"run\": null, \"state\": \"exited\", \"timed_out\": false}",
           "text": "terminal_wait({\"id\": \"prog\", \"timeout_ms\": 2000})",
           "tool_call": true
         },
@@ -1262,15 +1262,15 @@
           "kind": "tool_call",
           "ok": true,
           "refused": false,
-          "result": "{\"argv\": [\"/home/fluffy/workspace/automata/wt-pr/automata-base/.venv/bin/python3\", \"test_calc.py\"], \"artifacts\": [{\"bytes\": 8, \"name\": \"prog-program-1-stdout.txt\", \"sha256\": \"d0d2b3ad10866b576ea67bc97ff629b5724e00b464884b114aa18b68065dc61c\"}], \"cursor\": \"c0:2\", \"cwd\": \".\", \"duration_ms\": 20, \"exit_status\": 0, \"id\": \"prog\", \"interrupted\": false, \"run_state\": \"ok\", \"schema\": \"automata.program-terminal-result.v1\", \"state\": \"exited\", \"stderr_text\": \"\", \"stdout_text\": \"test ok\\n\", \"terminal_id\": \"prog\", \"timed_out\": false, \"truncated\": false}",
-          "text": "terminal_start({\"argv\": [\"/home/fluffy/workspace/automata/wt-pr/automata-base/.venv/bin/python3\", \"test_calc.py\"], \"id\": \"prog\"})",
+          "result": "{\"argv\": [\"/workspace/automata-base/.venv/bin/python3\", \"test_calc.py\"], \"artifacts\": [{\"bytes\": 8, \"name\": \"prog-program-1-stdout.txt\", \"sha256\": \"d0d2b3ad10866b576ea67bc97ff629b5724e00b464884b114aa18b68065dc61c\"}], \"cursor\": \"c0:2\", \"cwd\": \".\", \"duration_ms\": 20, \"exit_status\": 0, \"id\": \"prog\", \"interrupted\": false, \"run_state\": \"ok\", \"schema\": \"automata.program-terminal-result.v1\", \"state\": \"exited\", \"stderr_text\": \"\", \"stdout_text\": \"test ok\\n\", \"terminal_id\": \"prog\", \"timed_out\": false, \"truncated\": false}",
+          "text": "terminal_start({\"argv\": [\"/workspace/automata-base/.venv/bin/python3\", \"test_calc.py\"], \"id\": \"prog\"})",
           "tool_call": true
         },
         {
           "kind": "tool_call",
           "ok": true,
           "refused": false,
-          "result": "{\"cancelled\": false, \"cursor\": \"c0:2\", \"id\": \"prog\", \"met\": true, \"program_result\": {\"argv\": [\"/home/fluffy/workspace/automata/wt-pr/automata-base/.venv/bin/python3\", \"test_calc.py\"], \"artifacts\": [{\"bytes\": 8, \"name\": \"prog-program-1-stdout.txt\", \"sha256\": \"d0d2b3ad10866b576ea67bc97ff629b5724e00b464884b114aa18b68065dc61c\"}], \"cursor\": \"c0:2\", \"cwd\": \".\", \"duration_ms\": 20, \"exit_status\": 0, \"id\": \"prog\", \"interrupted\": false, \"run_state\": \"ok\", \"schema\": \"automata.program-terminal-result.v1\", \"state\": \"exited\", \"stderr_text\": \"\", \"stdout_text\": \"test ok\\n\", \"terminal_id\": \"prog\", \"timed_out\": false, \"truncated\": false}, \"read_only\": false, \"run\": null, \"state\": \"exited\", \"timed_out\": false}",
+          "result": "{\"cancelled\": false, \"cursor\": \"c0:2\", \"id\": \"prog\", \"met\": true, \"program_result\": {\"argv\": [\"/workspace/automata-base/.venv/bin/python3\", \"test_calc.py\"], \"artifacts\": [{\"bytes\": 8, \"name\": \"prog-program-1-stdout.txt\", \"sha256\": \"d0d2b3ad10866b576ea67bc97ff629b5724e00b464884b114aa18b68065dc61c\"}], \"cursor\": \"c0:2\", \"cwd\": \".\", \"duration_ms\": 20, \"exit_status\": 0, \"id\": \"prog\", \"interrupted\": false, \"run_state\": \"ok\", \"schema\": \"automata.program-terminal-result.v1\", \"state\": \"exited\", \"stderr_text\": \"\", \"stdout_text\": \"test ok\\n\", \"terminal_id\": \"prog\", \"timed_out\": false, \"truncated\": false}, \"read_only\": false, \"run\": null, \"state\": \"exited\", \"timed_out\": false}",
           "text": "terminal_wait({\"id\": \"prog\", \"timeout_ms\": 2000})",
           "tool_call": true
         },
@@ -1504,8 +1504,8 @@
           "kind": "tool_call",
           "ok": true,
           "refused": false,
-          "result": "{\"argv\": [\"/home/fluffy/workspace/automata/wt-pr/automata-base/.venv/bin/python3\", \"test_calc.py\"], \"artifacts\": [{\"bytes\": 8, \"name\": \"prog-program-1-stdout.txt\", \"sha256\": \"d0d2b3ad10866b576ea67bc97ff629b5724e00b464884b114aa18b68065dc61c\"}], \"cursor\": \"c0:2\", \"cwd\": \".\", \"duration_ms\": 18, \"exit_status\": 0, \"id\": \"prog\", \"interrupted\": false, \"run_state\": \"ok\", \"schema\": \"automata.program-terminal-result.v1\", \"state\": \"exited\", \"stderr_text\": \"\", \"stdout_text\": \"test ok\\n\", \"terminal_id\": \"prog\", \"timed_out\": false, \"truncated\": false}",
-          "text": "terminal_start({\"argv\": [\"/home/fluffy/workspace/automata/wt-pr/automata-base/.venv/bin/python3\", \"test_calc.py\"], \"id\": \"prog\"})",
+          "result": "{\"argv\": [\"/workspace/automata-base/.venv/bin/python3\", \"test_calc.py\"], \"artifacts\": [{\"bytes\": 8, \"name\": \"prog-program-1-stdout.txt\", \"sha256\": \"d0d2b3ad10866b576ea67bc97ff629b5724e00b464884b114aa18b68065dc61c\"}], \"cursor\": \"c0:2\", \"cwd\": \".\", \"duration_ms\": 18, \"exit_status\": 0, \"id\": \"prog\", \"interrupted\": false, \"run_state\": \"ok\", \"schema\": \"automata.program-terminal-result.v1\", \"state\": \"exited\", \"stderr_text\": \"\", \"stdout_text\": \"test ok\\n\", \"terminal_id\": \"prog\", \"timed_out\": false, \"truncated\": false}",
+          "text": "terminal_start({\"argv\": [\"/workspace/automata-base/.venv/bin/python3\", \"test_calc.py\"], \"id\": \"prog\"})",
           "tool_call": true
         }
       ],
@@ -1640,8 +1640,8 @@
           "kind": "tool_call",
           "ok": true,
           "refused": false,
-          "result": "{\"argv\": [\"/home/fluffy/workspace/automata/wt-pr/automata-base/.venv/bin/python3\", \"test_calc.py\"], \"artifacts\": [{\"bytes\": 8, \"name\": \"prog-program-1-stdout.txt\", \"sha256\": \"d0d2b3ad10866b576ea67bc97ff629b5724e00b464884b114aa18b68065dc61c\"}], \"cursor\": \"c0:2\", \"cwd\": \".\", \"duration_ms\": 18, \"exit_status\": 0, \"id\": \"prog\", \"interrupted\": false, \"run_state\": \"ok\", \"schema\": \"automata.program-terminal-result.v1\", \"state\": \"exited\", \"stderr_text\": \"\", \"stdout_text\": \"test ok\\n\", \"terminal_id\": \"prog\", \"timed_out\": false, \"truncated\": false}",
-          "text": "terminal_start({\"argv\": [\"/home/fluffy/workspace/automata/wt-pr/automata-base/.venv/bin/python3\", \"test_calc.py\"], \"id\": \"prog\"})",
+          "result": "{\"argv\": [\"/workspace/automata-base/.venv/bin/python3\", \"test_calc.py\"], \"artifacts\": [{\"bytes\": 8, \"name\": \"prog-program-1-stdout.txt\", \"sha256\": \"d0d2b3ad10866b576ea67bc97ff629b5724e00b464884b114aa18b68065dc61c\"}], \"cursor\": \"c0:2\", \"cwd\": \".\", \"duration_ms\": 18, \"exit_status\": 0, \"id\": \"prog\", \"interrupted\": false, \"run_state\": \"ok\", \"schema\": \"automata.program-terminal-result.v1\", \"state\": \"exited\", \"stderr_text\": \"\", \"stdout_text\": \"test ok\\n\", \"terminal_id\": \"prog\", \"timed_out\": false, \"truncated\": false}",
+          "text": "terminal_start({\"argv\": [\"/workspace/automata-base/.venv/bin/python3\", \"test_calc.py\"], \"id\": \"prog\"})",
           "tool_call": true
         }
       ],
@@ -1776,8 +1776,8 @@
           "kind": "tool_call",
           "ok": true,
           "refused": false,
-          "result": "{\"argv\": [\"/home/fluffy/workspace/automata/wt-pr/automata-base/.venv/bin/python3\", \"test_calc.py\"], \"artifacts\": [{\"bytes\": 8, \"name\": \"prog-program-1-stdout.txt\", \"sha256\": \"d0d2b3ad10866b576ea67bc97ff629b5724e00b464884b114aa18b68065dc61c\"}], \"cursor\": \"c0:2\", \"cwd\": \".\", \"duration_ms\": 22, \"exit_status\": 0, \"id\": \"prog\", \"interrupted\": false, \"run_state\": \"ok\", \"schema\": \"automata.program-terminal-result.v1\", \"state\": \"exited\", \"stderr_text\": \"\", \"stdout_text\": \"test ok\\n\", \"terminal_id\": \"prog\", \"timed_out\": false, \"truncated\": false}",
-          "text": "terminal_start({\"argv\": [\"/home/fluffy/workspace/automata/wt-pr/automata-base/.venv/bin/python3\", \"test_calc.py\"], \"id\": \"prog\"})",
+          "result": "{\"argv\": [\"/workspace/automata-base/.venv/bin/python3\", \"test_calc.py\"], \"artifacts\": [{\"bytes\": 8, \"name\": \"prog-program-1-stdout.txt\", \"sha256\": \"d0d2b3ad10866b576ea67bc97ff629b5724e00b464884b114aa18b68065dc61c\"}], \"cursor\": \"c0:2\", \"cwd\": \".\", \"duration_ms\": 22, \"exit_status\": 0, \"id\": \"prog\", \"interrupted\": false, \"run_state\": \"ok\", \"schema\": \"automata.program-terminal-result.v1\", \"state\": \"exited\", \"stderr_text\": \"\", \"stdout_text\": \"test ok\\n\", \"terminal_id\": \"prog\", \"timed_out\": false, \"truncated\": false}",
+          "text": "terminal_start({\"argv\": [\"/workspace/automata-base/.venv/bin/python3\", \"test_calc.py\"], \"id\": \"prog\"})",
           "tool_call": true
         }
       ],

@@ -148,7 +148,7 @@ impl Package {
 
     /// Whether the package is a local (workspace or path) package.
     #[must_use]
-    pub fn is_local(&self) -> bool {
+    pub const fn is_local(&self) -> bool {
         self.source.is_none()
     }
 }

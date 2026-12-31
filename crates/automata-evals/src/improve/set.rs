@@ -325,7 +325,7 @@ struct Set {
 }
 
 impl Set {
-    fn len(&self) -> usize {
+    const fn len(&self) -> usize {
         self.tasks.len()
     }
 
@@ -427,13 +427,13 @@ impl Frozen {
 
     /// How many tasks the set holds.
     #[must_use]
-    pub fn len(&self) -> usize {
+    pub const fn len(&self) -> usize {
         self.0.len()
     }
 
     /// Whether the set is empty, which the loader refuses.
     #[must_use]
-    pub fn is_empty(&self) -> bool {
+    pub const fn is_empty(&self) -> bool {
         self.0.tasks.is_empty()
     }
 
@@ -484,13 +484,13 @@ impl Train {
 
     /// How many tasks the set holds.
     #[must_use]
-    pub fn len(&self) -> usize {
+    pub const fn len(&self) -> usize {
         self.0.len()
     }
 
     /// Whether the set is empty, which the loader refuses.
     #[must_use]
-    pub fn is_empty(&self) -> bool {
+    pub const fn is_empty(&self) -> bool {
         self.0.tasks.is_empty()
     }
 

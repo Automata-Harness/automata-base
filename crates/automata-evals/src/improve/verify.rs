@@ -87,6 +87,16 @@ impl Side {
 /// and are not gated: under the fixture clock the wall clock is the transcript's
 /// `wait` calls, and a measure that cannot move must not be the reason a
 /// candidate is kept.
+/// Whether one task run passed its checks.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+pub enum Outcome {
+    /// The task passed.
+    Passed,
+    /// The task failed.
+    Failed,
+}
+
+/// One task, one side: the facts the comparison reads, and the check's verdict.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Observation {
     /// Whether the task's deterministic acceptance check accepted the result.
@@ -123,14 +133,14 @@ impl Observation {
     /// `equal`.
     #[must_use]
     pub const fn new(
-        passed: bool,
+        outcome: Outcome,
         cost_micros: u64,
         wall_ms: u64,
         input_tokens: u64,
         output_tokens: u64,
     ) -> Self {
         Self {
-            passed,
+            passed: matches!(outcome, Outcome::Passed),
             cost_micros,
             wall_ms,
             input_tokens,
@@ -241,14 +251,14 @@ impl Pair {
 
     /// How many tasks were measured.
     #[must_use]
-    pub fn len(&self) -> usize {
+    pub const fn len(&self) -> usize {
         self.tasks.len()
     }
 
     /// Whether no task was measured, which [`Tester::measure`] cannot return
     /// for a loaded frozen set.
     #[must_use]
-    pub fn is_empty(&self) -> bool {
+    pub const fn is_empty(&self) -> bool {
         self.tasks.is_empty()
     }
 

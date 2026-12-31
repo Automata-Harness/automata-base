@@ -123,7 +123,7 @@ impl Disconnect for std::os::unix::net::UnixStream {
     fn disconnect(&self) {
         // The reader is blocked on this socket; shutting it down is what makes
         // the read return instead of waiting for a peer that is not reading.
-        let _ = std::os::unix::net::UnixStream::shutdown(self, std::net::Shutdown::Both);
+        let _ = Self::shutdown(self, std::net::Shutdown::Both);
     }
 }
 
@@ -1415,7 +1415,7 @@ impl Hub {
 
     /// The bounds this hub runs under.
     #[must_use]
-    pub fn limits(&self) -> Limits {
+    pub const fn limits(&self) -> Limits {
         self.limits
     }
 
@@ -1442,8 +1442,12 @@ impl Hub {
         R: Read + Send + 'static,
         W: Write + Send + 'static,
     {
-        let require_auth = self.authenticator.is_some();
-        self.spawn_connection(reader, writer, disconnect, require_auth)
+        let auth = if self.authenticator.is_some() {
+            AuthMode::Required
+        } else {
+            AuthMode::Local
+        };
+        self.spawn_connection(reader, writer, disconnect, auth)
     }
 
     /// Attach a trusted local connection (peer-UID already checked) that does
@@ -1458,7 +1462,7 @@ impl Hub {
         R: Read + Send + 'static,
         W: Write + Send + 'static,
     {
-        self.spawn_connection(reader, writer, disconnect, false)
+        self.spawn_connection(reader, writer, disconnect, AuthMode::Local)
     }
 
     fn spawn_connection<R, W>(
@@ -1466,7 +1470,7 @@ impl Hub {
         reader: R,
         writer: W,
         disconnect: Arc<dyn Disconnect>,
-        require_auth: bool,
+        auth: AuthMode,
     ) -> JoinHandle<()>
     where
         R: Read + Send + 'static,
@@ -1477,7 +1481,7 @@ impl Hub {
         thread::spawn(move || {
             let writer_outbox = Arc::clone(&outbox);
             let writer_thread = thread::spawn(move || write_loop(writer, &writer_outbox));
-            serve_connection(&hub, reader, &outbox, &disconnect, require_auth);
+            serve_connection(&hub, reader, &outbox, &disconnect, auth);
             outbox.close();
             // The writer drains what was queued, then returns; a failed join
             // means the writer panicked, which closes the connection anyway.
@@ -1512,8 +1516,10 @@ impl Publisher for Hub {
         for subscriber in &state.subscribers {
             if !subscriber.filter.matches(&envelope)
                 || !event_visible(
-                    subscriber.principal.as_deref(),
-                    subscriber.admin,
+                    Viewer {
+                        principal: subscriber.principal.as_deref(),
+                        admin: subscriber.admin,
+                    },
                     &state.owners,
                     &envelope,
                 )
@@ -1567,6 +1573,24 @@ impl Publisher for Hub {
 }
 
 /// Per-connection state: the handshake and the subscription.
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+enum AuthMode {
+    Required,
+    Local,
+}
+
+impl AuthMode {
+    const fn requires_auth(self) -> bool {
+        matches!(self, Self::Required)
+    }
+}
+
+#[derive(Clone, Copy)]
+struct Viewer<'a> {
+    principal: Option<&'a str>,
+    admin: bool,
+}
+
 struct ConnectionState {
     client: Option<ClientInfo>,
     features: FeatureSet,
@@ -1577,18 +1601,18 @@ struct ConnectionState {
 }
 
 impl ConnectionState {
-    fn new(require_auth: bool) -> Self {
+    const fn new(auth: AuthMode) -> Self {
         Self {
             client: None,
             features: FeatureSet::new(),
             subscription: None,
-            require_auth,
+            require_auth: auth.requires_auth(),
             principal: None,
             token: None,
         }
     }
 
-    fn handshaked(&self) -> bool {
+    const fn handshaked(&self) -> bool {
         self.client.is_some()
     }
 }
@@ -1596,15 +1620,14 @@ impl ConnectionState {
 /// Whether one subscriber may see an event: local subscribers see everything,
 /// admins see everything, and a scoped principal sees only sessions it owns.
 fn event_visible(
-    principal: Option<&str>,
-    admin: bool,
+    viewer: Viewer<'_>,
     owners: &BTreeMap<String, String>,
     envelope: &EventEnvelope,
 ) -> bool {
-    let Some(principal) = principal else {
+    let Some(principal) = viewer.principal else {
         return true;
     };
-    if admin {
+    if viewer.admin {
         return true;
     }
     envelope
@@ -1626,10 +1649,10 @@ fn serve_connection<R: Read>(
     reader: R,
     outbox: &Arc<Outbox>,
     disconnect: &Arc<dyn Disconnect>,
-    require_auth: bool,
+    auth: AuthMode,
 ) {
     let mut reader = BufReader::new(reader);
-    let mut conn = ConnectionState::new(require_auth);
+    let mut conn = ConnectionState::new(auth);
     loop {
         let frame = match frame::read_frame(&mut reader, hub.limits.max_frame_bytes) {
             Ok(Some(frame)) => frame,
@@ -2007,7 +2030,6 @@ impl Hub {
         Control::Continue
     }
 
-    #[allow(clippy::too_many_lines)]
     fn handle_subscribe(
         &self,
         conn: &mut ConnectionState,
@@ -2078,43 +2100,12 @@ impl Hub {
         // the oldest events were trimmed by the bounded replay buffer, and the
         // client catches up from the oldest event still available instead of
         // refusing and reconnecting forever.
-        // The replay is one *page*, not the whole backlog: one slot of the
-        // queue is the subscription result, so a page carries `max_queue - 1`
-        // events. A client that is further behind reads a page, and `more`
-        // tells it whether another page exists. Refusing instead would leave the
-        // documented remedy - "resume from a later cursor" - as a cursor the
-        // client has to invent, and any cursor it invented would skip events.
         let capacity = self.limits.max_queue.saturating_sub(1).max(1);
-        let replay: Vec<Arc<EventEnvelope>> = state
-            .log
-            .iter()
-            .filter(|event| {
-                event.seq > from
-                    && filter.matches(event)
-                    && event_visible(principal.as_deref(), admin, &state.owners, event)
-            })
-            .take(capacity)
-            .cloned()
-            .collect();
-        // `cursor` is the last sequence this page covers, and it has to be
-        // filter-relative: the head of the whole log may be an event this
-        // subscriber can never receive, and then a client comparing its last
-        // event against it would page forever without ever catching up.
-        let cursor = replay.last().map_or(from, |event| event.seq);
-        // `more` asks the question directly, by counting what is left. The
-        // count is bounded by one page plus one, because only the existence of
-        // another event matters.
-        let more = state
-            .log
-            .iter()
-            .filter(|event| {
-                event.seq > cursor
-                    && filter.matches(event)
-                    && event_visible(principal.as_deref(), admin, &state.owners, event)
-            })
-            .take(1)
-            .count()
-            > 0;
+        let viewer = Viewer {
+            principal: principal.as_deref(),
+            admin,
+        };
+        let (replay, cursor, more) = replay_page(&state, from, &filter, viewer, capacity);
         let replay = replay
             .iter()
             .map(|event| event_notification(event))
@@ -2258,67 +2249,49 @@ impl Hub {
         }
     }
 
-    #[allow(clippy::too_many_lines)]
     fn call_backend(
         self: &Arc<Self>,
         method: Method,
         params: Option<&Value>,
         client: Option<&ClientInfo>,
     ) -> Result<Value, Refusal> {
-        let hub: Arc<Hub> = Arc::clone(self);
+        let hub: Arc<Self> = Arc::clone(self);
         let events: Arc<dyn Publisher> = hub;
         let ctx = CallContext { events, client };
         let value = match method {
-            Method::SessionCreate => {
-                to_value(&self.backend.session_create(&ctx, method.decode(params)?)?)?
-            }
-            Method::SessionEnsure => to_value(&self.ensure(&ctx, method.decode(params)?)?)?,
-            Method::SessionPrompt => {
-                to_value(&self.backend.session_prompt(&ctx, method.decode(params)?)?)?
-            }
-            Method::SessionRepl => {
-                to_value(&self.backend.session_repl(&ctx, method.decode(params)?)?)?
-            }
-            Method::SessionQueue => {
-                to_value(&self.backend.session_queue(&ctx, method.decode(params)?)?)?
-            }
-            Method::SessionRewind => {
-                to_value(&self.backend.session_rewind(&ctx, method.decode(params)?)?)?
-            }
-            Method::SessionAttachment => to_value(
-                &self
-                    .backend
-                    .session_attachment(&ctx, method.decode(params)?)?,
-            )?,
+            Method::SessionCreate
+            | Method::SessionEnsure
+            | Method::SessionPrompt
+            | Method::SessionRepl
+            | Method::SessionQueue
+            | Method::SessionRewind
+            | Method::SessionAttachment
+            | Method::SessionCancel
+            | Method::SessionModel
+            | Method::SessionAgent
+            | Method::SessionGoal
+            | Method::SessionPause
+            | Method::SessionList
+            | Method::SessionResume
+            | Method::SessionWorkflow
+            | Method::SessionQuestion => self.call_session(&ctx, method, params)?,
+            Method::AppList
+            | Method::AppDescribe
+            | Method::AppInspect
+            | Method::AppAct
+            | Method::AppObserve
+            | Method::AppStep
+            | Method::AppSnapshot
+            | Method::AppWaitFor => self.call_app(&ctx, method, params)?,
             Method::KernelStatus => {
                 to_value(&self.backend.kernel_status(&ctx, method.decode(params)?)?)?
             }
-            Method::SessionCancel => {
-                to_value(&self.backend.session_cancel(&ctx, method.decode(params)?)?)?
-            }
             Method::Effort => to_value(&self.backend.effort(&ctx, method.decode(params)?)?)?,
-            Method::SessionModel => {
-                to_value(&self.backend.session_model(&ctx, method.decode(params)?)?)?
-            }
-            Method::SessionAgent => {
-                to_value(&self.backend.session_agent(&ctx, method.decode(params)?)?)?
-            }
-            Method::SessionGoal => {
-                to_value(&self.backend.session_goal(&ctx, method.decode(params)?)?)?
-            }
-            Method::SessionPause => {
-                to_value(&self.backend.session_pause(&ctx, method.decode(params)?)?)?
-            }
-            Method::SessionList => {
-                to_value(&self.backend.session_list(&ctx, method.decode(params)?)?)?
-            }
-            Method::SessionResume => {
-                to_value(&self.backend.session_resume(&ctx, method.decode(params)?)?)?
-            }
-            Method::PlanGet => to_value(&self.backend.plan_get(&ctx, method.decode(params)?)?)?,
             Method::BoardStatus => {
                 to_value(&self.backend.board_status(&ctx, method.decode(params)?)?)?
             }
+            Method::PlanGet => to_value(&self.backend.plan_get(&ctx, method.decode(params)?)?)?,
+            Method::PlanEdit => to_value(&self.backend.plan_edit(&ctx, method.decode(params)?)?)?,
             Method::RunList => to_value(&self.backend.run_list(&ctx, method.decode(params)?)?)?,
             Method::RunGet => to_value(&self.backend.run_get(&ctx, method.decode(params)?)?)?,
             Method::BudgetGet => to_value(&self.backend.budget_get(&ctx, method.decode(params)?)?)?,
@@ -2342,7 +2315,6 @@ impl Hub {
             Method::VaultReport => {
                 to_value(&self.backend.vault_report(&ctx, method.decode(params)?)?)?
             }
-            Method::PlanEdit => to_value(&self.backend.plan_edit(&ctx, method.decode(params)?)?)?,
             Method::ConfigExplain => {
                 to_value(&self.backend.config_explain(&ctx, method.decode(params)?)?)?
             }
@@ -2351,38 +2323,16 @@ impl Hub {
             | Method::DiagnosticsDoctor
             | Method::DiagnosticsRecords
             | Method::ModelsExplain => self.call_diagnostics(&ctx, method, params)?,
-            Method::CredentialList => {
-                to_value(&self.backend.credential_list(&ctx, method.decode(params)?)?)?
-            }
-            Method::CredentialSet => {
-                to_value(&self.backend.credential_set(&ctx, method.decode(params)?)?)?
-            }
-            Method::CredentialRemove => to_value(
-                &self
-                    .backend
-                    .credential_remove(&ctx, method.decode(params)?)?,
-            )?,
-            Method::SkillsValidate => {
-                to_value(&self.backend.skills_validate(&ctx, method.decode(params)?)?)?
-            }
-            Method::SkillsInstall => {
-                to_value(&self.backend.skills_install(&ctx, method.decode(params)?)?)?
-            }
-            Method::SkillsRemove => {
-                to_value(&self.backend.skills_remove(&ctx, method.decode(params)?)?)?
-            }
-            Method::AddonsList => {
-                to_value(&self.backend.addons_list(&ctx, method.decode(params)?)?)?
-            }
-            Method::AddonsInstall => {
-                to_value(&self.backend.addons_install(&ctx, method.decode(params)?)?)?
-            }
-            Method::AddonsRemove => {
-                to_value(&self.backend.addons_remove(&ctx, method.decode(params)?)?)?
-            }
-            Method::AddonsDoctor => {
-                to_value(&self.backend.addons_doctor(&ctx, method.decode(params)?)?)?
-            }
+            Method::CredentialList
+            | Method::CredentialSet
+            | Method::CredentialRemove
+            | Method::SkillsValidate
+            | Method::SkillsInstall
+            | Method::SkillsRemove
+            | Method::AddonsList
+            | Method::AddonsInstall
+            | Method::AddonsRemove
+            | Method::AddonsDoctor => self.call_surface(&ctx, method, params)?,
             Method::PermissionsExplain => to_value(
                 &self
                     .backend
@@ -2393,35 +2343,7 @@ impl Hub {
                     .backend
                     .workspace_trust_request(&ctx, method.decode(params)?)?,
             )?,
-            Method::SessionWorkflow => to_value(
-                &self
-                    .backend
-                    .session_workflow(&ctx, method.decode(params)?)?,
-            )?,
-            Method::SessionQuestion => to_value(
-                &self
-                    .backend
-                    .session_question(&ctx, method.decode(params)?)?,
-            )?,
             Method::AskAnswer => to_value(&self.backend.ask_answer(&ctx, method.decode(params)?)?)?,
-            Method::AppList => to_value(&self.backend.app_list(&ctx, method.decode(params)?)?)?,
-            Method::AppDescribe => {
-                to_value(&self.backend.app_describe(&ctx, method.decode(params)?)?)?
-            }
-            Method::AppInspect => {
-                to_value(&self.backend.app_inspect(&ctx, method.decode(params)?)?)?
-            }
-            Method::AppAct => to_value(&self.backend.app_act(&ctx, method.decode(params)?)?)?,
-            Method::AppObserve => {
-                to_value(&self.backend.app_observe(&ctx, method.decode(params)?)?)?
-            }
-            Method::AppStep => to_value(&self.backend.app_step(&ctx, method.decode(params)?)?)?,
-            Method::AppSnapshot => {
-                to_value(&self.backend.app_snapshot(&ctx, method.decode(params)?)?)?
-            }
-            Method::AppWaitFor => {
-                to_value(&self.backend.app_wait_for(&ctx, method.decode(params)?)?)?
-            }
             Method::Hello | Method::Subscribe => {
                 return Err(Refusal::internal(format!(
                     "`{}` is answered by the hub, not the backend",
@@ -2431,6 +2353,191 @@ impl Hub {
         };
         Ok(value)
     }
+
+    /// Answer a session method against the backend.
+    fn call_session(
+        self: &Arc<Self>,
+        ctx: &CallContext<'_>,
+        method: Method,
+        params: Option<&Value>,
+    ) -> Result<Value, Refusal> {
+        match method {
+            Method::SessionCreate => {
+                to_value(&self.backend.session_create(ctx, method.decode(params)?)?)
+            }
+            Method::SessionEnsure => to_value(&self.ensure(ctx, method.decode(params)?)?),
+            Method::SessionPrompt => {
+                to_value(&self.backend.session_prompt(ctx, method.decode(params)?)?)
+            }
+            Method::SessionRepl => {
+                to_value(&self.backend.session_repl(ctx, method.decode(params)?)?)
+            }
+            Method::SessionQueue => {
+                to_value(&self.backend.session_queue(ctx, method.decode(params)?)?)
+            }
+            Method::SessionRewind => {
+                to_value(&self.backend.session_rewind(ctx, method.decode(params)?)?)
+            }
+            Method::SessionAttachment => to_value(
+                &self
+                    .backend
+                    .session_attachment(ctx, method.decode(params)?)?,
+            ),
+            Method::SessionCancel => {
+                to_value(&self.backend.session_cancel(ctx, method.decode(params)?)?)
+            }
+            Method::SessionModel => {
+                to_value(&self.backend.session_model(ctx, method.decode(params)?)?)
+            }
+            Method::SessionAgent => {
+                to_value(&self.backend.session_agent(ctx, method.decode(params)?)?)
+            }
+            Method::SessionGoal => {
+                to_value(&self.backend.session_goal(ctx, method.decode(params)?)?)
+            }
+            Method::SessionPause => {
+                to_value(&self.backend.session_pause(ctx, method.decode(params)?)?)
+            }
+            Method::SessionList => {
+                to_value(&self.backend.session_list(ctx, method.decode(params)?)?)
+            }
+            Method::SessionResume => {
+                to_value(&self.backend.session_resume(ctx, method.decode(params)?)?)
+            }
+            Method::SessionWorkflow => {
+                to_value(&self.backend.session_workflow(ctx, method.decode(params)?)?)
+            }
+            Method::SessionQuestion => {
+                to_value(&self.backend.session_question(ctx, method.decode(params)?)?)
+            }
+            other => Err(Refusal::internal(format!(
+                "`{}` is not a session method",
+                other.name()
+            ))),
+        }
+    }
+
+    /// Answer an app method against the backend.
+    fn call_app(
+        self: &Arc<Self>,
+        ctx: &CallContext<'_>,
+        method: Method,
+        params: Option<&Value>,
+    ) -> Result<Value, Refusal> {
+        match method {
+            Method::AppList => to_value(&self.backend.app_list(ctx, method.decode(params)?)?),
+            Method::AppDescribe => {
+                to_value(&self.backend.app_describe(ctx, method.decode(params)?)?)
+            }
+            Method::AppInspect => to_value(&self.backend.app_inspect(ctx, method.decode(params)?)?),
+            Method::AppAct => to_value(&self.backend.app_act(ctx, method.decode(params)?)?),
+            Method::AppObserve => to_value(&self.backend.app_observe(ctx, method.decode(params)?)?),
+            Method::AppStep => to_value(&self.backend.app_step(ctx, method.decode(params)?)?),
+            Method::AppSnapshot => {
+                to_value(&self.backend.app_snapshot(ctx, method.decode(params)?)?)
+            }
+            Method::AppWaitFor => {
+                to_value(&self.backend.app_wait_for(ctx, method.decode(params)?)?)
+            }
+            other => Err(Refusal::internal(format!(
+                "`{}` is not an app method",
+                other.name()
+            ))),
+        }
+    }
+
+    /// Answer a credential, skill or addon method against the backend.
+    fn call_surface(
+        self: &Arc<Self>,
+        ctx: &CallContext<'_>,
+        method: Method,
+        params: Option<&Value>,
+    ) -> Result<Value, Refusal> {
+        match method {
+            Method::CredentialList => {
+                to_value(&self.backend.credential_list(ctx, method.decode(params)?)?)
+            }
+            Method::CredentialSet => {
+                to_value(&self.backend.credential_set(ctx, method.decode(params)?)?)
+            }
+            Method::CredentialRemove => to_value(
+                &self
+                    .backend
+                    .credential_remove(ctx, method.decode(params)?)?,
+            ),
+            Method::SkillsValidate => {
+                to_value(&self.backend.skills_validate(ctx, method.decode(params)?)?)
+            }
+            Method::SkillsInstall => {
+                to_value(&self.backend.skills_install(ctx, method.decode(params)?)?)
+            }
+            Method::SkillsRemove => {
+                to_value(&self.backend.skills_remove(ctx, method.decode(params)?)?)
+            }
+            Method::AddonsList => to_value(&self.backend.addons_list(ctx, method.decode(params)?)?),
+            Method::AddonsInstall => {
+                to_value(&self.backend.addons_install(ctx, method.decode(params)?)?)
+            }
+            Method::AddonsRemove => {
+                to_value(&self.backend.addons_remove(ctx, method.decode(params)?)?)
+            }
+            Method::AddonsDoctor => {
+                to_value(&self.backend.addons_doctor(ctx, method.decode(params)?)?)
+            }
+            other => Err(Refusal::internal(format!(
+                "`{}` is not a credential, skill or addon method",
+                other.name()
+            ))),
+        }
+    }
+}
+/// The replay page for one subscription cursor, and whether more follow.
+///
+/// A cursor older than the retained log is served the retained suffix: the
+/// oldest events were trimmed by the bounded replay buffer, and the client
+/// catches up from the oldest event still available instead of refusing and
+/// reconnecting forever. The replay is one *page*, not the whole backlog: one
+/// slot of the queue is the subscription result, so a page carries
+/// `max_queue - 1` events, and `more` says whether another page exists.
+/// Refusing instead would leave the documented remedy - "resume from a later
+/// cursor" - as a cursor the client has to invent, and any cursor it invented
+/// would skip events.
+fn replay_page(
+    state: &HubState,
+    from: u64,
+    filter: &SubscriptionFilter,
+    viewer: Viewer<'_>,
+    capacity: usize,
+) -> (Vec<Arc<EventEnvelope>>, u64, bool) {
+    let replay: Vec<Arc<EventEnvelope>> = state
+        .log
+        .iter()
+        .filter(|event| {
+            event.seq > from && filter.matches(event) && event_visible(viewer, &state.owners, event)
+        })
+        .take(capacity)
+        .cloned()
+        .collect();
+    // `cursor` is the last sequence this page covers, and it has to be
+    // filter-relative: the head of the whole log may be an event this
+    // subscriber can never receive, and then a client comparing its last event
+    // against it would page forever without ever catching up.
+    let cursor = replay.last().map_or(from, |event| event.seq);
+    // `more` asks the question directly, by counting what is left. The count
+    // is bounded by one page plus one, because only the existence of another
+    // event matters.
+    let more = state
+        .log
+        .iter()
+        .filter(|event| {
+            event.seq > cursor
+                && filter.matches(event)
+                && event_visible(viewer, &state.owners, event)
+        })
+        .take(1)
+        .count()
+        > 0;
+    (replay, cursor, more)
 }
 
 /// The writer thread: drain the outbox, one frame at a time.
@@ -4399,7 +4506,9 @@ mod auth_tests {
     fn remote_handshake_requires_a_valid_token() -> Result<(), Box<dyn Error>> {
         let (hub, _) = auth_hub();
         let mut missing = connect(&hub)?;
-        let error = hello_with_auth(&mut missing, None).expect_err("missing token refused");
+        let error = hello_with_auth(&mut missing, None)
+            .err()
+            .unwrap_or_else(|| panic!("{}", "missing token refused"));
         assert_eq!(error.code(), Some(Code::PermissionDenied));
         assert!(error.to_string().contains("bearer token"), "{error}");
 
@@ -4409,8 +4518,9 @@ mod auth_tests {
             ("revoked", "revoked"),
         ] {
             let mut client = connect(&hub)?;
-            let error =
-                hello_with_auth(&mut client, Some(token)).expect_err("bad token must be refused");
+            let error = hello_with_auth(&mut client, Some(token))
+                .err()
+                .unwrap_or_else(|| panic!("{}", "bad token must be refused"));
             assert_eq!(error.code(), Some(Code::PermissionDenied));
             assert!(error.to_string().contains(needle), "{token}: {error}");
         }
@@ -4433,7 +4543,9 @@ mod auth_tests {
                 agent: None,
             },
         );
-        let error = refused.expect_err("read scope cannot create");
+        let error = refused
+            .err()
+            .unwrap_or_else(|| panic!("{}", "read scope cannot create"));
         assert_eq!(error.code(), Some(Code::PermissionDenied));
         assert!(error.to_string().contains("scope 'write'"), "{error}");
         Ok(())
@@ -4474,7 +4586,9 @@ mod auth_tests {
                 text: String::from("steal"),
             },
         );
-        let error = cross.expect_err("cross-principal prompt must be refused");
+        let error = cross
+            .err()
+            .unwrap_or_else(|| panic!("{}", "cross-principal prompt must be refused"));
         assert_eq!(error.code(), Some(Code::PermissionDenied));
         assert!(error.to_string().contains("another principal"), "{error}");
 
@@ -4485,7 +4599,9 @@ mod auth_tests {
                 sessions: Some(vec![alice_session.session]),
             },
         );
-        let error = subscribe.expect_err("cross-principal subscribe must be refused");
+        let error = subscribe
+            .err()
+            .unwrap_or_else(|| panic!("{}", "cross-principal subscribe must be refused"));
         assert_eq!(error.code(), Some(Code::PermissionDenied));
         Ok(())
     }
@@ -4505,7 +4621,8 @@ mod auth_tests {
         *lock(&revoked) = Some(String::from("alice"));
         let error = alice
             .call::<_, SessionListResult>(Method::SessionList, &SessionList {})
-            .expect_err("revoked token must fail on reauth");
+            .err()
+            .unwrap_or_else(|| panic!("{}", "revoked token must fail on reauth"));
         assert_eq!(error.code(), Some(Code::PermissionDenied));
         assert!(error.to_string().contains("revoked"), "{error}");
         Ok(())

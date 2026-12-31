@@ -18,15 +18,17 @@
 //! No test here opens a socket: every provider is `CompatibleProvider` over a
 //! transport that plays recorded bytes.
 
+#[path = "support/fallback.rs"]
+mod fallback_support;
 mod support;
 
 use automata_provider::Scripted;
 use automata_routing::{Cascade, Catalog, Criteria, Reason, Registry, RouteError};
 
-use support::{
-    CuttingTransport, FIRST, FIRST_MODEL, SECOND, SECOND_MODEL, answer_with_usage, catalog,
-    cutting, ledger, provider, provider_bodies, who,
+use fallback_support::{
+    CuttingTransport, answer_with_usage, cutting, ledger, provider, provider_bodies, who,
 };
+use support::{FIRST, FIRST_MODEL, SECOND, SECOND_MODEL, catalog};
 
 type Fallible = Result<(), Box<dyn std::error::Error>>;
 
@@ -100,8 +102,8 @@ fn a_fallback_is_a_spend_not_a_retry() -> Fallible {
         &[FIRST_MODEL],
         format!(
             "{}{}",
-            support::text_chunk("half"),
-            support::usage_chunk(1_000, 50)
+            fallback_support::text_chunk("half"),
+            fallback_support::usage_chunk(1_000, 50)
         ),
     );
     let second = provider_bodies(&[SECOND_MODEL], vec![answer_with_usage("done", 500, 20)]);
@@ -354,7 +356,7 @@ fn a_malformed_body_mid_stream_does_not_fall_back() -> Fallible {
         &[FIRST_MODEL],
         vec![Scripted::body(format!(
             "{}data: {{not json}}\n\n",
-            support::text_chunk("half")
+            fallback_support::text_chunk("half")
         ))],
     );
     let second = provider_bodies(&[SECOND_MODEL], vec![answer_with_usage("never", 1, 1)]);

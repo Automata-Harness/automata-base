@@ -4,7 +4,7 @@ use std::collections::BTreeMap;
 
 use serde::{Deserialize, Serialize};
 
-use crate::theme::{SyntaxTokens, Theme, ThemeError, Tokens};
+use crate::theme::{SyntaxTokens, Theme, ThemeError, ThemeMode, Tokens};
 
 /// Output colour capability negotiated once at startup.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize)]
@@ -105,12 +105,11 @@ fn linear(channel: u8) -> f64 {
 
 /// WCAG relative luminance of an RGB triple.
 #[must_use]
-#[expect(
-    clippy::suboptimal_flops,
-    reason = "the WCAG luminance formula is written as the published weighted sum"
-)]
 pub fn relative_luminance(rgb: (u8, u8, u8)) -> f64 {
-    0.2126 * linear(rgb.0) + 0.7152 * linear(rgb.1) + 0.0722 * linear(rgb.2)
+    0.0722f64.mul_add(
+        linear(rgb.2),
+        0.7152f64.mul_add(linear(rgb.1), 0.2126 * linear(rgb.0)),
+    )
 }
 
 /// WCAG contrast ratio between two RGB triples.
@@ -122,20 +121,35 @@ pub fn contrast_ratio(left: (u8, u8, u8), right: (u8, u8, u8)) -> f64 {
     (light + 0.05) / (dark + 0.05)
 }
 
+fn rounded_channel(value: f64) -> u8 {
+    let rounded = value.round();
+    if rounded.is_nan() || rounded <= 0.0 {
+        return 0;
+    }
+    if rounded >= 255.0 {
+        return 255;
+    }
+    let mut low = 0u8;
+    let mut high = 255u8;
+    while low < high {
+        let span = high - low;
+        let mid = low + span / 2 + span % 2;
+        if f64::from(mid) <= rounded {
+            low = mid;
+        } else {
+            high = mid - 1;
+        }
+    }
+    low
+}
+
 /// Mix two RGB triples: `t = 0` gives `a`, `t = 1` gives `b`.
 #[must_use]
-#[expect(
-    clippy::cast_possible_truncation,
-    clippy::cast_sign_loss,
-    clippy::suboptimal_flops,
-    reason = "the blend is clamped to 0..=255 and rounded before conversion"
-)]
 pub fn mix(a: (u8, u8, u8), b: (u8, u8, u8), t: f64) -> (u8, u8, u8) {
     let t = t.clamp(0.0, 1.0);
     let blend = |x: u8, y: u8| -> u8 {
-        (f64::from(x) + (f64::from(y) - f64::from(x)) * t)
-            .round()
-            .clamp(0.0, 255.0) as u8
+        let value = (f64::from(y) - f64::from(x)).mul_add(t, f64::from(x));
+        rounded_channel(value)
     };
     (blend(a.0, b.0), blend(a.1, b.1), blend(a.2, b.2))
 }
@@ -183,23 +197,17 @@ const ANSI16: [(u8, u8, u8); 16] = [
 
 const CUBE_LEVELS: [u8; 6] = [0, 95, 135, 175, 215, 255];
 
-#[expect(
-    clippy::cast_sign_loss,
-    reason = "the squared weighted sum is clamped non-negative"
-)]
 fn distance(a: (u8, u8, u8), b: (u8, u8, u8)) -> u32 {
     let dr = i32::from(a.0) - i32::from(b.0);
     let dg = i32::from(a.1) - i32::from(b.1);
     let db = i32::from(a.2) - i32::from(b.2);
-    (2 * dr * dr + 4 * dg * dg + 3 * db * db).max(0) as u32
+    (2 * dr * dr + 4 * dg * dg + 3 * db * db)
+        .max(0)
+        .cast_unsigned()
 }
 
 /// Nearest ANSI 16-colour index (0..=15).
 #[must_use]
-#[expect(
-    clippy::cast_possible_truncation,
-    reason = "ANSI16 has sixteen entries, so the index fits in u8"
-)]
 pub fn nearest_ansi16(rgb: (u8, u8, u8)) -> u8 {
     let mut best = 0u8;
     let mut best_dist = u32::MAX;
@@ -207,7 +215,7 @@ pub fn nearest_ansi16(rgb: (u8, u8, u8)) -> u8 {
         let dist = distance(rgb, *colour);
         if dist < best_dist {
             best_dist = dist;
-            best = index as u8;
+            best = u8::try_from(index).unwrap_or_default();
         }
     }
     best
@@ -254,7 +262,7 @@ pub fn theme_from_base16(
     name: &str,
     label: &str,
     description: &str,
-    dark: bool,
+    mode: ThemeMode,
     slots: &BTreeMap<String, String>,
 ) -> Result<Theme, ThemeError> {
     let slot = |key: &str| -> Result<String, ThemeError> {
@@ -298,7 +306,7 @@ pub fn theme_from_base16(
         name: name.to_owned(),
         label: label.to_owned(),
         description: description.to_owned(),
-        dark,
+        dark: mode.is_dark(),
         tokens,
         syntax,
         syntax_styles: BTreeMap::new(),
@@ -335,15 +343,15 @@ mod tests {
 
     #[test]
     fn base16_maps_tokens_roles_and_validates() {
-        let theme = theme_from_base16("base16-tomorrow", "Tomorrow", "", true, &slots())
-            .expect("base16 theme");
+        let theme = theme_from_base16("base16-tomorrow", "Tomorrow", "", ThemeMode::Dark, &slots())
+            .unwrap_or_else(|error| panic!("{}: {error:?}", "base16 theme"));
         assert_eq!(theme.tokens.bg, "#1d1f21");
         assert_eq!(theme.tokens.accent, "#81a2be");
     }
 
     #[test]
     fn derived_colours_and_profiles() {
-        let base = rgb_from_hex("#808080").unwrap();
+        let base = rgb_from_hex("#808080").unwrap_or_else(|error| panic!("{error:?}"));
         assert_eq!(shade(base, 1.0), (0, 0, 0));
         assert_eq!(lift(base, 1.0), (255, 255, 255));
         assert_eq!(mix(base, (255, 255, 255), 0.0), base);

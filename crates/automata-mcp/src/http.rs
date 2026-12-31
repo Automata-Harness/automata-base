@@ -89,8 +89,8 @@ pub struct HeaderValue(Zeroizing<String>);
 impl HeaderValue {
     /// Wrap one value.
     #[must_use]
-    pub fn new(value: impl Into<String>) -> HeaderValue {
-        HeaderValue(Zeroizing::new(value.into()))
+    pub fn new(value: impl Into<String>) -> Self {
+        Self(Zeroizing::new(value.into()))
     }
 
     /// The value, for the one place that writes it to a wire.
@@ -223,12 +223,8 @@ impl std::fmt::Debug for ExchangeResponse {
 impl ExchangeResponse {
     /// An answer.
     #[must_use]
-    pub fn new(
-        status: u16,
-        headers: Vec<(String, String)>,
-        body: impl Into<String>,
-    ) -> ExchangeResponse {
-        ExchangeResponse {
+    pub fn new(status: u16, headers: Vec<(String, String)>, body: impl Into<String>) -> Self {
+        Self {
             status,
             headers,
             body: body.into(),
@@ -237,7 +233,7 @@ impl ExchangeResponse {
 
     /// The status code.
     #[must_use]
-    pub fn status(&self) -> u16 {
+    pub const fn status(&self) -> u16 {
         self.status
     }
 
@@ -269,8 +265,8 @@ pub struct ExchangeError {
 impl ExchangeError {
     /// A refusal with the code the exchange chose.
     #[must_use]
-    pub fn new(code: ErrorCode, reason: impl Into<String>) -> ExchangeError {
-        ExchangeError {
+    pub fn new(code: ErrorCode, reason: impl Into<String>) -> Self {
+        Self {
             code,
             reason: reason.into(),
         }
@@ -278,7 +274,7 @@ impl ExchangeError {
 
     /// The code.
     #[must_use]
-    pub fn code(&self) -> ErrorCode {
+    pub const fn code(&self) -> ErrorCode {
         self.code
     }
 
@@ -403,7 +399,7 @@ impl HttpTransport {
         server: impl Into<String>,
         url: impl Into<String>,
         exchange: Box<dyn Exchange>,
-    ) -> Result<HttpTransport, McpError> {
+    ) -> Result<Self, McpError> {
         let server = server.into();
         let url = url.into();
         let (scheme, rest) = url.split_once("://").ok_or_else(|| McpError::Config {
@@ -416,7 +412,7 @@ impl HttpTransport {
                 reason: format!("`{url}` is not an `http` or `https` URL"),
             });
         }
-        Ok(HttpTransport {
+        Ok(Self {
             server,
             url,
             exchange,
@@ -429,14 +425,14 @@ impl HttpTransport {
 
     /// The credential this endpoint requires, named by its broker key.
     #[must_use]
-    pub fn with_credential(mut self, credential: Credential) -> HttpTransport {
+    pub fn with_credential(mut self, credential: Credential) -> Self {
         self.credential = Some(credential);
         self
     }
 
     /// The broker the credential is resolved from.
     #[must_use]
-    pub fn with_broker(mut self, broker: Box<dyn SecretBroker>) -> HttpTransport {
+    pub fn with_broker(mut self, broker: Box<dyn SecretBroker>) -> Self {
         self.broker = Some(broker);
         self
     }

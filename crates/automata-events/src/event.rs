@@ -35,18 +35,18 @@ pub struct Seq(u64);
 
 impl Seq {
     /// The first position in a log.
-    pub const FIRST: Seq = Seq(1);
+    pub const FIRST: Self = Self(1);
 
     /// Wrap a raw position.
     ///
     /// # Errors
     ///
     /// Returns [`SeqError::Zero`] when `value` is 0, which is not a position.
-    pub fn new(value: u64) -> Result<Self, SeqError> {
+    pub const fn new(value: u64) -> Result<Self, SeqError> {
         if value == 0 {
             return Err(SeqError::Zero);
         }
-        Ok(Seq(value))
+        Ok(Self(value))
     }
 
     /// The raw position.
@@ -78,7 +78,7 @@ impl FromStr for Seq {
         let value = text.parse::<u64>().map_err(|_| SeqError::NotANumber {
             input: text.to_owned(),
         })?;
-        Seq::new(value)
+        Self::new(value)
     }
 }
 
@@ -100,9 +100,9 @@ pub enum SeqError {
 impl fmt::Display for SeqError {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
-            SeqError::Zero => f.write_str("a log position starts at 1, not 0"),
-            SeqError::Exhausted => f.write_str("the log has no further position"),
-            SeqError::NotANumber { input } => {
+            Self::Zero => f.write_str("a log position starts at 1, not 0"),
+            Self::Exhausted => f.write_str("the log has no further position"),
+            Self::NotANumber { input } => {
                 write!(f, "`{input}` is not a log position")
             }
         }
@@ -123,7 +123,7 @@ impl Timestamp {
     /// A timestamp in milliseconds since the Unix epoch.
     #[must_use]
     pub const fn from_millis(millis: i64) -> Self {
-        Timestamp(millis)
+        Self(millis)
     }
 
     /// The milliseconds since the Unix epoch.
@@ -207,11 +207,11 @@ impl Actor {
     #[must_use]
     pub fn as_wire(&self) -> String {
         match self {
-            Actor::User => String::from("user"),
-            Actor::System => String::from("system"),
-            Actor::Daemon => String::from("daemon"),
-            Actor::Model { model } => format!("model:{model}"),
-            Actor::Tool { tool } => format!("tool:{tool}"),
+            Self::User => String::from("user"),
+            Self::System => String::from("system"),
+            Self::Daemon => String::from("daemon"),
+            Self::Model { model } => format!("model:{model}"),
+            Self::Tool { tool } => format!("tool:{tool}"),
         }
     }
 
@@ -224,19 +224,19 @@ impl Actor {
     /// after it is not.
     pub fn parse(text: &str) -> Result<Self, ActorError> {
         if text == "user" {
-            return Ok(Actor::User);
+            return Ok(Self::User);
         }
         if text == "system" {
-            return Ok(Actor::System);
+            return Ok(Self::System);
         }
         if text == "daemon" {
-            return Ok(Actor::Daemon);
+            return Ok(Self::Daemon);
         }
         if let Some(model) = text.strip_prefix("model:") {
             if model.is_empty() {
                 return Err(ActorError::Empty { prefix: "model" });
             }
-            return Ok(Actor::Model {
+            return Ok(Self::Model {
                 model: model.to_owned(),
             });
         }
@@ -244,7 +244,7 @@ impl Actor {
             if tool.is_empty() {
                 return Err(ActorError::Empty { prefix: "tool" });
             }
-            return Ok(Actor::Tool {
+            return Ok(Self::Tool {
                 tool: tool.to_owned(),
             });
         }
@@ -278,12 +278,12 @@ pub enum ActorError {
 impl fmt::Display for ActorError {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
-            ActorError::Unknown { text } => write!(
+            Self::Unknown { text } => write!(
                 f,
                 "`{text}` is not an actor: expected `user`, `system`, `daemon`, \
                  `model:<id>` or `tool:<name>`"
             ),
-            ActorError::Empty { prefix } => {
+            Self::Empty { prefix } => {
                 write!(f, "`{prefix}:` names no actor")
             }
         }
@@ -303,7 +303,7 @@ pub struct Correlation(String);
 impl Correlation {
     /// Name a correlation.
     pub fn new(text: impl Into<String>) -> Self {
-        Correlation(text.into())
+        Self(text.into())
     }
 
     /// The text.
@@ -330,7 +330,7 @@ pub struct IdempotencyKey(String);
 impl IdempotencyKey {
     /// Name a key.
     pub fn new(text: impl Into<String>) -> Self {
-        IdempotencyKey(text.into())
+        Self(text.into())
     }
 
     /// The text.
@@ -378,7 +378,7 @@ impl Event {
     /// position, its time, its actor and its bytes. It is reported here so a
     /// caller can say so out loud instead of pretending the log is complete.
     #[must_use]
-    pub fn is_known(&self) -> bool {
+    pub const fn is_known(&self) -> bool {
         self.payload.is_known()
     }
 }
@@ -408,7 +408,7 @@ pub struct EventDraft {
 impl EventDraft {
     /// A draft with no correlation, no cause and no idempotency key.
     #[must_use]
-    pub fn new(ts: Timestamp, actor: Actor, payload: Payload) -> Self {
+    pub const fn new(ts: Timestamp, actor: Actor, payload: Payload) -> Self {
         Self {
             ts,
             actor,
@@ -428,7 +428,7 @@ impl EventDraft {
 
     /// Attach the event that caused this one.
     #[must_use]
-    pub fn caused_by(mut self, cause: Seq) -> Self {
+    pub const fn caused_by(mut self, cause: Seq) -> Self {
         self.causation = Some(cause);
         self
     }

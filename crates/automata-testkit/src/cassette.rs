@@ -115,6 +115,7 @@ pub struct RecordedRequest {
 
 impl RecordedRequest {
     /// A request.
+    #[must_use]
     pub fn new(method: &str, url: &str, body: &str) -> Self {
         Self {
             method: method.to_owned(),
@@ -128,6 +129,7 @@ impl RecordedRequest {
     /// FNV-1a over the method, the URL and the body, in that order, separated
     /// by newlines. Fixed width hexadecimal, so a diff shows one changed field.
     /// Headers are excluded on purpose; see the module docs.
+    #[must_use]
     pub fn key(&self) -> String {
         let canonical = format!("{}\n{}\n{}", self.method, self.url, self.body);
         hex64(canonical.as_bytes())
@@ -148,6 +150,7 @@ pub struct RecordedResponse {
 
 impl RecordedResponse {
     /// A response with no headers.
+    #[must_use]
     pub fn new(status: u16, body: &str) -> Self {
         Self {
             status,
@@ -177,6 +180,7 @@ pub struct Record {
 
 impl Record {
     /// Record an exchange, computing the key.
+    #[must_use]
     pub fn new(request: RecordedRequest, response: RecordedResponse) -> Self {
         Self {
             key: request.key(),
@@ -194,6 +198,7 @@ pub struct Cassette {
 
 impl Cassette {
     /// An empty cassette.
+    #[must_use]
     pub fn new() -> Self {
         Self::default()
     }
@@ -305,21 +310,25 @@ impl Cassette {
     }
 
     /// How many exchanges are recorded.
-    pub fn len(&self) -> usize {
+    #[must_use]
+    pub const fn len(&self) -> usize {
         self.records.len()
     }
 
     /// Whether it holds nothing.
-    pub fn is_empty(&self) -> bool {
+    #[must_use]
+    pub const fn is_empty(&self) -> bool {
         self.records.is_empty()
     }
 
     /// The records, in file order.
+    #[must_use]
     pub fn records(&self) -> &[Record] {
         &self.records
     }
 
     /// The record for `request`, if any.
+    #[must_use]
     pub fn lookup(&self, request: &RecordedRequest) -> Option<&Record> {
         let key = request.key();
         self.records
@@ -328,7 +337,8 @@ impl Cassette {
     }
 
     /// Start a replay over this cassette.
-    pub fn replay(&self) -> Replay<'_> {
+    #[must_use]
+    pub const fn replay(&self) -> Replay<'_> {
         Replay {
             cassette: self,
             used: BTreeMap::new(),
@@ -391,6 +401,7 @@ impl<'a> Replay<'a> {
     }
 
     /// How often `request` was replayed.
+    #[must_use]
     pub fn hits(&self, request: &RecordedRequest) -> u64 {
         self.used.get(&request.key()).copied().unwrap_or(0)
     }

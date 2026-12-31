@@ -68,7 +68,7 @@ impl ToolError {
     ///
     /// The model branches on this and never on [`Display`](fmt::Display).
     #[must_use]
-    pub fn code(&self) -> ErrorCode {
+    pub const fn code(&self) -> ErrorCode {
         match self {
             Self::UnknownBackend { .. } => UNKNOWN_BACKEND,
             Self::Config { .. } => BAD_CONFIG,
@@ -80,7 +80,7 @@ impl ToolError {
     /// Derived from the code rather than stated: a refusal that could claim a
     /// class of its own would be a refusal that could claim to be retryable.
     #[must_use]
-    pub fn class(&self) -> ErrorClass {
+    pub const fn class(&self) -> ErrorClass {
         self.code().class()
     }
 
@@ -123,7 +123,7 @@ impl ToolError {
 
     /// The line the configuration problem is on, when it is on one.
     #[must_use]
-    pub fn line(&self) -> Option<usize> {
+    pub const fn line(&self) -> Option<usize> {
         match self {
             Self::Config { line, .. } => *line,
             Self::UnknownBackend { .. } => None,

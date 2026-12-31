@@ -53,13 +53,13 @@ pub struct Verdict {
 impl Verdict {
     /// Whether the claim and the harness's check say the same thing.
     #[must_use]
-    pub fn agreed(&self) -> bool {
+    pub const fn agreed(&self) -> bool {
         self.claim == self.check
     }
 
     /// Whether the model claimed one outcome and the harness found another.
     #[must_use]
-    pub fn disagreed(&self) -> bool {
+    pub const fn disagreed(&self) -> bool {
         !self.agreed()
     }
 }
@@ -227,7 +227,7 @@ impl Prediction {
     /// `Some(false)` when it is not, and `None` when either bucket is empty. The
     /// comparison is cross-multiplied, so no float and no division by zero.
     #[must_use]
-    pub fn predicts(&self) -> Option<bool> {
+    pub const fn predicts(&self) -> Option<bool> {
         if self.low == 0 || self.high == 0 {
             return None;
         }
@@ -246,7 +246,7 @@ impl Prediction {
 }
 
 /// Whether one event is a repair signal.
-fn is_repair(event: &Event) -> bool {
+const fn is_repair(event: &Event) -> bool {
     matches!(
         &event.payload,
         Payload::ErrorRecorded { .. } | Payload::ToolCallFinished { ok: false, .. }
@@ -278,8 +278,17 @@ mod tests {
         Timestamp::from_millis(1_000 + i64::from(u32::try_from(seq).unwrap_or_default()))
     }
 
+    /// A two-valued fixture truth.
+    #[derive(Clone, Copy)]
+    enum Truth {
+        True,
+        False,
+    }
+
     /// One `stat.verdict` row.
-    fn verdict(seq: u64, label: &str, claim: bool, check: bool, evidence: &str) -> Event {
+    fn verdict(seq: u64, label: &str, claim: Truth, check: Truth, evidence: &str) -> Event {
+        let claim = matches!(claim, Truth::True);
+        let check = matches!(check, Truth::True);
         EventDraft::new(
             stamp(seq),
             Actor::System,
@@ -342,7 +351,8 @@ mod tests {
     }
 
     /// One `tool_call.finished` row whose `ok` the caller chooses.
-    fn finished(seq: u64, ok: bool) -> Event {
+    fn finished(seq: u64, ok: Truth) -> Event {
+        let ok = matches!(ok, Truth::True);
         EventDraft::new(
             stamp(seq),
             Actor::Tool {
@@ -364,12 +374,12 @@ mod tests {
         // not. That disagreement is the datum, and it must survive the
         // projection rather than being collapsed into one `ok`.
         let events = [
-            verdict(1, "the gate is green", true, false, "exit:1"),
+            verdict(1, "the gate is green", Truth::True, Truth::False, "exit:1"),
             verdict(
                 2,
                 "the tests pass",
-                true,
-                true,
+                Truth::True,
+                Truth::True,
                 "test:python/tests/test_stat.py",
             ),
         ];
@@ -393,7 +403,7 @@ mod tests {
             score(1, 2, "the first attempt thrashed"),
             error(2),
             score(3, 9, "the second attempt was direct"),
-            finished(4, true),
+            finished(4, Truth::True),
         ];
         let prediction = Prediction::measure(&events, 5);
         assert_eq!(
@@ -416,7 +426,7 @@ mod tests {
         // must say so rather than being vacuous.
         let events = [
             score(1, 2, "a low score that nothing followed"),
-            finished(2, true),
+            finished(2, Truth::True),
             score(3, 9, "a high score that broke the next cell"),
             error(4),
         ];

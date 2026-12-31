@@ -177,19 +177,19 @@ impl SelftestError {
     /// "the check ran and the daemon did not answer". A caller that printed `0`
     /// for either would be reporting a pass it did not have.
     #[must_use]
-    pub fn exit_code(&self) -> u8 {
+    pub const fn exit_code(&self) -> u8 {
         match self {
-            SelftestError::RunDirectory { .. }
-            | SelftestError::Taken { .. }
-            | SelftestError::Bind { .. }
-            | SelftestError::Mode { .. }
-            | SelftestError::Connect { .. }
-            | SelftestError::Launch { .. }
-            | SelftestError::Cleanup { .. } => 2,
-            SelftestError::Daemon { .. }
-            | SelftestError::Stop { .. }
-            | SelftestError::Deadline { .. }
-            | SelftestError::Handshake { .. } => 1,
+            Self::RunDirectory { .. }
+            | Self::Taken { .. }
+            | Self::Bind { .. }
+            | Self::Mode { .. }
+            | Self::Connect { .. }
+            | Self::Launch { .. }
+            | Self::Cleanup { .. } => 2,
+            Self::Daemon { .. }
+            | Self::Stop { .. }
+            | Self::Deadline { .. }
+            | Self::Handshake { .. } => 1,
         }
     }
 }
@@ -197,25 +197,25 @@ impl SelftestError {
 impl std::fmt::Display for SelftestError {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         match self {
-            SelftestError::RunDirectory { path, reason } => {
+            Self::RunDirectory { path, reason } => {
                 write!(f, "cannot prepare {}: {reason}", path.display())
             }
-            SelftestError::Taken { socket } => write!(
+            Self::Taken { socket } => write!(
                 f,
                 "{} already exists; the self-test needs a socket nothing is serving",
                 socket.display()
             ),
-            SelftestError::Bind { socket, reason } => {
+            Self::Bind { socket, reason } => {
                 write!(f, "cannot bind {}: {reason}", socket.display())
             }
-            SelftestError::Mode { socket, reason } => {
+            Self::Mode { socket, reason } => {
                 write!(f, "cannot set the mode of {}: {reason}", socket.display())
             }
-            SelftestError::Connect { socket, reason } => {
+            Self::Connect { socket, reason } => {
                 write!(f, "cannot connect to {}: {reason}", socket.display())
             }
-            SelftestError::Launch { source } => write!(f, "cannot start the daemon: {source}"),
-            SelftestError::Daemon {
+            Self::Launch { source } => write!(f, "cannot start the daemon: {source}"),
+            Self::Daemon {
                 socket,
                 log,
                 reason,
@@ -225,23 +225,23 @@ impl std::fmt::Display for SelftestError {
                 socket.display(),
                 log.display(),
             ),
-            SelftestError::Stop { socket, reason } => write!(
+            Self::Stop { socket, reason } => write!(
                 f,
                 "the daemon the self-test started on {} did not stop: {reason}",
                 socket.display()
             ),
-            SelftestError::Cleanup { socket, reason } => write!(
+            Self::Cleanup { socket, reason } => write!(
                 f,
                 "cannot remove the self-test's socket {}: {reason}",
                 socket.display()
             ),
-            SelftestError::Deadline { socket, after } => write!(
+            Self::Deadline { socket, after } => write!(
                 f,
                 "the server at {} did not answer within {}s",
                 socket.display(),
                 after.as_secs(),
             ),
-            SelftestError::Handshake { socket, reason } => {
+            Self::Handshake { socket, reason } => {
                 write!(
                     f,
                     "the server at {} refused the handshake: {reason}",
@@ -255,7 +255,7 @@ impl std::fmt::Display for SelftestError {
 impl std::error::Error for SelftestError {
     fn source(&self) -> Option<&(dyn std::error::Error + 'static)> {
         match self {
-            SelftestError::Launch { source } => Some(source),
+            Self::Launch { source } => Some(source),
             _ => None,
         }
     }

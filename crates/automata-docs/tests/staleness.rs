@@ -1,5 +1,9 @@
 //! Versioned staleness: both directions of the cache rule, and the three states.
 
+#[path = "support/fixtures.rs"]
+mod fixtures;
+#[path = "support/lock.rs"]
+mod lock;
 mod support;
 
 use std::error::Error;
@@ -11,8 +15,8 @@ use automata_docs::{
 fn ingest(
     lock: &automata_docs::Lockfile,
     previous: &DocIndex,
-    source: &support::FakeSource,
-    usage: &support::FakeUsage,
+    source: &fixtures::FakeSource,
+    usage: &fixtures::FakeUsage,
 ) -> Result<automata_docs::IngestReport, Box<dyn Error>> {
     Ok(Ingester::new(lock, previous, source, usage).run()?)
 }
@@ -28,16 +32,16 @@ fn account<'a>(
 
 #[test]
 fn a_version_mismatch_is_stated() -> Result<(), Box<dyn Error>> {
-    let lock = support::read(support::LOCK)?;
+    let lock = lock::read(lock::LOCK)?;
     let nix = support::id("nix", "0.31.4")?;
     // The source says the document came from 0.30.0 even though the lock pins
     // 0.31.4. That is the case ADR-0010 decision 5 refuses to present as
     // authoritative.
-    let source = support::FakeSource::new().with(
+    let source = fixtures::FakeSource::new().with(
         nix.clone(),
-        support::document("0.30.0", &[("nix::sys::signal::kill", "fn kill(pid: Pid)")]),
+        fixtures::document("0.30.0", &[("nix::sys::signal::kill", "fn kill(pid: Pid)")]),
     );
-    let usage = support::FakeUsage::new();
+    let usage = fixtures::FakeUsage::new();
     let report = ingest(&lock, &DocIndex::new(), &source, &usage)?;
 
     let Account::Documented(documented) = account(&report, &nix)? else {
@@ -64,15 +68,15 @@ fn a_version_mismatch_is_stated() -> Result<(), Box<dyn Error>> {
 
 #[test]
 fn a_symbol_absent_is_not_an_empty_row() -> Result<(), Box<dyn Error>> {
-    let lock = support::read(support::LOCK)?;
+    let lock = lock::read(lock::LOCK)?;
     let nix = support::id("nix", "0.31.4")?;
-    let source = support::FakeSource::new().with(
+    let source = fixtures::FakeSource::new().with(
         nix.clone(),
-        support::document("0.31.4", &[("nix::sys::signal::kill", "fn kill(pid: Pid)")]),
+        fixtures::document("0.31.4", &[("nix::sys::signal::kill", "fn kill(pid: Pid)")]),
     );
     // The code graph says this repository calls a symbol the document does not
     // contain.
-    let usage = support::FakeUsage::new().with(
+    let usage = fixtures::FakeUsage::new().with(
         nix.clone(),
         "nix::unistd::getpid",
         "crates/consumer/src/lib.rs",
@@ -110,13 +114,13 @@ fn a_symbol_absent_is_not_an_empty_row() -> Result<(), Box<dyn Error>> {
 
 #[test]
 fn an_absent_use_site_is_not_measured() -> Result<(), Box<dyn Error>> {
-    let lock = support::read(support::LOCK)?;
+    let lock = lock::read(lock::LOCK)?;
     let nix = support::id("nix", "0.31.4")?;
-    let source = support::FakeSource::new().with(
+    let source = fixtures::FakeSource::new().with(
         nix.clone(),
-        support::document("0.31.4", &[("nix::sys::signal::kill", "fn kill")]),
+        fixtures::document("0.31.4", &[("nix::sys::signal::kill", "fn kill")]),
     );
-    let usage = support::FakeUsage::new().with(
+    let usage = fixtures::FakeUsage::new().with(
         nix.clone(),
         "nix::unistd::getpid",
         "crates/consumer/src/lib.rs",
@@ -148,13 +152,13 @@ fn an_absent_use_site_is_not_measured() -> Result<(), Box<dyn Error>> {
 
 #[test]
 fn an_unchanged_version_reuses_the_cached_document() -> Result<(), Box<dyn Error>> {
-    let lock = support::read(support::LOCK)?;
+    let lock = lock::read(lock::LOCK)?;
     let nix = support::id("nix", "0.31.4")?;
-    let source = support::FakeSource::new().with(
+    let source = fixtures::FakeSource::new().with(
         nix.clone(),
-        support::document("0.31.4", &[("nix::sys::signal::kill", "fn kill")]),
+        fixtures::document("0.31.4", &[("nix::sys::signal::kill", "fn kill")]),
     );
-    let usage = support::FakeUsage::new();
+    let usage = fixtures::FakeUsage::new();
 
     let first = ingest(&lock, &DocIndex::new(), &source, &usage)?;
     assert_eq!(source.calls().len(), 1, "the first run must fetch");
@@ -177,21 +181,21 @@ fn an_unchanged_version_reuses_the_cached_document() -> Result<(), Box<dyn Error
 
 #[test]
 fn a_changed_version_makes_the_cached_document_stale_and_drops_it() -> Result<(), Box<dyn Error>> {
-    let lock_v1 = support::read(support::LOCK)?;
+    let lock_v1 = lock::read(lock::LOCK)?;
     let nix_v1 = support::id("nix", "0.31.4")?;
-    let source_v1 = support::FakeSource::new().with(
+    let source_v1 = fixtures::FakeSource::new().with(
         nix_v1.clone(),
-        support::document("0.31.4", &[("nix::sys::signal::kill", "fn kill")]),
+        fixtures::document("0.31.4", &[("nix::sys::signal::kill", "fn kill")]),
     );
-    let usage = support::FakeUsage::new();
+    let usage = fixtures::FakeUsage::new();
     let first = ingest(&lock_v1, &DocIndex::new(), &source_v1, &usage)?;
 
     // The same lockfile with nix moved from 0.31.4 to 0.32.0.
-    let lock_v2 = support::read(&support::LOCK.replace("0.31.4", "0.32.0"))?;
+    let lock_v2 = lock::read(&lock::LOCK.replace("0.31.4", "0.32.0"))?;
     let nix_v2 = support::id("nix", "0.32.0")?;
-    let source_v2 = support::FakeSource::new().with(
+    let source_v2 = fixtures::FakeSource::new().with(
         nix_v2.clone(),
-        support::document("0.32.0", &[("nix::sys::signal::kill", "fn kill")]),
+        fixtures::document("0.32.0", &[("nix::sys::signal::kill", "fn kill")]),
     );
     let second = ingest(&lock_v2, &first.index, &source_v2, &usage)?;
 
@@ -228,7 +232,7 @@ fn a_changed_version_makes_the_cached_document_stale_and_drops_it() -> Result<()
 fn an_unreachable_source_is_unavailable_with_its_reason() -> Result<(), Box<dyn Error>> {
     // Two direct registry dependencies, so the failure of one can be shown not
     // to empty the index.
-    let lock = support::read(
+    let lock = lock::read(
         r#"
 version = 4
 
@@ -252,10 +256,10 @@ checksum = "serde-checksum"
     )?;
     let nix = support::id("nix", "0.31.4")?;
     let serde = support::id("serde", "1.0.229")?;
-    let source = support::FakeSource::new()
+    let source = fixtures::FakeSource::new()
         .with(
             serde.clone(),
-            support::document(
+            fixtures::document(
                 "1.0.229",
                 &[("serde::de::Deserialize", "trait Deserialize")],
             ),
@@ -267,7 +271,7 @@ checksum = "serde-checksum"
                 reason: "connection reset by peer".to_owned(),
             },
         );
-    let usage = support::FakeUsage::new();
+    let usage = fixtures::FakeUsage::new();
     let report = ingest(&lock, &DocIndex::new(), &source, &usage)?;
 
     match account(&report, &nix)? {
@@ -296,10 +300,10 @@ checksum = "serde-checksum"
 
 #[test]
 fn a_git_dependency_is_unavailable_with_a_reason() -> Result<(), Box<dyn Error>> {
-    let lock = support::read(support::LOCK)?;
+    let lock = lock::read(lock::LOCK)?;
     let git = support::id("gitdep", "0.2.0")?;
-    let source = support::FakeSource::new();
-    let usage = support::FakeUsage::new();
+    let source = fixtures::FakeSource::new();
+    let usage = fixtures::FakeUsage::new();
     let report = ingest(&lock, &DocIndex::new(), &source, &usage)?;
     match account(&report, &git)? {
         Account::Unavailable { reason, .. } => assert!(
@@ -317,12 +321,12 @@ fn a_git_dependency_is_unavailable_with_a_reason() -> Result<(), Box<dyn Error>>
 
 #[test]
 fn every_lockfile_package_is_accounted_for() -> Result<(), Box<dyn Error>> {
-    let lock = support::read(support::LOCK)?;
-    let source = support::FakeSource::new().with(
+    let lock = lock::read(lock::LOCK)?;
+    let source = fixtures::FakeSource::new().with(
         support::id("nix", "0.31.4")?,
-        support::document("0.31.4", &[("nix::sys::signal::kill", "fn kill")]),
+        fixtures::document("0.31.4", &[("nix::sys::signal::kill", "fn kill")]),
     );
-    let usage = support::FakeUsage::new();
+    let usage = fixtures::FakeUsage::new();
     let report = ingest(&lock, &DocIndex::new(), &source, &usage)?;
 
     assert_eq!(
@@ -375,13 +379,13 @@ fn every_lockfile_package_is_accounted_for() -> Result<(), Box<dyn Error>> {
 #[test]
 fn the_index_round_trips_with_its_versions_and_hashes() -> Result<(), Box<dyn Error>> {
     let dir = automata_testkit::TempDir::new("docs-index")?;
-    let lock = support::read(support::LOCK)?;
+    let lock = lock::read(lock::LOCK)?;
     let nix = support::id("nix", "0.31.4")?;
-    let source = support::FakeSource::new().with(
+    let source = fixtures::FakeSource::new().with(
         nix.clone(),
-        support::document("0.31.4", &[("nix::sys::signal::kill", "fn kill")]),
+        fixtures::document("0.31.4", &[("nix::sys::signal::kill", "fn kill")]),
     );
-    let usage = support::FakeUsage::new();
+    let usage = fixtures::FakeUsage::new();
     let report = ingest(&lock, &DocIndex::new(), &source, &usage)?;
     report.index.save(dir.path())?;
 
@@ -410,18 +414,18 @@ fn the_index_round_trips_with_its_versions_and_hashes() -> Result<(), Box<dyn Er
 
 #[test]
 fn a_reused_document_rebuilds_used_at_from_the_graph() -> Result<(), Box<dyn Error>> {
-    let lock = support::read(support::LOCK)?;
+    let lock = lock::read(lock::LOCK)?;
     let nix = support::id("nix", "0.31.4")?;
-    let source = support::FakeSource::new().with(
+    let source = fixtures::FakeSource::new().with(
         nix.clone(),
-        support::document("0.31.4", &[("nix::sys::signal::kill", "fn kill")]),
+        fixtures::document("0.31.4", &[("nix::sys::signal::kill", "fn kill")]),
     );
     let before =
-        support::FakeUsage::new().with(nix.clone(), "nix::sys::signal::kill", "crates/old.rs", 9);
+        fixtures::FakeUsage::new().with(nix.clone(), "nix::sys::signal::kill", "crates/old.rs", 9);
     let first = ingest(&lock, &DocIndex::new(), &source, &before)?;
 
     let after =
-        support::FakeUsage::new().with(nix.clone(), "nix::sys::signal::kill", "crates/new.rs", 19);
+        fixtures::FakeUsage::new().with(nix.clone(), "nix::sys::signal::kill", "crates/new.rs", 19);
     let second = ingest(&lock, &first.index, &source, &after)?;
     let Account::Documented(documented) = account(&second, &nix)? else {
         return Err("the reused package is missing".into());

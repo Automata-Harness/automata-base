@@ -106,7 +106,7 @@ pub enum Scope {
 impl Scope {
     /// The short label listings use.
     #[must_use]
-    pub fn label(self) -> &'static str {
+    pub const fn label(self) -> &'static str {
         match self {
             Self::Project => "project",
             Self::Ancestor => "ancestor",
@@ -134,7 +134,7 @@ pub enum Origin {
 impl Origin {
     /// The source label shown in listings.
     #[must_use]
-    pub fn label(self) -> &'static str {
+    pub const fn label(self) -> &'static str {
         match self {
             Self::Native => ".automata",
             Self::Agents => ".agents",
@@ -156,13 +156,13 @@ pub struct Source {
 impl Source {
     /// The scope.
     #[must_use]
-    pub fn scope(&self) -> Scope {
+    pub const fn scope(&self) -> Scope {
         self.scope
     }
 
     /// The directory convention.
     #[must_use]
-    pub fn origin(&self) -> Origin {
+    pub const fn origin(&self) -> Origin {
         self.origin
     }
 
@@ -242,7 +242,7 @@ impl Skill {
 
     /// The canonical metadata map.
     #[must_use]
-    pub fn metadata(&self) -> &BTreeMap<String, String> {
+    pub const fn metadata(&self) -> &BTreeMap<String, String> {
         &self.metadata
     }
 
@@ -286,7 +286,7 @@ impl Skill {
 
     /// The discovery source.
     #[must_use]
-    pub fn source(&self) -> &Source {
+    pub const fn source(&self) -> &Source {
         &self.source
     }
 
@@ -486,7 +486,7 @@ pub struct Discovery {
 impl Discovery {
     /// An empty discovery with no roots.
     #[must_use]
-    pub fn new() -> Self {
+    pub const fn new() -> Self {
         Self {
             roots: Vec::new(),
             max_depth: MAX_SCAN_DEPTH,
@@ -582,7 +582,7 @@ impl Discovery {
 
     /// Set the maximum directory depth searched below a root.
     #[must_use]
-    pub fn with_max_depth(mut self, depth: usize) -> Self {
+    pub const fn with_max_depth(mut self, depth: usize) -> Self {
         self.max_depth = depth;
         self
     }
@@ -1142,7 +1142,7 @@ pub struct Activations<'a> {
 impl<'a> Activations<'a> {
     /// No active skill yet.
     #[must_use]
-    pub fn new(catalog: &'a Catalog) -> Self {
+    pub const fn new(catalog: &'a Catalog) -> Self {
         Self {
             catalog,
             active: BTreeSet::new(),

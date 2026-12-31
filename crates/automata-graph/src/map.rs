@@ -53,7 +53,7 @@ pub const MAX_CLUSTERS: usize = 200;
 /// The most nodes an L1 cluster draws before the rest aggregate.
 ///
 /// It is the query model's page (`Budget::MAX_LIMIT`): a larger request is
-/// clamped by the budget and reported in `Summary::clamped`, so the map asks
+/// clamped by the budget and reported in `SummaryCuts::clamped`, so the map asks
 /// for the largest page the one query model will serve.
 pub const MAX_CLUSTER_NODES: usize = crate::queries::Budget::MAX_LIMIT;
 
@@ -90,12 +90,12 @@ pub struct CoverageCounts {
 
 impl CoverageCounts {
     /// Add one status.
-    pub fn add(&mut self, status: CoverageStatus) {
+    pub const fn add(&mut self, status: CoverageStatus) {
         self.add_many(status, 1);
     }
 
     /// Add `count` nodes of one status.
-    pub fn add_many(&mut self, status: CoverageStatus, count: usize) {
+    pub const fn add_many(&mut self, status: CoverageStatus, count: usize) {
         match status {
             CoverageStatus::Fresh => self.fresh += count,
             CoverageStatus::Stale => self.stale += count,
@@ -105,7 +105,7 @@ impl CoverageCounts {
     }
 
     /// Add another distribution, field by field.
-    pub fn merge(&mut self, other: Self) {
+    pub const fn merge(&mut self, other: Self) {
         self.fresh += other.fresh;
         self.stale += other.stale;
         self.orphaned += other.orphaned;
@@ -254,7 +254,6 @@ impl Vocabulary {
 /// The L0 answer: the clusters, their order and what was cut.
 // The bools are the map's wire shape and public fields, read by the daemon;
 // grouping them would break the public Rust API without changing the JSON.
-#[allow(clippy::struct_excessive_bools)]
 #[derive(Clone, PartialEq, Eq, Debug, Serialize)]
 pub struct Overview {
     /// The clusters, in the similarity order.
@@ -273,12 +272,9 @@ pub struct Overview {
     pub matched: usize,
     /// The depth the query used.
     pub depth: u32,
-    /// Whether the cluster cap, the scan or the row cap cut the answer.
-    pub truncated: bool,
-    /// Whether the caller's budget was clamped.
-    pub clamped: bool,
-    /// Whether a table scan reached [`api::MAX_SCAN`].
-    pub scan_capped: bool,
+    /// The cuts the answer carries.
+    #[serde(flatten)]
+    pub cuts: OverviewCuts,
     /// Whether the graph index exists and was readable.
     pub available: bool,
     /// Why the map has no data, when it has none.
@@ -300,14 +296,23 @@ impl Overview {
             coverage: CoverageCounts::default(),
             matched: 0,
             depth: 0,
-            truncated: false,
-            clamped: false,
-            scan_capped: false,
+            cuts: OverviewCuts::default(),
             available: false,
             reason: Some(reason.into()),
             vocabulary: Vocabulary::default(),
         }
     }
+}
+
+/// The cuts one map overview carries.
+#[derive(Clone, Copy, PartialEq, Eq, Debug, Default, Serialize)]
+pub struct OverviewCuts {
+    /// Whether the cluster cap, the scan or the row cap cut the answer.
+    pub truncated: bool,
+    /// Whether the caller's budget was clamped.
+    pub clamped: bool,
+    /// Whether a table scan reached [`api::MAX_SCAN`].
+    pub scan_capped: bool,
 }
 
 /// One L1 subcluster: a directory or node kind inside the cluster.
@@ -464,13 +469,13 @@ pub fn overview(
     let scan_capped = table_count(conn, "symbols")? > api::MAX_SCAN
         || table_count(conn, "files")? > api::MAX_SCAN
         || table_count(conn, "notes")? > api::MAX_SCAN;
-    let (cte, values) = selected_cte(query, true, false);
+    let (cte, values) = selected_cte(query, SqlNeeds::COVERAGE);
     let (mut clusters, total_coverage, nodes) = fold_counts(conn, &cte, &values)?;
 
-    let (edge_cte, edge_values) = selected_cte(query, false, false);
+    let (edge_cte, edge_values) = selected_cte(query, SqlNeeds::NONE);
     let (inter, edges) = fold_edges(conn, &edge_cte, &edge_values, &mut clusters)?;
     fold_annotations(conn, &edge_cte, &edge_values, &mut clusters)?;
-    let (top_cte, top_values) = selected_cte(query, true, true);
+    let (top_cte, top_values) = selected_cte(query, SqlNeeds::ALL);
     fold_top(conn, &top_cte, &top_values, &mut clusters)?;
 
     let (mut aggregated, kept) = aggregate_clusters(&clusters, cap);
@@ -500,9 +505,11 @@ pub fn overview(
         // depth it reports is the depth it used: zero. `depth` is a
         // `graph.view`/`graph.node` radius and is documented there.
         depth: 0,
-        truncated,
-        clamped: cluster_cap > MAX_CLUSTERS,
-        scan_capped,
+        cuts: OverviewCuts {
+            truncated,
+            clamped: cluster_cap > MAX_CLUSTERS,
+            scan_capped,
+        },
         available: true,
         reason: None,
         vocabulary: Vocabulary::all(),
@@ -701,7 +708,7 @@ pub fn cluster_view(
     // radius until `graph.node` asks for it directly.
     let mut cluster_query = query.clone();
     cluster_query.categories = vec![key.to_owned()];
-    let (degree_cte, degree_values) = selected_cte(&cluster_query, false, true);
+    let (degree_cte, degree_values) = selected_cte(&cluster_query, SqlNeeds::DEGREE);
     let mut degrees = run_degrees(conn, &degree_cte, &degree_values)?;
     for node in &sub.nodes {
         degrees.entry(node.id.as_str().to_owned()).or_insert(0);
@@ -738,7 +745,7 @@ fn subclusters_from_cte(
     // The coverage column is what every subcluster frame and the view's
     // distribution are built from; `false` here would draw `unknown` over a
     // cluster the overview had already classified.
-    let (cte, filter_values) = selected_cte(cluster_query, true, false);
+    let (cte, filter_values) = selected_cte(cluster_query, SqlNeeds::COVERAGE);
     let prefix = if key == "workspace" || key.is_empty() {
         String::new()
     } else {
@@ -769,7 +776,7 @@ fn subclusters_from_cte(
     drop(rows);
     drop(statement);
 
-    let (top_cte, top_filter_values) = selected_cte(cluster_query, true, true);
+    let (top_cte, top_filter_values) = selected_cte(cluster_query, SqlNeeds::ALL);
     let top_sql = format!(
         "{top_cte} SELECT sub, node_kind, project, symbol_key, label, path, line, coverage, degree \
          FROM (SELECT mapped.*, ROW_NUMBER() OVER (PARTITION BY sub \
@@ -1005,17 +1012,41 @@ fn dominant(values: &BTreeMap<String, usize>) -> Option<String> {
 ///
 /// Every statement in the overview and the cluster read starts with this text,
 /// so the group-by and the page cannot disagree about what a selected row is.
-fn selected_cte(
-    query: &GraphQuery,
-    with_coverage: bool,
-    with_degree: bool,
-) -> (String, Vec<rusqlite::types::Value>) {
+#[derive(Clone, Copy)]
+struct SqlNeeds {
+    coverage: bool,
+    degree: bool,
+}
+
+impl SqlNeeds {
+    const NONE: Self = Self {
+        coverage: false,
+        degree: false,
+    };
+    const COVERAGE: Self = Self {
+        coverage: true,
+        degree: false,
+    };
+    const DEGREE: Self = Self {
+        coverage: false,
+        degree: true,
+    };
+    const ALL: Self = Self {
+        coverage: true,
+        degree: true,
+    };
+}
+
+fn selected_cte(query: &GraphQuery, needs: SqlNeeds) -> (String, Vec<rusqlite::types::Value>) {
     // A coverage filter needs the derived status even when the caller asked for
     // groups that do not draw it; a degree is only read by the top-node order
     // and the cluster radius, so the other statements do not pay for it.
-    let with_coverage = with_coverage || !query.coverage.is_empty();
-    let mut definitions = cte_definitions(with_coverage, with_degree);
-    definitions.push(nodes_definition(with_coverage, with_degree));
+    let effective = SqlNeeds {
+        coverage: needs.coverage || !query.coverage.is_empty(),
+        degree: needs.degree,
+    };
+    let mut definitions = cte_definitions(effective);
+    definitions.push(nodes_definition(effective));
     let (clause, values) = filter_clause(query);
     definitions.push(format!(
         "selected AS (SELECT * FROM nodes WHERE 1 = 1{clause})"
@@ -1024,7 +1055,7 @@ fn selected_cte(
 }
 
 /// The reusable CTEs the node union and the reads share.
-fn cte_definitions(with_coverage: bool, with_degree: bool) -> Vec<String> {
+fn cte_definitions(needs: SqlNeeds) -> Vec<String> {
     let rank = "CASE COALESCE(st.status, 'unknown') \
                 WHEN 'orphaned' THEN 4 WHEN 'stale' THEN 3 \
                 WHEN 'unknown' THEN 2 WHEN 'fresh' THEN 1 ELSE 2 END";
@@ -1039,7 +1070,7 @@ fn cte_definitions(with_coverage: bool, with_degree: bool) -> Vec<String> {
          FROM node_labels nl JOIN labels l ON l.id = nl.label_id \
          WHERE l.name LIKE 'category/%' GROUP BY 1, 2)",
     )];
-    if with_coverage {
+    if needs.coverage {
         definitions.push(format!(
             "symbol_cov AS (SELECT c.symbol_id AS id, {} AS status \
              FROM coverage_claims c LEFT JOIN coverage_state st ON st.claim_id = c.id \
@@ -1064,7 +1095,7 @@ fn cte_definitions(with_coverage: bool, with_degree: bool) -> Vec<String> {
             status("MAX(rank)")
         ));
     }
-    if with_degree {
+    if needs.degree {
         definitions.push(String::from(
             "degrees AS (SELECT id, SUM(n) AS n FROM (\
                SELECT src AS id, COUNT(*) AS n FROM edges GROUP BY src \
@@ -1093,7 +1124,7 @@ struct NodeSql {
 }
 
 /// The expressions [`nodes_definition`] substitutes into its three selects.
-fn node_sql(with_coverage: bool, with_degree: bool) -> NodeSql {
+fn node_sql(needs: SqlNeeds) -> NodeSql {
     NodeSql {
         symbol_category: format!(
             "COALESCE(substr(cs.name, 10), {})",
@@ -1107,32 +1138,32 @@ fn node_sql(with_coverage: bool, with_degree: bool) -> NodeSql {
             "COALESCE(substr(cn.name, 10), {})",
             api::path_category("n.path")
         ),
-        symbol_coverage: if with_coverage {
+        symbol_coverage: if needs.coverage {
             String::from("COALESCE(scov.status, 'unknown')")
         } else {
             String::from("'unknown'")
         },
-        file_coverage: if with_coverage {
+        file_coverage: if needs.coverage {
             String::from("COALESCE(fcov.status, 'unknown')")
         } else {
             String::from("'unknown'")
         },
-        note_coverage: if with_coverage {
+        note_coverage: if needs.coverage {
             String::from("COALESCE(ncov.status, 'unknown')")
         } else {
             String::from("'unknown'")
         },
-        symbol_degree: if with_degree {
+        symbol_degree: if needs.degree {
             String::from("COALESCE(dg.n, 0)")
         } else {
             String::from("0")
         },
-        file_degree: if with_degree {
+        file_degree: if needs.degree {
             String::from("(SELECT COUNT(*) FROM symbols sx WHERE sx.file_id = f.id)")
         } else {
             String::from("0")
         },
-        note_degree: if with_degree {
+        note_degree: if needs.degree {
             String::from(
                 "(SELECT COUNT(*) FROM note_links nl WHERE nl.note_id = n.id) + \
                  (SELECT COUNT(*) FROM coverage_claims c WHERE c.note_id = n.id)",
@@ -1140,22 +1171,22 @@ fn node_sql(with_coverage: bool, with_degree: bool) -> NodeSql {
         } else {
             String::from("0")
         },
-        symbol_cov_join: if with_coverage {
+        symbol_cov_join: if needs.coverage {
             "LEFT JOIN symbol_cov scov ON scov.id = s.id"
         } else {
             ""
         },
-        file_cov_join: if with_coverage {
+        file_cov_join: if needs.coverage {
             "LEFT JOIN file_cov fcov ON fcov.id = f.id"
         } else {
             ""
         },
-        note_cov_join: if with_coverage {
+        note_cov_join: if needs.coverage {
             "LEFT JOIN note_cov ncov ON ncov.id = n.id"
         } else {
             ""
         },
-        degree_join: if with_degree {
+        degree_join: if needs.degree {
             "LEFT JOIN degrees dg ON dg.id = s.id"
         } else {
             ""
@@ -1164,7 +1195,7 @@ fn node_sql(with_coverage: bool, with_degree: bool) -> NodeSql {
 }
 
 /// The `nodes AS (...)` union every read selects from.
-fn nodes_definition(with_coverage: bool, with_degree: bool) -> String {
+fn nodes_definition(needs: SqlNeeds) -> String {
     let NodeSql {
         symbol_category,
         file_category,
@@ -1179,7 +1210,7 @@ fn nodes_definition(with_coverage: bool, with_degree: bool) -> String {
         file_cov_join,
         note_cov_join,
         degree_join,
-    } = node_sql(with_coverage, with_degree);
+    } = node_sql(needs);
     let cap = api::MAX_SCAN;
     let symbol = format!(
         "SELECT 'symbol' AS node_kind, s.id AS raw, s.project_id AS project, \

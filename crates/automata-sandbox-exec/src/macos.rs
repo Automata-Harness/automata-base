@@ -163,7 +163,9 @@ mod tests {
             op: crate::args::Op::Read,
             target: String::from("/tmp/x"),
         };
-        let error = confine(&plan).expect_err("probe unsupported");
+        let error = confine(&plan)
+            .err()
+            .unwrap_or_else(|| panic!("{}", "probe unsupported"));
         assert!(error.message().contains("--probe"), "{}", error.message());
     }
 

@@ -80,7 +80,8 @@ pub struct ProbeReport {
 
 impl ProbeReport {
     /// An empty report for a model that could not be reached.
-    pub fn empty(observed_at: u64) -> Self {
+    #[must_use]
+    pub const fn empty(observed_at: u64) -> Self {
         Self {
             observed_at,
             probe_version: PROBE_VERSION,
@@ -332,15 +333,27 @@ fn response_message_tool_calls(response: &RawResponse) -> usize {
         .map_or(0, Vec::len)
 }
 
+#[derive(Clone, Copy)]
+enum Observed {
+    No,
+    Yes,
+}
+
+impl From<bool> for Observed {
+    fn from(value: bool) -> Self {
+        if value { Self::Yes } else { Self::No }
+    }
+}
+
 fn record_acceptance(
     report: &mut ProbeReport,
     field: &str,
     response: &RawResponse,
-    observed: bool,
+    observed: Observed,
     now: u64,
 ) -> Fact<bool> {
     if is_success(response.status) {
-        let kind = if observed {
+        let kind = if matches!(observed, Observed::Yes) {
             FactKind::Observed
         } else {
             FactKind::Accepted
@@ -381,7 +394,8 @@ fn probe_streaming<T: Transport + ?Sized>(
     match send(transport, url, headers, &body) {
         Ok(response) => {
             let sse = response.text.contains("data:") || response.text.contains("event:");
-            report.streaming = record_acceptance(report, "stream", &response, sse, now);
+            report.streaming =
+                record_acceptance(report, "stream", &response, Observed::from(sse), now);
             if report.cache.is_unknown() {
                 if response.text.contains("cached_tokens")
                     || response.text.contains("prompt_cache_hit_tokens")
@@ -406,7 +420,13 @@ fn probe_streaming<T: Transport + ?Sized>(
     }
 }
 
-fn tool_definition(name: &str, description: &str, strict: bool) -> Value {
+#[derive(Clone, Copy)]
+enum Strictness {
+    Optional,
+    Required,
+}
+
+fn tool_definition(name: &str, description: &str, strict: Strictness) -> Value {
     let mut function = json!({
         "name": name,
         "description": description,
@@ -416,7 +436,7 @@ fn tool_definition(name: &str, description: &str, strict: bool) -> Value {
             "additionalProperties": false
         }
     });
-    if strict {
+    if matches!(strict, Strictness::Required) {
         function["strict"] = json!(true);
     }
     json!({"type": "function", "function": function})
@@ -434,13 +454,14 @@ fn probe_tools<T: Transport + ?Sized>(
         "model": model,
         "messages": [{"role": "user", "content": "Call automata_probe_ping now."}],
         "max_tokens": 32,
-        "tools": [tool_definition("automata_probe_ping", "Ping the harness.", false)],
+        "tools": [tool_definition("automata_probe_ping", "Ping the harness.", Strictness::Optional)],
         "tool_choice": {"type": "function", "function": {"name": "automata_probe_ping"}}
     });
     match send(transport, url, headers, &body) {
         Ok(response) => {
             let observed = response_message_tool_calls(&response) > 0;
-            report.tools = record_acceptance(report, "tools", &response, observed, now);
+            report.tools =
+                record_acceptance(report, "tools", &response, Observed::from(observed), now);
         }
         Err(error) => report.errors.push(format!("tools: {error}")),
     }
@@ -465,15 +486,20 @@ fn probe_parallel<T: Transport + ?Sized>(
         "max_tokens": 64,
         "parallel_tool_calls": true,
         "tools": [
-            tool_definition("automata_probe_a", "First probe tool.", false),
-            tool_definition("automata_probe_b", "Second probe tool.", false)
+            tool_definition("automata_probe_a", "First probe tool.", Strictness::Optional),
+            tool_definition("automata_probe_b", "Second probe tool.", Strictness::Optional)
         ]
     });
     match send(transport, url, headers, &body) {
         Ok(response) => {
             let observed = response_message_tool_calls(&response) >= 2;
-            report.parallel_tools =
-                record_acceptance(report, "parallel_tool_calls", &response, observed, now);
+            report.parallel_tools = record_acceptance(
+                report,
+                "parallel_tool_calls",
+                &response,
+                Observed::from(observed),
+                now,
+            );
         }
         Err(error) => report.errors.push(format!("parallel_tool_calls: {error}")),
     }
@@ -491,12 +517,13 @@ fn probe_strict<T: Transport + ?Sized>(
         "model": model,
         "messages": [{"role": "user", "content": "Call automata_probe_ping now."}],
         "max_tokens": 32,
-        "tools": [tool_definition("automata_probe_ping", "Ping the harness.", true)],
+        "tools": [tool_definition("automata_probe_ping", "Ping the harness.", Strictness::Required)],
         "tool_choice": {"type": "function", "function": {"name": "automata_probe_ping"}}
     });
     match send(transport, url, headers, &body) {
         Ok(response) => {
-            report.strict_schema = record_acceptance(report, "strict", &response, false, now);
+            report.strict_schema =
+                record_acceptance(report, "strict", &response, Observed::No, now);
         }
         Err(error) => report.errors.push(format!("strict: {error}")),
     }
@@ -525,7 +552,13 @@ fn probe_json<T: Transport + ?Sized>(
                 .and_then(Value::as_str)
                 .and_then(|text| serde_json::from_str::<Value>(text).ok())
                 .is_some_and(|value| value.is_object());
-            report.json_mode = record_acceptance(report, "json_mode", &response, observed, now);
+            report.json_mode = record_acceptance(
+                report,
+                "json_mode",
+                &response,
+                Observed::from(observed),
+                now,
+            );
         }
         Err(error) => report.errors.push(format!("json_mode: {error}")),
     }
@@ -705,7 +738,7 @@ fn probe_vision<T: Transport + ?Sized>(
     };
     match send(transport, url, headers, &body) {
         Ok(response) => {
-            report.vision = record_acceptance(report, "image_input", &response, true, now);
+            report.vision = record_acceptance(report, "image_input", &response, Observed::Yes, now);
         }
         Err(error) => report.errors.push(format!("image_input: {error}")),
     }

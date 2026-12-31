@@ -122,8 +122,8 @@ impl Policy {
     ///
     /// [`AttachError::Launch`] when the program cannot be named: a relative
     /// `AUTOMATA_DAEMON`, or a client whose own path cannot be read.
-    pub fn start(socket: &Path) -> Result<Policy, AttachError> {
-        Ok(Policy::Start {
+    pub fn start(socket: &Path) -> Result<Self, AttachError> {
+        Ok(Self::Start {
             program: launch::daemon_program().map_err(|source| AttachError::Launch { source })?,
             log: automata_config::log_path(socket),
             deadline: START_DEADLINE,
@@ -234,8 +234,8 @@ pub enum StartFailure {
 impl std::fmt::Display for StartFailure {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         match self {
-            StartFailure::Exited(status) => write!(f, "the daemon exited ({status})"),
-            StartFailure::Deadline(after) => {
+            Self::Exited(status) => write!(f, "the daemon exited ({status})"),
+            Self::Deadline(after) => {
                 write!(f, "its socket did not answer within {}s", after.as_secs())
             }
         }
@@ -245,49 +245,49 @@ impl std::fmt::Display for StartFailure {
 impl std::fmt::Display for AttachError {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         match self {
-            AttachError::Launch { source } => write!(f, "{source}"),
-            AttachError::Connect { path, source } => {
+            Self::Launch { source } => write!(f, "{source}"),
+            Self::Connect { path, source } => {
                 write!(f, "cannot connect to {}: {source}", path.display())
             }
-            AttachError::Prepare { path, source } => write!(
+            Self::Prepare { path, source } => write!(
                 f,
                 "cannot prepare the connection to {}: {source}",
                 path.display()
             ),
-            AttachError::Deadline { path, after } => write!(
+            Self::Deadline { path, after } => write!(
                 f,
                 "the daemon at {} did not answer within {}s",
                 path.display(),
                 after.as_secs(),
             ),
-            AttachError::Handshake { path, reason } => write!(
+            Self::Handshake { path, reason } => write!(
                 f,
                 "the daemon at {} refused the handshake: {reason}",
                 path.display(),
             ),
-            AttachError::Refused { path, what, reason } => write!(
+            Self::Refused { path, what, reason } => write!(
                 f,
                 "the daemon at {} refused {what}: {reason}",
                 path.display(),
             ),
-            AttachError::Lock { path, reason } => {
+            Self::Lock { path, reason } => {
                 write!(
                     f,
                     "cannot take the start lock at {}: {reason}",
                     path.display()
                 )
             }
-            AttachError::Stale { path, source } => write!(
+            Self::Stale { path, source } => write!(
                 f,
                 "cannot remove the stale socket at {}: {source}",
                 path.display(),
             ),
-            AttachError::Wait { path, source } => write!(
+            Self::Wait { path, source } => write!(
                 f,
                 "cannot wait for the daemon started for {}: {source}",
                 path.display()
             ),
-            AttachError::Start { path, log, reason } => write!(
+            Self::Start { path, log, reason } => write!(
                 f,
                 "cannot start the daemon for {}: {reason}; its log is {}",
                 path.display(),
@@ -300,16 +300,16 @@ impl std::fmt::Display for AttachError {
 impl std::error::Error for AttachError {
     fn source(&self) -> Option<&(dyn std::error::Error + 'static)> {
         match self {
-            AttachError::Launch { source } => Some(source),
-            AttachError::Connect { source, .. }
-            | AttachError::Prepare { source, .. }
-            | AttachError::Stale { source, .. }
-            | AttachError::Wait { source, .. } => Some(source),
-            AttachError::Deadline { .. }
-            | AttachError::Handshake { .. }
-            | AttachError::Refused { .. }
-            | AttachError::Lock { .. }
-            | AttachError::Start { .. } => None,
+            Self::Launch { source } => Some(source),
+            Self::Connect { source, .. }
+            | Self::Prepare { source, .. }
+            | Self::Stale { source, .. }
+            | Self::Wait { source, .. } => Some(source),
+            Self::Deadline { .. }
+            | Self::Handshake { .. }
+            | Self::Refused { .. }
+            | Self::Lock { .. }
+            | Self::Start { .. } => None,
         }
     }
 }

@@ -105,7 +105,7 @@ pub enum Determinism {
 impl Determinism {
     /// The word the descriptor table and the docs use.
     #[must_use]
-    pub fn as_str(self) -> &'static str {
+    pub const fn as_str(self) -> &'static str {
         match self {
             Self::Deterministic => "deterministic",
             Self::Nondeterministic => "nondeterministic",
@@ -138,7 +138,7 @@ pub enum Deferral {
 impl Deferral {
     /// The word the descriptor table and the generated docstrings use.
     #[must_use]
-    pub fn as_str(self) -> &'static str {
+    pub const fn as_str(self) -> &'static str {
         match self {
             Self::Never => "never",
             Self::Optional => "optional",
@@ -148,13 +148,13 @@ impl Deferral {
 
     /// Whether a caller may ask for this capability as a job.
     #[must_use]
-    pub fn allows_background(self) -> bool {
+    pub const fn allows_background(self) -> bool {
         !matches!(self, Self::Never)
     }
 
     /// Whether a synchronous call is permitted.
     #[must_use]
-    pub fn allows_foreground(self) -> bool {
+    pub const fn allows_foreground(self) -> bool {
         !matches!(self, Self::Always)
     }
 }
@@ -206,15 +206,15 @@ impl CapabilityDescriptor {
 
     /// Declare the deferral class.
     #[must_use]
-    pub fn deferring(mut self, deferral: Deferral) -> Self {
+    pub const fn deferring(mut self, deferral: Deferral) -> Self {
         self.deferral = deferral;
         self
     }
 
-    /// Declare whether a running job can be cancelled.
+    /// Declare that a running job can be cancelled.
     #[must_use]
-    pub fn cancellable(mut self, cancellable: bool) -> Self {
-        self.cancellable = cancellable;
+    pub const fn cancellable(mut self) -> Self {
+        self.cancellable = true;
         self
     }
 }
@@ -433,7 +433,7 @@ pub struct CallContext {
 impl CallContext {
     /// The context for one call in one cell.
     #[must_use]
-    pub fn new(cell: CellId, deadline: Deadline, cancels: Arc<CallCancels>) -> Self {
+    pub const fn new(cell: CellId, deadline: Deadline, cancels: Arc<CallCancels>) -> Self {
         Self {
             cell,
             deadline,
@@ -455,14 +455,14 @@ impl CallContext {
     /// A synchronous call keeps the cell's deadline and ignores this; a host
     /// passes it for a background call, whose cell may be long gone.
     #[must_use]
-    pub fn with_budget(mut self, budget: Option<Deadline>) -> Self {
+    pub const fn with_budget(mut self, budget: Option<Deadline>) -> Self {
         self.budget = budget;
         self
     }
 
     /// The run's remaining wall-clock budget, when the host supplied one.
     #[must_use]
-    pub fn budget(&self) -> Option<Deadline> {
+    pub const fn budget(&self) -> Option<Deadline> {
         self.budget
     }
 
@@ -471,19 +471,19 @@ impl CallContext {
     /// The handler registers its backend through this. A capability that starts
     /// nothing - a pure read - has nothing to register and can ignore it.
     #[must_use]
-    pub fn job(&self) -> Option<&Arc<Job>> {
+    pub const fn job(&self) -> Option<&Arc<Job>> {
         self.job.as_ref()
     }
 
     /// The cell that asked.
     #[must_use]
-    pub fn cell(&self) -> &CellId {
+    pub const fn cell(&self) -> &CellId {
         &self.cell
     }
 
     /// The cell's deadline, so a handler can bound its own work.
     #[must_use]
-    pub fn deadline(&self) -> Deadline {
+    pub const fn deadline(&self) -> Deadline {
         self.deadline
     }
 
@@ -568,11 +568,9 @@ pub trait CallHost {
 
 /// How one deferred call ended.
 ///
-/// `Eq` is not derived: a [`serde_json::Value`] can hold an `f64`, which is not
-/// `Eq`. The comparison a caller needs is `PartialEq`, and the two outcomes are
-/// compared in tests only.
-#[allow(clippy::derive_partial_eq_without_eq)]
-#[derive(Debug, Clone, PartialEq)]
+/// Equality is structural and total: `serde_json::Value` and the refusal object
+/// are both `Eq`, and the two outcomes are compared in tests only.
+#[derive(Debug, Clone, PartialEq, Eq)]
 pub enum JobOutcome {
     /// The capability returned a value.
     Returned(Value),
@@ -719,7 +717,7 @@ pub enum CancelReason {
 impl CancelReason {
     /// The word the `tool.cancelled` details carry.
     #[must_use]
-    pub fn as_str(self) -> &'static str {
+    pub const fn as_str(self) -> &'static str {
         match self {
             Self::Requested => "requested",
             Self::SessionEnd => "session_end",
@@ -728,7 +726,7 @@ impl CancelReason {
     }
 
     /// The one sentence the typed refusal carries.
-    fn message(self) -> &'static str {
+    const fn message(self) -> &'static str {
         match self {
             Self::Requested => "the job was cancelled; its work was stopped",
             Self::SessionEnd => {
@@ -811,7 +809,7 @@ impl Job {
 
     /// The call id this job answers.
     #[must_use]
-    pub fn call(&self) -> &CallId {
+    pub const fn call(&self) -> &CallId {
         &self.call
     }
 
@@ -1806,7 +1804,7 @@ mod tests {
         registry.declare(
             CapabilityDescriptor::new("slow.run", Determinism::Nondeterministic, "Run.")?
                 .deferring(Deferral::Optional)
-                .cancellable(true),
+                .cancellable(),
         )?;
         let call = CallId::new("call-1")?;
         let (started_tx, started_rx) = std::sync::mpsc::channel();
@@ -2089,7 +2087,7 @@ mod tests {
         registry.declare(
             CapabilityDescriptor::new("fake.optional", Determinism::Nondeterministic, "Run.")?
                 .deferring(Deferral::Optional)
-                .cancellable(true),
+                .cancellable(),
         )?;
         let (release_tx, release_rx) = std::sync::mpsc::channel();
         let call = CallId::new("call-1")?;
@@ -2246,7 +2244,7 @@ mod tests {
         registry.declare(
             CapabilityDescriptor::new("fake.optional", Determinism::Nondeterministic, "Run.")?
                 .deferring(Deferral::Optional)
-                .cancellable(true),
+                .cancellable(),
         )?;
         let mut child = std::process::Command::new("/bin/sleep")
             .arg("30")

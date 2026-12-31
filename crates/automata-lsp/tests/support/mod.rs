@@ -303,7 +303,7 @@ pub fn accept(
 
 /// The test config: short bounds so a broken server fails the test, not CI.
 #[must_use]
-pub fn config() -> SessionConfig {
+pub const fn config() -> SessionConfig {
     SessionConfig {
         request_timeout: std::time::Duration::from_secs(10),
         startup_timeout: std::time::Duration::from_secs(10),

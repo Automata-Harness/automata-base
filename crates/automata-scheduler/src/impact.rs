@@ -37,6 +37,15 @@ use std::collections::{BTreeMap, BTreeSet, VecDeque};
 use automata_graph::{NodeId, Subgraph};
 use automata_plan::{Glob, matches};
 
+/// Whether an impact set came from a complete graph.
+#[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
+pub enum Completeness {
+    /// The graph was complete.
+    Complete,
+    /// The graph was cut.
+    Incomplete,
+}
+
 /// What two impact sets have in common.
 #[derive(Clone, PartialEq, Eq, Debug)]
 pub enum ImpactOverlap {
@@ -57,7 +66,7 @@ pub struct ImpactSet {
 impl ImpactSet {
     /// The empty, complete set: the graph says nothing depends on this scope.
     #[must_use]
-    pub fn empty() -> Self {
+    pub const fn empty() -> Self {
         Self {
             nodes: BTreeSet::new(),
             complete: true,
@@ -67,7 +76,7 @@ impl ImpactSet {
     /// A set whose graph was cut, and which therefore conflicts with any other
     /// set.
     #[must_use]
-    pub fn unknown() -> Self {
+    pub const fn unknown() -> Self {
         Self {
             nodes: BTreeSet::new(),
             complete: false,
@@ -76,10 +85,10 @@ impl ImpactSet {
 
     /// A set built from explicit nodes.
     #[must_use]
-    pub fn new(nodes: impl IntoIterator<Item = NodeId>, complete: bool) -> Self {
+    pub fn new(nodes: impl IntoIterator<Item = NodeId>, completeness: Completeness) -> Self {
         Self {
             nodes: nodes.into_iter().collect(),
-            complete,
+            complete: matches!(completeness, Completeness::Complete),
         }
     }
 
@@ -102,7 +111,7 @@ impl ImpactSet {
 
     /// Whether the graph that produced this set was complete.
     #[must_use]
-    pub fn is_complete(&self) -> bool {
+    pub const fn is_complete(&self) -> bool {
         self.complete
     }
 
@@ -146,7 +155,7 @@ impl Default for ImpactIndex {
 impl ImpactIndex {
     /// An index over no graph. Every impact set is empty and complete.
     #[must_use]
-    pub fn empty() -> Self {
+    pub const fn empty() -> Self {
         Self {
             paths: BTreeMap::new(),
             incoming: BTreeMap::new(),
@@ -178,13 +187,13 @@ impl ImpactIndex {
         Self {
             paths,
             incoming,
-            complete: !subgraph.summary.truncated,
+            complete: !subgraph.summary.cuts.truncated,
         }
     }
 
     /// Whether the indexed graph was complete.
     #[must_use]
-    pub fn is_complete(&self) -> bool {
+    pub const fn is_complete(&self) -> bool {
         self.complete
     }
 
@@ -223,7 +232,7 @@ impl ImpactIndex {
 #[cfg(test)]
 mod tests {
     use automata_graph::ProjectKey;
-    use automata_graph::api::{EdgeRow, NodeKind, NodeRow, Subgraph, Summary};
+    use automata_graph::api::{EdgeRow, NodeKind, NodeRow, Subgraph, Summary, SummaryCuts};
 
     use super::*;
 
@@ -238,7 +247,7 @@ mod tests {
 
     #[test]
     fn a_scope_reaches_the_nodes_that_point_at_it() {
-        let index = ImpactIndex::from_subgraph(&fixture(false));
+        let index = ImpactIndex::from_subgraph(&fixture(Truncation::Complete));
         let impact = index.impact(&[glob("crates/a/**")]);
         assert!(impact.contains(&node("crates/a/src/lib.rs")));
         assert!(impact.contains(&node("crates/core/src/registry.rs")));
@@ -248,7 +257,7 @@ mod tests {
 
     #[test]
     fn intersecting_impacts_are_reported_at_the_shared_node() {
-        let index = ImpactIndex::from_subgraph(&fixture(false));
+        let index = ImpactIndex::from_subgraph(&fixture(Truncation::Complete));
         let left = index.impact(&[glob("crates/a/**")]);
         let right = index.impact(&[glob("crates/b/**")]);
         assert_eq!(
@@ -259,14 +268,20 @@ mod tests {
 
     #[test]
     fn a_truncated_graph_cannot_prove_two_sets_disjoint() {
-        let index = ImpactIndex::from_subgraph(&fixture(true));
+        let index = ImpactIndex::from_subgraph(&fixture(Truncation::Truncated));
         let left = index.impact(&[glob("crates/a/**")]);
         let right = index.impact(&[glob("crates/elsewhere/**")]);
         assert!(!left.is_complete());
         assert_eq!(left.conflict(&right), Some(ImpactOverlap::Unknown));
     }
 
-    fn fixture(truncated: bool) -> Subgraph {
+    #[derive(Clone, Copy)]
+    enum Truncation {
+        Truncated,
+        Complete,
+    }
+
+    fn fixture(truncation: Truncation) -> Subgraph {
         let a = node("crates/a/src/lib.rs");
         let b = node("crates/b/src/lib.rs");
         let registry = node("crates/core/src/registry.rs");
@@ -284,7 +299,10 @@ mod tests {
                 returned: 3,
                 edges: 2,
                 edges_total: 2,
-                truncated,
+                cuts: SummaryCuts {
+                    truncated: matches!(truncation, Truncation::Truncated),
+                    ..SummaryCuts::default()
+                },
                 ..Summary::default()
             },
         }

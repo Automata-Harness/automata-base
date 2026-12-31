@@ -78,7 +78,12 @@ pub struct Eval {
 impl Eval {
     /// An eval of `id`, guarding `component`, in `tier`, playing `scenario`.
     #[must_use]
-    pub fn new(id: &'static str, component: &'static str, tier: Tier, scenario: Scenario) -> Self {
+    pub const fn new(
+        id: &'static str,
+        component: &'static str,
+        tier: Tier,
+        scenario: Scenario,
+    ) -> Self {
         Self {
             id,
             component,
@@ -170,14 +175,14 @@ impl Scenario {
 
     /// The same scenario bounded by `limits`.
     #[must_use]
-    pub fn with_limits(mut self, limits: Limits) -> Self {
+    pub const fn with_limits(mut self, limits: Limits) -> Self {
         self.limits = limits;
         self
     }
 
     /// The same scenario spending from a pool of `credits`.
     #[must_use]
-    pub fn with_credits(mut self, credits: u64) -> Self {
+    pub const fn with_credits(mut self, credits: u64) -> Self {
         self.credits = credits;
         self
     }

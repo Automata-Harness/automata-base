@@ -118,7 +118,7 @@ impl QuestionId {
 
     /// The id after this one.
     #[must_use]
-    pub fn next(self) -> Self {
+    pub const fn next(self) -> Self {
         Self(self.0.saturating_add(1))
     }
 
@@ -262,26 +262,35 @@ pub struct QuestionDraft {
     run: Option<RunId>,
 }
 
+/// Whether a question stops the work until it is answered.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+pub enum QuestionMode {
+    /// Wait for an answer without stopping the work.
+    Waiting,
+    /// Stop the work until it is answered.
+    Blocking,
+}
+
 impl QuestionDraft {
     /// A draft that stops the work until it is answered.
     #[must_use]
     pub fn blocking(kind: QuestionKind, text: impl Into<String>) -> Self {
-        Self::new(kind, text, true)
+        Self::new(kind, text, QuestionMode::Blocking)
     }
 
     /// A draft that waits for an answer without stopping the work.
     #[must_use]
     pub fn waiting(kind: QuestionKind, text: impl Into<String>) -> Self {
-        Self::new(kind, text, false)
+        Self::new(kind, text, QuestionMode::Waiting)
     }
 
     /// A draft with the blocking flag set explicitly.
     #[must_use]
-    pub fn new(kind: QuestionKind, text: impl Into<String>, blocking: bool) -> Self {
+    pub fn new(kind: QuestionKind, text: impl Into<String>, mode: QuestionMode) -> Self {
         Self {
             kind,
             text: text.into(),
-            blocking,
+            blocking: matches!(mode, QuestionMode::Blocking),
             choices: Vec::new(),
             recommendation: None,
             evidence: Vec::new(),
@@ -298,7 +307,7 @@ impl QuestionDraft {
 
     /// Name the option the asker recommends, by index.
     #[must_use]
-    pub fn recommending(mut self, choice: usize) -> Self {
+    pub const fn recommending(mut self, choice: usize) -> Self {
         self.recommendation = Some(choice);
         self
     }
@@ -316,7 +325,7 @@ impl QuestionDraft {
     /// unanswered question" into "a run that is blocked", which is the
     /// difference between a run that is stuck and a run that looks slow.
     #[must_use]
-    pub fn for_run(mut self, run: RunId) -> Self {
+    pub const fn for_run(mut self, run: RunId) -> Self {
         self.run = Some(run);
         self
     }
@@ -372,7 +381,7 @@ impl QuestionDraft {
     /// options rather than silently swapping them under a reader who is already
     /// answering.
     #[must_use]
-    pub fn asks_same_as(&self, other: &QuestionDraft) -> bool {
+    pub fn asks_same_as(&self, other: &Self) -> bool {
         self.kind == other.kind && self.text == other.text
     }
 }

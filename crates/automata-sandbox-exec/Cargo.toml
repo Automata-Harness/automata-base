@@ -6,6 +6,12 @@ rust-version.workspace = true
 publish.workspace = true
 license = "MIT OR Apache-2.0"
 description = "Applies a landlock ruleset, then execs."
+documentation = "https://docs.rs/automata-sandbox-exec"
+repository.workspace = true
+homepage.workspace = true
+readme = "README.md"
+keywords.workspace = true
+categories.workspace = true
 
 [[bin]]
 name = "automata-sandbox-exec"
@@ -19,9 +25,9 @@ automata-sandbox = { version = "0.1.0", path = "../automata-sandbox" }
 unsafe_code = "deny"
 
 [lints.clippy]
-use_self = { level = "allow", priority = 1 }
-missing_const_for_fn = { level = "allow", priority = 1 }
-must_use_candidate = { level = "allow", priority = 1 }
 unnecessary_wraps = { level = "allow", priority = 1 }
-pedantic = { level = "warn", priority = -1 }
-nursery = { level = "warn", priority = -1 }
+pedantic = { level = "deny", priority = -1 }
+nursery = { level = "deny", priority = -1 }
+
+[package.metadata.docs.rs]
+all-features = true

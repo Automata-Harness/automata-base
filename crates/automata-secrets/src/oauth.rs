@@ -39,13 +39,11 @@ pub enum OAuthError {
 impl OAuthError {
     /// Stable code for CLI and audit output.
     #[must_use]
-    pub fn code(&self) -> &'static str {
+    pub const fn code(&self) -> &'static str {
         match self {
-            OAuthError::Random(_) | OAuthError::Protocol(_) | OAuthError::Transport(_) => {
-                "auth.failed"
-            }
-            OAuthError::StateMismatch => "auth.state_mismatch",
-            OAuthError::RateLimited { .. } => "auth.rate_limited",
+            Self::Random(_) | Self::Protocol(_) | Self::Transport(_) => "auth.failed",
+            Self::StateMismatch => "auth.state_mismatch",
+            Self::RateLimited { .. } => "auth.rate_limited",
         }
     }
 }
@@ -53,10 +51,10 @@ impl OAuthError {
 impl fmt::Display for OAuthError {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
-            OAuthError::Random(reason) => write!(f, "cannot generate OAuth randomness: {reason}"),
-            OAuthError::StateMismatch => f.write_str("OAuth state did not match the request"),
-            OAuthError::Protocol(reason) => write!(f, "OAuth protocol error: {reason}"),
-            OAuthError::RateLimited {
+            Self::Random(reason) => write!(f, "cannot generate OAuth randomness: {reason}"),
+            Self::StateMismatch => f.write_str("OAuth state did not match the request"),
+            Self::Protocol(reason) => write!(f, "OAuth protocol error: {reason}"),
+            Self::RateLimited {
                 retry_after_seconds,
             } => match retry_after_seconds {
                 Some(seconds) => write!(
@@ -65,7 +63,7 @@ impl fmt::Display for OAuthError {
                 ),
                 None => f.write_str("OAuth endpoint rate limited the request"),
             },
-            OAuthError::Transport(reason) => write!(f, "OAuth transport error: {reason}"),
+            Self::Transport(reason) => write!(f, "OAuth transport error: {reason}"),
         }
     }
 }
@@ -119,7 +117,7 @@ impl PkcePair {
 
     /// The PKCE method name.
     #[must_use]
-    pub fn method(&self) -> &'static str {
+    pub const fn method(&self) -> &'static str {
         "S256"
     }
 }
@@ -405,7 +403,7 @@ impl TokenSet {
 
     /// Refresh token value, when the provider issued one.
     #[must_use]
-    pub fn refresh_token(&self) -> Option<&Secret> {
+    pub const fn refresh_token(&self) -> Option<&Secret> {
         self.refresh_token.as_ref()
     }
 
@@ -423,7 +421,7 @@ impl TokenSet {
 
     /// Absolute expiry time in Unix seconds, when reported.
     #[must_use]
-    pub fn expires_at(&self) -> Option<u64> {
+    pub const fn expires_at(&self) -> Option<u64> {
         self.expires_at
     }
 
@@ -487,13 +485,13 @@ impl DeviceAuthorization {
 
     /// Lifetime of the device code in seconds.
     #[must_use]
-    pub fn expires_in(&self) -> u64 {
+    pub const fn expires_in(&self) -> u64 {
         self.expires_in
     }
 
     /// Polling interval in seconds.
     #[must_use]
-    pub fn interval(&self) -> u64 {
+    pub const fn interval(&self) -> u64 {
         self.interval
     }
 }
@@ -784,7 +782,7 @@ pub struct TokenManager {
 impl TokenManager {
     /// Wrap an initial token set.
     #[must_use]
-    pub fn new(tokens: TokenSet) -> Self {
+    pub const fn new(tokens: TokenSet) -> Self {
         Self {
             tokens: Mutex::new(tokens),
         }
@@ -869,11 +867,11 @@ mod tests {
         fn post_form(&self, url: &str, form: &str) -> Result<HttpReply, OAuthError> {
             self.forms
                 .lock()
-                .expect("forms lock")
+                .unwrap_or_else(|error| panic!("{}: {error:?}", "forms lock"))
                 .push((url.to_owned(), form.to_owned()));
             self.replies
                 .lock()
-                .expect("replies lock")
+                .unwrap_or_else(|error| panic!("{}: {error:?}", "replies lock"))
                 .pop_front()
                 .ok_or_else(|| OAuthError::Transport("no scripted reply".to_owned()))
         }
@@ -911,7 +909,8 @@ mod tests {
             pkce.verifier(),
             "dBjftJeZ4CVP-mB92K27uhbUJU1p1r_wW1gFWFOEjXk"
         );
-        let request = AuthorizationRequest::generate(&config()).expect("request");
+        let request = AuthorizationRequest::generate(&config())
+            .unwrap_or_else(|error| panic!("{}: {error:?}", "request"));
         assert!(request.url.contains("code_challenge="), "{}", request.url);
         assert!(request.url.contains("code_challenge_method=S256"));
         assert!(request.url.contains("state="));
@@ -921,18 +920,23 @@ mod tests {
 
     #[test]
     fn callback_validates_state_and_refuses_errors() {
-        let code = parse_callback("state-1", "code=abc%2Fdef&state=state-1").expect("code");
+        let code = parse_callback("state-1", "code=abc%2Fdef&state=state-1")
+            .unwrap_or_else(|error| panic!("{}: {error:?}", "code"));
         assert_eq!(code, "abc/def");
         assert_eq!(
             parse_callback("state-1", "code=abc&state=other"),
             Err(OAuthError::StateMismatch)
         );
         let error = parse_callback("state-1", "error=access_denied&state=state-1")
-            .expect_err("error callback");
+            .err()
+            .unwrap_or_else(|| panic!("{}", "error callback"));
         assert!(error.to_string().contains("access_denied"), "{error}");
         assert!(!error.to_string().contains("secret"));
         assert_eq!(percent_encode("a b/c"), "a%20b%2Fc");
-        assert_eq!(percent_decode("a%20b%2Fc").expect("decode"), "a b/c");
+        assert_eq!(
+            percent_decode("a%20b%2Fc").unwrap_or_else(|error| panic!("{}: {error:?}", "decode")),
+            "a b/c"
+        );
     }
 
     #[test]
@@ -952,7 +956,7 @@ mod tests {
         ]);
         let config = config();
         let tokens = exchange_authorization_code(&config, &http, "code-1", "verifier-1", 100)
-            .expect("exchange");
+            .unwrap_or_else(|error| panic!("{}: {error:?}", "exchange"));
         assert_eq!(tokens.access_token(), "access-1");
         assert_eq!(tokens.expires_at(), Some(3700));
         assert!(tokens.refresh_token().is_some());
@@ -960,7 +964,10 @@ mod tests {
         assert!(tokens.is_expired(3641, 60));
         let rendered = format!("{tokens:?}");
         assert!(!rendered.contains("access-1") && !rendered.contains("refresh-1"));
-        let forms = http.forms.lock().expect("forms");
+        let forms = http
+            .forms
+            .lock()
+            .unwrap_or_else(|error| panic!("{}: {error:?}", "forms"));
         assert_eq!(
             forms[0].1,
             "grant_type=authorization_code&code=code-1&redirect_uri=http%3A%2F%2F127.0.0.1%3A53682%2Fcallback&client_id=client-1&code_verifier=verifier-1"
@@ -968,15 +975,18 @@ mod tests {
         drop(forms);
 
         let refresh = Secret::new("refresh-1");
-        let refreshed = refresh_access_token(&config, &http, &refresh, 2000).expect("refresh");
+        let refreshed = refresh_access_token(&config, &http, &refresh, 2000)
+            .unwrap_or_else(|error| panic!("{}: {error:?}", "refresh"));
         assert_eq!(refreshed.access_token(), "access-2");
         assert!(refreshed.refresh_token().is_none());
 
         let token = Secret::new("access-2");
-        revoke_token(&config, &http, &token, "access_token").expect("revoke");
+        revoke_token(&config, &http, &token, "access_token")
+            .unwrap_or_else(|error| panic!("{}: {error:?}", "revoke"));
 
         let limited = exchange_authorization_code(&config, &http, "code-2", "verifier-2", 100)
-            .expect_err("rate limited");
+            .err()
+            .unwrap_or_else(|| panic!("{}", "rate limited"));
         assert_eq!(limited.code(), "auth.rate_limited");
         assert_eq!(
             limited,
@@ -1008,27 +1018,36 @@ mod tests {
             ),
         ]);
         let config = config();
-        let device = request_device_authorization(&config, &http).expect("device");
+        let device = request_device_authorization(&config, &http)
+            .unwrap_or_else(|error| panic!("{}: {error:?}", "device"));
         assert_eq!(device.user_code(), "ABCD-1234");
         assert_eq!(device.interval(), 5);
         assert!(!format!("{device:?}").contains("dev-secret"));
-        match poll_device_token(&config, &http, device.device_code(), 10).expect("pending") {
+        match poll_device_token(&config, &http, device.device_code(), 10)
+            .unwrap_or_else(|error| panic!("{}: {error:?}", "pending"))
+        {
             DevicePollOutcome::Pending => {}
             other => panic!("expected pending, got {other:?}"),
         }
-        match poll_device_token(&config, &http, device.device_code(), 10).expect("slow down") {
+        match poll_device_token(&config, &http, device.device_code(), 10)
+            .unwrap_or_else(|error| panic!("{}: {error:?}", "slow down"))
+        {
             DevicePollOutcome::SlowDown { interval_seconds } => assert_eq!(interval_seconds, 8),
             other => panic!("expected slow down, got {other:?}"),
         }
         assert!(matches!(
-            poll_device_token(&config, &http, device.device_code(), 10).expect("expired"),
+            poll_device_token(&config, &http, device.device_code(), 10)
+                .unwrap_or_else(|error| panic!("{}: {error:?}", "expired")),
             DevicePollOutcome::Expired
         ));
         assert!(matches!(
-            poll_device_token(&config, &http, device.device_code(), 10).expect("denied"),
+            poll_device_token(&config, &http, device.device_code(), 10)
+                .unwrap_or_else(|error| panic!("{}: {error:?}", "denied")),
             DevicePollOutcome::Denied
         ));
-        match poll_device_token(&config, &http, device.device_code(), 10).expect("token") {
+        match poll_device_token(&config, &http, device.device_code(), 10)
+            .unwrap_or_else(|error| panic!("{}: {error:?}", "token"))
+        {
             DevicePollOutcome::Token(tokens) => {
                 assert_eq!(tokens.access_token(), "device-access");
                 assert_eq!(tokens.expires_at(), Some(130));
@@ -1043,7 +1062,7 @@ mod tests {
             b"{\"access_token\":\"old\",\"refresh_token\":\"refresh-old\",\"expires_in\":10}",
             0,
         )
-        .expect("initial tokens");
+        .unwrap_or_else(|error| panic!("{}: {error:?}", "initial tokens"));
         let manager = TokenManager::new(initial);
         let error = manager
             .refresh_if_needed(100, 5, |_| {
@@ -1051,7 +1070,8 @@ mod tests {
                     retry_after_seconds: Some(3),
                 })
             })
-            .expect_err("refresh must fail");
+            .err()
+            .unwrap_or_else(|| panic!("{}", "refresh must fail"));
         assert_eq!(error.code(), "auth.rate_limited");
         manager.with_tokens(|tokens| {
             assert_eq!(tokens.access_token(), "old");
@@ -1068,7 +1088,7 @@ mod tests {
             b"{\"access_token\":\"old\",\"refresh_token\":\"refresh-old\",\"expires_in\":10}",
             0,
         )
-        .expect("initial tokens");
+        .unwrap_or_else(|error| panic!("{}: {error:?}", "initial tokens"));
         let manager = Arc::new(TokenManager::new(initial));
         let barrier = Arc::new(Barrier::new(4));
         let refreshes = Arc::new(AtomicUsize::new(0));
@@ -1086,12 +1106,15 @@ mod tests {
                         std::thread::sleep(Duration::from_millis(20));
                         TokenSet::from_json(b"{\"access_token\":\"new\",\"expires_in\":3600}", 100)
                     })
-                    .expect("refresh")
+                    .unwrap_or_else(|error| panic!("{}: {error:?}", "refresh"))
             }));
         }
         let mut performed = 0;
         for handle in handles {
-            if handle.join().expect("thread") {
+            if handle
+                .join()
+                .unwrap_or_else(|error| panic!("{}: {error:?}", "thread"))
+            {
                 performed += 1;
             }
         }

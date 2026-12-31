@@ -27,7 +27,7 @@ impl Request {
     ///
     /// Returns [`PermissionError::WrongResourceKind`] when `resource`'s kind is
     /// not [`Action::kind`]'s, naming both.
-    pub fn new(action: Action, resource: Resource) -> Result<Request, PermissionError> {
+    pub fn new(action: Action, resource: Resource) -> Result<Self, PermissionError> {
         let expected = action.kind();
         let actual = resource.kind();
         if expected != actual {
@@ -37,7 +37,7 @@ impl Request {
                 actual: actual.as_str(),
             });
         }
-        Ok(Request { action, resource })
+        Ok(Self { action, resource })
     }
 
     /// Parse an action name and a resource text against `root`.
@@ -46,9 +46,9 @@ impl Request {
     ///
     /// Returns [`PermissionError::UnknownAction`] for an action name outside the
     /// set, then [`Request::parse_for`]'s refusals for the resource.
-    pub fn parse(action: &str, spec: &str, root: &Path) -> Result<Request, PermissionError> {
+    pub fn parse(action: &str, spec: &str, root: &Path) -> Result<Self, PermissionError> {
         let action = Action::parse(action)?;
-        Request::parse_for(action, spec, root)
+        Self::parse_for(action, spec, root)
     }
 
     /// Parse a resource text for an action that is already known.
@@ -58,20 +58,20 @@ impl Request {
     /// Returns the refusals of [`Resource::parse`] for the action's kind. The
     /// kind check [`Request::new`] performs cannot fail on this path, because
     /// `Resource::parse` builds the resource for `action.kind()`.
-    pub fn parse_for(action: Action, spec: &str, root: &Path) -> Result<Request, PermissionError> {
+    pub fn parse_for(action: Action, spec: &str, root: &Path) -> Result<Self, PermissionError> {
         let resource = Resource::parse(action, spec, root)?;
-        Request::new(action, resource)
+        Self::new(action, resource)
     }
 
     /// The action.
     #[must_use]
-    pub fn action(&self) -> Action {
+    pub const fn action(&self) -> Action {
         self.action
     }
 
     /// The resource.
     #[must_use]
-    pub fn resource(&self) -> &Resource {
+    pub const fn resource(&self) -> &Resource {
         &self.resource
     }
 

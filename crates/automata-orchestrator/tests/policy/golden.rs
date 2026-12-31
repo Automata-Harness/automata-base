@@ -172,22 +172,22 @@ impl Fixture {
         let root = self.root();
         write(
             &root.join("scripts/coord/dispatch.py"),
-            include_str!("../../../../scripts/coord/dispatch.py"),
+            include_str!("../fixtures/coord/dispatch.py"),
         );
         // `dispatch.py` imports `workspace`, the one runtime resolver, and
         // `brief.py` imports `dispatch`; the fixture runs them from this
         // directory, so the module must sit beside them.
         write(
             &root.join("scripts/coord/workspace.py"),
-            include_str!("../../../../scripts/coord/workspace.py"),
+            include_str!("../fixtures/coord/workspace.py"),
         );
         write(
             &root.join("scripts/coord/brief.py"),
-            include_str!("../../../../scripts/coord/brief.py"),
+            include_str!("../fixtures/coord/brief.py"),
         );
         write(
             &root.join("scripts/coord/evidence.py"),
-            include_str!("../../../../scripts/coord/evidence.py"),
+            include_str!("../fixtures/coord/evidence.py"),
         );
         // The message checker is part of the repository the coordinator runs
         // in, not a test-only extra: `dispatch.py` commits a transition's row
@@ -195,10 +195,7 @@ impl Fixture {
         // takes the skip branch. Copy it here so the golden's transitions are
         // commits whose messages a gate judged, as the real board's are.
         let checker = root.join("scripts/check-commit-msg");
-        write(
-            &checker,
-            include_str!("../../../../scripts/check-commit-msg"),
-        );
+        write(&checker, include_str!("../fixtures/check-commit-msg"));
         make_executable(&checker);
         let gate = root.join("scripts/gates/offline.sh");
         write(&gate, "#!/bin/sh\nexit 0\n");
@@ -829,7 +826,7 @@ struct Host {
 }
 
 impl Host {
-    fn new(fixture: Fixture) -> Self {
+    const fn new(fixture: Fixture) -> Self {
         Self {
             fixture,
             item: None,
@@ -1061,7 +1058,7 @@ impl Effects for Host {
     }
 }
 
-fn identity(name: &str, sealed: bool) -> RunIdentity {
+fn identity(name: &str, sealed: automata_orchestrator::workflow::SealStatus) -> RunIdentity {
     RunIdentity::new(name, "0123456789abcdef", sealed)
 }
 
@@ -1091,7 +1088,10 @@ fn one_step(
     host.item = Some(item.to_owned());
     let mut executor = Executor::start_at(
         workflow,
-        identity(workflow.name.as_str(), true),
+        identity(
+            workflow.name.as_str(),
+            automata_orchestrator::workflow::SealStatus::Sealed,
+        ),
         inputs(values),
         node(entry),
         host,
@@ -1110,7 +1110,10 @@ fn run_to_end(workflow: &Workflow, host: &mut Host, item: &str, values: &[(&str,
     let root = host.fixture.root().to_path_buf();
     let mut executor = Executor::new(
         workflow,
-        identity(workflow.name.as_str(), true),
+        identity(
+            workflow.name.as_str(),
+            automata_orchestrator::workflow::SealStatus::Sealed,
+        ),
         inputs(values),
         host,
     );
@@ -1403,7 +1406,7 @@ fn executed_audit2(audit: &Workflow, host: &mut Host, dev: &str) {
     {
         let mut executor = Executor::start_at(
             audit,
-            identity("audit", true),
+            identity("audit", automata_orchestrator::workflow::SealStatus::Sealed),
             inputs(&[
                 ("id", ITEM_AUDIT2),
                 ("commit", dev),

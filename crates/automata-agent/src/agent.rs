@@ -98,7 +98,7 @@
 //!   compaction at all - a cancel mid-stream, or a `finish` that refused after
 //!   the model answered. The ledger was charged, so the run's totals carry it.
 
-use automata_budget::{Attribution, BudgetError, HiddenKind, Ledger};
+use automata_budget::{Attribution, BudgetError, HiddenKind, Ledger, Reservation};
 use automata_context::{
     CompactionError, Compiled, ContextBlock, ContextError, Input, Plan, SectionKind,
 };
@@ -202,7 +202,7 @@ struct Deadline {
 
 impl Deadline {
     /// A deadline `span` after `now`.
-    fn new(now: Millis, span: Millis) -> Self {
+    const fn new(now: Millis, span: Millis) -> Self {
         Self {
             start: now,
             end: now.saturating_add(span),
@@ -210,17 +210,17 @@ impl Deadline {
     }
 
     /// Whether `now` is at or past the deadline.
-    fn reached(&self, now: Millis) -> bool {
+    const fn reached(&self, now: Millis) -> bool {
         now.as_millis() >= self.end.as_millis()
     }
 
     /// How much of the span is left.
-    fn remaining(&self, now: Millis) -> Millis {
+    const fn remaining(&self, now: Millis) -> Millis {
         self.end.saturating_sub(now)
     }
 
     /// How much of the span has been used.
-    fn used(&self, now: Millis) -> Millis {
+    const fn used(&self, now: Millis) -> Millis {
         now.saturating_sub(self.start)
     }
 }
@@ -281,6 +281,19 @@ enum Pumped {
 
 /// Validator for a final answer with no tool calls.
 type AnswerValidator<'a> = &'a dyn Fn(&str) -> Result<(), String>;
+
+/// The bounded continuation counters for one turn.
+#[derive(Debug, Default)]
+struct NoToolsCounters {
+    /// Length continuations already spent.
+    length: u32,
+    /// Answer retries already spent.
+    answer: u32,
+    /// Keep-running continuations already spent.
+    keep_running: u32,
+    /// Empty-answer continuations already spent.
+    empty: u32,
+}
 
 /// One agent's turn loop.
 ///
@@ -361,7 +374,7 @@ impl<'a> Agent<'a> {
     /// Bound the wait for the next content event (text, reasoning, tool call,
     /// usage or completion) independently of transport keepalive bytes.
     #[must_use]
-    pub fn with_content_timeout(mut self, timeout: Option<std::time::Duration>) -> Self {
+    pub const fn with_content_timeout(mut self, timeout: Option<std::time::Duration>) -> Self {
         self.content_timeout = timeout;
         self
     }
@@ -375,7 +388,7 @@ impl<'a> Agent<'a> {
     /// command line in the answer itself. Bounds, cancellation and the pause
     /// gate still apply to every turn, so this cannot outrun the run's limits.
     #[must_use]
-    pub fn with_keep_running(mut self, turns: u32) -> Self {
+    pub const fn with_keep_running(mut self, turns: u32) -> Self {
         self.keep_running_turns = turns;
         self
     }
@@ -386,7 +399,7 @@ impl<'a> Agent<'a> {
     /// briefly; it counts toward the run's turn and token limits like any other
     /// turn.
     #[must_use]
-    pub fn with_length_continuations(mut self, turns: u32) -> Self {
+    pub const fn with_length_continuations(mut self, turns: u32) -> Self {
         self.length_continuations = turns;
         self
     }
@@ -446,14 +459,14 @@ impl<'a> Agent<'a> {
 
     /// The same run, retrying under `retry`.
     #[must_use]
-    pub fn with_retry(mut self, retry: RetryPolicy) -> Self {
+    pub const fn with_retry(mut self, retry: RetryPolicy) -> Self {
         self.retry = retry;
         self
     }
 
     /// The same run, bounded by `limits`.
     #[must_use]
-    pub fn with_limits(mut self, limits: Limits) -> Self {
+    pub const fn with_limits(mut self, limits: Limits) -> Self {
         self.limits = limits;
         self
     }
@@ -467,21 +480,21 @@ impl<'a> Agent<'a> {
     /// specific, which is what a caller with no session choice passes: the
     /// provider's own default applies and no effort reaches the wire.
     #[must_use]
-    pub fn with_reasoning(mut self, reasoning: Option<ReasoningEffort>) -> Self {
+    pub const fn with_reasoning(mut self, reasoning: Option<ReasoningEffort>) -> Self {
         self.reasoning = reasoning;
         self
     }
 
     /// The same run, reserving `reserve` weighted tokens per model call.
     #[must_use]
-    pub fn with_reserve(mut self, reserve: u64) -> Self {
+    pub const fn with_reserve(mut self, reserve: u64) -> Self {
         self.reserve = reserve;
         self
     }
 
     /// The cancel token, so a caller can hand a clone to whoever cancels.
     #[must_use]
-    pub fn cancel(&self) -> &Cancel {
+    pub const fn cancel(&self) -> &Cancel {
         &self.cancel
     }
 
@@ -535,33 +548,26 @@ impl<'a> Agent<'a> {
         self.context.refresh(state);
     }
 
-    #[allow(
-        clippy::too_many_arguments,
-        reason = "the counters are distinct stop conditions the caller already owns"
-    )]
     fn no_tools_stop(
         &self,
         completion: &Completion,
         conversation: &mut Conversation,
         state: &mut Input,
-        length_continuations: &mut u32,
-        answer_retries: &mut u32,
-        keep_running_continuations: &mut u32,
-        empty_continuations: &mut u32,
+        counters: &mut NoToolsCounters,
     ) -> Option<StopReason> {
-        if completion.end == TurnEnd::Length && *length_continuations < self.length_continuations {
-            *length_continuations += 1;
+        if completion.end == TurnEnd::Length && counters.length < self.length_continuations {
+            counters.length += 1;
             let prompt = "Your previous response was cut off by the output limit. Continue from where you left off, and be more concise.";
             self.sink.continuation(prompt);
             self.add_user_turn(conversation, state, prompt);
             return None;
         }
         if completion.end == TurnEnd::Answer
-            && *answer_retries < self.answer_retries
+            && counters.answer < self.answer_retries
             && let Some(validator) = self.answer_validator
             && let Err(error) = validator(&completion.text)
         {
-            *answer_retries += 1;
+            counters.answer += 1;
             let prompt = format!(
                 "Your closing was refused: {error}. Reply with the corrected closing JSON object only."
             );
@@ -575,20 +581,20 @@ impl<'a> Agent<'a> {
         if completion.end == TurnEnd::Answer
             && completion.text.trim().is_empty()
             && !self.tools.stop_requested()
-            && *empty_continuations < 2
+            && counters.empty < 2
         {
-            *empty_continuations += 1;
+            counters.empty += 1;
             let prompt = "Your previous reply had no answer text and no tool call. Continue the task: call a tool or give the final answer.";
             self.sink.continuation(prompt);
             self.add_user_turn(conversation, state, prompt);
             return None;
         }
         if completion.end == TurnEnd::Answer
-            && *keep_running_continuations < self.keep_running_turns
+            && counters.keep_running < self.keep_running_turns
             && !self.tools.stop_requested()
             && explicit_stop_command(&completion.text).is_none()
         {
-            *keep_running_continuations += 1;
+            counters.keep_running += 1;
             self.sink.continuation(KEEP_RUNNING_PROMPT);
             self.add_user_turn(conversation, state, KEEP_RUNNING_PROMPT);
             return None;
@@ -619,10 +625,7 @@ impl<'a> Agent<'a> {
 
         // Bounded, not `loop`: the run cannot outlive its turn limit by
         // construction, and the limit it stopped at is the reason it reports.
-        let mut length_continuations = 0_u32;
-        let mut answer_retries = 0_u32;
-        let mut keep_running_continuations = 0_u32;
-        let mut empty_continuations = 0_u32;
+        let mut counters = NoToolsCounters::default();
         for call in 1..=self.limits.turns {
             self.tools.wait_while_paused();
             if let Some(stop) = self.check_before_turn(run, deadline) {
@@ -650,15 +653,9 @@ impl<'a> Agent<'a> {
             conversation.assistant(&completion);
             mirror(conversation, &mut state);
             if !completion.wants_tools() {
-                let Some(stop) = self.no_tools_stop(
-                    &completion,
-                    conversation,
-                    &mut state,
-                    &mut length_continuations,
-                    &mut answer_retries,
-                    &mut keep_running_continuations,
-                    &mut empty_continuations,
-                ) else {
+                let Some(stop) =
+                    self.no_tools_stop(&completion, conversation, &mut state, &mut counters)
+                else {
                     continue;
                 };
                 run.finish(stop, self.clock.now());
@@ -756,10 +753,6 @@ impl<'a> Agent<'a> {
     /// produced. The request is built once by [`Agent::prepare`] and sent
     /// unchanged by every attempt: a retry is the same question asked again, and
     /// recompiling it could only make it a different one.
-    #[expect(
-        clippy::too_many_lines,
-        reason = "one function owns the full attempt, settle, sink and retry state machine"
-    )]
     fn ask(
         &self,
         request: &CompletionRequest,
@@ -842,34 +835,7 @@ impl<'a> Agent<'a> {
             // path that is the point: nothing waits for the rest of the answer.
             drop(stream);
 
-            let settlement = self
-                .budget
-                .settle(reservation, budget_usage(completion.usage))
-                .map_err(|error| TurnError::Budget { error })?;
-            let end = match pumped {
-                Pumped::Ended => Some(completion.end),
-                Pumped::Cancelled | Pumped::Failed(_) => None,
-            };
-            let stop_label = match &pumped {
-                Pumped::Ended => match completion.end {
-                    automata_provider::TurnEnd::Answer => "answer",
-                    automata_provider::TurnEnd::ToolCalls => "tool_calls",
-                    automata_provider::TurnEnd::Length => "length",
-                    automata_provider::TurnEnd::Filtered => "filtered",
-                },
-                Pumped::Cancelled => "cancelled",
-                Pumped::Failed(_) => "failed",
-            };
-            let weighted = settlement.actual;
-            run.record(TurnRecord {
-                call,
-                attempt,
-                end,
-                usage: completion.usage,
-                settlement: Some(settlement),
-            });
-            self.sink
-                .settled(call, attempt, completion.usage, stop_label, weighted);
+            self.settle_attempt(reservation, &pumped, &completion, call, attempt, run)?;
 
             match pumped {
                 Pumped::Ended => return Ok(Attempted::Completion(Box::new(completion))),
@@ -893,6 +859,47 @@ impl<'a> Agent<'a> {
             attempts: self.retry.attempts(),
             last,
         })
+    }
+
+    /// Settle one attempt, record it and tell the sink.
+    fn settle_attempt(
+        &self,
+        reservation: Reservation,
+        pumped: &Pumped,
+        completion: &Completion,
+        call: u32,
+        attempt: u32,
+        run: &mut Run,
+    ) -> Result<(), TurnError> {
+        let settlement = self
+            .budget
+            .settle(reservation, budget_usage(completion.usage))
+            .map_err(|error| TurnError::Budget { error })?;
+        let end = match pumped {
+            Pumped::Ended => Some(completion.end),
+            Pumped::Cancelled | Pumped::Failed(_) => None,
+        };
+        let stop_label = match pumped {
+            Pumped::Ended => match completion.end {
+                automata_provider::TurnEnd::Answer => "answer",
+                automata_provider::TurnEnd::ToolCalls => "tool_calls",
+                automata_provider::TurnEnd::Length => "length",
+                automata_provider::TurnEnd::Filtered => "filtered",
+            },
+            Pumped::Cancelled => "cancelled",
+            Pumped::Failed(_) => "failed",
+        };
+        let weighted = settlement.actual;
+        run.record(TurnRecord {
+            call,
+            attempt,
+            end,
+            usage: completion.usage,
+            settlement: Some(settlement),
+        });
+        self.sink
+            .settled(call, attempt, completion.usage, stop_label, weighted);
+        Ok(())
     }
 
     /// Compile this turn's request, compacting once if the conversation has
@@ -1298,7 +1305,7 @@ impl<'a> Agent<'a> {
 /// keep separate `Usage` types so that the arithmetic crate depends on nothing
 /// else, and the adapter between them is a copy rather than a second set of
 /// rules about what a cache read means.
-fn budget_usage(usage: Usage) -> automata_budget::Usage {
+const fn budget_usage(usage: Usage) -> automata_budget::Usage {
     automata_budget::Usage {
         input: usage.input,
         cache_read: usage.cache_read,
@@ -1334,7 +1341,7 @@ fn whole(compiled: &Compiled) -> bool {
 /// repair ran and the section still does not fit. Anything else is a budget that
 /// could never have produced a request, which is a configuration mistake and
 /// keeps its own code.
-fn cannot_make_room(error: ContextError) -> TurnError {
+const fn cannot_make_room(error: ContextError) -> TurnError {
     match error {
         ContextError::DoesNotFit {
             kind,

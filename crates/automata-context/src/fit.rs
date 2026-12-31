@@ -82,7 +82,7 @@ pub struct Fitted {
 
 impl Fitted {
     /// A section that contributed nothing, for the given reason.
-    pub(crate) fn dropped(reason: DropReason, applied: OverflowPolicy) -> Self {
+    pub(crate) const fn dropped(reason: DropReason, applied: OverflowPolicy) -> Self {
         Self {
             placed: Placed::Lines(Vec::new()),
             used: Tokens::ZERO,

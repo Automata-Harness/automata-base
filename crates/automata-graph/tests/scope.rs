@@ -7,7 +7,7 @@
 //! the closure follows the reverse edges, and the completeness fact says
 //! whether the walk fit the budget.
 
-mod common;
+pub mod common;
 
 use std::error::Error;
 
@@ -175,7 +175,7 @@ fn the_workspace_page_is_cut_on_this_graph() -> Result<(), Box<dyn Error>> {
     let fixture = large()?;
     let conn = queries::reader(fixture.dir.path())?;
     let page = subgraph(&conn, &GraphQuery::workspace(WORKSPACE_LIMIT))?;
-    assert!(page.summary.truncated, "{:?}", page.summary);
+    assert!(page.summary.cuts.truncated, "{:?}", page.summary);
     assert_eq!(page.nodes.len(), WORKSPACE_LIMIT);
     assert!(page.summary.matched > WORKSPACE_LIMIT);
     Ok(())
@@ -188,7 +188,7 @@ fn a_small_scope_closure_is_complete_and_names_its_consumer() -> Result<(), Box<
     let answer = scope_subgraph(&conn, &[String::from("crates/a/**")], WORKSPACE_LIMIT)?;
     assert_eq!(answer.closure, Closure::Complete);
     assert!(
-        !answer.subgraph.summary.truncated,
+        !answer.subgraph.summary.cuts.truncated,
         "{:?}",
         answer.subgraph.summary
     );
@@ -242,7 +242,7 @@ fn a_closure_over_the_budget_is_truncated_not_empty() -> Result<(), Box<dyn Erro
     let conn = queries::reader(fixture.dir.path())?;
     let answer = scope_subgraph(&conn, &[String::from("crates/hub/**")], WORKSPACE_LIMIT)?;
     assert_eq!(answer.closure, Closure::Truncated);
-    assert!(answer.subgraph.summary.truncated);
+    assert!(answer.subgraph.summary.cuts.truncated);
     assert!(answer.closure.is_truncated());
     assert!(!answer.closure.is_complete());
     assert_eq!(answer.subgraph.nodes.len(), WORKSPACE_LIMIT);

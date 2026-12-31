@@ -49,8 +49,8 @@ struct TempTree {
 }
 
 impl TempTree {
-    fn new() -> Result<TempTree, Box<dyn Error>> {
-        Ok(TempTree {
+    fn new() -> Result<Self, Box<dyn Error>> {
+        Ok(Self {
             dir: TempDir::new("permissions")?,
         })
     }

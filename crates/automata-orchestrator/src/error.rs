@@ -160,25 +160,25 @@ impl Veto {
     #[must_use]
     pub const fn code(&self) -> &'static str {
         match self {
-            Veto::NoSuchTransition { .. } => "no-such-transition",
-            Veto::ActorNotPermitted { .. } => "actor-not-permitted",
-            Veto::NotReady { .. } => "not-ready",
-            Veto::NoFreeLane { .. } => "no-free-lane",
-            Veto::BudgetExhausted { .. } => "budget-exhausted",
-            Veto::AttemptsExhausted { .. } => "attempts-exhausted",
-            Veto::ReasonMissing { .. } => "reason-missing",
-            Veto::NoBlockingFinding { .. } => "no-blocking-finding",
-            Veto::NotPassed { .. } => "not-passed",
-            Veto::GateNotGreen { .. } => "gate-not-green",
-            Veto::NeedsHuman { .. } => "needs-human",
-            Veto::UnknownDecision { .. } => "unknown-decision",
-            Veto::UnknownTarget { .. } => "unknown-target",
-            Veto::Malformed { .. } => "malformed",
-            Veto::NotApplicable { .. } => "not-applicable",
-            Veto::NotOffered { .. } => "not-offered",
-            Veto::WrongItem { .. } => "wrong-item",
-            Veto::DefaultNotOffered { .. } => "default-not-offered",
-            Veto::NoDecisionOffered { .. } => "no-decision-offered",
+            Self::NoSuchTransition { .. } => "no-such-transition",
+            Self::ActorNotPermitted { .. } => "actor-not-permitted",
+            Self::NotReady { .. } => "not-ready",
+            Self::NoFreeLane { .. } => "no-free-lane",
+            Self::BudgetExhausted { .. } => "budget-exhausted",
+            Self::AttemptsExhausted { .. } => "attempts-exhausted",
+            Self::ReasonMissing { .. } => "reason-missing",
+            Self::NoBlockingFinding { .. } => "no-blocking-finding",
+            Self::NotPassed { .. } => "not-passed",
+            Self::GateNotGreen { .. } => "gate-not-green",
+            Self::NeedsHuman { .. } => "needs-human",
+            Self::UnknownDecision { .. } => "unknown-decision",
+            Self::UnknownTarget { .. } => "unknown-target",
+            Self::Malformed { .. } => "malformed",
+            Self::NotApplicable { .. } => "not-applicable",
+            Self::NotOffered { .. } => "not-offered",
+            Self::WrongItem { .. } => "wrong-item",
+            Self::DefaultNotOffered { .. } => "default-not-offered",
+            Self::NoDecisionOffered { .. } => "no-decision-offered",
         }
     }
 
@@ -186,25 +186,25 @@ impl Veto {
     #[must_use]
     pub const fn item(&self) -> Option<ItemId> {
         match self {
-            Veto::NoSuchTransition { .. }
-            | Veto::UnknownDecision { .. }
-            | Veto::UnknownTarget { .. }
-            | Veto::Malformed { .. }
-            | Veto::NotOffered { .. }
-            | Veto::DefaultNotOffered { .. } => None,
-            Veto::ActorNotPermitted { item, .. }
-            | Veto::NotReady { item, .. }
-            | Veto::NoFreeLane { item }
-            | Veto::BudgetExhausted { item }
-            | Veto::AttemptsExhausted { item, .. }
-            | Veto::ReasonMissing { item }
-            | Veto::NoBlockingFinding { item }
-            | Veto::NotPassed { item }
-            | Veto::GateNotGreen { item }
-            | Veto::NotApplicable { item, .. }
-            | Veto::WrongItem { asked: item, .. }
-            | Veto::NoDecisionOffered { item } => Some(*item),
-            Veto::NeedsHuman { gate } => gate.item(),
+            Self::NoSuchTransition { .. }
+            | Self::UnknownDecision { .. }
+            | Self::UnknownTarget { .. }
+            | Self::Malformed { .. }
+            | Self::NotOffered { .. }
+            | Self::DefaultNotOffered { .. } => None,
+            Self::ActorNotPermitted { item, .. }
+            | Self::NotReady { item, .. }
+            | Self::NoFreeLane { item }
+            | Self::BudgetExhausted { item }
+            | Self::AttemptsExhausted { item, .. }
+            | Self::ReasonMissing { item }
+            | Self::NoBlockingFinding { item }
+            | Self::NotPassed { item }
+            | Self::GateNotGreen { item }
+            | Self::NotApplicable { item, .. }
+            | Self::WrongItem { asked: item, .. }
+            | Self::NoDecisionOffered { item } => Some(*item),
+            Self::NeedsHuman { gate } => gate.item(),
         }
     }
 }
@@ -212,7 +212,7 @@ impl Veto {
 impl fmt::Display for Veto {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
-            Veto::NoSuchTransition { trigger, from } => {
+            Self::NoSuchTransition { trigger, from } => {
                 let allowed: Vec<&str> = trigger
                     .allowed_from()
                     .iter()
@@ -228,23 +228,23 @@ impl fmt::Display for Veto {
                     }
                 )
             }
-            Veto::ActorNotPermitted { actor, item } => write!(
+            Self::ActorNotPermitted { actor, item } => write!(
                 f,
                 "the {actor} may not drive a transition of {item}: that half of the authority \
                  table belongs to the orchestrator, the coordinator and the human"
             ),
-            Veto::NotReady { item, readiness } => {
+            Self::NotReady { item, readiness } => {
                 write!(f, "{item} may not be dispatched: {readiness}")
             }
-            Veto::NoFreeLane { item } => write!(
+            Self::NoFreeLane { item } => write!(
                 f,
                 "{item} is ready but no lane is free, so it keeps its place in the wave"
             ),
-            Veto::BudgetExhausted { item } => write!(
+            Self::BudgetExhausted { item } => write!(
                 f,
                 "{item} is ready but the budget does not admit another reservation"
             ),
-            Veto::AttemptsExhausted {
+            Self::AttemptsExhausted {
                 item,
                 attempts,
                 max,
@@ -253,36 +253,36 @@ impl fmt::Display for Veto {
                 "{item} has been started {attempts} times and its ceiling is {max}: raising the \
                  ceiling is a content change, not a transition"
             ),
-            Veto::ReasonMissing { item } => write!(
+            Self::ReasonMissing { item } => write!(
                 f,
                 "the block report on {item} says nothing, and a block without a reason cannot be \
                  unblocked"
             ),
-            Veto::NoBlockingFinding { item } => write!(
+            Self::NoBlockingFinding { item } => write!(
                 f,
                 "the findings on {item} contain nothing blocking, so the review passed: record a \
                  merge instead of a rework"
             ),
-            Veto::NotPassed { item } => write!(
+            Self::NotPassed { item } => write!(
                 f,
                 "{item} has no passing verdict, so there is nothing to merge"
             ),
-            Veto::GateNotGreen { item } => write!(
+            Self::GateNotGreen { item } => write!(
                 f,
                 "the gate was red, so {item} was not merged: a merge is not done until the tree \
                  is green"
             ),
-            Veto::NeedsHuman { gate } => write!(f, "a person must answer: {gate}"),
-            Veto::UnknownDecision { text } => write!(
+            Self::NeedsHuman { gate } => write!(f, "a person must answer: {gate}"),
+            Self::UnknownDecision { text } => write!(
                 f,
                 "`{text}` is not a decision: the set is {}",
                 Decision::spellings()
             ),
-            Veto::UnknownTarget { text, detail } => {
+            Self::UnknownTarget { text, detail } => {
                 write!(f, "`{text}` is not an item identifier: {detail}")
             }
-            Veto::Malformed { detail } => write!(f, "the answer was not a proposal: {detail}"),
-            Veto::NotApplicable {
+            Self::Malformed { detail } => write!(f, "the answer was not a proposal: {detail}"),
+            Self::NotApplicable {
                 decision,
                 item,
                 state,
@@ -291,20 +291,20 @@ impl fmt::Display for Veto {
                 f,
                 "`{decision}` does not apply to {item} in state `{state}`: {why}"
             ),
-            Veto::NotOffered { decision } => write!(
+            Self::NotOffered { decision } => write!(
                 f,
                 "`{decision}` was not one of the decisions this request offered"
             ),
-            Veto::WrongItem { asked, answered } => write!(
+            Self::WrongItem { asked, answered } => write!(
                 f,
                 "the request asked about {asked} and the answer named {answered}"
             ),
-            Veto::DefaultNotOffered { default } => write!(
+            Self::DefaultNotOffered { default } => write!(
                 f,
                 "the request's default `{default}` is not one of the decisions it offers, so a \
                  model that never answers would have no determined outcome"
             ),
-            Veto::NoDecisionOffered { item } => write!(
+            Self::NoDecisionOffered { item } => write!(
                 f,
                 "no decision in the closed set applies to {item}, so there is nothing to ask"
             ),

@@ -78,12 +78,12 @@ impl HumanGate {
     #[must_use]
     pub const fn code(&self) -> &'static str {
         match self {
-            HumanGate::Escalation { .. } => "escalation",
-            HumanGate::AcceptRisk { .. } => "accept-risk",
-            HumanGate::CancelUserCreated { .. } => "cancel-user-created",
-            HumanGate::ScopeExpansion { .. } => "scope-expansion",
-            HumanGate::PublicPromotion { .. } => "public-promotion",
-            HumanGate::BudgetIncrease { .. } => "budget-increase",
+            Self::Escalation { .. } => "escalation",
+            Self::AcceptRisk { .. } => "accept-risk",
+            Self::CancelUserCreated { .. } => "cancel-user-created",
+            Self::ScopeExpansion { .. } => "scope-expansion",
+            Self::PublicPromotion { .. } => "public-promotion",
+            Self::BudgetIncrease { .. } => "budget-increase",
         }
     }
 
@@ -91,11 +91,11 @@ impl HumanGate {
     #[must_use]
     pub const fn item(&self) -> Option<ItemId> {
         match self {
-            HumanGate::Escalation { item }
-            | HumanGate::AcceptRisk { item }
-            | HumanGate::CancelUserCreated { item }
-            | HumanGate::ScopeExpansion { item, .. } => Some(*item),
-            HumanGate::PublicPromotion { .. } | HumanGate::BudgetIncrease { .. } => None,
+            Self::Escalation { item }
+            | Self::AcceptRisk { item }
+            | Self::CancelUserCreated { item }
+            | Self::ScopeExpansion { item, .. } => Some(*item),
+            Self::PublicPromotion { .. } | Self::BudgetIncrease { .. } => None,
         }
     }
 }
@@ -103,29 +103,29 @@ impl HumanGate {
 impl fmt::Display for HumanGate {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
-            HumanGate::Escalation { item } => write!(
+            Self::Escalation { item } => write!(
                 f,
                 "nobody but a person can decide {item}: no function answered and no model was \
                  available"
             ),
-            HumanGate::AcceptRisk { item } => write!(
+            Self::AcceptRisk { item } => write!(
                 f,
                 "merging {item} over a red gate is the owner's risk to accept"
             ),
-            HumanGate::CancelUserCreated { item } => {
+            Self::CancelUserCreated { item } => {
                 write!(
                     f,
                     "cancelling {item} is the owner's act: the owner created it"
                 )
             }
-            HumanGate::ScopeExpansion { item, glob } => write!(
+            Self::ScopeExpansion { item, glob } => write!(
                 f,
                 "{item} wants to touch `{glob}`, which is outside the scope it declared"
             ),
-            HumanGate::PublicPromotion { what } => {
+            Self::PublicPromotion { what } => {
                 write!(f, "making `{what}` public leaves the workspace")
             }
-            HumanGate::BudgetIncrease { from, to } => write!(
+            Self::BudgetIncrease { from, to } => write!(
                 f,
                 "the plan's budget ceiling is {from} and {to} was asked for: only the owner may \
                  raise it"
@@ -174,7 +174,7 @@ impl Approval {
     /// The owner answered `gate`.
     #[must_use]
     pub const fn granted(gate: HumanGate) -> Self {
-        Approval::Granted { gate }
+        Self::Granted { gate }
     }
 
     /// Whether this approval answers `gate`.
@@ -185,8 +185,8 @@ impl Approval {
     #[must_use]
     pub fn covers(&self, gate: &HumanGate) -> bool {
         match self {
-            Approval::Absent => false,
-            Approval::Granted { gate: answered } => answered == gate,
+            Self::Absent => false,
+            Self::Granted { gate: answered } => answered == gate,
         }
     }
 }

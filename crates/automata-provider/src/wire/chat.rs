@@ -268,7 +268,11 @@ fn tool_call(call: &ToolCall) -> Value {
 /// The tool list.
 fn tools(request: &CompletionRequest, capability: &Capability) -> Value {
     let strict =
-        request.strict_schema && capability.supports(crate::capability::Feature::StrictSchema);
+        if request.strict_schema && capability.supports(crate::capability::Feature::StrictSchema) {
+            Strictness::Required
+        } else {
+            Strictness::Optional
+        };
     Value::Array(
         request
             .tools
@@ -279,7 +283,13 @@ fn tools(request: &CompletionRequest, capability: &Capability) -> Value {
 }
 
 /// One tool definition.
-fn tool_definition(tool: &ToolDefinition, strict: bool) -> Value {
+#[derive(Clone, Copy)]
+enum Strictness {
+    Optional,
+    Required,
+}
+
+fn tool_definition(tool: &ToolDefinition, strict: Strictness) -> Value {
     let mut function = Map::new();
     function.insert(String::from("name"), Value::String(tool.name.clone()));
     function.insert(
@@ -287,7 +297,7 @@ fn tool_definition(tool: &ToolDefinition, strict: bool) -> Value {
         Value::String(tool.description.clone()),
     );
     function.insert(String::from("parameters"), tool.parameters.clone());
-    if strict {
+    if matches!(strict, Strictness::Required) {
         function.insert(String::from("strict"), Value::Bool(true));
     }
     serde_json::json!({ "type": "function", "function": Value::Object(function) })
@@ -876,7 +886,7 @@ mod tests {
         builder.apply(Frame::Text {
             fragment: String::from("answer"),
         })?;
-        builder.finish(true)?;
+        builder.finish(crate::turn::StreamEnd::SawDone)?;
         let completion = builder.completion();
         assert_eq!(completion.text, "answer");
         assert_eq!(completion.reasoning.len(), 1);
@@ -899,7 +909,7 @@ mod tests {
             .get("messages")
             .and_then(serde_json::Value::as_array)
             .and_then(|messages| messages.last())
-            .expect("assistant message");
+            .unwrap_or_else(|| panic!("{}", "assistant message"));
         assert_eq!(assistant["role"], "assistant");
         assert_eq!(assistant["reasoning_content"], "think hard");
         assert_eq!(assistant["content"], "answer");

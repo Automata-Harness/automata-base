@@ -5,13 +5,16 @@
 //! `a_cross_project_path_dep_...` resolves only in the declared direction, and
 //! an ambiguous name produces a candidate list rather than a choice.
 
+#[path = "support/graph.rs"]
+mod graph;
 mod support;
 
 use std::error::Error;
 
 use automata_graph::ApproximateConfidence;
 use automata_resolve::{Declared, Imports, Resolution, Resolver, Scope, Table};
-use support::{definition, edge_lines, project, reference};
+use graph::{definition, edge_lines, reference};
+use support::project;
 
 #[test]
 fn a_reference_in_the_same_file_resolves() -> Result<(), Box<dyn Error>> {

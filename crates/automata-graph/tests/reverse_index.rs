@@ -11,7 +11,7 @@
 //! constant `Graph::references_to` runs. A copy of the SQL in this file would
 //! prove that the schema has the index; the constant proves the code uses it.
 
-mod common;
+pub mod common;
 
 use std::error::Error;
 

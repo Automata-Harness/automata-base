@@ -230,7 +230,7 @@ impl fmt::Debug for NetError {
 
 impl NetError {
     /// The variant's name, for a `Debug` that does not print its fields.
-    fn variant(&self) -> &'static str {
+    const fn variant(&self) -> &'static str {
         match self {
             Self::NetworkOff => "NetworkOff",
             Self::SchemeDenied { .. } => "SchemeDenied",
@@ -257,7 +257,7 @@ impl NetError {
 
     /// The code from the closed set in `docs/errors.md`.
     #[must_use]
-    pub fn code(&self) -> &'static str {
+    pub const fn code(&self) -> &'static str {
         match self {
             Self::DnsFailed { .. } => CODE_DNS_FAILED,
             Self::Timeout { .. } => CODE_TIMEOUT,

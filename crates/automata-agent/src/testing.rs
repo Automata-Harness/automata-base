@@ -106,7 +106,7 @@ impl ScriptedTools {
     /// A dispatcher that offers `definitions` and answers with `script`, in
     /// order. A call past the end of the script answers a fixed failure.
     #[must_use]
-    pub fn new(definitions: Vec<ToolDefinition>, script: Vec<Reply>) -> Self {
+    pub const fn new(definitions: Vec<ToolDefinition>, script: Vec<Reply>) -> Self {
         Self {
             definitions,
             script: RefCell::new(script),

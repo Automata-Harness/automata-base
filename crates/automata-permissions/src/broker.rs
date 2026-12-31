@@ -89,8 +89,8 @@ impl Broker {
     /// Returns [`PermissionError::RelativeRoot`] when `root` is not absolute,
     /// and [`PermissionError::MissingRoot`] when it does not exist or is not a
     /// directory.
-    pub fn new(root: impl Into<PathBuf>) -> Result<Broker, PermissionError> {
-        Ok(Broker {
+    pub fn new(root: impl Into<PathBuf>) -> Result<Self, PermissionError> {
+        Ok(Self {
             root: canonical_root(&root.into())?,
             combined: Combined::new(),
             dynamic: None,
@@ -102,7 +102,7 @@ impl Broker {
     /// so the resolution order is the document's order and not the order the
     /// caller happened to add them in.
     #[must_use]
-    pub fn with_policy(mut self, policy: Policy) -> Broker {
+    pub fn with_policy(mut self, policy: Policy) -> Self {
         self.combined = self.combined.with(policy);
         self
     }
@@ -114,7 +114,7 @@ impl Broker {
     /// generation behind it without rebuilding every handler that holds a
     /// clone of this broker.
     #[must_use]
-    pub fn with_dynamic_policies(mut self, source: Arc<PolicySource>) -> Broker {
+    pub fn with_dynamic_policies(mut self, source: Arc<PolicySource>) -> Self {
         self.dynamic = Some(source);
         self
     }
@@ -134,14 +134,14 @@ impl Broker {
     /// convention into a boundary, and it belongs to the item that wires the
     /// answer.
     #[must_use]
-    pub fn with_principal(mut self, principal: Principal) -> Broker {
+    pub const fn with_principal(mut self, principal: Principal) -> Self {
         self.principal = principal;
         self
     }
 
     /// Who is asking.
     #[must_use]
-    pub fn principal(&self) -> Principal {
+    pub const fn principal(&self) -> Principal {
         self.principal
     }
 
@@ -297,7 +297,7 @@ pub struct Explanation {
 impl Explanation {
     /// The effective decision.
     #[must_use]
-    pub fn decision(&self) -> Decision {
+    pub const fn decision(&self) -> Decision {
         self.decision
     }
 
@@ -322,7 +322,7 @@ impl Explanation {
     /// The request, when it parsed. `None` means the question itself was
     /// malformed and [`Explanation::refusal`] says why.
     #[must_use]
-    pub fn request(&self) -> Option<&Request> {
+    pub const fn request(&self) -> Option<&Request> {
         self.request.as_ref()
     }
 
@@ -340,7 +340,7 @@ impl Explanation {
 
     /// The action class's default, when the action is known.
     #[must_use]
-    pub fn default_decision(&self) -> Option<Decision> {
+    pub const fn default_decision(&self) -> Option<Decision> {
         self.default
     }
 
@@ -351,7 +351,7 @@ impl Explanation {
     /// would say the opposite of what happened), and when the action is refused
     /// to this principal before any rule was read.
     #[must_use]
-    pub fn winner(&self) -> Option<&Candidate> {
+    pub const fn winner(&self) -> Option<&Candidate> {
         self.winner.as_ref()
     }
 
@@ -363,7 +363,7 @@ impl Explanation {
 
     /// Why no rule was consulted, when one was not.
     #[must_use]
-    pub fn authority(&self) -> Option<Authority> {
+    pub const fn authority(&self) -> Option<Authority> {
         self.authority
     }
 
@@ -375,7 +375,7 @@ impl Explanation {
 
     /// The stable code from `docs/errors.md`, when the decision is a refusal.
     #[must_use]
-    pub fn code(&self) -> Option<&'static str> {
+    pub const fn code(&self) -> Option<&'static str> {
         self.decision.code()
     }
 
@@ -431,9 +431,9 @@ pub enum Authority {
 impl Authority {
     /// The sentence an operator acts on.
     #[must_use]
-    pub fn as_str(self) -> &'static str {
+    pub const fn as_str(self) -> &'static str {
         match self {
-            Authority::HumanOnly => "only a human may perform this action",
+            Self::HumanOnly => "only a human may perform this action",
         }
     }
 }
@@ -467,8 +467,8 @@ mod tests {
     }
 
     impl TempRoot {
-        fn new() -> Result<TempRoot, Box<dyn std::error::Error>> {
-            Ok(TempRoot {
+        fn new() -> Result<Self, Box<dyn std::error::Error>> {
+            Ok(Self {
                 dir: TempDir::new("permissions-broker")?,
             })
         }

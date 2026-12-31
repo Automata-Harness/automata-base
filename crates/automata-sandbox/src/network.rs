@@ -93,7 +93,7 @@ impl Endpoint {
 
     /// The port.
     #[must_use]
-    pub fn port(&self) -> u16 {
+    pub const fn port(&self) -> u16 {
         self.port
     }
 
@@ -148,7 +148,7 @@ impl NetworkMode {
     /// leaks: a cell that fetches a page during a run is a run that does not
     /// replay.
     #[must_use]
-    pub fn default_for_kernel() -> Self {
+    pub const fn default_for_kernel() -> Self {
         Self::Off
     }
 
@@ -195,7 +195,7 @@ impl NetworkMode {
     /// Only `off` does. `proxy` keeps the machine's network and narrows TCP with
     /// a ruleset, and `on` narrows nothing.
     #[must_use]
-    pub fn needs_namespace(&self) -> bool {
+    pub const fn needs_namespace(&self) -> bool {
         matches!(self, Self::Off)
     }
 
@@ -208,7 +208,7 @@ impl NetworkMode {
     /// the ruleset refuses every other TCP port, and on ABI 10 it refuses UDP
     /// outright.
     #[must_use]
-    pub fn allows_port(&self, port: u16) -> bool {
+    pub const fn allows_port(&self, port: u16) -> bool {
         match self {
             Self::Off => false,
             Self::On => true,

@@ -75,7 +75,7 @@ pub enum NoteDefect {
 impl NoteDefect {
     /// The line the defect is on, 1-based.
     #[must_use]
-    pub fn line(&self) -> usize {
+    pub const fn line(&self) -> usize {
         match self {
             Self::UnterminatedFrontmatter { line }
             | Self::FrontmatterLine { line, .. }
@@ -281,7 +281,7 @@ pub enum VaultError {
 impl VaultError {
     /// The code this refusal carries, from `docs/errors.md`.
     #[must_use]
-    pub fn code(&self) -> &'static str {
+    pub const fn code(&self) -> &'static str {
         match self {
             Self::Missing { .. } | Self::NotDirectory { .. } => CODE_MISSING,
             Self::Read { .. }

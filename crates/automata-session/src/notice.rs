@@ -57,17 +57,17 @@ pub enum Notice {
 impl fmt::Display for Notice {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
-            Notice::KernelLost { session, why } => write!(
+            Self::KernelLost { session, why } => write!(
                 f,
                 "{session}: the kernel namespace was not restored, {why}; the next turn \
                  starts from an empty namespace"
             ),
-            Notice::ModelCallUnfinished { seq, run } => write!(
+            Self::ModelCallUnfinished { seq, run } => write!(
                 f,
                 "{seq}: `{}` for run {run} never finished; the process died inside it",
                 kinds::MODEL_CALL_STARTED
             ),
-            Notice::ToolCallUnfinished { seq, run, tool } => write!(
+            Self::ToolCallUnfinished { seq, run, tool } => write!(
                 f,
                 "{seq}: `{}` for run {run} never finished; `{tool}` was dispatched and \
                  did not return",

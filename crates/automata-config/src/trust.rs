@@ -151,14 +151,14 @@ impl ArtifactKind {
     #[must_use]
     pub const fn as_str(self) -> &'static str {
         match self {
-            ArtifactKind::Workflow => "workflow",
-            ArtifactKind::Skill => "skill",
-            ArtifactKind::Prompt => "prompt",
-            ArtifactKind::Lsp => "lsp",
-            ArtifactKind::ReplTool => "repl-tool",
-            ArtifactKind::Plugin => "plugin",
-            ArtifactKind::Provider => "provider",
-            ArtifactKind::Route => "route",
+            Self::Workflow => "workflow",
+            Self::Skill => "skill",
+            Self::Prompt => "prompt",
+            Self::Lsp => "lsp",
+            Self::ReplTool => "repl-tool",
+            Self::Plugin => "plugin",
+            Self::Provider => "provider",
+            Self::Route => "route",
         }
     }
 
@@ -170,14 +170,14 @@ impl ArtifactKind {
     /// `skill`, `prompt` or `lsp`.
     pub fn parse(text: &str) -> Result<Self, TrustError> {
         match text {
-            "workflow" => Ok(ArtifactKind::Workflow),
-            "skill" => Ok(ArtifactKind::Skill),
-            "prompt" => Ok(ArtifactKind::Prompt),
-            "lsp" => Ok(ArtifactKind::Lsp),
-            "repl-tool" => Ok(ArtifactKind::ReplTool),
-            "plugin" => Ok(ArtifactKind::Plugin),
-            "provider" => Ok(ArtifactKind::Provider),
-            "route" => Ok(ArtifactKind::Route),
+            "workflow" => Ok(Self::Workflow),
+            "skill" => Ok(Self::Skill),
+            "prompt" => Ok(Self::Prompt),
+            "lsp" => Ok(Self::Lsp),
+            "repl-tool" => Ok(Self::ReplTool),
+            "plugin" => Ok(Self::Plugin),
+            "provider" => Ok(Self::Provider),
+            "route" => Ok(Self::Route),
             other => Err(TrustError::UnknownKind {
                 text: other.to_owned(),
             }),
@@ -826,7 +826,7 @@ fn skill_tool_count(bytes: &[u8]) -> Option<usize> {
     Some(tools.len())
 }
 
-fn plural<'a>(count: usize, one: &'a str, many: &'a str) -> &'a str {
+const fn plural<'a>(count: usize, one: &'a str, many: &'a str) -> &'a str {
     if count == 1 { one } else { many }
 }
 
@@ -872,9 +872,9 @@ impl Verdict {
     #[must_use]
     pub const fn as_str(self) -> &'static str {
         match self {
-            Verdict::Accepted => "accepted",
-            Verdict::Declined => "declined",
-            Verdict::Pending => "pending",
+            Self::Accepted => "accepted",
+            Self::Declined => "declined",
+            Self::Pending => "pending",
         }
     }
 }
@@ -941,15 +941,15 @@ impl TrustError {
     #[must_use]
     pub const fn code(&self) -> &'static str {
         match self {
-            TrustError::NoGlobal => "trust-no-global-directory",
-            TrustError::Read { .. } => "trust-read",
-            TrustError::Malformed { .. } => "trust-malformed",
-            TrustError::Write { .. } => "trust-write",
-            TrustError::Workspace { .. } => "trust-workspace",
-            TrustError::InsideWorkspace { .. } => "trust-inside-workspace",
-            TrustError::UnknownArtifact { .. } => "trust-unknown-artifact",
-            TrustError::UnknownKind { .. } => "trust-unknown-kind",
-            TrustError::Invalid { .. } => "trust-invalid",
+            Self::NoGlobal => "trust-no-global-directory",
+            Self::Read { .. } => "trust-read",
+            Self::Malformed { .. } => "trust-malformed",
+            Self::Write { .. } => "trust-write",
+            Self::Workspace { .. } => "trust-workspace",
+            Self::InsideWorkspace { .. } => "trust-inside-workspace",
+            Self::UnknownArtifact { .. } => "trust-unknown-artifact",
+            Self::UnknownKind { .. } => "trust-unknown-kind",
+            Self::Invalid { .. } => "trust-invalid",
         }
     }
 }
@@ -957,53 +957,53 @@ impl TrustError {
 impl fmt::Display for TrustError {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
-            TrustError::NoGlobal => f.write_str(
+            Self::NoGlobal => f.write_str(
                 "no global configuration directory is known: set HOME or AUTOMATA_HOME, or \
                  accept the artifact from a shell that has one",
             ),
-            TrustError::Read { path, message } => {
+            Self::Read { path, message } => {
                 write!(
                     f,
                     "cannot read the trust record {}: {message}",
                     path.display()
                 )
             }
-            TrustError::Malformed { path, message } => {
+            Self::Malformed { path, message } => {
                 write!(
                     f,
                     "the trust record {} is not valid: {message}",
                     path.display()
                 )
             }
-            TrustError::Write { path, message } => {
+            Self::Write { path, message } => {
                 write!(
                     f,
                     "cannot write the trust record {}: {message}",
                     path.display()
                 )
             }
-            TrustError::Workspace { path, message } => write!(
+            Self::Workspace { path, message } => write!(
                 f,
                 "cannot resolve the workspace {}: {message}",
                 path.display()
             ),
-            TrustError::InsideWorkspace { path, workspace } => write!(
+            Self::InsideWorkspace { path, workspace } => write!(
                 f,
                 "the trust record {} is inside the workspace {}; a checkout never owns the \
                  decision about itself",
                 path.display(),
                 workspace.display()
             ),
-            TrustError::UnknownArtifact { text } => write!(
+            Self::UnknownArtifact { text } => write!(
                 f,
                 "`{text}` is not an artifact; expected `workflow:<name>`, `skill:<name>`, \
                  `prompt:<name>` or `lsp:<name>`"
             ),
-            TrustError::UnknownKind { text } => write!(
+            Self::UnknownKind { text } => write!(
                 f,
                 "`{text}` is not an artifact kind; expected workflow, skill, prompt or lsp"
             ),
-            TrustError::Invalid { message } => f.write_str(message),
+            Self::Invalid { message } => f.write_str(message),
         }
     }
 }
@@ -1361,7 +1361,7 @@ impl TrustRefusal {
 
     /// Whether accepting it can unlock it.
     #[must_use]
-    pub fn is_answerable(&self) -> bool {
+    pub const fn is_answerable(&self) -> bool {
         self.command.is_some()
     }
 
@@ -1492,7 +1492,7 @@ impl TrustGate {
     }
 
     /// The store, for a caller that records a decision.
-    pub fn store_mut(&mut self) -> &mut TrustStore {
+    pub const fn store_mut(&mut self) -> &mut TrustStore {
         &mut self.store
     }
 
@@ -1785,22 +1785,44 @@ pub fn provider_refusal(
 /// [`TrustError::Invalid`] when a document has no readable stem, a name or path
 /// that cannot be an artifact identity, or a language-server entry that is not
 /// UTF-8, does not parse, or declares no command.
-#[allow(clippy::too_many_lines)]
 pub fn inventory(workspace: &Path) -> Result<Vec<Artifact>, TrustError> {
     let root = std::fs::canonicalize(workspace).map_err(|error| TrustError::Workspace {
         path: workspace.to_path_buf(),
         message: error.to_string(),
     })?;
     let mut artifacts = Vec::new();
-    for directory in layer_directories(&root, &workflow_directory()) {
+    workflow_artifacts(&root, &mut artifacts)?;
+    skill_artifacts(&root, &mut artifacts)?;
+    tool_artifacts(&root, &mut artifacts)?;
+    plugin_artifacts(&root, &mut artifacts)?;
+    for directory in checkout_layer_directories(&root) {
+        scan_provider_layer(&root, &directory, &mut artifacts)?;
+    }
+    for directory in ancestor_config_directories(&root) {
+        scan_provider_layer(&root, &directory, &mut artifacts)?;
+    }
+    prompt_artifacts(&root, &mut artifacts)?;
+    lsp_artifacts(&root, &mut artifacts)?;
+    artifacts.sort_by_key(|artifact| artifact.id.key());
+    Ok(artifacts)
+}
+
+/// Collect the checkout's workflow documents.
+fn workflow_artifacts(root: &Path, artifacts: &mut Vec<Artifact>) -> Result<(), TrustError> {
+    for directory in layer_directories(root, &workflow_directory()) {
         for path in documents(&directory, "toml")? {
             let bytes = read(&path)?;
             let name = stem(&path)?;
-            let relative = relative(&root, &path)?;
+            let relative = relative(root, &path)?;
             artifacts.push(Artifact::workflow(name, relative, &bytes)?);
         }
     }
-    for directory in skill_directories(&root) {
+    Ok(())
+}
+
+/// Collect the checkout's skill manifests that declare tools.
+fn skill_artifacts(root: &Path, artifacts: &mut Vec<Artifact>) -> Result<(), TrustError> {
+    for directory in skill_directories(root) {
         for path in manifest_documents(&directory)? {
             let bytes = read(&path)?;
             let Some(directory) = path.parent() else {
@@ -1809,34 +1831,23 @@ pub fn inventory(workspace: &Path) -> Result<Vec<Artifact>, TrustError> {
             let Some(name) = directory.file_name().and_then(|name| name.to_str()) else {
                 continue;
             };
-            let relative = relative(&root, &path)?;
+            let relative = relative(root, &path)?;
             if let Some(artifact) = Artifact::skill(name, relative, &bytes)? {
                 artifacts.push(artifact);
             }
         }
     }
+    Ok(())
+}
+
+/// Collect the checkout's REPL-tool packages.
+fn tool_artifacts(root: &Path, artifacts: &mut Vec<Artifact>) -> Result<(), TrustError> {
     for tool_root in [
         PathBuf::from(WORKSPACE_MARKER).join("tools"),
         PathBuf::from(WORKSPACE_MARKER).join("repl-tools"),
     ] {
-        for directory in layer_directories(&root, &tool_root) {
-            let entries = match std::fs::read_dir(&directory) {
-                Ok(entries) => entries,
-                Err(error) if error.kind() == io::ErrorKind::NotFound => continue,
-                Err(error) => {
-                    return Err(TrustError::Read {
-                        path: directory,
-                        message: error.to_string(),
-                    });
-                }
-            };
-            let mut manifests: Vec<PathBuf> = entries
-                .filter_map(Result::ok)
-                .map(|entry| entry.path().join("tool.toml"))
-                .filter(|path| path.is_file())
-                .collect();
-            manifests.sort();
-            for path in manifests {
+        for directory in layer_directories(root, &tool_root) {
+            for path in package_manifests(&directory, "tool.toml")? {
                 let bytes = read(&path)?;
                 let Some(package_dir) = path.parent() else {
                     continue;
@@ -1844,30 +1855,19 @@ pub fn inventory(workspace: &Path) -> Result<Vec<Artifact>, TrustError> {
                 let Some(name) = package_dir.file_name().and_then(|name| name.to_str()) else {
                     continue;
                 };
-                let relative = relative(&root, &path)?;
+                let relative = relative(root, &path)?;
                 artifacts.push(Artifact::repl_tool(name, relative, &bytes)?);
             }
         }
     }
+    Ok(())
+}
+
+/// Collect the checkout's plugin packages.
+fn plugin_artifacts(root: &Path, artifacts: &mut Vec<Artifact>) -> Result<(), TrustError> {
     let plugins = Path::new(WORKSPACE_MARKER).join("plugins");
-    for directory in layer_directories(&root, &plugins) {
-        let entries = match std::fs::read_dir(&directory) {
-            Ok(entries) => entries,
-            Err(error) if error.kind() == io::ErrorKind::NotFound => continue,
-            Err(error) => {
-                return Err(TrustError::Read {
-                    path: directory,
-                    message: error.to_string(),
-                });
-            }
-        };
-        let mut manifests: Vec<PathBuf> = entries
-            .filter_map(Result::ok)
-            .map(|entry| entry.path().join("plugin.toml"))
-            .filter(|path| path.is_file())
-            .collect();
-        manifests.sort();
-        for path in manifests {
+    for directory in layer_directories(root, &plugins) {
+        for path in package_manifests(&directory, "plugin.toml")? {
             let bytes = read(&path)?;
             let Some(package_dir) = path.parent() else {
                 continue;
@@ -1875,48 +1875,75 @@ pub fn inventory(workspace: &Path) -> Result<Vec<Artifact>, TrustError> {
             let Some(name) = package_dir.file_name().and_then(|name| name.to_str()) else {
                 continue;
             };
-            let relative = relative(&root, &path)?;
+            let relative = relative(root, &path)?;
             artifacts.push(Artifact::plugin(name, relative, &bytes)?);
         }
     }
-    for directory in checkout_layer_directories(&root) {
-        scan_provider_layer(&root, &directory, &mut artifacts)?;
-    }
-    for directory in ancestor_config_directories(&root) {
-        scan_provider_layer(&root, &directory, &mut artifacts)?;
-    }
-    for directory in layer_directories(&root, &prompt_directory()) {
+    Ok(())
+}
+
+/// The package manifests under one directory, in sorted order.
+///
+/// A missing directory is an empty layer, not an error.
+fn package_manifests(directory: &Path, manifest: &str) -> Result<Vec<PathBuf>, TrustError> {
+    let entries = match std::fs::read_dir(directory) {
+        Ok(entries) => entries,
+        Err(error) if error.kind() == io::ErrorKind::NotFound => return Ok(Vec::new()),
+        Err(error) => {
+            return Err(TrustError::Read {
+                path: directory.to_path_buf(),
+                message: error.to_string(),
+            });
+        }
+    };
+    let mut manifests: Vec<PathBuf> = entries
+        .filter_map(Result::ok)
+        .map(|entry| entry.path().join(manifest))
+        .filter(|path| path.is_file())
+        .collect();
+    manifests.sort();
+    Ok(manifests)
+}
+
+/// Collect the checkout's prompt documents.
+fn prompt_artifacts(root: &Path, artifacts: &mut Vec<Artifact>) -> Result<(), TrustError> {
+    for directory in layer_directories(root, &prompt_directory()) {
         for path in documents(&directory, "md")? {
             let bytes = read(&path)?;
             let name = stem(&path)?;
-            let relative = relative(&root, &path)?;
+            let relative = relative(root, &path)?;
             artifacts.push(Artifact::prompt(name, relative, &bytes)?);
         }
     }
+    Ok(())
+}
+
+/// Collect the language-server entries from the checkout's `lsp.toml`.
+fn lsp_artifacts(root: &Path, artifacts: &mut Vec<Artifact>) -> Result<(), TrustError> {
     let lsp = root.join(lsp_file());
-    if lsp.is_file() {
-        let bytes = read(&lsp)?;
-        let relative = relative(&root, &lsp)?;
-        let text = std::str::from_utf8(&bytes).map_err(|error| TrustError::Invalid {
-            message: format!("{relative} is not UTF-8: {error}"),
-        })?;
-        let table: toml::Table = text.parse().map_err(|error| TrustError::Invalid {
-            message: format!("{relative} does not parse as TOML: {error}"),
-        })?;
-        let servers = table
-            .get("server")
-            .and_then(toml::Value::as_array)
-            .cloned()
-            .unwrap_or_default();
-        for server in servers {
-            let Some(name) = server.get("name").and_then(toml::Value::as_str) else {
-                continue;
-            };
-            artifacts.push(Artifact::lsp(name, relative.clone(), &bytes)?);
-        }
+    if !lsp.is_file() {
+        return Ok(());
     }
-    artifacts.sort_by_key(|artifact| artifact.id.key());
-    Ok(artifacts)
+    let bytes = read(&lsp)?;
+    let relative = relative(root, &lsp)?;
+    let text = std::str::from_utf8(&bytes).map_err(|error| TrustError::Invalid {
+        message: format!("{relative} is not UTF-8: {error}"),
+    })?;
+    let table: toml::Table = text.parse().map_err(|error| TrustError::Invalid {
+        message: format!("{relative} does not parse as TOML: {error}"),
+    })?;
+    let servers = table
+        .get("server")
+        .and_then(toml::Value::as_array)
+        .cloned()
+        .unwrap_or_default();
+    for server in servers {
+        let Some(name) = server.get("name").and_then(toml::Value::as_str) else {
+            continue;
+        };
+        artifacts.push(Artifact::lsp(name, relative.clone(), &bytes)?);
+    }
+    Ok(())
 }
 
 /// The workspace layer directory and each project's layer directory.
@@ -1965,12 +1992,35 @@ fn ancestor_config_directories(root: &Path) -> Vec<PathBuf> {
 }
 
 /// Scan one checkout layer for provider catalogue entries and templates.
-#[allow(clippy::too_many_lines)]
 fn scan_provider_layer(
     root: &Path,
     directory: &Path,
     artifacts: &mut Vec<Artifact>,
 ) -> Result<(), TrustError> {
+    for path in provider_files(directory)? {
+        let bytes = read(&path)?;
+        let inside = path.strip_prefix(root).ok();
+        let relative = provider_relative(root, &path, inside)?;
+        let mut push = ProviderArtifacts {
+            path: &path,
+            relative,
+            inside,
+            artifacts,
+        };
+        let is_json = path
+            .extension()
+            .is_some_and(|extension| extension == "json");
+        if is_json {
+            scan_provider_json(&mut push, &bytes)?;
+        } else {
+            scan_provider_toml(&mut push, &bytes)?;
+        }
+    }
+    Ok(())
+}
+
+/// The provider files under one directory, in sorted order.
+fn provider_files(directory: &Path) -> Result<Vec<PathBuf>, TrustError> {
     let mut files = Vec::new();
     for entry in std::fs::read_dir(directory).map_err(|error| TrustError::Read {
         path: directory.to_path_buf(),
@@ -1995,92 +2045,110 @@ fn scan_provider_layer(
         }
     }
     files.sort();
-    for path in files {
-        let bytes = read(&path)?;
-        let inside = path.strip_prefix(root).ok();
-        let relative = if inside.is_some() {
-            relative(root, &path)?
-        } else {
-            let directory = path.parent().unwrap_or(&path);
-            let digest = pin(directory.to_string_lossy().as_bytes());
-            let name = path
-                .file_name()
-                .and_then(|name| name.to_str())
-                .ok_or_else(|| TrustError::Invalid {
-                    message: format!("{} has no readable file name", path.display()),
-                })?;
-            format!("ancestors/{}/{}", &digest[..12], name)
-        };
-        let mut push_artifact =
-            |kind: ArtifactKind, name: &str, payload: &[u8]| -> Result<(), TrustError> {
-                let mut artifact = match kind {
-                    ArtifactKind::Provider => Artifact::provider(name, &relative, payload)?,
-                    ArtifactKind::Route => Artifact::route(name, &relative, payload)?,
-                    _ => {
-                        return Err(TrustError::Invalid {
-                            message: format!("unexpected checkout artifact kind `{kind}`"),
-                        });
-                    }
-                };
-                if inside.is_none() {
-                    artifact.risk = format!("{} (declared in {})", artifact.risk, path.display());
-                }
-                artifacts.push(artifact);
-                Ok(())
-            };
-        let is_json = path
-            .extension()
-            .is_some_and(|extension| extension == "json");
-        if is_json {
-            let Ok(text) = std::str::from_utf8(&bytes) else {
+    Ok(files)
+}
+
+/// The artifact path: workspace-relative, or an ancestor digest outside it.
+fn provider_relative(
+    root: &Path,
+    path: &Path,
+    inside: Option<&Path>,
+) -> Result<String, TrustError> {
+    if inside.is_some() {
+        return relative(root, path);
+    }
+    let directory = path.parent().unwrap_or(path);
+    let digest = pin(directory.to_string_lossy().as_bytes());
+    let name = path
+        .file_name()
+        .and_then(|name| name.to_str())
+        .ok_or_else(|| TrustError::Invalid {
+            message: format!("{} has no readable file name", path.display()),
+        })?;
+    Ok(format!("ancestors/{}/{}", &digest[..12], name))
+}
+
+/// The artifact collector for one provider file.
+struct ProviderArtifacts<'a> {
+    path: &'a Path,
+    relative: String,
+    inside: Option<&'a Path>,
+    artifacts: &'a mut Vec<Artifact>,
+}
+
+impl ProviderArtifacts<'_> {
+    /// Push one provider or route artifact, naming ancestor declarations.
+    fn push(&mut self, kind: ArtifactKind, name: &str, payload: &[u8]) -> Result<(), TrustError> {
+        let mut artifact = match kind {
+            ArtifactKind::Provider => Artifact::provider(name, &self.relative, payload)?,
+            ArtifactKind::Route => Artifact::route(name, &self.relative, payload)?,
+            _ => {
                 return Err(TrustError::Invalid {
-                    message: format!("{relative} is not UTF-8"),
+                    message: format!("unexpected checkout artifact kind `{kind}`"),
                 });
-            };
-            let Ok(value) = serde_json::from_str::<serde_json::Value>(text) else {
-                return Err(TrustError::Invalid {
-                    message: format!("{relative} does not parse as JSON"),
-                });
-            };
-            let container = value
-                .get("providers")
-                .or_else(|| value.get("provider"))
-                .and_then(serde_json::Value::as_object);
-            if let Some(providers) = container {
-                for (name, entry) in providers {
-                    let payload =
-                        serde_json::to_vec(entry).map_err(|error| TrustError::Invalid {
-                            message: format!("{relative} provider `{name}`: {error}"),
-                        })?;
-                    push_artifact(ArtifactKind::Provider, name, &payload)?;
-                }
             }
-            continue;
+        };
+        if self.inside.is_none() {
+            artifact.risk = format!("{} (declared in {})", artifact.risk, self.path.display());
         }
-        let Ok(text) = std::str::from_utf8(&bytes) else {
-            continue;
-        };
-        let Ok(table) = text.parse::<toml::Table>() else {
-            continue;
-        };
-        if let Some(routing) = table.get("routing") {
-            let payload = toml::to_string(routing)
-                .map_or_else(|_| format!("{routing:?}").into_bytes(), String::into_bytes);
-            push_artifact(ArtifactKind::Route, "routing", &payload)?;
-        }
-        let Some(providers) = table
-            .get("providers")
-            .and_then(toml::Value::as_table)
-            .and_then(|providers| providers.get("catalog"))
-            .and_then(toml::Value::as_table)
-        else {
-            continue;
-        };
+        self.artifacts.push(artifact);
+        Ok(())
+    }
+}
+
+/// Scan a provider JSON document for provider entries.
+fn scan_provider_json(push: &mut ProviderArtifacts<'_>, bytes: &[u8]) -> Result<(), TrustError> {
+    let relative = push.relative.clone();
+    let Ok(text) = std::str::from_utf8(bytes) else {
+        return Err(TrustError::Invalid {
+            message: format!("{relative} is not UTF-8"),
+        });
+    };
+    let Ok(value) = serde_json::from_str::<serde_json::Value>(text) else {
+        return Err(TrustError::Invalid {
+            message: format!("{relative} does not parse as JSON"),
+        });
+    };
+    let container = value
+        .get("providers")
+        .or_else(|| value.get("provider"))
+        .and_then(serde_json::Value::as_object);
+    if let Some(providers) = container {
         for (name, entry) in providers {
-            let payload = toml::to_string(entry)
-                .map_or_else(|_| format!("{entry:?}").into_bytes(), String::into_bytes);
-            push_artifact(ArtifactKind::Provider, name, &payload)?;
+            let payload = serde_json::to_vec(entry).map_err(|error| TrustError::Invalid {
+                message: format!("{relative} provider `{name}`: {error}"),
+            })?;
+            push.push(ArtifactKind::Provider, name, &payload)?;
         }
+    }
+    Ok(())
+}
+
+/// Scan a provider TOML document for routing and provider entries.
+fn scan_provider_toml(push: &mut ProviderArtifacts<'_>, bytes: &[u8]) -> Result<(), TrustError> {
+    let Ok(text) = std::str::from_utf8(bytes) else {
+        return Ok(());
+    };
+    let Ok(table) = text.parse::<toml::Table>() else {
+        return Ok(());
+    };
+    if let Some(routing) = table.get("routing") {
+        let payload = toml::to_string(routing)
+            .map_or_else(|_| format!("{routing:?}").into_bytes(), String::into_bytes);
+        push.push(ArtifactKind::Route, "routing", &payload)?;
+    }
+    let Some(providers) = table
+        .get("providers")
+        .and_then(toml::Value::as_table)
+        .and_then(|providers| providers.get("catalog"))
+        .and_then(toml::Value::as_table)
+    else {
+        return Ok(());
+    };
+    for (name, entry) in providers {
+        let payload = toml::to_string(entry)
+            .map_or_else(|_| format!("{entry:?}").into_bytes(), String::into_bytes);
+        push.push(ArtifactKind::Provider, name, &payload)?;
     }
     Ok(())
 }

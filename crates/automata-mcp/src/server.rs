@@ -189,8 +189,8 @@ impl Refusal {
 
     /// A refusal with its code and the reason a client reads.
     #[must_use]
-    pub fn new(code: &'static str, reason: impl Into<String>) -> Refusal {
-        Refusal {
+    pub fn new(code: &'static str, reason: impl Into<String>) -> Self {
+        Self {
             code,
             reason: reason.into(),
         }
@@ -198,7 +198,7 @@ impl Refusal {
 
     /// The code.
     #[must_use]
-    pub fn code(&self) -> &'static str {
+    pub const fn code(&self) -> &'static str {
         self.code
     }
 
@@ -236,13 +236,13 @@ pub enum Reach {
 impl Reach {
     /// Whether the tool may change something.
     #[must_use]
-    pub fn is_write(self) -> bool {
+    pub const fn is_write(self) -> bool {
         matches!(self, Self::Write)
     }
 
     /// The word an audit line carries.
     #[must_use]
-    pub fn as_str(self) -> &'static str {
+    pub const fn as_str(self) -> &'static str {
         match self {
             Self::Read => "read",
             Self::Write => "write",
@@ -272,7 +272,7 @@ impl Tool {
         description: impl Into<String>,
         input_schema: Value,
         reach: Reach,
-    ) -> Tool {
+    ) -> Self {
         let name = name.into();
         let mut entry = json!({
             "name": name,
@@ -280,7 +280,7 @@ impl Tool {
             "inputSchema": Value::Null,
         });
         entry["inputSchema"] = input_schema;
-        Tool { entry, name, reach }
+        Self { entry, name, reach }
     }
 
     /// A tool from an entry an adapter already rendered.
@@ -290,7 +290,7 @@ impl Tool {
     /// Returns [`Refusal::MALFORMED`] when the entry has no `name`, or the name
     /// is not a non-empty string. The rest of the object is kept unchanged,
     /// including members this crate does not know.
-    pub fn from_entry(entry: &Value, reach: Reach) -> Result<Tool, Refusal> {
+    pub fn from_entry(entry: &Value, reach: Reach) -> Result<Self, Refusal> {
         let name = entry
             .get("name")
             .and_then(Value::as_str)
@@ -298,7 +298,7 @@ impl Tool {
             .ok_or_else(|| {
                 Refusal::new(Refusal::MALFORMED, "a `tools/list` entry has no `name`")
             })?;
-        Ok(Tool {
+        Ok(Self {
             entry: entry.clone(),
             name: name.to_owned(),
             reach,
@@ -313,13 +313,13 @@ impl Tool {
 
     /// Whether the tool reads or writes.
     #[must_use]
-    pub fn reach(&self) -> Reach {
+    pub const fn reach(&self) -> Reach {
         self.reach
     }
 
     /// The `tools/list` object, exactly as the adapter rendered it.
     #[must_use]
-    pub fn entry(&self) -> &Value {
+    pub const fn entry(&self) -> &Value {
         &self.entry
     }
 }
@@ -365,8 +365,8 @@ impl Resource {
         uri: impl Into<String>,
         name: impl Into<String>,
         mime_type: impl Into<String>,
-    ) -> Resource {
-        Resource {
+    ) -> Self {
+        Self {
             uri: uri.into(),
             name: name.into(),
             mime_type: mime_type.into(),
@@ -410,8 +410,8 @@ pub struct Document {
 impl Document {
     /// A document and the type of its body.
     #[must_use]
-    pub fn new(text: impl Into<String>, mime_type: impl Into<String>) -> Document {
-        Document {
+    pub fn new(text: impl Into<String>, mime_type: impl Into<String>) -> Self {
+        Self {
             text: text.into(),
             mime_type: mime_type.into(),
         }
@@ -460,8 +460,8 @@ pub struct Skill {
 impl Skill {
     /// A skill with the one-sentence description its declaration carries.
     #[must_use]
-    pub fn new(name: impl Into<String>, description: impl Into<String>) -> Skill {
-        Skill {
+    pub fn new(name: impl Into<String>, description: impl Into<String>) -> Self {
+        Self {
             name: name.into(),
             description: description.into(),
         }
@@ -507,8 +507,8 @@ impl SkillDocument {
         name: impl Into<String>,
         description: impl Into<String>,
         document: impl Into<String>,
-    ) -> SkillDocument {
-        SkillDocument {
+    ) -> Self {
+        Self {
             name: name.into(),
             description: description.into(),
             document: document.into(),
@@ -568,7 +568,7 @@ pub enum Served {
 impl Served {
     /// The word an audit sink records.
     #[must_use]
-    pub fn as_str(self) -> &'static str {
+    pub const fn as_str(self) -> &'static str {
         match self {
             Self::Allowed => "allowed",
             Self::Denied => "denied",
@@ -602,8 +602,8 @@ impl Audited {
         served: Served,
         verdict: Option<Verdict>,
         code: Option<&'static str>,
-    ) -> Audited {
-        Audited {
+    ) -> Self {
+        Self {
             tool: tool.to_owned(),
             reach,
             served,
@@ -620,25 +620,25 @@ impl Audited {
 
     /// Whether the tool reads or writes.
     #[must_use]
-    pub fn reach(&self) -> Reach {
+    pub const fn reach(&self) -> Reach {
         self.reach
     }
 
     /// How the call ended.
     #[must_use]
-    pub fn served(&self) -> Served {
+    pub const fn served(&self) -> Served {
         self.served
     }
 
     /// The gate's answer, when a gate was asked.
     #[must_use]
-    pub fn verdict(&self) -> Option<Verdict> {
+    pub const fn verdict(&self) -> Option<Verdict> {
         self.verdict
     }
 
     /// The typed code the client was given, when the call did not run.
     #[must_use]
-    pub fn code(&self) -> Option<&'static str> {
+    pub const fn code(&self) -> Option<&'static str> {
         self.code
     }
 }
@@ -705,7 +705,7 @@ impl Notes {
     /// directory. A root that is stored as written could be replaced by a
     /// symlink afterwards, and containment would then compare against a path
     /// that is no longer the tree a read reaches.
-    pub fn new(root: impl AsRef<Path>) -> Result<Notes, Refusal> {
+    pub fn new(root: impl AsRef<Path>) -> Result<Self, Refusal> {
         let root =
             automata_permissions::resource::canonical_root(root.as_ref()).map_err(|error| {
                 Refusal::new(
@@ -713,7 +713,7 @@ impl Notes {
                     format!("the vault root is not usable: {error}"),
                 )
             })?;
-        Ok(Notes { root })
+        Ok(Self { root })
     }
 
     /// The canonical root.
@@ -878,13 +878,13 @@ pub struct Generated {
 impl Generated {
     /// An empty set.
     #[must_use]
-    pub fn new() -> Generated {
-        Generated::default()
+    pub fn new() -> Self {
+        Self::default()
     }
 
     /// Add one document.
     #[must_use]
-    pub fn with(mut self, resource: Resource, document: Document) -> Generated {
+    pub fn with(mut self, resource: Resource, document: Document) -> Self {
         self.entries
             .insert(resource.uri().to_owned(), (resource, document));
         self
@@ -915,6 +915,16 @@ impl Resources for Generated {
 /// mutable for exactly one reason - the handshake - and a host that answers many
 /// connections holds it behind its own lock or builds one per connection, which
 /// is the daemon's decision and not this type's.
+/// Whether a server exposes write tools.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+pub enum WriteAccess {
+    /// Write tools are hidden.
+    Disabled,
+    /// Write tools are exposed.
+    Enabled,
+}
+
+/// The MCP server over its provider seams and gate.
 pub struct Server {
     name: String,
     tools: Vec<Arc<dyn Tools>>,
@@ -929,8 +939,8 @@ pub struct Server {
 impl Server {
     /// A server for `gate`, with no providers and no write tools.
     #[must_use]
-    pub fn new(gate: Arc<dyn Gate>) -> Server {
-        Server {
+    pub fn new(gate: Arc<dyn Gate>) -> Self {
+        Self {
             name: SERVER_NAME.to_owned(),
             tools: Vec::new(),
             resources: Vec::new(),
@@ -945,7 +955,7 @@ impl Server {
     /// Register a tool provider. Several compose in registration order, and the
     /// first provider to declare a name owns it.
     #[must_use]
-    pub fn with_tools(mut self, tools: Arc<dyn Tools>) -> Server {
+    pub fn with_tools(mut self, tools: Arc<dyn Tools>) -> Self {
         self.tools.push(tools);
         self
     }
@@ -953,29 +963,30 @@ impl Server {
     /// Register a resource provider. A read stops at the first provider that
     /// owns the URI.
     #[must_use]
-    pub fn with_resources(mut self, resources: Arc<dyn Resources>) -> Server {
+    pub fn with_resources(mut self, resources: Arc<dyn Resources>) -> Self {
         self.resources.push(resources);
         self
     }
 
     /// Register a skill provider. The first provider to list a name owns it.
     #[must_use]
-    pub fn with_skills(mut self, skills: Arc<dyn Skills>) -> Server {
+    pub fn with_skills(mut self, skills: Arc<dyn Skills>) -> Self {
         self.skills.push(skills);
         self
     }
 
     /// Bind the sink a served call writes one line to.
     #[must_use]
-    pub fn with_audit(mut self, audit: Arc<dyn Audit>) -> Server {
+    pub fn with_audit(mut self, audit: Arc<dyn Audit>) -> Self {
         self.audit = audit;
         self
     }
 
     /// Expose write tools. Off until this is called with `true`.
+    /// Expose or hide write tools.
     #[must_use]
-    pub fn with_writes(mut self, enabled: bool) -> Server {
-        self.writes = enabled;
+    pub const fn with_writes(mut self, access: WriteAccess) -> Self {
+        self.writes = matches!(access, WriteAccess::Enabled);
         self
     }
 
@@ -988,7 +999,7 @@ impl Server {
 
     /// Whether write tools are exposed.
     #[must_use]
-    pub fn writes(&self) -> bool {
+    pub const fn writes(&self) -> bool {
         self.writes
     }
 
@@ -1169,7 +1180,11 @@ impl Server {
                 Some(json!({"code": "mcp.writes_disabled", "tool": name})),
             ));
         }
-        let call = Call::new(self.name.clone(), name, tool.reach().is_write());
+        let call = Call::new(
+            self.name.clone(),
+            name,
+            crate::gate::Destructive::from(tool.reach().is_write()),
+        );
         let verdict = self.gate.decide(&call).for_call(&call);
         match verdict.decision() {
             Decision::Allow => {}
@@ -1371,8 +1386,8 @@ pub struct HttpRequest {
 impl HttpRequest {
     /// A request with a method and a body.
     #[must_use]
-    pub fn new(method: impl Into<String>, body: impl Into<String>) -> HttpRequest {
-        HttpRequest {
+    pub fn new(method: impl Into<String>, body: impl Into<String>) -> Self {
+        Self {
             method: method.into(),
             headers: Vec::new(),
             body: body.into(),
@@ -1381,13 +1396,13 @@ impl HttpRequest {
 
     /// A `POST`, the one method streamable HTTP uses for a message.
     #[must_use]
-    pub fn post(body: impl Into<String>) -> HttpRequest {
-        HttpRequest::new("POST", body)
+    pub fn post(body: impl Into<String>) -> Self {
+        Self::new("POST", body)
     }
 
     /// Add one header.
     #[must_use]
-    pub fn with_header(mut self, name: &str, value: &str) -> HttpRequest {
+    pub fn with_header(mut self, name: &str, value: &str) -> Self {
         self.headers
             .push((name.to_ascii_lowercase(), value.to_owned()));
         self
@@ -1424,8 +1439,8 @@ pub struct HttpResponse {
 }
 
 impl HttpResponse {
-    fn new(status: u16, headers: Vec<(String, String)>, body: String) -> HttpResponse {
-        HttpResponse {
+    const fn new(status: u16, headers: Vec<(String, String)>, body: String) -> Self {
+        Self {
             status,
             headers,
             body,
@@ -1434,7 +1449,7 @@ impl HttpResponse {
 
     /// The status code.
     #[must_use]
-    pub fn status(&self) -> u16 {
+    pub const fn status(&self) -> u16 {
         self.status
     }
 
@@ -1471,14 +1486,14 @@ pub struct StreamableHttp {
 impl StreamableHttp {
     /// A transport with no session header: every request is independent.
     #[must_use]
-    pub fn new() -> StreamableHttp {
-        StreamableHttp { session: None }
+    pub const fn new() -> Self {
+        Self { session: None }
     }
 
     /// A transport that names one session.
     #[must_use]
-    pub fn with_session(session: impl Into<String>) -> StreamableHttp {
-        StreamableHttp {
+    pub fn with_session(session: impl Into<String>) -> Self {
+        Self {
             session: Some(session.into()),
         }
     }
@@ -1705,7 +1720,7 @@ mod tests {
     use super::{
         Audit, Audited, Document, Generated, HttpRequest, MAX_RESOURCE_BYTES, MAX_RESOURCES,
         Message, Notes, Outcome, PROTOCOL_VERSION, Reach, Refusal, Resource, Resources, Served,
-        Server, Skill, SkillDocument, Skills, StreamableHttp, Tool, Tools,
+        Server, Skill, SkillDocument, Skills, StreamableHttp, Tool, Tools, WriteAccess,
     };
     use crate::gate::{Basis, Call, Decision, Gate, Verdict};
     use crate::message::Id;
@@ -1867,8 +1882,14 @@ mod tests {
         fixture: automata_testkit::TempDir,
     }
 
+    #[derive(Clone, Copy)]
+    enum Writes {
+        Enabled,
+        Disabled,
+    }
+
     /// A vault with one note, and a generated coverage card and plan snapshot.
-    fn start(verdict: Verdict, writes: bool) -> Result<Harness, Box<dyn std::error::Error>> {
+    fn start(verdict: Verdict, writes: Writes) -> Result<Harness, Box<dyn std::error::Error>> {
         let fixture = automata_testkit::TempDir::new("mcp-server")?;
         let root = fixture.join("vault");
         std::fs::create_dir_all(root.join("public"))?;
@@ -1904,7 +1925,11 @@ mod tests {
             ))
             .with_skills(Arc::new(Catalog))
             .with_audit(Arc::clone(&records) as Arc<dyn Audit>)
-            .with_writes(writes);
+            .with_writes(if matches!(writes, Writes::Enabled) {
+                WriteAccess::Enabled
+            } else {
+                WriteAccess::Disabled
+            });
         // A connected client has completed the handshake before it calls
         // anything; the harness stands for one, so the guard does not turn every
         // test below into a test of the guard.
@@ -1991,7 +2016,7 @@ mod tests {
     #[test]
     fn server_lists_tools_reads_a_note_and_lists_skills() -> Result<(), Box<dyn std::error::Error>>
     {
-        let mut harness = start(Verdict::allow(Basis::Rule), false)?;
+        let mut harness = start(Verdict::allow(Basis::Rule), Writes::Disabled)?;
         let frames = [
             serde_json::json!({"jsonrpc": "2.0", "id": 1, "method": "initialize",
                 "params": {"protocolVersion": PROTOCOL_VERSION}}),
@@ -2090,7 +2115,7 @@ mod tests {
 
     #[test]
     fn server_a_resource_cannot_escape_the_vault_root() -> Result<(), Box<dyn std::error::Error>> {
-        let mut harness = start(Verdict::allow(Basis::Rule), false)?;
+        let mut harness = start(Verdict::allow(Basis::Rule), Writes::Disabled)?;
         let outside = harness.fixture.join("outside.md");
         std::fs::write(&outside, "a secret outside the vault\n")?;
         let root = harness.fixture.join("vault");
@@ -2152,7 +2177,7 @@ mod tests {
 
     #[test]
     fn server_a_resource_read_refuses_a_hardlink() -> Result<(), Box<dyn std::error::Error>> {
-        let mut harness = start(Verdict::allow(Basis::Rule), false)?;
+        let mut harness = start(Verdict::allow(Basis::Rule), Writes::Disabled)?;
         let root = harness.fixture.join("vault");
         std::fs::create_dir_all(root.join("internal"))?;
         std::fs::write(root.join("internal/b.md"), "SECRET\n")?;
@@ -2195,7 +2220,7 @@ mod tests {
     #[test]
     fn server_a_resource_read_refuses_a_note_over_the_limit()
     -> Result<(), Box<dyn std::error::Error>> {
-        let mut harness = start(Verdict::allow(Basis::Rule), false)?;
+        let mut harness = start(Verdict::allow(Basis::Rule), Writes::Disabled)?;
         let root = harness.fixture.join("vault");
         std::fs::write(
             root.join("public/big.md"),
@@ -2227,7 +2252,7 @@ mod tests {
     fn server_a_resource_list_is_capped() -> Result<(), Box<dyn std::error::Error>> {
         // One provider's own walk is bounded, so a vault with one note over the
         // cap lists exactly the cap.
-        let harness = start(Verdict::allow(Basis::Rule), false)?;
+        let harness = start(Verdict::allow(Basis::Rule), Writes::Disabled)?;
         let root = harness.fixture.join("vault");
         std::fs::create_dir_all(root.join("bulk"))?;
         for index in 0..=MAX_RESOURCES {
@@ -2301,7 +2326,7 @@ mod tests {
 
     #[test]
     fn server_a_malformed_skill_uri_is_invalid_params() -> Result<(), Box<dyn std::error::Error>> {
-        let mut harness = start(Verdict::allow(Basis::Rule), false)?;
+        let mut harness = start(Verdict::allow(Basis::Rule), Writes::Disabled)?;
         for uri in [
             "skill://alpha",
             "skill://alpha/README.md",
@@ -2332,7 +2357,7 @@ mod tests {
 
     #[test]
     fn server_every_exposed_tool_is_permission_checked() -> Result<(), Box<dyn std::error::Error>> {
-        let harness = start(Verdict::deny(Basis::Rule), false)?;
+        let harness = start(Verdict::deny(Basis::Rule), Writes::Disabled)?;
         let mut server = harness.server;
         let reply = call(
             &mut server,
@@ -2363,7 +2388,7 @@ mod tests {
     #[test]
     fn server_a_write_tool_is_off_until_enabled_and_then_checked()
     -> Result<(), Box<dyn std::error::Error>> {
-        let harness = start(Verdict::allow(Basis::Rule), false)?;
+        let harness = start(Verdict::allow(Basis::Rule), Writes::Disabled)?;
         let mut server = harness.server;
         let reply = call(
             &mut server,
@@ -2381,7 +2406,7 @@ mod tests {
         assert_eq!(lines[0].served(), Served::Disabled);
         assert_eq!(lines[0].reach(), Reach::Write);
 
-        let harness = start(Verdict::allow(Basis::Rule), true)?;
+        let harness = start(Verdict::allow(Basis::Rule), Writes::Enabled)?;
         let mut server = harness.server;
         let listed = server
             .handle(&Message::request(
@@ -2482,7 +2507,7 @@ mod tests {
     #[test]
     fn server_a_destructive_tool_is_never_allowed_by_silence()
     -> Result<(), Box<dyn std::error::Error>> {
-        let harness = start(Verdict::allow(Basis::Default), true)?;
+        let harness = start(Verdict::allow(Basis::Default), Writes::Enabled)?;
         let mut server = harness.server;
         let reply = call(&mut server, "plan.edit", &serde_json::json!({}))?;
         assert_eq!(code(&reply)?, "mcp.denied", "{reply:?}");
@@ -2505,7 +2530,7 @@ mod tests {
     #[test]
     fn server_streamable_http_carries_one_message_per_post()
     -> Result<(), Box<dyn std::error::Error>> {
-        let harness = start(Verdict::allow(Basis::Rule), false)?;
+        let harness = start(Verdict::allow(Basis::Rule), Writes::Disabled)?;
         let mut server = harness.server;
         let http = StreamableHttp::with_session("session-7");
 
@@ -2572,7 +2597,7 @@ mod tests {
 
     #[test]
     fn server_answers_a_broken_frame_and_keeps_serving() -> Result<(), Box<dyn std::error::Error>> {
-        let harness = start(Verdict::allow(Basis::Rule), false)?;
+        let harness = start(Verdict::allow(Basis::Rule), Writes::Disabled)?;
         let mut server = harness.server;
         let input = "this is not json\n{\"jsonrpc\":\"2.0\",\"id\":9,\"method\":\"ping\"}\n";
         let mut output = Vec::new();

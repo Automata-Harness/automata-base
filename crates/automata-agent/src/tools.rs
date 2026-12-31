@@ -55,7 +55,7 @@ pub struct ToolRequest<'a> {
 impl<'a> ToolRequest<'a> {
     /// A call, with the token and the deadline the run is under.
     #[must_use]
-    pub fn new(call: &'a ToolCall, cancel: &'a Cancel, deadline: Millis) -> Self {
+    pub const fn new(call: &'a ToolCall, cancel: &'a Cancel, deadline: Millis) -> Self {
         Self {
             call,
             cancel,
@@ -65,7 +65,7 @@ impl<'a> ToolRequest<'a> {
 
     /// The call the model made: its id, its name and its raw arguments.
     #[must_use]
-    pub fn call(&self) -> &'a ToolCall {
+    pub const fn call(&self) -> &'a ToolCall {
         self.call
     }
 
@@ -98,13 +98,13 @@ impl<'a> ToolRequest<'a> {
 
     /// The token the tool must watch.
     #[must_use]
-    pub fn cancel(&self) -> &'a Cancel {
+    pub const fn cancel(&self) -> &'a Cancel {
         self.cancel
     }
 
     /// The instant the run must be finished by.
     #[must_use]
-    pub fn deadline(&self) -> Millis {
+    pub const fn deadline(&self) -> Millis {
         self.deadline
     }
 }
@@ -168,7 +168,7 @@ pub enum ToolError {
 impl ToolError {
     /// The code a caller branches on, from the closed set.
     #[must_use]
-    pub fn code(&self) -> ErrorCode {
+    pub const fn code(&self) -> ErrorCode {
         match self {
             Self::Unknown { .. } => ErrorCode::ToolUnknown,
             Self::Schema { .. } => ErrorCode::ToolInvalidArgument,

@@ -95,7 +95,7 @@ impl Visibility {
     /// sorted away from the notes in a file listing, and the frontmatter says
     /// what the note *is*.
     #[must_use]
-    pub fn as_str(self) -> &'static str {
+    pub const fn as_str(self) -> &'static str {
         match self {
             Self::Public => "public",
             Self::Internal => "internal",
@@ -105,7 +105,7 @@ impl Visibility {
 
     /// The folder that declares this visibility.
     #[must_use]
-    pub fn folder(self) -> &'static str {
+    pub const fn folder(self) -> &'static str {
         match self {
             Self::Public => PUBLIC,
             Self::Internal => INTERNAL,

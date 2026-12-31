@@ -61,13 +61,13 @@ pub enum ResourceKind {
 impl ResourceKind {
     /// The word a refusal uses.
     #[must_use]
-    pub fn as_str(self) -> &'static str {
+    pub const fn as_str(self) -> &'static str {
         match self {
-            ResourceKind::Path => "path",
-            ResourceKind::Command => "command",
-            ResourceKind::Network => "network",
-            ResourceKind::Mcp => "mcp",
-            ResourceKind::Name => "name",
+            Self::Path => "path",
+            Self::Command => "command",
+            Self::Network => "network",
+            Self::Mcp => "mcp",
+            Self::Name => "name",
         }
     }
 }
@@ -135,7 +135,7 @@ impl PathResource {
     /// [`PermissionError::EscapesRoot`] when the resolved path is outside the
     /// root, and [`PermissionError::Unresolvable`] for a symlink cycle or an
     /// unreadable link.
-    pub fn normalize(spec: &str, root: &Path) -> Result<PathResource, PermissionError> {
+    pub fn normalize(spec: &str, root: &Path) -> Result<Self, PermissionError> {
         if spec.is_empty() {
             return Err(PermissionError::EmptyResource);
         }
@@ -167,7 +167,7 @@ impl PathResource {
                 root: root.to_path_buf(),
             });
         };
-        Ok(PathResource {
+        Ok(Self {
             relative: relative.to_string_lossy().into_owned(),
             absolute: canonical,
         })
@@ -284,7 +284,7 @@ impl CommandResource {
     /// Returns [`PermissionError::EmptyResource`] for an empty `program`,
     /// [`PermissionError::NulByte`] when the program or an argument contains a
     /// NUL, and [`PermissionError::ParentEscape`] for a `..` in `program`.
-    pub fn new(program: &str, args: &[String]) -> Result<CommandResource, PermissionError> {
+    pub fn new(program: &str, args: &[String]) -> Result<Self, PermissionError> {
         if program.is_empty() {
             return Err(PermissionError::EmptyResource);
         }
@@ -302,7 +302,7 @@ impl CommandResource {
             return Err(PermissionError::NulByte);
         }
         let program = program.strip_prefix("./").unwrap_or(program);
-        Ok(CommandResource {
+        Ok(Self {
             program: program.to_owned(),
             args: args.to_vec(),
         })
@@ -360,7 +360,7 @@ impl NetworkTarget {
     /// spec is empty, carries a NUL, control or space, has an empty scheme, a
     /// scheme other than http, https, ws or wss, no host, an IPv6 literal, a
     /// non-numeric port or a zero port.
-    pub fn parse(spec: &str) -> Result<NetworkTarget, PermissionError> {
+    pub fn parse(spec: &str) -> Result<Self, PermissionError> {
         // Drop the fragment before anything else. `#` starts one in a URL, so
         // the head is the resource and the rest is never dialled.
         let spec = match spec.split_once('#') {
@@ -417,7 +417,7 @@ impl NetworkTarget {
             }
             None => (authority, default_port),
         };
-        Ok(NetworkTarget {
+        Ok(Self {
             scheme,
             host: host.to_ascii_lowercase(),
             port,
@@ -439,7 +439,7 @@ impl NetworkTarget {
 
     /// The port, explicit or the scheme's default.
     #[must_use]
-    pub fn port(&self) -> u16 {
+    pub const fn port(&self) -> u16 {
         self.port
     }
 
@@ -477,7 +477,7 @@ impl McpTarget {
     /// Returns [`PermissionError::MalformedMcp`] naming the reason when the spec
     /// carries a NUL, control or space, is not `server/tool`, has an empty half,
     /// or names more than one tool.
-    pub fn parse(spec: &str) -> Result<McpTarget, PermissionError> {
+    pub fn parse(spec: &str) -> Result<Self, PermissionError> {
         let malformed = |message: &'static str| PermissionError::MalformedMcp {
             spec: spec.to_owned(),
             message,
@@ -496,7 +496,7 @@ impl McpTarget {
         if tool.contains('/') {
             return Err(malformed("it names more than one tool"));
         }
-        Ok(McpTarget {
+        Ok(Self {
             server: server.to_owned(),
             tool: tool.to_owned(),
         })
@@ -562,18 +562,18 @@ impl Resource {
     /// target returns [`PermissionError::MalformedNetwork`]; an MCP target
     /// returns [`PermissionError::MalformedMcp`]; and a name returns
     /// [`PermissionError::MalformedName`].
-    pub fn parse(action: Action, spec: &str, root: &Path) -> Result<Resource, PermissionError> {
+    pub fn parse(action: Action, spec: &str, root: &Path) -> Result<Self, PermissionError> {
         match action.kind() {
-            ResourceKind::Path => Ok(Resource::Path(PathResource::normalize(spec, root)?)),
+            ResourceKind::Path => Ok(Self::Path(PathResource::normalize(spec, root)?)),
             ResourceKind::Command => {
                 let mut words = spec.split_whitespace();
                 let program = words.next().ok_or(PermissionError::EmptyResource)?;
                 let args: Vec<String> = words.map(str::to_owned).collect();
-                Ok(Resource::Command(CommandResource::new(program, &args)?))
+                Ok(Self::Command(CommandResource::new(program, &args)?))
             }
-            ResourceKind::Network => Ok(Resource::Network(NetworkTarget::parse(spec)?)),
-            ResourceKind::Mcp => Ok(Resource::Mcp(McpTarget::parse(spec)?)),
-            ResourceKind::Name => Resource::name(action, spec),
+            ResourceKind::Network => Ok(Self::Network(NetworkTarget::parse(spec)?)),
+            ResourceKind::Mcp => Ok(Self::Mcp(McpTarget::parse(spec)?)),
+            ResourceKind::Name => Self::name(action, spec),
         }
     }
 
@@ -588,7 +588,7 @@ impl Resource {
     /// Returns [`PermissionError::MalformedName`] naming the reason when the
     /// spec is empty, carries a NUL, control or whitespace, or is not decimal
     /// digits for [`Action::ProcKill`].
-    pub fn name(action: Action, spec: &str) -> Result<Resource, PermissionError> {
+    pub fn name(action: Action, spec: &str) -> Result<Self, PermissionError> {
         let malformed = |message: &'static str| PermissionError::MalformedName {
             spec: spec.to_owned(),
             message,
@@ -605,18 +605,18 @@ impl Resource {
         if action == Action::ProcKill && !spec.chars().all(|c| c.is_ascii_digit()) {
             return Err(malformed("a pid is decimal digits and nothing else"));
         }
-        Ok(Resource::Name(spec.to_owned()))
+        Ok(Self::Name(spec.to_owned()))
     }
 
     /// The kind of this resource.
     #[must_use]
-    pub fn kind(&self) -> ResourceKind {
+    pub const fn kind(&self) -> ResourceKind {
         match self {
-            Resource::Path(_) => ResourceKind::Path,
-            Resource::Command(_) => ResourceKind::Command,
-            Resource::Network(_) => ResourceKind::Network,
-            Resource::Mcp(_) => ResourceKind::Mcp,
-            Resource::Name(_) => ResourceKind::Name,
+            Self::Path(_) => ResourceKind::Path,
+            Self::Command(_) => ResourceKind::Command,
+            Self::Network(_) => ResourceKind::Network,
+            Self::Mcp(_) => ResourceKind::Mcp,
+            Self::Name(_) => ResourceKind::Name,
         }
     }
 
@@ -634,11 +634,11 @@ impl Resource {
     #[must_use]
     pub fn match_text(&self) -> String {
         match self {
-            Resource::Path(path) => path.relative.clone(),
-            Resource::Command(command) => command.to_string(),
-            Resource::Network(target) => target.to_string(),
-            Resource::Mcp(target) => target.to_string(),
-            Resource::Name(name) => name.clone(),
+            Self::Path(path) => path.relative.clone(),
+            Self::Command(command) => command.to_string(),
+            Self::Network(target) => target.to_string(),
+            Self::Mcp(target) => target.to_string(),
+            Self::Name(name) => name.clone(),
         }
     }
 
@@ -662,7 +662,7 @@ impl Resource {
     #[must_use]
     pub fn permission_pattern(&self) -> String {
         match self {
-            Resource::Path(path) => {
+            Self::Path(path) => {
                 if let Some((parent, _)) = path.relative.rsplit_once('/') {
                     if parent.is_empty() {
                         String::from("*")
@@ -673,22 +673,22 @@ impl Resource {
                     String::from("*")
                 }
             }
-            Resource::Command(command) => {
+            Self::Command(command) => {
                 if command.args.is_empty() {
                     command.program.clone()
                 } else {
                     format!("{} **", command.program)
                 }
             }
-            Resource::Network(target) => {
+            Self::Network(target) => {
                 if target.path.is_empty() {
                     target.to_string()
                 } else {
                     format!("{}://{}:{}/**", target.scheme, target.host, target.port)
                 }
             }
-            Resource::Mcp(target) => format!("{}/*", target.server),
-            Resource::Name(name) => name.clone(),
+            Self::Mcp(target) => format!("{}/*", target.server),
+            Self::Name(name) => name.clone(),
         }
     }
 }
@@ -696,11 +696,11 @@ impl Resource {
 impl fmt::Display for Resource {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
-            Resource::Path(path) => write!(f, "{path}"),
-            Resource::Command(command) => write!(f, "{command}"),
-            Resource::Network(target) => write!(f, "{target}"),
-            Resource::Mcp(target) => write!(f, "{target}"),
-            Resource::Name(name) => f.write_str(name),
+            Self::Path(path) => write!(f, "{path}"),
+            Self::Command(command) => write!(f, "{command}"),
+            Self::Network(target) => write!(f, "{target}"),
+            Self::Mcp(target) => write!(f, "{target}"),
+            Self::Name(name) => f.write_str(name),
         }
     }
 }

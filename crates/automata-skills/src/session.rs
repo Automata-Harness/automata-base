@@ -177,11 +177,11 @@ pub enum Effect {
 impl Effect {
     /// The class as one word, as the Skills pane prints it.
     #[must_use]
-    pub fn as_str(self) -> &'static str {
+    pub const fn as_str(self) -> &'static str {
         match self {
-            Effect::Pure => "pure",
-            Effect::Session => "session",
-            Effect::Host => "host",
+            Self::Pure => "pure",
+            Self::Session => "session",
+            Self::Host => "host",
         }
     }
 }
@@ -219,7 +219,7 @@ pub struct Cell {
 impl Cell {
     /// Whether the cell raised.
     #[must_use]
-    pub fn raised(&self) -> bool {
+    pub const fn raised(&self) -> bool {
         matches!(self.outcome, Outcome::Error { .. })
     }
 }
@@ -291,7 +291,7 @@ pub struct Callable {
 impl Callable {
     /// How many lines the definition spans.
     #[must_use]
-    pub fn lines(&self) -> u64 {
+    pub const fn lines(&self) -> u64 {
         self.segment
             .last_line
             .saturating_sub(self.segment.first_line)
@@ -366,7 +366,7 @@ pub struct Repeat {
 impl Repeat {
     /// How many times the session ran it.
     #[must_use]
-    pub fn count(&self) -> u64 {
+    pub const fn count(&self) -> u64 {
         self.cells.len() as u64
     }
 }
@@ -385,8 +385,8 @@ impl Subject {
     #[must_use]
     pub fn name(&self) -> &str {
         match self {
-            Subject::Callable(name) => name,
-            Subject::Sequence(hash) => hash,
+            Self::Callable(name) => name,
+            Self::Sequence(hash) => hash,
         }
     }
 }
@@ -560,7 +560,8 @@ impl Definitions {
                         && let Some(cell) = cells.get_mut(at)
                     {
                         cell.finished = Some(event.seq);
-                        cell.outcome = outcome_of(summary, *ok);
+                        let finish = if *ok { FinishOk::Yes } else { FinishOk::No };
+                        cell.outcome = outcome_of(summary, finish);
                     }
                 }
                 _ => {}
@@ -630,13 +631,13 @@ impl Definitions {
 
     /// What the fold cost.
     #[must_use]
-    pub fn cost(&self) -> Cost {
+    pub const fn cost(&self) -> Cost {
         self.cost
     }
 
     /// Whether the session defined nothing.
     #[must_use]
-    pub fn is_empty(&self) -> bool {
+    pub const fn is_empty(&self) -> bool {
         self.callables.is_empty() && self.repeats.is_empty()
     }
 
@@ -852,7 +853,13 @@ fn cell_source(arguments: &str) -> Option<String> {
 
 /// What the finish summary says, with the exception class kept and its message
 /// dropped.
-fn outcome_of(summary: &str, ok: bool) -> Outcome {
+#[derive(Clone, Copy)]
+enum FinishOk {
+    No,
+    Yes,
+}
+
+fn outcome_of(summary: &str, ok: FinishOk) -> Outcome {
     let mut parts = summary.splitn(3, ' ');
     let _ = parts.next();
     let status = parts.next().unwrap_or_default();
@@ -863,7 +870,7 @@ fn outcome_of(summary: &str, ok: bool) -> Outcome {
             kind: exception_kind(rest),
         },
         "interrupted" => Outcome::Interrupted,
-        _ if ok => Outcome::Ok,
+        _ if matches!(ok, FinishOk::Yes) => Outcome::Ok,
         _ => Outcome::Unrecorded,
     }
 }

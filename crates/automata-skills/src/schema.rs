@@ -64,7 +64,7 @@ pub enum Layer {
 impl Layer {
     /// The layer's name, as a refusal spells it.
     #[must_use]
-    pub fn as_str(self) -> &'static str {
+    pub const fn as_str(self) -> &'static str {
         match self {
             Self::Project => "project",
             Self::Workspace => "workspace",
@@ -184,7 +184,7 @@ pub enum Visibility {
 impl Visibility {
     /// The word the declaration uses.
     #[must_use]
-    pub fn as_str(self) -> &'static str {
+    pub const fn as_str(self) -> &'static str {
         match self {
             Self::Internal => "internal",
             Self::Public => "public",
@@ -204,7 +204,7 @@ pub enum Activation {
 impl Activation {
     /// The word the declaration uses.
     #[must_use]
-    pub fn as_str(self) -> &'static str {
+    pub const fn as_str(self) -> &'static str {
         match self {
             Self::Auto => "auto",
             Self::Manual => "manual",
@@ -224,7 +224,7 @@ pub enum Transport {
 impl Transport {
     /// The word the declaration uses.
     #[must_use]
-    pub fn as_str(self) -> &'static str {
+    pub const fn as_str(self) -> &'static str {
         match self {
             Self::Stdio => "stdio",
             Self::Http => "http",
@@ -244,7 +244,7 @@ pub enum Access {
 impl Access {
     /// The prefix the declaration uses.
     #[must_use]
-    pub fn as_str(self) -> &'static str {
+    pub const fn as_str(self) -> &'static str {
         match self {
             Self::Read => "read",
             Self::Write => "write",
@@ -300,7 +300,7 @@ impl Grant {
 
     /// What the grant allows.
     #[must_use]
-    pub fn access(&self) -> Access {
+    pub const fn access(&self) -> Access {
         self.access
     }
 
@@ -400,7 +400,7 @@ impl CassetteProof {
         &self.cassette
     }
 
-    pub(crate) fn new(cassette: PathBuf) -> Self {
+    pub(crate) const fn new(cassette: PathBuf) -> Self {
         Self { cassette }
     }
 }
@@ -441,13 +441,13 @@ impl Permissions {
 
     /// Whether the skill declares network access.
     #[must_use]
-    pub fn network(&self) -> bool {
+    pub const fn network(&self) -> bool {
         self.network
     }
 
     /// Whether the skill declares that it spawns processes.
     #[must_use]
-    pub fn subprocess(&self) -> bool {
+    pub const fn subprocess(&self) -> bool {
         self.subprocess
     }
 
@@ -459,7 +459,7 @@ impl Permissions {
 
     /// Whether the skill declares nothing at all.
     #[must_use]
-    pub fn is_empty(&self) -> bool {
+    pub const fn is_empty(&self) -> bool {
         self.filesystem.is_empty() && !self.network && !self.subprocess && self.ui.is_empty()
     }
 }
@@ -484,7 +484,7 @@ impl Python {
     /// A pure module reads no file, opens no socket and spawns no process, so
     /// it runs in a worker with no capabilities at all.
     #[must_use]
-    pub fn pure(&self) -> bool {
+    pub const fn pure(&self) -> bool {
         self.pure
     }
 
@@ -569,7 +569,7 @@ impl Tool {
 
     /// The callable behind the tool.
     #[must_use]
-    pub fn entry(&self) -> &Entry {
+    pub const fn entry(&self) -> &Entry {
         &self.entry
     }
 
@@ -607,7 +607,7 @@ pub struct Skill {
 impl Skill {
     /// The identity.
     #[must_use]
-    pub fn name(&self) -> &SkillName {
+    pub const fn name(&self) -> &SkillName {
         &self.name
     }
 
@@ -631,13 +631,13 @@ impl Skill {
 
     /// Who may see it.
     #[must_use]
-    pub fn visibility(&self) -> Visibility {
+    pub const fn visibility(&self) -> Visibility {
         self.visibility
     }
 
     /// How it is activated.
     #[must_use]
-    pub fn activation(&self) -> Activation {
+    pub const fn activation(&self) -> Activation {
         self.activation
     }
 
@@ -673,19 +673,19 @@ impl Skill {
 
     /// Whether this declaration shadows a lower layer's skill of the same name.
     #[must_use]
-    pub fn overrides(&self) -> bool {
+    pub const fn overrides(&self) -> bool {
         self.overrides
     }
 
     /// The `[python]` table, when the skill has one.
     #[must_use]
-    pub fn python(&self) -> Option<&Python> {
+    pub const fn python(&self) -> Option<&Python> {
         self.python.as_ref()
     }
 
     /// The tools the skill registers, by name.
     #[must_use]
-    pub fn tools(&self) -> &BTreeMap<String, Tool> {
+    pub const fn tools(&self) -> &BTreeMap<String, Tool> {
         &self.tools
     }
 
@@ -697,19 +697,19 @@ impl Skill {
 
     /// The cassette the skill's clean-room proof replays, when it declares one.
     #[must_use]
-    pub fn cleanroom(&self) -> Option<&CassetteProof> {
+    pub const fn cleanroom(&self) -> Option<&CassetteProof> {
         self.cleanroom.as_ref()
     }
 
     /// The capabilities the skill declares it needs.
     #[must_use]
-    pub fn permissions(&self) -> &Permissions {
+    pub const fn permissions(&self) -> &Permissions {
         &self.permissions
     }
 
     /// The layer it was read from.
     #[must_use]
-    pub fn layer(&self) -> Layer {
+    pub const fn layer(&self) -> Layer {
         self.layer
     }
 
@@ -788,18 +788,37 @@ impl Skill {
 }
 
 /// Constructors the reader uses to build the declared parts.
+/// Whether a Python module is a pure function over JSON.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+pub enum PythonPurity {
+    /// Pure function over JSON.
+    Pure,
+    /// May read files, open sockets or spawn processes under grants.
+    Impure,
+}
+
+impl From<bool> for PythonPurity {
+    fn from(value: bool) -> Self {
+        if value { Self::Pure } else { Self::Impure }
+    }
+}
+
 impl Python {
-    pub(crate) fn new(module: String, pure: bool, requirements: Vec<String>) -> Self {
+    pub(crate) const fn new(
+        module: String,
+        purity: PythonPurity,
+        requirements: Vec<String>,
+    ) -> Self {
         Self {
             module,
-            pure,
+            pure: matches!(purity, PythonPurity::Pure),
             requirements,
         }
     }
 }
 
 impl Tool {
-    pub(crate) fn new(name: String, entry: Entry, description: String) -> Self {
+    pub(crate) const fn new(name: String, entry: Entry, description: String) -> Self {
         Self {
             name,
             entry,
@@ -808,17 +827,47 @@ impl Tool {
     }
 }
 
+/// Whether a skill declares network access.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+pub enum NetworkAccess {
+    /// Network access is declared.
+    Allowed,
+    /// Network access is not declared.
+    Denied,
+}
+
+impl From<bool> for NetworkAccess {
+    fn from(value: bool) -> Self {
+        if value { Self::Allowed } else { Self::Denied }
+    }
+}
+
+/// Whether a skill declares subprocess execution.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+pub enum SubprocessAccess {
+    /// Subprocess execution is declared.
+    Allowed,
+    /// Subprocess execution is not declared.
+    Denied,
+}
+
+impl From<bool> for SubprocessAccess {
+    fn from(value: bool) -> Self {
+        if value { Self::Allowed } else { Self::Denied }
+    }
+}
+
 impl Permissions {
-    pub(crate) fn new(
+    pub(crate) const fn new(
         filesystem: Vec<Grant>,
-        network: bool,
-        subprocess: bool,
+        network: NetworkAccess,
+        subprocess: SubprocessAccess,
         ui: Vec<UiGrant>,
     ) -> Self {
         Self {
             filesystem,
-            network,
-            subprocess,
+            network: matches!(network, NetworkAccess::Allowed),
+            subprocess: matches!(subprocess, SubprocessAccess::Allowed),
             ui,
         }
     }
@@ -951,7 +1000,11 @@ mod tests {
     }
 
     /// A set of grants, from the spellings a declaration uses.
-    fn permissions(grants: &[&str], network: bool, subprocess: bool) -> Permissions {
+    fn permissions(
+        grants: &[&str],
+        network: impl Into<NetworkAccess>,
+        subprocess: impl Into<SubprocessAccess>,
+    ) -> Permissions {
         let filesystem = grants
             .iter()
             .map(|text| match Grant::parse(text) {
@@ -959,7 +1012,7 @@ mod tests {
                 Err(reason) => panic!("the test's grant parses: {reason}"),
             })
             .collect();
-        Permissions::new(filesystem, network, subprocess, Vec::new())
+        Permissions::new(filesystem, network.into(), subprocess.into(), Vec::new())
     }
 
     /// A set with one ui grant per target, from the spellings a declaration uses.
@@ -971,7 +1024,12 @@ mod tests {
                 Err(reason) => panic!("the test's ui grant parses: {reason}"),
             })
             .collect();
-        Permissions::new(Vec::new(), false, false, ui)
+        Permissions::new(
+            Vec::new(),
+            NetworkAccess::Denied,
+            SubprocessAccess::Denied,
+            ui,
+        )
     }
 
     /// One side of an intersection, resolved the way the crate resolves it.
@@ -982,8 +1040,8 @@ mod tests {
     fn set(
         root: &Path,
         grants: &[&str],
-        network: bool,
-        subprocess: bool,
+        network: impl Into<NetworkAccess>,
+        subprocess: impl Into<SubprocessAccess>,
     ) -> Result<PermissionSet, crate::PermissionError> {
         PermissionSet::from_skill(&permissions(grants, network, subprocess), root)
     }

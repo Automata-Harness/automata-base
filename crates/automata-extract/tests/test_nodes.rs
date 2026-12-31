@@ -27,7 +27,8 @@
 //! shows that first, from the same fixture, so the difference in the artifact is
 //! the marking and the edges rather than a different workspace.
 
-mod common;
+#[path = "common/tests_dir.rs"]
+mod tests_dir;
 
 use std::error::Error;
 use std::fmt::Write as _;
@@ -98,7 +99,7 @@ const FILES: &[FixtureFile] = &[
 fn workspace() -> Result<TempDir, Box<dyn Error>> {
     let dir = TempDir::new("extract-nodes")?;
     for file in FILES {
-        let from = common::tests_dir().join(file.source);
+        let from = tests_dir::tests_dir().join(file.source);
         let to = dir.join(file.path);
         if let Some(parent) = to.parent() {
             std::fs::create_dir_all(parent)?;

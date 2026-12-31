@@ -184,12 +184,12 @@ impl ApproximateSymbol {
     }
 
     /// Whether this declaration's span contains a byte span.
-    fn contains(&self, start: usize, end: usize) -> bool {
+    const fn contains(&self, start: usize, end: usize) -> bool {
         self.start <= start && end <= self.end
     }
 
     /// How many bytes the declaration covers.
-    fn width(&self) -> usize {
+    const fn width(&self) -> usize {
         self.end.saturating_sub(self.start)
     }
 }
@@ -243,13 +243,13 @@ pub struct ImportReport {
 impl ImportReport {
     /// Whether any document fell back to the approximate tier.
     #[must_use]
-    pub fn is_degraded(&self) -> bool {
+    pub const fn is_degraded(&self) -> bool {
         !self.dirty.is_empty()
     }
 
     /// How many rows the report accounts for.
     #[must_use]
-    pub fn rows(&self) -> usize {
+    pub const fn rows(&self) -> usize {
         self.definitions + self.references + self.exact_edges
     }
 }
@@ -299,7 +299,7 @@ impl ScipDrafts {
 
     /// Whether the import produced no row at all.
     #[must_use]
-    pub fn is_empty(&self) -> bool {
+    pub const fn is_empty(&self) -> bool {
         self.symbols.is_empty() && self.occurrences.is_empty() && self.edges.is_empty()
     }
 }
@@ -334,21 +334,21 @@ impl<'a> Importer<'a> {
 
     /// Use the approximate tier's view of the same documents.
     #[must_use]
-    pub fn with_approximate(mut self, approximate: &'a Approximate) -> Self {
+    pub const fn with_approximate(mut self, approximate: &'a Approximate) -> Self {
         self.approximate = approximate;
         self
     }
 
     /// Use these document texts, keyed by project-relative path.
     #[must_use]
-    pub fn with_sources(mut self, sources: &'a BTreeMap<String, String>) -> Self {
+    pub const fn with_sources(mut self, sources: &'a BTreeMap<String, String>) -> Self {
         self.sources = sources;
         self
     }
 
     /// Distrust the documents whose bytes the tree has changed.
     #[must_use]
-    pub fn with_freshness(mut self, freshness: &'a Freshness) -> Self {
+    pub const fn with_freshness(mut self, freshness: &'a Freshness) -> Self {
         self.freshness = Some(freshness);
         self
     }
@@ -669,11 +669,7 @@ impl<'a> Importer<'a> {
                 symbol_id: occurrence.symbol.clone(),
                 range,
                 role: occurrence.roles.occurrence_role(),
-                kind: edge_kind(
-                    occurrence.roles.import(),
-                    occurrence.roles.writes(),
-                    occurrence.roles.reads(),
-                ),
+                kind: edge_kind(edge_hint(occurrence.roles)),
                 source,
                 evidence,
             });
@@ -798,15 +794,32 @@ pub fn separator(language: &str) -> &'static str {
 /// SCIP records reads, writes and imports; it does not record calls. A call is a
 /// read of a callable, and claiming `calls` for it would be the precise tier
 /// asserting something the index never said.
-fn edge_kind(import: bool, writes: bool, reads: bool) -> EdgeKind {
-    if import {
-        EdgeKind::Imports
-    } else if writes {
-        EdgeKind::Writes
-    } else if reads {
-        EdgeKind::Reads
+#[derive(Clone, Copy)]
+enum EdgeHint {
+    Import,
+    Write,
+    Read,
+    Reference,
+}
+
+const fn edge_hint(roles: crate::index::Roles) -> EdgeHint {
+    if roles.import() {
+        EdgeHint::Import
+    } else if roles.writes() {
+        EdgeHint::Write
+    } else if roles.reads() {
+        EdgeHint::Read
     } else {
-        EdgeKind::References
+        EdgeHint::Reference
+    }
+}
+
+const fn edge_kind(hint: EdgeHint) -> EdgeKind {
+    match hint {
+        EdgeHint::Import => EdgeKind::Imports,
+        EdgeHint::Write => EdgeKind::Writes,
+        EdgeHint::Read => EdgeKind::Reads,
+        EdgeHint::Reference => EdgeKind::References,
     }
 }
 
@@ -873,7 +886,7 @@ impl<'a> Lines<'a> {
     }
 
     /// How many lines the document has.
-    fn len(&self) -> usize {
+    const fn len(&self) -> usize {
         self.starts.len()
     }
 
@@ -1012,10 +1025,10 @@ mod tests {
 
     #[test]
     fn an_edge_kind_is_what_the_site_did() {
-        assert_eq!(edge_kind(true, false, false), EdgeKind::Imports);
-        assert_eq!(edge_kind(false, true, false), EdgeKind::Writes);
-        assert_eq!(edge_kind(false, false, true), EdgeKind::Reads);
-        assert_eq!(edge_kind(false, false, false), EdgeKind::References);
+        assert_eq!(edge_kind(EdgeHint::Import), EdgeKind::Imports);
+        assert_eq!(edge_kind(EdgeHint::Write), EdgeKind::Writes);
+        assert_eq!(edge_kind(EdgeHint::Read), EdgeKind::Reads);
+        assert_eq!(edge_kind(EdgeHint::Reference), EdgeKind::References);
     }
 
     #[test]

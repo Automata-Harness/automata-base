@@ -79,10 +79,20 @@ impl MotionSpeed {
     }
 }
 
+/// Whether the user prefers reduced motion.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
+#[serde(rename_all = "kebab-case")]
+pub enum MotionPreference {
+    /// Full motion.
+    Full,
+    /// Collapse motion to zero duration.
+    Reduced,
+}
+
 /// Resolve a motion duration, collapsing to zero under reduced motion.
 #[must_use]
-pub const fn motion_duration_ms(speed: MotionSpeed, reduced_motion: bool) -> u16 {
-    if reduced_motion {
+pub const fn motion_duration_ms(speed: MotionSpeed, preference: MotionPreference) -> u16 {
+    if matches!(preference, MotionPreference::Reduced) {
         return 0;
     }
     match speed {

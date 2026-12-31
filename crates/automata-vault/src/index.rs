@@ -281,7 +281,7 @@ impl Vocabulary {
 
     /// The registry.
     #[must_use]
-    pub fn registry(&self) -> &Registry {
+    pub const fn registry(&self) -> &Registry {
         &self.registry
     }
 
@@ -376,7 +376,7 @@ impl LabelClaim {
     /// The registry's status for it, or `proposed` when the registry has never
     /// heard of it.
     #[must_use]
-    pub fn status(&self) -> Status {
+    pub const fn status(&self) -> Status {
         self.status
     }
 
@@ -415,7 +415,7 @@ impl Claim {
 
     /// The line the claim is declared on, 1-based.
     #[must_use]
-    pub fn line(&self) -> usize {
+    pub const fn line(&self) -> usize {
         self.line
     }
 }
@@ -443,7 +443,7 @@ pub struct IndexedNote {
 impl IndexedNote {
     /// The note's path, which is its identity.
     #[must_use]
-    pub fn path(&self) -> &NotePath {
+    pub const fn path(&self) -> &NotePath {
         &self.path
     }
 
@@ -498,13 +498,13 @@ impl IndexedNote {
 
     /// When the file was last modified, when the platform says.
     #[must_use]
-    pub fn modified(&self) -> Option<SystemTime> {
+    pub const fn modified(&self) -> Option<SystemTime> {
         self.modified
     }
 
     /// The visibility the frontmatter declares, when it declares one.
     #[must_use]
-    pub fn visibility(&self) -> Option<Visibility> {
+    pub const fn visibility(&self) -> Option<Visibility> {
         self.visibility
     }
 
@@ -514,7 +514,7 @@ impl IndexedNote {
     /// disagreement is [`crate::VaultReport`]'s finding, and an index that
     /// picked a winner would be the second opinion the report exists to avoid.
     #[must_use]
-    pub fn folder_visibility(&self) -> Option<Visibility> {
+    pub const fn folder_visibility(&self) -> Option<Visibility> {
         self.folder_visibility
     }
 
@@ -609,7 +609,7 @@ impl SectionRef {
 
     /// The note.
     #[must_use]
-    pub fn note(&self) -> &NotePath {
+    pub const fn note(&self) -> &NotePath {
         &self.note
     }
 
@@ -727,7 +727,7 @@ impl NoteIndex {
 
     /// The link graph.
     #[must_use]
-    pub fn links(&self) -> &LinkGraph {
+    pub const fn links(&self) -> &LinkGraph {
         &self.links
     }
 
@@ -757,7 +757,7 @@ impl NoteIndex {
 
     /// The vocabulary the index was built against.
     #[must_use]
-    pub fn vocabulary(&self) -> &Vocabulary {
+    pub const fn vocabulary(&self) -> &Vocabulary {
         &self.vocabulary
     }
 
@@ -980,7 +980,7 @@ impl NoteIndex {
 /// Only the choice of value lives here. A term's definition, status and
 /// examples are declared in `.automata/labels.toml` and nowhere else: this function
 /// says which declared term a column denotes, never what a term means.
-fn audience_value(visibility: Visibility) -> &'static str {
+const fn audience_value(visibility: Visibility) -> &'static str {
     match visibility {
         Visibility::Public => "public",
         Visibility::Internal => "workspace",

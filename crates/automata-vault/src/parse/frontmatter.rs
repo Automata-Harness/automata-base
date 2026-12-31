@@ -111,13 +111,13 @@ impl Entry {
 
     /// The parsed value.
     #[must_use]
-    pub fn value(&self) -> &Value {
+    pub const fn value(&self) -> &Value {
         &self.value
     }
 
     /// The line the key is on, 1-based, counted from the start of the file.
     #[must_use]
-    pub fn line(&self) -> usize {
+    pub const fn line(&self) -> usize {
         self.line
     }
 
@@ -211,13 +211,13 @@ impl Frontmatter {
 
     /// The opening `---` line, exactly.
     #[must_use]
-    pub fn open(&self) -> &Line {
+    pub const fn open(&self) -> &Line {
         &self.open
     }
 
     /// The closing `---` line, exactly.
     #[must_use]
-    pub fn close(&self) -> &Line {
+    pub const fn close(&self) -> &Line {
         &self.close
     }
 

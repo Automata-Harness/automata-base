@@ -266,15 +266,25 @@ pub fn cancel(plan: &mut Plan, id: ItemId) {
 ///
 /// `passed` says whether an item in review carries a passing verdict, which is
 /// what the merge row requires and what the verdict row is about.
-pub fn plan_with(state: ItemState, passed: bool) -> (Plan, ItemId) {
+/// Whether an item in review carries a passing verdict.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum VerdictState {
+    /// The item has a passing verdict.
+    Passed,
+    /// The item has no passing verdict.
+    Missing,
+}
+
+pub fn plan_with(state: ItemState, verdict: VerdictState) -> (Plan, ItemId) {
     let mut plan = plan();
     let id = create(&mut plan, work(1, "the only item"));
-    drive(&mut plan, id, state, passed);
+    drive(&mut plan, id, state, verdict);
     (plan, id)
 }
 
 /// Walk one item from `open` to `state` with the store's own commands.
-fn drive(plan: &mut Plan, id: ItemId, state: ItemState, passed: bool) {
+fn drive(plan: &mut Plan, id: ItemId, state: ItemState, verdict: VerdictState) {
+    let passed = matches!(verdict, VerdictState::Passed);
     if state == ItemState::Open {
         return;
     }

@@ -27,7 +27,7 @@ use crate::completion::{Completion, Event};
 use crate::error::Error;
 use crate::protocol::Protocol;
 use crate::sse::SseParser;
-use crate::turn::TurnBuilder;
+use crate::turn::{StreamEnd, TurnBuilder};
 use crate::wire::{self, Decoded};
 
 /// How many bytes are pulled from the transport per read.
@@ -78,6 +78,7 @@ impl EventStream {
                         }
                     }
                 }
+                drop(reader);
                 let _ = done_sender.send(());
             });
         Self {
@@ -100,7 +101,8 @@ impl EventStream {
     /// The request body carries the lowered value; this is the report that goes
     /// with it, so a caller learns the bound instead of meeting a silent cut.
     /// `None` means the requested limit was honoured, or the request named none.
-    pub fn clamped(&self) -> Option<Bounded> {
+    #[must_use]
+    pub const fn clamped(&self) -> Option<Bounded> {
         self.clamped
     }
 
@@ -109,6 +111,7 @@ impl EventStream {
     /// Answers after the stream ended, and after a stream failed, which is the
     /// point: a turn that failed halfway was still billed for the tokens that
     /// arrived.
+    #[must_use]
     pub fn completion(&self) -> Completion {
         self.builder.completion()
     }
@@ -237,7 +240,12 @@ impl EventStream {
             return Ok(());
         }
         self.ended = true;
-        let events = self.builder.finish(self.saw_done)?;
+        let end = if self.saw_done {
+            StreamEnd::SawDone
+        } else {
+            StreamEnd::Stopped
+        };
+        let events = self.builder.finish(end)?;
         self.ready.extend(events.into_iter().map(Ok));
         Ok(())
     }
@@ -247,7 +255,7 @@ impl Drop for EventStream {
     fn drop(&mut self) {
         self.requests.take();
         if let Some(done) = self.worker_done.take() {
-            let _ = done.recv_timeout(Duration::from_millis(100));
+            let _ = done.recv();
         }
     }
 }

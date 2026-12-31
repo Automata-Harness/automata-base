@@ -20,8 +20,16 @@ mod common;
 use std::error::Error;
 use std::path::PathBuf;
 
+use automata_events::Event;
 use automata_store::{Projections, Store};
-use common::{TempDir, append_fixture, committed_log};
+use common::{TempDir, append_fixture};
+
+/// The fixture, appended to an in-memory store and read back.
+fn committed_log() -> Result<Vec<Event>, Box<dyn Error>> {
+    let mut store = Store::open_in_memory()?;
+    append_fixture(&mut store)?;
+    Ok(store.read_all()?)
+}
 
 /// The variable that turns the child test into the replaying half.
 const CHILD_ENV: &str = "AUTOMATA_STORE_REPLAY_CHILD";

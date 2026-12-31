@@ -59,7 +59,7 @@ impl ToolEntry {
     ///
     /// Returns [`McpError::Protocol`] when the entry has no `name`, or a
     /// description that is not a string.
-    pub fn parse(server: &str, tool: &Value) -> Result<ToolEntry, McpError> {
+    pub fn parse(server: &str, tool: &Value) -> Result<Self, McpError> {
         let name = tool
             .get("name")
             .and_then(Value::as_str)
@@ -81,7 +81,7 @@ impl ToolEntry {
             .get("inputSchema")
             .cloned()
             .unwrap_or_else(|| json!({"type": "object"}));
-        Ok(ToolEntry {
+        Ok(Self {
             server: server.to_owned(),
             name: name.to_owned(),
             description,
@@ -110,14 +110,14 @@ impl ToolEntry {
 
     /// Whether the tool may change something.
     #[must_use]
-    pub fn destructive(&self) -> bool {
+    pub const fn destructive(&self) -> bool {
         self.destructive
     }
 
     /// The full input schema. The only way to reach it, and the catalog never
     /// calls it.
     #[must_use]
-    pub fn schema(&self) -> &Value {
+    pub const fn schema(&self) -> &Value {
         &self.schema
     }
 
@@ -158,8 +158,8 @@ pub struct ToolIndex {
 impl ToolIndex {
     /// An empty index.
     #[must_use]
-    pub fn new() -> ToolIndex {
-        ToolIndex::default()
+    pub fn new() -> Self {
+        Self::default()
     }
 
     /// Add one page of `tools/list`.
@@ -193,13 +193,13 @@ impl ToolIndex {
 
     /// How many tools the index holds.
     #[must_use]
-    pub fn len(&self) -> usize {
+    pub const fn len(&self) -> usize {
         self.entries.len()
     }
 
     /// Whether the index is empty.
     #[must_use]
-    pub fn is_empty(&self) -> bool {
+    pub const fn is_empty(&self) -> bool {
         self.entries.is_empty()
     }
 

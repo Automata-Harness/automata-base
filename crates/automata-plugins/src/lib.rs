@@ -17,6 +17,7 @@ use std::sync::{Arc, Mutex};
 use std::thread;
 use std::time::Duration;
 
+use serde::ser::SerializeStruct;
 use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
 
@@ -145,16 +146,8 @@ pub const RUNTIME_CAPABILITIES: [&str; 6] = [
 /// Closed UI contribution capability set shared by manifests and adapters.
 pub const UI_CAPABILITIES: [&str; 5] = ["ui:pane", "ui:block", "ui:theme", "ui:control", "ui:keys"];
 
-fn default_manifest_version() -> u32 {
+const fn default_manifest_version() -> u32 {
     LEGACY_MANIFEST_VERSION
-}
-
-#[expect(
-    clippy::trivially_copy_pass_by_ref,
-    reason = "serde skip_serializing_if passes the field by reference"
-)]
-fn is_legacy_manifest_version(version: &u32) -> bool {
-    *version == LEGACY_MANIFEST_VERSION
 }
 
 /// Runtime (surface-independent) part of a versioned manifest.
@@ -174,7 +167,7 @@ pub struct UiContribution {
 }
 
 /// One validated plugin manifest.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Eq, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct PluginManifest {
     pub name: String,
@@ -186,7 +179,7 @@ pub struct PluginManifest {
     #[serde(default)]
     pub capabilities: Vec<String>,
     /// Optional BLAKE3 hex digest of the executable.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[serde(default)]
     pub digest: Option<String>,
     /// UI surfaces this plugin applies to. Missing means all three (legacy);
     /// `targets = "all"` is the explicit shorthand; any non-empty unique subset
@@ -194,38 +187,67 @@ pub struct PluginManifest {
     #[serde(default = "default_targets", deserialize_with = "deserialize_targets")]
     pub targets: Vec<PluginTarget>,
     /// Manifest schema version: omitted/1 is legacy, 2 splits runtime and UI parts.
-    #[serde(
-        default = "default_manifest_version",
-        skip_serializing_if = "is_legacy_manifest_version"
-    )]
+    #[serde(default = "default_manifest_version")]
     pub manifest_version: u32,
     /// Runtime part active for the workspace whenever the plugin is enabled.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[serde(default)]
     pub runtime: Option<RuntimePart>,
     /// Per-surface UI contributions keyed by tui/web/gui.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[serde(default)]
     pub ui: Option<std::collections::BTreeMap<PluginTarget, UiContribution>>,
     /// Trusted publisher name when the manifest is signed.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[serde(default)]
     pub publisher: Option<String>,
     /// Hex Ed25519 signature over the canonical manifest/artifact payload.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[serde(default)]
     pub signature: Option<String>,
     /// Host environment names allowed into the plugin (secret-shaped names
     /// are always stripped regardless of this list).
-    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    #[serde(default)]
     pub env: Vec<String>,
     /// Refuse to launch unless a sandbox backend and launcher are active.
-    #[serde(default, skip_serializing_if = "is_false")]
+    #[serde(default)]
     pub require_sandbox: bool,
 }
 
-#[expect(
-    clippy::trivially_copy_pass_by_ref,
-    reason = "serde skip_serializing_if passes the field by reference"
-)]
-fn is_false(value: &bool) -> bool {
-    !*value
+impl Serialize for PluginManifest {
+    fn serialize<S>(&self, serializer: S) -> Result<S::Ok, S::Error>
+    where
+        S: serde::Serializer,
+    {
+        let mut state = serializer.serialize_struct("PluginManifest", 14)?;
+        state.serialize_field("name", &self.name)?;
+        state.serialize_field("version", &self.version)?;
+        state.serialize_field("description", &self.description)?;
+        state.serialize_field("entry", &self.entry)?;
+        state.serialize_field("capabilities", &self.capabilities)?;
+        if self.digest.is_some() {
+            state.serialize_field("digest", &self.digest)?;
+        }
+        state.serialize_field("targets", &self.targets)?;
+        if self.manifest_version != LEGACY_MANIFEST_VERSION {
+            state.serialize_field("manifest_version", &self.manifest_version)?;
+        }
+        if self.runtime.is_some() {
+            state.serialize_field("runtime", &self.runtime)?;
+        }
+        if self.ui.is_some() {
+            state.serialize_field("ui", &self.ui)?;
+        }
+        if self.publisher.is_some() {
+            state.serialize_field("publisher", &self.publisher)?;
+        }
+        if self.signature.is_some() {
+            state.serialize_field("signature", &self.signature)?;
+        }
+        if !self.env.is_empty() {
+            state.serialize_field("env", &self.env)?;
+        }
+        if self.require_sandbox {
+            state.serialize_field("require_sandbox", &self.require_sandbox)?;
+        }
+        state.end()
+    }
 }
 
 /// Which discovery layer a plugin came from.
@@ -246,7 +268,7 @@ pub enum PluginScope {
 impl PluginScope {
     /// The short label listings use.
     #[must_use]
-    pub fn label(self) -> &'static str {
+    pub const fn label(self) -> &'static str {
         match self {
             Self::Project => "project",
             Self::Ancestor => "ancestor",
@@ -282,13 +304,13 @@ impl DiscoveredPlugin {
 
     /// The validated manifest.
     #[must_use]
-    pub fn manifest(&self) -> &PluginManifest {
+    pub const fn manifest(&self) -> &PluginManifest {
         &self.manifest
     }
 
     /// The discovery scope.
     #[must_use]
-    pub fn scope(&self) -> PluginScope {
+    pub const fn scope(&self) -> PluginScope {
         self.scope
     }
 
@@ -349,7 +371,7 @@ impl RefusedPlugin {
 
     /// The refusal reason.
     #[must_use]
-    pub fn error(&self) -> &PluginError {
+    pub const fn error(&self) -> &PluginError {
         &self.error
     }
 }
@@ -369,7 +391,7 @@ pub struct Discovery {
 impl Discovery {
     /// No roots.
     #[must_use]
-    pub fn new() -> Self {
+    pub const fn new() -> Self {
         Self { roots: Vec::new() }
     }
 
@@ -911,11 +933,18 @@ impl PluginManifest {
     /// Returns [`PluginError::Manifest`] for unsupported versions, empty or
     /// duplicate declarations, unknown capability/part kinds or legacy/v2
     /// field conflicts.
-    #[expect(
-        clippy::too_many_lines,
-        reason = "one manifest validator covers version, parts, capabilities, targets and signature fields"
-    )]
     pub fn validate(&self) -> Result<(), PluginError> {
+        self.validate_identity()?;
+        self.validate_env()?;
+        self.validate_version()?;
+        if self.manifest_version == LEGACY_MANIFEST_VERSION {
+            self.validate_legacy()
+        } else {
+            self.validate_versioned()
+        }
+    }
+
+    fn validate_identity(&self) -> Result<(), PluginError> {
         match (&self.publisher, &self.signature) {
             (Some(publisher), Some(signature)) => {
                 if publisher.trim().is_empty() || publisher.chars().any(char::is_control) {
@@ -931,14 +960,16 @@ impl PluginManifest {
                         security::SIGNATURE_BYTES * 2
                     )));
                 }
+                Ok(())
             }
-            (None, None) => {}
-            _ => {
-                return Err(PluginError::Manifest(String::from(
-                    "publisher and signature must be declared together",
-                )));
-            }
+            (None, None) => Ok(()),
+            _ => Err(PluginError::Manifest(String::from(
+                "publisher and signature must be declared together",
+            ))),
         }
+    }
+
+    fn validate_env(&self) -> Result<(), PluginError> {
         if self.env.len() > 16 {
             return Err(PluginError::Manifest(String::from(
                 "env may list at most 16 host variable names",
@@ -958,6 +989,10 @@ impl PluginManifest {
                 )));
             }
         }
+        Ok(())
+    }
+
+    fn validate_version(&self) -> Result<(), PluginError> {
         if self.manifest_version != LEGACY_MANIFEST_VERSION
             && self.manifest_version != MANIFEST_VERSION
         {
@@ -966,16 +1001,20 @@ impl PluginManifest {
                 self.manifest_version
             )));
         }
-        if self.manifest_version == LEGACY_MANIFEST_VERSION {
-            if self.runtime.is_some() || self.ui.is_some() {
-                return Err(PluginError::Manifest(String::from(
-                    "manifest_version 1 cannot declare runtime or ui parts; use manifest_version = 2",
-                )));
-            }
-            validate_target_list(&self.targets)?;
-            validate_capability_list(&self.capabilities, "capabilities", None)?;
-            return Ok(());
+        Ok(())
+    }
+
+    fn validate_legacy(&self) -> Result<(), PluginError> {
+        if self.runtime.is_some() || self.ui.is_some() {
+            return Err(PluginError::Manifest(String::from(
+                "manifest_version 1 cannot declare runtime or ui parts; use manifest_version = 2",
+            )));
         }
+        validate_target_list(&self.targets)?;
+        validate_capability_list(&self.capabilities, "capabilities", None)
+    }
+
+    fn validate_versioned(&self) -> Result<(), PluginError> {
         if !self.capabilities.is_empty() {
             return Err(PluginError::Manifest(String::from(
                 "manifest_version 2 cannot combine legacy capabilities with runtime/ui parts",
@@ -1226,7 +1265,7 @@ impl PluginManifest {
     }
 }
 
-fn empty_registration() -> PluginRegistration {
+const fn empty_registration() -> PluginRegistration {
     PluginRegistration {
         name: String::new(),
         version: String::new(),
@@ -1420,11 +1459,19 @@ fn parse_host_effects(value: Value) -> Result<Vec<HostEffect>, PluginError> {
 /// Returns [`PluginError::CapabilityDenied`] when the registration declares a
 /// surface the manifest did not request, or [`PluginError::Protocol`] when the
 /// registration itself is malformed.
-#[expect(
-    clippy::too_many_lines,
-    reason = "registration validation checks every contribution kind and capability atomically"
-)]
 pub fn validate_registration(
+    manifest: &PluginManifest,
+    registration: &PluginRegistration,
+) -> Result<(), PluginError> {
+    validate_registration_capabilities(manifest, registration)?;
+    validate_interceptors(registration)?;
+    validate_keybindings(registration)?;
+    let declared_surfaces = manifest.ui_targets();
+    validate_commands(registration, &declared_surfaces)?;
+    validate_event_subscriptions(registration)
+}
+
+fn validate_registration_capabilities(
     manifest: &PluginManifest,
     registration: &PluginRegistration,
 ) -> Result<(), PluginError> {
@@ -1459,6 +1506,10 @@ pub fn validate_registration(
             "interceptor:register",
         )));
     }
+    Ok(())
+}
+
+fn validate_interceptors(registration: &PluginRegistration) -> Result<(), PluginError> {
     if registration.interceptors.len() > 16 {
         return Err(PluginError::Protocol(String::from(
             "plugin may register at most 16 interceptors",
@@ -1474,7 +1525,10 @@ pub fn validate_registration(
             )));
         }
     }
+    Ok(())
+}
 
+fn validate_keybindings(registration: &PluginRegistration) -> Result<(), PluginError> {
     let mut seen_ids = std::collections::BTreeSet::new();
     let mut seen_keys = std::collections::BTreeSet::new();
     for binding in &registration.keybindings {
@@ -1503,110 +1557,153 @@ pub fn validate_registration(
             }
         }
     }
+    Ok(())
+}
+
+fn validate_commands(
+    registration: &PluginRegistration,
+    declared_surfaces: &[PluginTarget],
+) -> Result<(), PluginError> {
     let mut seen_commands = std::collections::BTreeSet::new();
     let mut seen_slashes = std::collections::BTreeSet::new();
-    let declared_surfaces = manifest.ui_targets();
     for command in &registration.commands {
-        validate_safe_name(&command.id, 64)
-            .map_err(|reason| PluginError::Protocol(format!("plugin command id: {reason}")))?;
-        if command.title.trim().is_empty() {
+        validate_command_identity(command, &mut seen_commands)?;
+        validate_command_contexts(command)?;
+        validate_command_surfaces(command, declared_surfaces)?;
+        validate_command_slash(command, &mut seen_slashes)?;
+        validate_command_keys(command)?;
+    }
+    Ok(())
+}
+
+fn validate_command_identity(
+    command: &PluginCommand,
+    seen_commands: &mut std::collections::BTreeSet<String>,
+) -> Result<(), PluginError> {
+    validate_safe_name(&command.id, 64)
+        .map_err(|reason| PluginError::Protocol(format!("plugin command id: {reason}")))?;
+    if command.title.trim().is_empty() {
+        return Err(PluginError::Protocol(format!(
+            "plugin command `{}` requires a non-empty title",
+            command.id
+        )));
+    }
+    if !seen_commands.insert(command.id.clone()) {
+        return Err(PluginError::Protocol(format!(
+            "duplicate plugin command id `{}`",
+            command.id
+        )));
+    }
+    Ok(())
+}
+
+fn validate_command_contexts(command: &PluginCommand) -> Result<(), PluginError> {
+    if command.contexts.is_empty() {
+        return Err(PluginError::Protocol(format!(
+            "plugin command `{}` requires at least one context",
+            command.id
+        )));
+    }
+    let mut seen_contexts = std::collections::BTreeSet::new();
+    for context in &command.contexts {
+        if !COMMAND_CONTEXTS.contains(&context.as_str()) {
             return Err(PluginError::Protocol(format!(
-                "plugin command `{}` requires a non-empty title",
+                "plugin command `{}` has unknown context `{context}`",
                 command.id
             )));
         }
-        if !seen_commands.insert(command.id.clone()) {
+        if !seen_contexts.insert(context) {
             return Err(PluginError::Protocol(format!(
-                "duplicate plugin command id `{}`",
+                "plugin command `{}` duplicates context `{context}`",
                 command.id
             )));
-        }
-        if command.contexts.is_empty() {
-            return Err(PluginError::Protocol(format!(
-                "plugin command `{}` requires at least one context",
-                command.id
-            )));
-        }
-        let mut seen_contexts = std::collections::BTreeSet::new();
-        for context in &command.contexts {
-            if !COMMAND_CONTEXTS.contains(&context.as_str()) {
-                return Err(PluginError::Protocol(format!(
-                    "plugin command `{}` has unknown context `{context}`",
-                    command.id
-                )));
-            }
-            if !seen_contexts.insert(context) {
-                return Err(PluginError::Protocol(format!(
-                    "plugin command `{}` duplicates context `{context}`",
-                    command.id
-                )));
-            }
-        }
-        if command.surfaces.is_empty() {
-            return Err(PluginError::Protocol(format!(
-                "plugin command `{}` requires at least one surface",
-                command.id
-            )));
-        }
-        let mut seen_surfaces = std::collections::BTreeSet::new();
-        for target in &command.surfaces {
-            if !declared_surfaces.contains(target) {
-                return Err(PluginError::Protocol(format!(
-                    "plugin command `{}` names undeclared surface `{}`",
-                    command.id,
-                    target.as_str()
-                )));
-            }
-            if !seen_surfaces.insert(*target) {
-                return Err(PluginError::Protocol(format!(
-                    "plugin command `{}` duplicates surface `{}`",
-                    command.id,
-                    target.as_str()
-                )));
-            }
-        }
-        if let Some(slash) = &command.slash {
-            let Some(name) = slash.strip_prefix('/') else {
-                return Err(PluginError::Protocol(format!(
-                    "plugin command `{}` slash must begin with '/'",
-                    command.id
-                )));
-            };
-            if name.is_empty()
-                || name.len() > 32
-                || !name.bytes().all(|byte| {
-                    byte.is_ascii_lowercase()
-                        || byte.is_ascii_digit()
-                        || matches!(byte, b'-' | b'_')
-                })
-            {
-                return Err(PluginError::Protocol(format!(
-                    "plugin command `{}` has invalid slash spelling",
-                    command.id
-                )));
-            }
-            if !seen_slashes.insert(slash.clone()) {
-                return Err(PluginError::Protocol(format!(
-                    "duplicate plugin command slash `{slash}`"
-                )));
-            }
-        }
-        let mut seen_command_keys = std::collections::BTreeSet::new();
-        for key in &command.keys {
-            if key.trim().is_empty() || key.len() > 64 || key.chars().any(char::is_control) {
-                return Err(PluginError::Protocol(format!(
-                    "plugin command `{}` has an invalid key",
-                    command.id
-                )));
-            }
-            if !seen_command_keys.insert(key) {
-                return Err(PluginError::Protocol(format!(
-                    "plugin command `{}` duplicates key `{key}`",
-                    command.id
-                )));
-            }
         }
     }
+    Ok(())
+}
+
+fn validate_command_surfaces(
+    command: &PluginCommand,
+    declared_surfaces: &[PluginTarget],
+) -> Result<(), PluginError> {
+    if command.surfaces.is_empty() {
+        return Err(PluginError::Protocol(format!(
+            "plugin command `{}` requires at least one surface",
+            command.id
+        )));
+    }
+    let mut seen_surfaces = std::collections::BTreeSet::new();
+    for target in &command.surfaces {
+        if !declared_surfaces.contains(target) {
+            return Err(PluginError::Protocol(format!(
+                "plugin command `{}` names undeclared surface `{}`",
+                command.id,
+                target.as_str()
+            )));
+        }
+        if !seen_surfaces.insert(*target) {
+            return Err(PluginError::Protocol(format!(
+                "plugin command `{}` duplicates surface `{}`",
+                command.id,
+                target.as_str()
+            )));
+        }
+    }
+    Ok(())
+}
+
+fn validate_command_slash(
+    command: &PluginCommand,
+    seen_slashes: &mut std::collections::BTreeSet<String>,
+) -> Result<(), PluginError> {
+    let Some(slash) = &command.slash else {
+        return Ok(());
+    };
+    let Some(name) = slash.strip_prefix('/') else {
+        return Err(PluginError::Protocol(format!(
+            "plugin command `{}` slash must begin with '/'",
+            command.id
+        )));
+    };
+    if name.is_empty()
+        || name.len() > 32
+        || !name.bytes().all(|byte| {
+            byte.is_ascii_lowercase() || byte.is_ascii_digit() || matches!(byte, b'-' | b'_')
+        })
+    {
+        return Err(PluginError::Protocol(format!(
+            "plugin command `{}` has invalid slash spelling",
+            command.id
+        )));
+    }
+    if !seen_slashes.insert(slash.clone()) {
+        return Err(PluginError::Protocol(format!(
+            "duplicate plugin command slash `{slash}`"
+        )));
+    }
+    Ok(())
+}
+
+fn validate_command_keys(command: &PluginCommand) -> Result<(), PluginError> {
+    let mut seen_command_keys = std::collections::BTreeSet::new();
+    for key in &command.keys {
+        if key.trim().is_empty() || key.len() > 64 || key.chars().any(char::is_control) {
+            return Err(PluginError::Protocol(format!(
+                "plugin command `{}` has an invalid key",
+                command.id
+            )));
+        }
+        if !seen_command_keys.insert(key) {
+            return Err(PluginError::Protocol(format!(
+                "plugin command `{}` duplicates key `{key}`",
+                command.id
+            )));
+        }
+    }
+    Ok(())
+}
+
+fn validate_event_subscriptions(registration: &PluginRegistration) -> Result<(), PluginError> {
     let mut seen_topics = std::collections::BTreeSet::new();
     for subscription in &registration.event_subscriptions {
         if !EVENT_TOPICS.contains(&subscription.topic.as_str()) {
@@ -1877,7 +1974,7 @@ impl PluginHost {
 
     /// The validated manifest.
     #[must_use]
-    pub fn manifest(&self) -> &PluginManifest {
+    pub const fn manifest(&self) -> &PluginManifest {
         &self.manifest
     }
 
@@ -1889,7 +1986,7 @@ impl PluginHost {
 
     /// Isolation/environment report for this plugin process.
     #[must_use]
-    pub fn launch_report(&self) -> &launch::LaunchReport {
+    pub const fn launch_report(&self) -> &launch::LaunchReport {
         &self.launch_report
     }
 
@@ -1903,7 +2000,7 @@ impl PluginHost {
 
     /// The validated plugin registration.
     #[must_use]
-    pub fn registration(&self) -> &PluginRegistration {
+    pub const fn registration(&self) -> &PluginRegistration {
         &self.registration
     }
 
@@ -1913,10 +2010,6 @@ impl PluginHost {
     ///
     /// Refuses unknown tools, missing capabilities, protocol failures and
     /// plugin errors.
-    #[expect(
-        clippy::needless_pass_by_value,
-        reason = "the plugin protocol takes an owned JSON value from the caller"
-    )]
     pub fn call_tool(&mut self, tool: &str, arguments: Value) -> Result<Value, PluginError> {
         if !self.manifest.allows("tool:register") {
             return Err(PluginError::CapabilityDenied(String::from("tool:register")));
@@ -1926,7 +2019,9 @@ impl PluginHost {
                 "unknown plugin tool `{tool}`"
             )));
         }
-        self.call("tool.call", json!({"tool": tool, "arguments": arguments}))
+        let mut params = json!({"tool": tool});
+        params["arguments"] = arguments;
+        self.call("tool.call", params)
     }
 
     /// Ask a UI plugin for one validated pane scene.
@@ -1952,10 +2047,6 @@ impl PluginHost {
     /// # Errors
     /// Refuses missing capability, unknown actions, timeouts, malformed
     /// effects and plugin errors.
-    #[expect(
-        clippy::needless_pass_by_value,
-        reason = "the plugin protocol takes an owned JSON value from the caller"
-    )]
     pub fn invoke_keybinding(
         &mut self,
         id: &str,
@@ -1976,7 +2067,9 @@ impl PluginHost {
                 "unknown plugin keybinding `{id}`"
             )));
         }
-        let value = self.call("ui.action", json!({"id": canonical_id, "context": context}))?;
+        let mut params = json!({"id": canonical_id});
+        params["context"] = context;
+        let value = self.call("ui.action", params)?;
         let effects = value.get("effects").cloned().unwrap_or_else(|| json!([]));
         parse_host_effects(effects)
     }
@@ -1987,10 +2080,6 @@ impl PluginHost {
     ///
     /// Refuses missing command capability, unknown command ids, timeouts and
     /// malformed/unknown host effects.
-    #[expect(
-        clippy::needless_pass_by_value,
-        reason = "the plugin protocol takes an owned JSON value from the caller"
-    )]
     pub fn invoke_command(
         &mut self,
         id: &str,
@@ -2013,10 +2102,9 @@ impl PluginHost {
                 "unknown plugin command `{id}`"
             )));
         }
-        let value = self.call(
-            "command.invoke",
-            json!({"id": canonical_id, "context": context}),
-        )?;
+        let mut params = json!({"id": canonical_id});
+        params["context"] = context;
+        let value = self.call("command.invoke", params)?;
         let effects = value.get("effects").cloned().unwrap_or_else(|| json!([]));
         parse_host_effects(effects)
     }
@@ -2027,16 +2115,14 @@ impl PluginHost {
     /// # Errors
     /// Refuses when the plugin lacks the `ui:control` capability or returns a
     /// protocol/remote error.
-    #[expect(
-        clippy::needless_pass_by_value,
-        reason = "the plugin protocol takes an owned JSON value from the caller"
-    )]
     pub fn ui_control(&mut self, action: Value) -> Result<Value, PluginError> {
         if !self.manifest.allows("ui:control") {
             return Err(PluginError::CapabilityDenied(String::from("ui:control")));
         }
         if !self.registration.controls.is_empty() {
-            let value = self.call("ui.control", json!({"action": action}))?;
+            let mut params = json!({});
+            params["action"] = action;
+            let value = self.call("ui.control", params)?;
             return Ok(value);
         }
         Err(PluginError::CapabilityDenied(String::from(
@@ -2049,15 +2135,13 @@ impl PluginHost {
     /// # Errors
     ///
     /// Refuses when the plugin has no `hook:observe` capability.
-    #[expect(
-        clippy::needless_pass_by_value,
-        reason = "the plugin protocol takes an owned JSON value from the caller"
-    )]
     pub fn observe_hook(&mut self, event: &str, payload: Value) -> Result<Value, PluginError> {
         if !self.manifest.allows("hook:observe") {
             return Err(PluginError::CapabilityDenied(String::from("hook:observe")));
         }
-        self.call("hook.event", json!({"event": event, "payload": payload}))
+        let mut params = json!({"event": event});
+        params["payload"] = payload;
+        self.call("hook.event", params)
     }
 
     /// Invoke one registered interceptor declaration on a non-security point.
@@ -2067,10 +2151,6 @@ impl PluginHost {
     /// Refuses missing `interceptor:register` capability, unregistered
     /// declarations, protected/unknown points, malformed responses and
     /// plugin/timeout errors.
-    #[expect(
-        clippy::needless_pass_by_value,
-        reason = "the plugin protocol takes an owned JSON value from the caller"
-    )]
     pub fn invoke_interceptor(
         &mut self,
         interceptor_id: &str,
@@ -2093,10 +2173,9 @@ impl PluginHost {
                 "unknown plugin interceptor `{interceptor_id}` for `{point}`"
             )));
         }
-        let value = self.call(
-            "interceptor.invoke",
-            intercept::invoke_params(interceptor_id, point, &input),
-        )?;
+        let mut params = json!({"id": interceptor_id, "point": point});
+        params["input"] = input;
+        let value = self.call("interceptor.invoke", params)?;
         intercept::parse_interceptor_response(point, value)
     }
 
@@ -2105,17 +2184,13 @@ impl PluginHost {
     /// # Errors
     ///
     /// Returns protocol, timeout or remote errors.
-    #[expect(
-        clippy::needless_pass_by_value,
-        reason = "the plugin protocol takes an owned JSON value from the caller"
-    )]
     pub fn call(&mut self, method: &str, params: Value) -> Result<Value, PluginError> {
         let id = self.next_id;
         self.next_id = self.next_id.saturating_add(1);
-        let line = serde_json::to_string(&json!({
-            "jsonrpc": "2.0", "id": id, "method": method, "params": params,
-        }))
-        .map_err(|error| PluginError::Protocol(error.to_string()))?;
+        let mut request = json!({"jsonrpc": "2.0", "id": id, "method": method});
+        request["params"] = params;
+        let line = serde_json::to_string(&request)
+            .map_err(|error| PluginError::Protocol(error.to_string()))?;
         writeln!(self.stdin, "{line}").map_err(PluginError::Io)?;
         self.stdin.flush().map_err(PluginError::Io)?;
         let timeout = Duration::from_millis(self.timeout_ms);
@@ -2201,7 +2276,7 @@ mod tests {
             &door,
             "name=\"bad\"\nversion=\"0.1.0\"\nentry=\"missing-bin\"\n",
         )
-        .unwrap();
+        .unwrap_or_else(|error| panic!("{error:?}"));
         let result = PluginManifest::load(&door);
         let _ = std::fs::remove_file(&door);
         assert!(matches!(result, Err(PluginError::Manifest(_))));
@@ -2219,7 +2294,7 @@ mod tests {
             {"type": "notify", "text": "hello"},
             {"type": "goal_action", "action": "set", "objective": "finish"}
         ]))
-        .expect("known effects parse");
+        .unwrap_or_else(|error| panic!("{}: {error:?}", "known effects parse"));
         assert_eq!(parsed.len(), 3);
         assert!(
             serde_json::from_value::<Vec<super::HostEffect>>(
@@ -2309,32 +2384,23 @@ mod tests {
         Ok(())
     }
 
-    #[test]
-    #[expect(
-        clippy::too_many_lines,
-        reason = "one table-driven test covers v2 validation and every refusal category"
-    )]
-    fn manifest_v2_validates_parts_and_refuses_conflicts() -> Result<(), Box<dyn std::error::Error>>
-    {
-        let dir = automata_testkit::TempDir::new("plugin-manifest-v2")?;
-        let make = |name: &str, body: &str| -> Result<PluginManifest, PluginError> {
-            let plugin = dir.path().join(name);
-            std::fs::create_dir_all(&plugin)
-                .map_err(|error| PluginError::Manifest(error.to_string()))?;
-            std::fs::write(plugin.join("run"), "#!/bin/sh\n")
-                .map_err(|error| PluginError::Manifest(error.to_string()))?;
-            let text = format!("name = \"{name}\"\nversion = \"0.1.0\"\nentry = \"run\"\n{body}\n");
-            std::fs::write(plugin.join("plugin.toml"), text)
-                .map_err(|error| PluginError::Manifest(error.to_string()))?;
-            PluginManifest::load(&plugin.join("plugin.toml"))
-        };
-        let valid = make(
-            "valid",
-            "manifest_version = 2\n\
-             [runtime]\ncapabilities = [\"tool:register\", \"hook:observe\"]\n\
-             [ui.tui]\ncapabilities = [\"ui:pane\", \"ui:control\"]\n\
-             [ui.web]\ncapabilities = [\"ui:pane\"]\n",
-        )?;
+    fn make_manifest_v2(
+        dir: &automata_testkit::TempDir,
+        name: &str,
+        body: &str,
+    ) -> Result<PluginManifest, PluginError> {
+        let plugin = dir.path().join(name);
+        std::fs::create_dir_all(&plugin)
+            .map_err(|error| PluginError::Manifest(error.to_string()))?;
+        std::fs::write(plugin.join("run"), "#!/bin/sh\n")
+            .map_err(|error| PluginError::Manifest(error.to_string()))?;
+        let text = format!("name = \"{name}\"\nversion = \"0.1.0\"\nentry = \"run\"\n{body}\n");
+        std::fs::write(plugin.join("plugin.toml"), text)
+            .map_err(|error| PluginError::Manifest(error.to_string()))?;
+        PluginManifest::load(&plugin.join("plugin.toml"))
+    }
+
+    fn assert_manifest_v2_valid(valid: &PluginManifest) -> Result<(), Box<dyn std::error::Error>> {
         assert_eq!(valid.manifest_version, super::MANIFEST_VERSION);
         assert_eq!(
             valid.runtime_capabilities(),
@@ -2364,11 +2430,27 @@ mod tests {
             vec!["tool:register", "hook:observe", "ui:pane", "ui:control"]
         );
         let text =
-            toml::to_string(&valid).map_err(|error| PluginError::Manifest(error.to_string()))?;
+            toml::to_string(valid).map_err(|error| PluginError::Manifest(error.to_string()))?;
         let parsed: PluginManifest =
             toml::from_str(&text).map_err(|error| PluginError::Manifest(error.to_string()))?;
-        assert_eq!(parsed, valid);
+        assert_eq!(&parsed, valid);
         parsed.validate()?;
+        Ok(())
+    }
+
+    #[test]
+    fn manifest_v2_validates_parts_and_refuses_conflicts() -> Result<(), Box<dyn std::error::Error>>
+    {
+        let dir = automata_testkit::TempDir::new("plugin-manifest-v2")?;
+        let valid = make_manifest_v2(
+            &dir,
+            "valid",
+            "manifest_version = 2\n\
+             [runtime]\ncapabilities = [\"tool:register\", \"hook:observe\"]\n\
+             [ui.tui]\ncapabilities = [\"ui:pane\", \"ui:control\"]\n\
+             [ui.web]\ncapabilities = [\"ui:pane\"]\n",
+        )?;
+        assert_manifest_v2_valid(&valid)?;
 
         let cases = [
             (
@@ -2438,8 +2520,8 @@ mod tests {
             ),
         ];
         for (index, (label, body, needle)) in cases.into_iter().enumerate() {
-            let result = make(&format!("bad-{index}"), body);
-            let error = result.expect_err(label);
+            let result = make_manifest_v2(&dir, &format!("bad-{index}"), body);
+            let error = result.err().unwrap_or_else(|| panic!("{}", label));
             assert!(
                 error.to_string().contains(needle),
                 "{label}: expected '{needle}' in {error}"
@@ -2543,13 +2625,8 @@ mod tests {
         Ok(())
     }
 
-    #[test]
-    #[expect(
-        clippy::too_many_lines,
-        reason = "one table-driven test covers command/event schema and typed host-effect refusals"
-    )]
-    fn commands_events_and_typed_host_effects_validate_atomically() {
-        let manifest = super::PluginManifest {
+    fn demo_command_manifest() -> super::PluginManifest {
+        super::PluginManifest {
             name: String::from("demo"),
             version: String::from("0.1.0"),
             description: String::new(),
@@ -2574,9 +2651,11 @@ mod tests {
             signature: None,
             env: Vec::new(),
             require_sandbox: false,
-        };
-        manifest.validate().expect("valid manifest");
-        let registration = super::PluginRegistration {
+        }
+    }
+
+    fn demo_command_registration() -> super::PluginRegistration {
+        super::PluginRegistration {
             name: String::from("demo"),
             version: String::from("0.1.0"),
             tools: Vec::new(),
@@ -2604,15 +2683,19 @@ mod tests {
                 delivery: super::EventDelivery::Ordered,
             }],
             interceptors: Vec::new(),
-        };
-        super::validate_registration(&manifest, &registration).expect("valid registration");
+        }
+    }
 
+    fn assert_command_registration_rejections(
+        manifest: &super::PluginManifest,
+        registration: &super::PluginRegistration,
+    ) {
         let mut missing_command_cap = manifest.clone();
         missing_command_cap.runtime = Some(super::RuntimePart {
             capabilities: vec![String::from("hook:observe")],
         });
         assert!(matches!(
-            super::validate_registration(&missing_command_cap, &registration),
+            super::validate_registration(&missing_command_cap, registration),
             Err(super::PluginError::CapabilityDenied(_))
         ));
         let mut missing_hook_cap = manifest.clone();
@@ -2620,29 +2703,41 @@ mod tests {
             capabilities: vec![String::from("command:register")],
         });
         assert!(matches!(
-            super::validate_registration(&missing_hook_cap, &registration),
+            super::validate_registration(&missing_hook_cap, registration),
             Err(super::PluginError::CapabilityDenied(_))
         ));
         let mut bad_command = registration.clone();
         bad_command.commands[0].surfaces = vec![super::PluginTarget::Web];
-        assert!(super::validate_registration(&manifest, &bad_command).is_err());
+        assert!(super::validate_registration(manifest, &bad_command).is_err());
         bad_command = registration.clone();
         bad_command.commands[0].contexts = vec![String::from("unknown")];
-        assert!(super::validate_registration(&manifest, &bad_command).is_err());
+        assert!(super::validate_registration(manifest, &bad_command).is_err());
         bad_command = registration.clone();
         bad_command.commands[0].slash = Some(String::from("status"));
-        assert!(super::validate_registration(&manifest, &bad_command).is_err());
+        assert!(super::validate_registration(manifest, &bad_command).is_err());
         bad_command = registration.clone();
         bad_command.commands.push(registration.commands[0].clone());
-        assert!(super::validate_registration(&manifest, &bad_command).is_err());
+        assert!(super::validate_registration(manifest, &bad_command).is_err());
         let mut bad_event = registration.clone();
         bad_event.event_subscriptions[0].topic = String::from("unknown.topic");
-        assert!(super::validate_registration(&manifest, &bad_event).is_err());
+        assert!(super::validate_registration(manifest, &bad_event).is_err());
         bad_event = registration.clone();
         bad_event
             .event_subscriptions
             .push(registration.event_subscriptions[0].clone());
-        assert!(super::validate_registration(&manifest, &bad_event).is_err());
+        assert!(super::validate_registration(manifest, &bad_event).is_err());
+    }
+
+    #[test]
+    fn commands_events_and_typed_host_effects_validate_atomically() {
+        let manifest = demo_command_manifest();
+        manifest
+            .validate()
+            .unwrap_or_else(|error| panic!("{}: {error:?}", "valid manifest"));
+        let registration = demo_command_registration();
+        super::validate_registration(&manifest, &registration)
+            .unwrap_or_else(|error| panic!("{}: {error:?}", "valid registration"));
+        assert_command_registration_rejections(&manifest, &registration);
 
         let valid = super::parse_host_effects(serde_json::json!([
             {"type": "dispatch_command", "command": "demo.status"},
@@ -2650,7 +2745,7 @@ mod tests {
             {"type": "select_session", "session": "sess_123"},
             {"type": "cancel"}
         ]))
-        .expect("typed effects");
+        .unwrap_or_else(|error| panic!("{}: {error:?}", "typed effects"));
         assert_eq!(valid.len(), 4);
         assert!(
             super::parse_host_effects(serde_json::json!([
@@ -2703,7 +2798,8 @@ mod tests {
                 priority: 10,
             }],
         };
-        super::validate_registration(&manifest, &registration).expect("valid interceptor");
+        super::validate_registration(&manifest, &registration)
+            .unwrap_or_else(|error| panic!("{}: {error:?}", "valid interceptor"));
         assert_eq!(super::INTERCEPTION_POINTS.len(), 4);
         assert_eq!(super::PROTECTED_INTERCEPTION_POINTS.len(), 8);
         assert_eq!(

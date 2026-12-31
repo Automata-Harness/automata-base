@@ -86,12 +86,13 @@ impl NoNetwork {
     ///
     /// No exclusivity is needed: the state is per-guard, unlike the clock
     /// guard's thread-local flag.
+    #[must_use]
     pub fn arm() -> Self {
         Self { net: Net::deny() }
     }
 
     /// The handle to give the code under test.
-    pub fn net(&self) -> &Net {
+    pub const fn net(&self) -> &Net {
         &self.net
     }
 

@@ -222,7 +222,7 @@ pub struct Staleness {
 impl Staleness {
     /// Whether the store answers for exactly the corpus it was compared against.
     #[must_use]
-    pub fn is_current(&self) -> bool {
+    pub const fn is_current(&self) -> bool {
         self.stale.is_empty() && self.added.is_empty()
     }
 }
@@ -306,7 +306,7 @@ impl CorpusIndex {
 
     /// How many documents the index holds.
     #[must_use]
-    pub fn len(&self) -> usize {
+    pub const fn len(&self) -> usize {
         self.documents.len()
     }
 
@@ -316,7 +316,7 @@ impl CorpusIndex {
     /// either a store that was written from nothing or one that was truncated;
     /// [`Self::parse`] refuses the second.
     #[must_use]
-    pub fn is_empty(&self) -> bool {
+    pub const fn is_empty(&self) -> bool {
         self.documents.is_empty()
     }
 
@@ -1117,7 +1117,7 @@ pub enum IndexDefect {
 impl IndexDefect {
     /// The code this refusal carries, from the closed set in `docs/errors.md`.
     #[must_use]
-    pub fn code(&self) -> &'static str {
+    pub const fn code(&self) -> &'static str {
         match self {
             Self::StaleIndex { .. } => "state.conflict",
             Self::UnsupportedStore { .. } | Self::MalformedStore { .. } => "schema.invalid",

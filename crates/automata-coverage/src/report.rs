@@ -137,7 +137,7 @@ pub const fn rank(status: Status) -> u8 {
 }
 
 /// The worse of two statuses.
-fn worse(left: Status, right: Status) -> Status {
+const fn worse(left: Status, right: Status) -> Status {
     if rank(right) < rank(left) {
         right
     } else {
@@ -212,7 +212,7 @@ impl Counts {
     }
 
     /// Count one claim.
-    fn count(&mut self, status: Status) {
+    const fn count(&mut self, status: Status) {
         match status {
             Status::Fresh => self.fresh += 1,
             Status::Stale(_) => self.stale += 1,
@@ -421,7 +421,7 @@ impl Cards {
     /// properties every card carries, so a module that appears or disappears
     /// changes the table without changing this file.
     #[must_use]
-    pub fn base(&self) -> &'static str {
+    pub const fn base(&self) -> &'static str {
         BASE
     }
 
@@ -1101,7 +1101,13 @@ mod tests {
         Ok(notes)
     }
 
-    fn symbols(extra: bool) -> Result<Vec<CodeSymbol>, Box<dyn Error>> {
+    #[derive(Clone, Copy)]
+    enum ExtraSymbols {
+        Include,
+        Exclude,
+    }
+
+    fn symbols(extra: ExtraSymbols) -> Result<Vec<CodeSymbol>, Box<dyn Error>> {
         let project = ProjectKey::parse("kernel")?;
         let mut symbols = Vec::new();
         for (path, name, line, end) in [
@@ -1117,7 +1123,7 @@ mod tests {
                 Range::new(line, 0, line, end)?,
             )?);
         }
-        if extra {
+        if matches!(extra, ExtraSymbols::Include) {
             let id = SymbolRef::new(&project, format!("{KERNEL_SOURCE}#extra"))?;
             symbols.push(CodeSymbol::new(
                 id,
@@ -1179,7 +1185,7 @@ mod tests {
     fn cards_one_card_per_module() -> Result<(), Box<dyn Error>> {
         let notes = fixture_notes()?;
         let compiler = compiler_for(
-            symbols(false)?,
+            symbols(ExtraSymbols::Exclude)?,
             sources("pub fn open() {}\npub fn close() {}\n"),
         )?;
         let report = compiler.compile(&notes, &Lockfile::new());
@@ -1252,7 +1258,7 @@ mod tests {
     fn cards_count_uncovered_and_pick_the_worst_status() -> Result<(), Box<dyn Error>> {
         let notes = fixture_notes()?;
         let compiler = compiler_for(
-            symbols(false)?,
+            symbols(ExtraSymbols::Exclude)?,
             sources("pub fn open() {}\npub fn close() {}\n"),
         )?;
         let lock = reviewed_lock(&notes, &compiler, &["kernel::open", "kernel::close"])?;
@@ -1263,7 +1269,7 @@ mod tests {
         assert_eq!(card(&cards, KERNEL_SOURCE)?.status(), Status::Fresh);
 
         let moved = sources("pub fn open() { changed(); }\npub fn close() {}\n");
-        let compiler = compiler_for(symbols(true)?, moved)?;
+        let compiler = compiler_for(symbols(ExtraSymbols::Include)?, moved)?;
         let stale = compiler.compile(&notes, &lock);
         let cards = Cards::generate(&notes, &stale);
         let kernel = card(&cards, KERNEL_SOURCE)?;
@@ -1280,7 +1286,7 @@ mod tests {
     fn cards_carry_the_authored_category_and_visibility() -> Result<(), Box<dyn Error>> {
         let notes = fixture_notes()?;
         let compiler = compiler_for(
-            symbols(false)?,
+            symbols(ExtraSymbols::Exclude)?,
             sources("pub fn open() {}\npub fn close() {}\n"),
         )?;
         let report = compiler.compile(&notes, &Lockfile::new());
@@ -1298,7 +1304,7 @@ mod tests {
     fn cards_write_the_covered_count_their_base_views_read() -> Result<(), Box<dyn Error>> {
         let notes = fixture_notes()?;
         let compiler = compiler_for(
-            symbols(false)?,
+            symbols(ExtraSymbols::Exclude)?,
             sources("pub fn open() {}\npub fn close() {}\n"),
         )?;
         let lock = reviewed_lock(&notes, &compiler, &["kernel::open", "kernel::close"])?;
@@ -1324,7 +1330,7 @@ mod tests {
     fn cards_header_says_generated_and_how_to_refresh() -> Result<(), Box<dyn Error>> {
         let notes = fixture_notes()?;
         let compiler = compiler_for(
-            symbols(false)?,
+            symbols(ExtraSymbols::Exclude)?,
             sources("pub fn open() {}\npub fn close() {}\n"),
         )?;
         let report = compiler.compile(&notes, &Lockfile::new());
@@ -1362,7 +1368,7 @@ mod tests {
     fn cards_derived_status_is_never_written_into_a_source_note() -> Result<(), Box<dyn Error>> {
         let notes = fixture_notes()?;
         let compiler = compiler_for(
-            symbols(false)?,
+            symbols(ExtraSymbols::Exclude)?,
             sources("pub fn open() {}\npub fn close() {}\n"),
         )?;
         let report = compiler.compile(&notes, &Lockfile::new());
@@ -1423,7 +1429,7 @@ mod tests {
     fn cards_are_idempotent() -> Result<(), Box<dyn Error>> {
         let notes = fixture_notes()?;
         let compiler = compiler_for(
-            symbols(false)?,
+            symbols(ExtraSymbols::Exclude)?,
             sources("pub fn open() {}\npub fn close() {}\n"),
         )?;
         let report = compiler.compile(&notes, &Lockfile::new());
@@ -1448,7 +1454,7 @@ mod tests {
     fn cards_remove_a_generated_card_whose_module_is_gone() -> Result<(), Box<dyn Error>> {
         let notes = fixture_notes()?;
         let compiler = compiler_for(
-            symbols(false)?,
+            symbols(ExtraSymbols::Exclude)?,
             sources("pub fn open() {}\npub fn close() {}\n"),
         )?;
         let report = compiler.compile(&notes, &Lockfile::new());
@@ -1465,7 +1471,7 @@ mod tests {
             .find(|note| note.path().as_str() == "other.md")
             .ok_or("the fixture has no other note")?;
         let only_other = std::slice::from_ref(other);
-        let mut catalog = symbols(false)?;
+        let mut catalog = symbols(ExtraSymbols::Exclude)?;
         catalog.retain(|symbol| symbol.file() == OTHER_SOURCE);
         let compiler = compiler_for(catalog, sources(""))?;
         let report = compiler.compile(only_other, &Lockfile::new());
@@ -1487,7 +1493,7 @@ mod tests {
     fn cards_prune_leaves_a_hand_written_note_alone() -> Result<(), Box<dyn Error>> {
         let notes = fixture_notes()?;
         let compiler = compiler_for(
-            symbols(false)?,
+            symbols(ExtraSymbols::Exclude)?,
             sources("pub fn open() {}\npub fn close() {}\n"),
         )?;
         let report = compiler.compile(&notes, &Lockfile::new());
@@ -1538,7 +1544,7 @@ mod tests {
     fn cards_do_not_follow_a_symlink_out_of_the_cards_folder() -> Result<(), Box<dyn Error>> {
         let notes = fixture_notes()?;
         let compiler = compiler_for(
-            symbols(false)?,
+            symbols(ExtraSymbols::Exclude)?,
             sources("pub fn open() {}\npub fn close() {}\n"),
         )?;
         let report = compiler.compile(&notes, &Lockfile::new());
@@ -1569,7 +1575,7 @@ mod tests {
     fn cards_refuse_a_symlink_at_an_expected_card_path() -> Result<(), Box<dyn Error>> {
         let notes = fixture_notes()?;
         let compiler = compiler_for(
-            symbols(false)?,
+            symbols(ExtraSymbols::Exclude)?,
             sources("pub fn open() {}\npub fn close() {}\n"),
         )?;
         let report = compiler.compile(&notes, &Lockfile::new());
@@ -1615,7 +1621,7 @@ mod tests {
     fn cards_refuse_a_symlink_at_the_cards_folder() -> Result<(), Box<dyn Error>> {
         let notes = fixture_notes()?;
         let compiler = compiler_for(
-            symbols(false)?,
+            symbols(ExtraSymbols::Exclude)?,
             sources("pub fn open() {}\npub fn close() {}\n"),
         )?;
         let report = compiler.compile(&notes, &Lockfile::new());
@@ -1668,7 +1674,7 @@ mod tests {
     fn cards_refuse_a_symlink_at_the_default_output_root() -> Result<(), Box<dyn Error>> {
         let notes = fixture_notes()?;
         let compiler = compiler_for(
-            symbols(false)?,
+            symbols(ExtraSymbols::Exclude)?,
             sources("pub fn open() {}\npub fn close() {}\n"),
         )?;
         let report = compiler.compile(&notes, &Lockfile::new());

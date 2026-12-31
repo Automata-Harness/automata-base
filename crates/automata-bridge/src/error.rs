@@ -80,13 +80,13 @@ impl ErrorEnvelope {
 
     /// The class `docs/errors.md` gives the code, which decides `retryable`.
     #[must_use]
-    pub fn class(&self) -> ErrorClass {
+    pub const fn class(&self) -> ErrorClass {
         self.code.class()
     }
 
     /// Whether the same call may succeed later, from the code's class.
     #[must_use]
-    pub fn retryable(&self) -> bool {
+    pub const fn retryable(&self) -> bool {
         self.code.retryable()
     }
 

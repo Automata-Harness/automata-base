@@ -22,6 +22,7 @@
 //!   end-of-stream exactly when the process is gone. The condition *is* the
 //!   death, so there is nothing to wait for and nothing to poll.
 
+#[path = "support/artifacts.rs"]
 mod support;
 
 use std::io::{Read, Write};

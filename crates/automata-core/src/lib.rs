@@ -116,15 +116,15 @@ pub enum Surface {
 
 impl Surface {
     /// Every surface, in manifest order.
-    pub const ALL: [Surface; 3] = [Surface::Tui, Surface::Web, Surface::Gui];
+    pub const ALL: [Self; 3] = [Self::Tui, Self::Web, Self::Gui];
 
     /// The manifest/handshake spelling.
     #[must_use]
     pub const fn as_str(self) -> &'static str {
         match self {
-            Surface::Tui => "tui",
-            Surface::Web => "web",
-            Surface::Gui => "gui",
+            Self::Tui => "tui",
+            Self::Web => "web",
+            Self::Gui => "gui",
         }
     }
 

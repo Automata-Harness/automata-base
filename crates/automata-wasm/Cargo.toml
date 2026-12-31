@@ -7,6 +7,12 @@ publish.workspace = true
 license = "MIT OR Apache-2.0"
 exclude = ["tests/fixtures"]
 description = "The WASM component host and its host functions."
+documentation = "https://docs.rs/automata-wasm"
+repository.workspace = true
+homepage.workspace = true
+readme = "README.md"
+keywords.workspace = true
+categories.workspace = true
 
 [dependencies]
 wasmtime = { version = "=51.0.0", default-features = false, features = [
@@ -25,3 +31,6 @@ automata-testkit = { version = "0.1.0", path = "../automata-testkit" }
 
 [lints]
 workspace = true
+
+[package.metadata.docs.rs]
+all-features = true

@@ -50,17 +50,31 @@ pub const DENIED_PROCESS_SYSCALLS: &[&str] = &[
 pub const SHELL_BINARIES: &[&str] = &["sh", "bash", "dash", "zsh", "busybox", "pwsh", "cmd.exe"];
 
 /// Host primitives required before a Python terminal may start.
-#[allow(clippy::struct_excessive_bools)]
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct TerminalHostCapabilities {
     /// Landlock filesystem/network ruleset is enforceable.
     pub landlock: bool,
+    /// The process-level locks the worker installs before serving.
+    pub process: TerminalProcessControls,
+    /// A network namespace with no route out is enforceable.
+    pub network_namespace: bool,
+}
+
+/// The process-level locks a terminal worker installs before serving.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct TerminalProcessControls {
     /// Seccomp filter and `no_new_privs` are enforceable.
     pub seccomp: bool,
     /// Per-terminal cgroup limits are enforceable.
     pub cgroup: bool,
-    /// A network namespace with no route out is enforceable.
-    pub network_namespace: bool,
+}
+
+impl TerminalProcessControls {
+    /// Both process locks are enforceable.
+    pub const COMPLETE: Self = Self {
+        seccomp: true,
+        cgroup: true,
+    };
 }
 
 impl TerminalHostCapabilities {
@@ -69,8 +83,7 @@ impl TerminalHostCapabilities {
     pub const fn complete() -> Self {
         Self {
             landlock: true,
-            seccomp: true,
-            cgroup: true,
+            process: TerminalProcessControls::COMPLETE,
             network_namespace: true,
         }
     }
@@ -78,15 +91,16 @@ impl TerminalHostCapabilities {
     /// Probe host files for the required primitives.
     #[must_use]
     pub fn probe() -> Self {
-        let seccomp = Path::new("/proc/sys/kernel/seccomp/actions_avail").is_file();
+        let process = TerminalProcessControls {
+            seccomp: Path::new("/proc/sys/kernel/seccomp/actions_avail").is_file(),
+            cgroup: Path::new("/sys/fs/cgroup/cgroup.controllers").is_file(),
+        };
         let landlock = std::fs::read_to_string("/sys/kernel/security/lsm")
             .is_ok_and(|text| text.contains("landlock"));
-        let cgroup = Path::new("/sys/fs/cgroup/cgroup.controllers").is_file();
         let network_namespace = Path::new("/proc/self/ns/net").exists();
         Self {
             landlock,
-            seccomp,
-            cgroup,
+            process,
             network_namespace,
         }
     }
@@ -98,10 +112,10 @@ impl TerminalHostCapabilities {
         if !self.landlock {
             missing.push("landlock");
         }
-        if !self.seccomp {
+        if !self.process.seccomp {
             missing.push("seccomp");
         }
-        if !self.cgroup {
+        if !self.process.cgroup {
             missing.push("cgroup");
         }
         if !self.network_namespace {
@@ -162,7 +176,7 @@ pub enum TerminalSandboxError {
 impl TerminalSandboxError {
     /// Stable error code.
     #[must_use]
-    pub fn code(&self) -> &'static str {
+    pub const fn code(&self) -> &'static str {
         match self {
             Self::Unavailable { .. } => TERMINAL_UNAVAILABLE,
             Self::InvalidProfile(_) => "terminal.invalid_argument",
@@ -206,6 +220,15 @@ pub struct TerminalSandboxProfile {
     rpc_socket: PathBuf,
 }
 
+/// The filesystem roots and RPC socket one terminal profile may grant.
+struct TerminalPaths<'a> {
+    runtime_root: &'a Path,
+    read_roots: &'a [&'a Path],
+    rw_roots: &'a [&'a Path],
+    scratch: &'a Path,
+    rpc_socket: &'a Path,
+}
+
 impl TerminalSandboxProfile {
     /// Build the fail-closed Python terminal profile.
     ///
@@ -228,14 +251,16 @@ impl TerminalSandboxProfile {
         limits: TerminalResourceLimits,
     ) -> Result<Self, TerminalSandboxError> {
         Self::build_inner(
-            runtime_root,
-            &[],
-            &[],
-            scratch,
-            rpc_socket,
+            &TerminalPaths {
+                runtime_root,
+                read_roots: &[],
+                rw_roots: &[],
+                scratch,
+                rpc_socket,
+            },
             capabilities,
             limits,
-            true,
+            NetworkMode::Off,
         )
     }
 
@@ -259,14 +284,16 @@ impl TerminalSandboxProfile {
         limits: TerminalResourceLimits,
     ) -> Result<Self, TerminalSandboxError> {
         Self::build_inner(
-            runtime_root,
-            &[],
-            &[],
-            scratch,
-            rpc_socket,
+            &TerminalPaths {
+                runtime_root,
+                read_roots: &[],
+                rw_roots: &[],
+                scratch,
+                rpc_socket,
+            },
             capabilities,
             limits,
-            false,
+            NetworkMode::On,
         )
     }
 
@@ -289,31 +316,32 @@ impl TerminalSandboxProfile {
         limits: TerminalResourceLimits,
     ) -> Result<Self, TerminalSandboxError> {
         Self::build_inner(
+            &TerminalPaths {
+                runtime_root,
+                read_roots,
+                rw_roots,
+                scratch,
+                rpc_socket,
+            },
+            capabilities,
+            limits,
+            NetworkMode::On,
+        )
+    }
+
+    fn build_inner(
+        paths: &TerminalPaths<'_>,
+        capabilities: TerminalHostCapabilities,
+        limits: TerminalResourceLimits,
+        network: NetworkMode,
+    ) -> Result<Self, TerminalSandboxError> {
+        let TerminalPaths {
             runtime_root,
             read_roots,
             rw_roots,
             scratch,
             rpc_socket,
-            capabilities,
-            limits,
-            false,
-        )
-    }
-
-    #[allow(
-        clippy::too_many_arguments,
-        reason = "one builder keeps every root and capability the terminal profile needs explicit"
-    )]
-    fn build_inner(
-        runtime_root: &Path,
-        read_roots: &[&Path],
-        rw_roots: &[&Path],
-        scratch: &Path,
-        rpc_socket: &Path,
-        capabilities: TerminalHostCapabilities,
-        limits: TerminalResourceLimits,
-        network_off: bool,
-    ) -> Result<Self, TerminalSandboxError> {
+        } = paths;
         let missing = capabilities.missing();
         if !missing.is_empty() {
             return Err(TerminalSandboxError::Unavailable {
@@ -326,11 +354,11 @@ impl TerminalSandboxProfile {
         limits.validate()?;
         let mut profile = Profile::new("terminal", scratch)?;
         profile = profile.grant(runtime_root, Access::Read)?;
-        for root in read_roots {
+        for root in *read_roots {
             profile = profile.grant_if_present(root, Access::Read)?;
         }
         profile = profile.grant(scratch, Access::ReadWrite)?;
-        for root in rw_roots {
+        for root in *rw_roots {
             profile = profile.grant_if_present(root, Access::ReadWrite)?;
         }
         profile = profile.grant(rpc_socket, Access::ReadWrite)?;
@@ -343,11 +371,7 @@ impl TerminalSandboxProfile {
         for device in TERMINAL_DEVICES {
             profile = profile.grant_if_present(device, Access::ReadWrite)?;
         }
-        if network_off {
-            profile = profile.network(NetworkMode::Off);
-        } else {
-            profile = profile.network(NetworkMode::On);
-        }
+        profile = profile.network(network);
         profile.validate()?;
         Ok(Self {
             profile,
@@ -361,7 +385,7 @@ impl TerminalSandboxProfile {
 
     /// The underlying Landlock/network profile.
     #[must_use]
-    pub fn profile(&self) -> &Profile {
+    pub const fn profile(&self) -> &Profile {
         &self.profile
     }
 

@@ -29,6 +29,7 @@
 //! somewhere convenient. That is exactly the shape ADR-0006 forbids, so the
 //! test exercises it in the middle of the read rather than beside it.
 
+#[path = "common/no_write_back.rs"]
 mod common;
 
 use std::collections::BTreeMap;

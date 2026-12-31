@@ -233,15 +233,15 @@ impl EngineCommand {
     #[must_use]
     pub fn render(&self) -> String {
         match self {
-            EngineCommand::Spawn { tag, name, .. } => format!("spawn {tag} {name}"),
-            EngineCommand::SetComponent {
+            Self::Spawn { tag, name, .. } => format!("spawn {tag} {name}"),
+            Self::SetComponent {
                 entity,
                 component,
                 field,
                 ..
             } => format!("set_component {entity} {component}.{field}"),
-            EngineCommand::SetInput { axis, .. } => format!("set_input {axis}"),
-            EngineCommand::Say { line } => format!("say {line}"),
+            Self::SetInput { axis, .. } => format!("set_input {axis}"),
+            Self::Say { line } => format!("say {line}"),
         }
     }
 }
@@ -276,11 +276,11 @@ pub enum BridgeError {
 impl fmt::Display for BridgeError {
     fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
-            BridgeError::NoScene { reason } => write!(formatter, "no level is loaded: {reason}"),
-            BridgeError::Refused { command, reason } => {
+            Self::NoScene { reason } => write!(formatter, "no level is loaded: {reason}"),
+            Self::Refused { command, reason } => {
                 write!(formatter, "the engine refused `{command}`: {reason}")
             }
-            BridgeError::Failed { doing, reason } => write!(formatter, "{doing}: {reason}"),
+            Self::Failed { doing, reason } => write!(formatter, "{doing}: {reason}"),
         }
     }
 }

@@ -831,7 +831,8 @@ mod tests {
     fn secret_tool_backend_keeps_the_secret_out_of_argv() {
         use std::os::unix::fs::PermissionsExt as _;
 
-        let dir = automata_testkit::TempDir::new("secret-tool-keyring").expect("temp directory");
+        let dir = automata_testkit::TempDir::new("secret-tool-keyring")
+            .unwrap_or_else(|error| panic!("{}: {error:?}", "temp directory"));
         let state = dir.join("state");
         let argv_log = dir.join("argv.log");
         let script = dir.join("secret-tool");
@@ -843,9 +844,10 @@ mod tests {
             state.display(),
             state.display(),
         );
-        std::fs::write(&script, body).expect("write fake secret-tool");
+        std::fs::write(&script, body)
+            .unwrap_or_else(|error| panic!("{}: {error:?}", "write fake secret-tool"));
         std::fs::set_permissions(&script, std::fs::Permissions::from_mode(0o755))
-            .expect("chmod fake secret-tool");
+            .unwrap_or_else(|error| panic!("{}: {error:?}", "chmod fake secret-tool"));
         let keyring = platform::SecretToolKeyring::with_program(&script);
         let canary = "sk-secret-tool-canary-0123456789abcdef";
         let secret = Secret::new(canary);
@@ -865,7 +867,8 @@ mod tests {
             KeyringOutcome::Absent | KeyringOutcome::Unavailable { .. } => {}
             KeyringOutcome::Found(_) => panic!("deleted credential still resolves"),
         }
-        let logged = std::fs::read_to_string(&argv_log).expect("argv log");
+        let logged = std::fs::read_to_string(&argv_log)
+            .unwrap_or_else(|error| panic!("{}: {error:?}", "argv log"));
         assert!(
             !logged.contains(canary),
             "secret leaked into argv: {logged}"
@@ -877,8 +880,8 @@ mod tests {
     fn secret_tool_backend_maps_missing_store_and_error_to_distinct_outcomes() {
         use std::os::unix::fs::PermissionsExt as _;
 
-        let dir =
-            automata_testkit::TempDir::new("secret-tool-unavailable").expect("temp directory");
+        let dir = automata_testkit::TempDir::new("secret-tool-unavailable")
+            .unwrap_or_else(|error| panic!("{}: {error:?}", "temp directory"));
         let missing = dir.join("missing-secret-tool");
         let keyring = platform::SecretToolKeyring::with_program(&missing);
         match platform::with_linux_get(&keyring, "automata", "openai") {
@@ -892,9 +895,9 @@ mod tests {
             &failing,
             "#!/bin/sh\necho 'The name is not activatable' >&2\nexit 1\n",
         )
-        .expect("write failing script");
+        .unwrap_or_else(|error| panic!("{}: {error:?}", "write failing script"));
         std::fs::set_permissions(&failing, std::fs::Permissions::from_mode(0o755))
-            .expect("chmod failing script");
+            .unwrap_or_else(|error| panic!("{}: {error:?}", "chmod failing script"));
         let keyring = platform::SecretToolKeyring::with_program(&failing);
         match platform::with_linux_get(&keyring, "automata", "openai") {
             KeyringOutcome::Unavailable { reason } => {

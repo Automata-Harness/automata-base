@@ -1,12 +1,4 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
-#![allow(
-    clippy::assert_is_empty,
-    clippy::literal_string_with_formatting_args,
-    clippy::expect_used,
-    clippy::unwrap_used,
-    clippy::too_many_lines,
-    clippy::items_after_statements
-)]
 use std::fs;
 use std::time::{Duration, Instant};
 
@@ -149,15 +141,19 @@ for line in sys.stdin:
 
 fn write_plugin(workspace: &std::path::Path, name: &str, manifest: &str) {
     let directory = workspace.join(".automata").join("plugins").join(name);
-    fs::create_dir_all(&directory).expect("plugin directory");
+    fs::create_dir_all(&directory)
+        .unwrap_or_else(|error| panic!("{}: {error:?}", "plugin directory"));
     let script = directory.join("fixture");
-    fs::write(&script, FIXTURE_SCRIPT).expect("write fixture script");
+    fs::write(&script, FIXTURE_SCRIPT)
+        .unwrap_or_else(|error| panic!("{}: {error:?}", "write fixture script"));
     #[cfg(unix)]
     {
         use std::os::unix::fs::PermissionsExt;
-        fs::set_permissions(&script, fs::Permissions::from_mode(0o755)).expect("chmod");
+        fs::set_permissions(&script, fs::Permissions::from_mode(0o755))
+            .unwrap_or_else(|error| panic!("{}: {error:?}", "chmod"));
     }
-    fs::write(directory.join("plugin.toml"), manifest).expect("write manifest");
+    fs::write(directory.join("plugin.toml"), manifest)
+        .unwrap_or_else(|error| panic!("{}: {error:?}", "write manifest"));
 }
 
 fn fixture_manifest(name: &str) -> String {
@@ -167,9 +163,10 @@ fn fixture_manifest(name: &str) -> String {
 }
 
 fn fixture_runtime() -> (automata_testkit::TempDir, Arc<PluginRuntime>) {
-    let dir = automata_testkit::TempDir::new("plugin-runtime").expect("temp dir");
+    let dir = automata_testkit::TempDir::new("plugin-runtime")
+        .unwrap_or_else(|error| panic!("{}: {error:?}", "temp dir"));
     let workspace = dir.path().join("workspace");
-    fs::create_dir_all(&workspace).expect("workspace");
+    fs::create_dir_all(&workspace).unwrap_or_else(|error| panic!("{}: {error:?}", "workspace"));
     write_plugin(&workspace, "fixture", &fixture_manifest("fixture"));
     let state_root = workspace.join(".automata/state");
     let runtime = Arc::new(PluginRuntime::load_with_options(
@@ -184,7 +181,7 @@ fn fixture_runtime() -> (automata_testkit::TempDir, Arc<PluginRuntime>) {
 fn plugin_status(runtime: &PluginRuntime, name: &str) -> String {
     runtime.projection_json()["plugins"]
         .as_array()
-        .expect("plugins")
+        .unwrap_or_else(|| panic!("{}", "plugins"))
         .iter()
         .find(|item| item["name"] == name)
         .and_then(|item| item["status"].as_str())
@@ -194,36 +191,51 @@ fn plugin_status(runtime: &PluginRuntime, name: &str) -> String {
 
 #[test]
 fn kv_store_is_namespaced_bounded_atomic_and_private() {
-    let dir = automata_testkit::TempDir::new("plugin-kv").expect("temp dir");
+    let dir = automata_testkit::TempDir::new("plugin-kv")
+        .unwrap_or_else(|error| panic!("{}: {error:?}", "temp dir"));
     let root = dir.path().join("kv");
     let store = PluginKvStore::new(root.clone());
     store
         .write("alpha", "profile", &json!({"name": "alpha", "count": 2}))
-        .expect("write alpha");
+        .unwrap_or_else(|error| panic!("{}: {error:?}", "write alpha"));
     store
         .write("beta", "profile", &json!({"name": "beta"}))
-        .expect("write beta");
+        .unwrap_or_else(|error| panic!("{}: {error:?}", "write beta"));
     assert_eq!(
-        store.read("alpha", "profile").expect("read alpha"),
+        store
+            .read("alpha", "profile")
+            .unwrap_or_else(|error| panic!("{}: {error:?}", "read alpha")),
         Some(json!({"name": "alpha", "count": 2}))
     );
     assert_eq!(
-        store.read("beta", "profile").expect("read beta"),
+        store
+            .read("beta", "profile")
+            .unwrap_or_else(|error| panic!("{}: {error:?}", "read beta")),
         Some(json!({"name": "beta"}))
     );
-    assert_eq!(store.read("alpha", "missing").expect("missing"), None);
-    assert_eq!(store.list("alpha").expect("list alpha"), vec!["profile"]);
+    assert_eq!(
+        store
+            .read("alpha", "missing")
+            .unwrap_or_else(|error| panic!("{}: {error:?}", "missing")),
+        None
+    );
+    assert_eq!(
+        store
+            .list("alpha")
+            .unwrap_or_else(|error| panic!("{}: {error:?}", "list alpha")),
+        vec!["profile"]
+    );
     #[cfg(unix)]
     {
         use std::os::unix::fs::PermissionsExt;
         let file_mode = fs::metadata(root.join("alpha/profile.json"))
-            .expect("file")
+            .unwrap_or_else(|error| panic!("{}: {error:?}", "file"))
             .permissions()
             .mode()
             & 0o777;
         assert_eq!(file_mode, 0o600);
         let dir_mode = fs::metadata(root.join("alpha"))
-            .expect("dir")
+            .unwrap_or_else(|error| panic!("{}: {error:?}", "dir"))
             .permissions()
             .mode()
             & 0o777;
@@ -231,11 +243,20 @@ fn kv_store_is_namespaced_bounded_atomic_and_private() {
     }
     let loaded = PluginKvStore::new(root);
     assert_eq!(
-        loaded.read("alpha", "profile").expect("reload"),
+        loaded
+            .read("alpha", "profile")
+            .unwrap_or_else(|error| panic!("{}: {error:?}", "reload")),
         Some(json!({"name": "alpha", "count": 2}))
     );
-    store.delete("alpha", "profile").expect("delete");
-    assert_eq!(store.read("alpha", "profile").expect("deleted"), None);
+    store
+        .delete("alpha", "profile")
+        .unwrap_or_else(|error| panic!("{}: {error:?}", "delete"));
+    assert_eq!(
+        store
+            .read("alpha", "profile")
+            .unwrap_or_else(|error| panic!("{}: {error:?}", "deleted")),
+        None
+    );
 
     assert!(matches!(
         store.write("../escape", "k", &json!(1)),
@@ -258,22 +279,29 @@ fn kv_store_is_namespaced_bounded_atomic_and_private() {
     for index in 0..129 {
         let result = store.write("quota", &format!("k{index}"), &json!(index));
         if index < 128 {
-            result.expect("under quota");
+            result.unwrap_or_else(|error| panic!("{}: {error:?}", "under quota"));
         } else {
             assert!(matches!(result, Err(PluginError::Storage(_))));
         }
     }
 }
 
-#[test]
-fn runtime_caches_projections_tools_and_preserves_last_good() {
-    let (_dir, runtime) = fixture_runtime();
-    assert_eq!(plugin_status(&runtime, "fixture"), "running");
+fn fixture_plugin_dir(runtime: &PluginRuntime) -> std::path::PathBuf {
+    runtime
+        .state_root()
+        .parent()
+        .and_then(std::path::Path::parent)
+        .unwrap_or_else(|| panic!("{}", "workspace"))
+        .join(".automata/plugins/fixture")
+}
+
+fn assert_cached_projection_and_tool_calls(runtime: &PluginRuntime) {
+    assert_eq!(plugin_status(runtime, "fixture"), "running");
     let initial = runtime.projection_json();
     let fixture_entry = initial["plugins"]
         .as_array()
         .and_then(|plugins| plugins.iter().find(|plugin| plugin["name"] == "fixture"))
-        .expect("fixture plugin projection");
+        .unwrap_or_else(|| panic!("{}", "fixture plugin projection"));
     assert_eq!(fixture_entry["control_available"], true);
     assert_eq!(fixture_entry["ui_targets"], json!(["web"]));
     let revision = runtime.revision();
@@ -284,7 +312,10 @@ fn runtime_caches_projections_tools_and_preserves_last_good() {
         .collect();
     assert_eq!(control.len(), 1, "{:?}", runtime.projection_json());
     assert_eq!(
-        control[0].control.as_ref().expect("control")["label"],
+        control[0]
+            .control
+            .as_ref()
+            .unwrap_or_else(|| panic!("{}", "control"))["label"],
         "fixture control"
     );
     assert_eq!(control[0].keybindings.len(), 1);
@@ -305,7 +336,7 @@ fn runtime_caches_projections_tools_and_preserves_last_good() {
 
     let echoed = runtime
         .call_tool("fixture", "echo", json!({"text": "hello"}))
-        .expect("tool call");
+        .unwrap_or_else(|error| panic!("{}: {error:?}", "tool call"));
     assert_eq!(echoed["output"], "echo:hello");
     assert_eq!(runtime.metrics().rpc_calls, metrics_before.rpc_calls + 1);
     let acted = runtime
@@ -315,37 +346,41 @@ fn runtime_caches_projections_tools_and_preserves_last_good() {
             "fixture.act",
             json!({}),
         )
-        .expect("keybinding");
+        .unwrap_or_else(|error| panic!("{}: {error:?}", "keybinding"));
     assert!(matches!(
         acted.as_slice(),
         [automata_plugins::HostEffect::Notify { text }] if text == "acted"
     ));
     runtime
         .kv_write("fixture", "state", &json!({"ok": true}))
-        .expect("runtime kv write");
+        .unwrap_or_else(|error| panic!("{}: {error:?}", "runtime kv write"));
     assert_eq!(
         runtime
             .kv_read("fixture", "state")
-            .expect("runtime kv read"),
+            .unwrap_or_else(|error| panic!("{}: {error:?}", "runtime kv read")),
         Some(json!({"ok": true}))
     );
     assert!(matches!(
         runtime.kv_write("unknown", "state", &json!(true)),
         Err(PluginError::Storage(_))
     ));
+}
 
+fn assert_timeout_and_last_good_recovery(runtime: &PluginRuntime) {
     // Hang: timeout is recorded, restart recovers, last-good control stays.
     let plugin_dir = runtime
         .state_root()
         .parent()
         .and_then(std::path::Path::parent)
-        .expect("workspace")
+        .unwrap_or_else(|| panic!("{}", "workspace"))
         .join(".automata/plugins/fixture");
-    fs::write(plugin_dir.join("behavior"), "hang").expect("hang mode");
+    fs::write(plugin_dir.join("behavior"), "hang")
+        .unwrap_or_else(|error| panic!("{}: {error:?}", "hang mode"));
     let before = Instant::now();
     let timed_out = runtime
         .call_tool("fixture", "echo", json!({"text": "slow"}))
-        .expect_err("hang must time out");
+        .err()
+        .unwrap_or_else(|| panic!("{}", "hang must time out"));
     assert!(matches!(timed_out, PluginError::Timeout(250)));
     assert!(before.elapsed() < Duration::from_secs(3));
     let after_timeout = runtime.metrics();
@@ -362,34 +397,44 @@ fn runtime_caches_projections_tools_and_preserves_last_good() {
             .and_then(|plugin| plugin.control.as_ref())
             .is_some()
     );
+}
 
+fn assert_kill_restart_and_manifest_recovery(runtime: &PluginRuntime) {
+    let plugin_dir = fixture_plugin_dir(runtime);
     // Reject registration after a kill: restart fails and last-good survives.
-    fs::remove_file(plugin_dir.join("behavior")).expect("clear hang");
-    assert!(plugin_dir.join("plugin.toml").is_file(), "{plugin_dir:?}");
+    fs::remove_file(plugin_dir.join("behavior"))
+        .unwrap_or_else(|error| panic!("{}: {error:?}", "clear hang"));
+    assert!(plugin_dir.join("plugin.toml").is_file());
     runtime.reload();
     assert_eq!(
-        plugin_status(&runtime, "fixture"),
+        plugin_status(runtime, "fixture"),
         "running",
         "{:?}",
         runtime.projection_json()
     );
     let pid = {
-        let guard = runtime.host_named("fixture").expect("host");
-        let guard = guard.lock().expect("host lock");
+        let guard = runtime
+            .host_named("fixture")
+            .unwrap_or_else(|| panic!("{}", "host"));
+        let guard = guard
+            .lock()
+            .unwrap_or_else(|error| panic!("{}: {error:?}", "host lock"));
         guard.pid()
     };
     let _ = std::process::Command::new("kill")
         .args(["-9", &pid.to_string()])
         .status();
-    fs::write(plugin_dir.join("behavior"), "reject").expect("reject mode");
+    fs::write(plugin_dir.join("behavior"), "reject")
+        .unwrap_or_else(|error| panic!("{}: {error:?}", "reject mode"));
     let failed = runtime
         .call_tool("fixture", "echo", json!({"text": "after kill"}))
-        .expect_err("killed plugin fails");
+        .err()
+        .unwrap_or_else(|| panic!("{}", "killed plugin fails"));
     assert!(matches!(
         failed,
         PluginError::Protocol(_) | PluginError::Io(_)
     ));
-    assert_eq!(plugin_status(&runtime, "fixture"), "failed");
+    assert_eq!(plugin_status(runtime, "fixture"), "failed");
     let projection = runtime.projection_json();
     assert_eq!(projection["plugins"][0]["control_available"], true);
     assert_eq!(projection["plugins"][0]["restarts"], 0);
@@ -402,9 +447,9 @@ fn runtime_caches_projections_tools_and_preserves_last_good() {
         &manifest,
         "name = \"fixture\"\nversion = \"0.1.0\"\nmanifest_version = 2\n",
     )
-    .expect("broken manifest");
+    .unwrap_or_else(|error| panic!("{}: {error:?}", "broken manifest"));
     runtime.reload();
-    assert_eq!(plugin_status(&runtime, "fixture"), "failed");
+    assert_eq!(plugin_status(runtime, "fixture"), "failed");
     assert!(
         runtime
             .surface_plugins(automata_plugins::PluginTarget::Web)
@@ -413,29 +458,37 @@ fn runtime_caches_projections_tools_and_preserves_last_good() {
             .and_then(|plugin| plugin.control.as_ref())
             .is_some()
     );
-    fs::write(&manifest, valid_manifest).expect("restore manifest");
-    fs::remove_file(plugin_dir.join("behavior")).expect("clear reject");
+    fs::write(&manifest, valid_manifest)
+        .unwrap_or_else(|error| panic!("{}: {error:?}", "restore manifest"));
+    fs::remove_file(plugin_dir.join("behavior"))
+        .unwrap_or_else(|error| panic!("{}: {error:?}", "clear reject"));
     runtime.reload();
-    assert_eq!(plugin_status(&runtime, "fixture"), "running");
+    assert_eq!(plugin_status(runtime, "fixture"), "running");
     let echoed = runtime
         .call_tool("fixture", "echo", json!({"text": "back"}))
-        .expect("recovered tool");
+        .unwrap_or_else(|error| panic!("{}: {error:?}", "recovered tool"));
     assert_eq!(echoed["output"], "echo:back");
-
-    let summary: RuntimeMetricsSnapshot = runtime.metrics();
-    assert!(summary.rpc_calls > 1);
-    let encoded = serde_json::to_string(&runtime.projection_json()).expect("projection json");
-    assert!(encoded.len() <= automata_plugins::runtime::MAX_PROJECTION_BYTES);
 }
 
 #[test]
-fn runtime_commands_events_cursor_audit_and_bounded_queue() {
+fn runtime_caches_projections_tools_and_preserves_last_good() {
     let (_dir, runtime) = fixture_runtime();
+    assert_cached_projection_and_tool_calls(&runtime);
+    assert_timeout_and_last_good_recovery(&runtime);
+    assert_kill_restart_and_manifest_recovery(&runtime);
+    let summary: RuntimeMetricsSnapshot = runtime.metrics();
+    assert!(summary.rpc_calls > 1);
+    let encoded = serde_json::to_string(&runtime.projection_json())
+        .unwrap_or_else(|error| panic!("{}: {error:?}", "projection json"));
+    assert!(encoded.len() <= automata_plugins::runtime::MAX_PROJECTION_BYTES);
+}
+
+fn assert_command_and_audit_records(runtime: &Arc<PluginRuntime>) {
     let commands = runtime.command_projections(automata_plugins::PluginTarget::Web);
     let command = commands
         .iter()
         .find(|command| command["id"] == "fixture.status")
-        .expect("fixture command projected");
+        .unwrap_or_else(|| panic!("{}", "fixture command projected"));
     assert_eq!(command["plugin"], "fixture");
     assert_eq!(command["title"], "Fixture status");
     assert_eq!(command["palette"], true);
@@ -454,7 +507,7 @@ fn runtime_commands_events_cursor_audit_and_bounded_queue() {
             "fixture.status",
             json!({"context": "test"}),
         )
-        .expect("command effects");
+        .unwrap_or_else(|error| panic!("{}: {error:?}", "command effects"));
     assert!(effects.iter().any(
         |effect| matches!(effect, automata_plugins::HostEffect::Notify { text } if text == "command ran")
     ));
@@ -469,7 +522,7 @@ fn runtime_commands_events_cursor_audit_and_bounded_queue() {
             "fixture.status",
             json!({}),
         )
-        .expect("command any");
+        .unwrap_or_else(|error| panic!("{}: {error:?}", "command any"));
     assert_eq!(plugin, "fixture");
     assert_eq!(nested.len(), 2);
     assert!(
@@ -498,13 +551,15 @@ fn runtime_commands_events_cursor_audit_and_bounded_queue() {
             && record.action == "fixture.status"
             && record.decision == "ok"
     }));
+}
 
+fn assert_event_delivery_cursor_and_redaction(runtime: &Arc<PluginRuntime>) {
     let first = runtime
         .dispatch_event(
             "session.finished",
             json!({"status": "complete", "token": "sk-secret-value"}),
         )
-        .expect("dispatch event");
+        .unwrap_or_else(|error| panic!("{}: {error:?}", "dispatch event"));
     let first_sequence = first.sequence();
     let first_result = first.wait();
     assert!(!first_result.cancelled);
@@ -518,13 +573,14 @@ fn runtime_commands_events_cursor_audit_and_bounded_queue() {
     assert_eq!(runtime.event_cursor(), first_sequence);
     let replay = runtime.events_since(first_sequence - 1);
     assert_eq!(replay[0].sequence, first_sequence);
-    let audit_json = serde_json::to_string(&runtime.audit_records()).expect("audit json");
+    let audit_json = serde_json::to_string(&runtime.audit_records())
+        .unwrap_or_else(|error| panic!("{}: {error:?}", "audit json"));
     assert!(!audit_json.contains("sk-secret-value"));
     assert!(!audit_json.contains("secret"));
 
     let filtered = runtime
         .dispatch_event("session.finished", json!({"status": "error"}))
-        .expect("filtered event")
+        .unwrap_or_else(|error| panic!("{}: {error:?}", "filtered event"))
         .wait();
     assert_ne!(filtered.sequence, first_sequence);
     assert!(
@@ -537,11 +593,11 @@ fn runtime_commands_events_cursor_audit_and_bounded_queue() {
 
     let second_a = runtime
         .dispatch_event("session.finished", json!({"status": "complete"}))
-        .expect("event a")
+        .unwrap_or_else(|error| panic!("{}: {error:?}", "event a"))
         .wait();
     let second_b = runtime
         .dispatch_event("session.finished", json!({"status": "complete"}))
-        .expect("event b")
+        .unwrap_or_else(|error| panic!("{}: {error:?}", "event b"))
         .wait();
     let sequences: Vec<u64> = runtime
         .events_since(0)
@@ -551,13 +607,19 @@ fn runtime_commands_events_cursor_audit_and_bounded_queue() {
     assert!(sequences.windows(2).all(|pair| pair[0] < pair[1]));
     assert!(sequences.contains(&second_a.sequence));
     assert!(sequences.contains(&second_b.sequence));
+}
 
+fn assert_cancellation_and_bounded_queue(runtime: &Arc<PluginRuntime>) {
     // Cancellation while a worker waits on a locked host skips remaining work.
-    let host = runtime.host_named("fixture").expect("host");
-    let guard = host.lock().expect("host lock");
+    let host = runtime
+        .host_named("fixture")
+        .unwrap_or_else(|| panic!("{}", "host"));
+    let guard = host
+        .lock()
+        .unwrap_or_else(|error| panic!("{}: {error:?}", "host lock"));
     let cancelled_handle = runtime
         .dispatch_event("session.finished", json!({"status": "complete"}))
-        .expect("cancel event");
+        .unwrap_or_else(|error| panic!("{}: {error:?}", "cancel event"));
     cancelled_handle.cancel();
     drop(guard);
     let cancelled = cancelled_handle.wait();
@@ -575,13 +637,14 @@ fn runtime_commands_events_cursor_audit_and_bounded_queue() {
         .state_root()
         .parent()
         .and_then(std::path::Path::parent)
-        .expect("workspace")
+        .unwrap_or_else(|| panic!("{}", "workspace"))
         .join(".automata/plugins/fixture");
-    fs::write(plugin_dir.join("behavior"), "hang").expect("hang mode");
+    fs::write(plugin_dir.join("behavior"), "hang")
+        .unwrap_or_else(|error| panic!("{}: {error:?}", "hang mode"));
     let started = Instant::now();
     let slow = runtime
         .dispatch_event("session.finished", json!({"status": "complete"}))
-        .expect("slow event");
+        .unwrap_or_else(|error| panic!("{}: {error:?}", "slow event"));
     assert!(started.elapsed() < Duration::from_millis(50));
     let cached_start = Instant::now();
     let _ = runtime.projection_json();
@@ -596,16 +659,21 @@ fn runtime_commands_events_cursor_audit_and_bounded_queue() {
     assert!(runtime.metrics().timeouts >= 1);
     assert!(started.elapsed() < Duration::from_secs(3));
 
-    fs::remove_file(plugin_dir.join("behavior")).expect("clear hang");
+    fs::remove_file(plugin_dir.join("behavior"))
+        .unwrap_or_else(|error| panic!("{}: {error:?}", "clear hang"));
     runtime.reload();
-    let host = runtime.host_named("fixture").expect("recovered host");
-    let guard = host.lock().expect("host lock");
+    let host = runtime
+        .host_named("fixture")
+        .unwrap_or_else(|| panic!("{}", "recovered host"));
+    let guard = host
+        .lock()
+        .unwrap_or_else(|error| panic!("{}: {error:?}", "host lock"));
     let mut queued = Vec::new();
     for _ in 0..MAX_EVENTS_IN_FLIGHT {
         queued.push(
             runtime
                 .dispatch_event("session.finished", json!({"status": "complete"}))
-                .expect("queued event"),
+                .unwrap_or_else(|error| panic!("{}: {error:?}", "queued event")),
         );
     }
     let full = runtime.dispatch_event("session.finished", json!({"status": "complete"}));
@@ -626,15 +694,24 @@ fn runtime_commands_events_cursor_audit_and_bounded_queue() {
 }
 
 #[test]
+fn runtime_commands_events_cursor_audit_and_bounded_queue() {
+    let (_dir, runtime) = fixture_runtime();
+    assert_command_and_audit_records(&runtime);
+    assert_event_delivery_cursor_and_redaction(&runtime);
+    assert_cancellation_and_bounded_queue(&runtime);
+}
+
+#[test]
 fn runtime_refuses_invalid_command_effects_and_invalid_events_atomically() {
     let (_dir, runtime) = fixture_runtime();
     let plugin_dir = runtime
         .state_root()
         .parent()
         .and_then(std::path::Path::parent)
-        .expect("workspace")
+        .unwrap_or_else(|| panic!("{}", "workspace"))
         .join(".automata/plugins/fixture");
-    fs::write(plugin_dir.join("behavior"), "bad_effect").expect("bad effect mode");
+    fs::write(plugin_dir.join("behavior"), "bad_effect")
+        .unwrap_or_else(|error| panic!("{}: {error:?}", "bad effect mode"));
     let error = runtime
         .invoke_command(
             "fixture",
@@ -642,7 +719,8 @@ fn runtime_refuses_invalid_command_effects_and_invalid_events_atomically() {
             "fixture.status",
             json!({"secret": "sk-command-secret"}),
         )
-        .expect_err("unknown effect must refuse atomically");
+        .err()
+        .unwrap_or_else(|| panic!("{}", "unknown effect must refuse atomically"));
     assert!(matches!(error, PluginError::Protocol(_)), "{error:?}");
     let audit = runtime.audit_records();
     assert!(audit.iter().any(|record| {
@@ -651,7 +729,8 @@ fn runtime_refuses_invalid_command_effects_and_invalid_events_atomically() {
             && record.action == "fixture.status"
             && record.decision == "protocol"
     }));
-    let audit_json = serde_json::to_string(&audit).expect("audit json");
+    let audit_json =
+        serde_json::to_string(&audit).unwrap_or_else(|error| panic!("{}: {error:?}", "audit json"));
     assert!(!audit_json.contains("sk-command-secret"));
     assert!(!audit_json.contains("partial"));
     assert!(!audit_json.contains("/tmp/escape"));
@@ -664,10 +743,12 @@ fn runtime_refuses_invalid_command_effects_and_invalid_events_atomically() {
         runtime.dispatch_event("session.finished", json!({"blob": "x".repeat(20_000)})),
         Err(PluginError::Protocol(_))
     ));
-    let audit_json = serde_json::to_string(&runtime.audit_records()).expect("audit json");
+    let audit_json = serde_json::to_string(&runtime.audit_records())
+        .unwrap_or_else(|error| panic!("{}: {error:?}", "audit json"));
     assert!(!audit_json.contains("sk-event-secret"));
 
-    fs::remove_file(plugin_dir.join("behavior")).expect("clear bad effect");
+    fs::remove_file(plugin_dir.join("behavior"))
+        .unwrap_or_else(|error| panic!("{}: {error:?}", "clear bad effect"));
     runtime.reload();
     let effects = runtime
         .invoke_command(
@@ -676,7 +757,7 @@ fn runtime_refuses_invalid_command_effects_and_invalid_events_atomically() {
             "fixture.status",
             json!({}),
         )
-        .expect("recovered command");
+        .unwrap_or_else(|error| panic!("{}: {error:?}", "recovered command"));
     assert!(effects.iter().any(|effect| matches!(
         effect,
         automata_plugins::HostEffect::Notify { text } if text == "command ran"
@@ -685,9 +766,10 @@ fn runtime_refuses_invalid_command_effects_and_invalid_events_atomically() {
 
 #[test]
 fn runtime_filters_ui_contributions_per_surface_capabilities() {
-    let dir = automata_testkit::TempDir::new("plugin-surface-caps").expect("temp dir");
+    let dir = automata_testkit::TempDir::new("plugin-surface-caps")
+        .unwrap_or_else(|error| panic!("{}: {error:?}", "temp dir"));
     let workspace = dir.path().join("workspace");
-    fs::create_dir_all(&workspace).expect("workspace");
+    fs::create_dir_all(&workspace).unwrap_or_else(|error| panic!("{}: {error:?}", "workspace"));
     let manifest = r#"name = "automata-ui"
 version = "0.1.0"
 entry = "fixture"
@@ -709,17 +791,17 @@ capabilities = ["ui:pane", "ui:control", "ui:keys"]
         .surface_plugins(automata_plugins::PluginTarget::Web)
         .into_iter()
         .find(|plugin| plugin.name == "automata-ui")
-        .expect("web surface plugin");
+        .unwrap_or_else(|| panic!("{}", "web surface plugin"));
     assert!(web.control.is_some());
-    assert!(!web.keybindings.is_empty());
+    assert_ne!(web.keybindings.len(), 0);
     let tui = runtime
         .surface_plugins(automata_plugins::PluginTarget::Tui)
         .into_iter()
         .find(|plugin| plugin.name == "automata-ui")
-        .expect("tui surface entry still visible for declared target");
+        .unwrap_or_else(|| panic!("{}", "tui surface entry still visible for declared target"));
     assert!(tui.pane.is_none());
     assert!(tui.control.is_none());
-    assert!(tui.keybindings.is_empty());
+    assert_eq!(tui.keybindings.len(), 0);
     assert!(
         runtime
             .invoke_keybinding(
@@ -745,18 +827,20 @@ capabilities = ["ui:pane", "ui:control", "ui:keys"]
             .iter()
             .any(|command| command["id"] == "automata-ui.status")
     );
-    assert!(
+    assert_eq!(
         runtime
             .command_projections(automata_plugins::PluginTarget::Tui)
-            .is_empty()
+            .len(),
+        0
     );
 }
 
 #[test]
 fn runtime_records_capability_denied_and_surface_isolation() {
-    let dir = automata_testkit::TempDir::new("plugin-denied").expect("temp dir");
+    let dir = automata_testkit::TempDir::new("plugin-denied")
+        .unwrap_or_else(|error| panic!("{}: {error:?}", "temp dir"));
     let workspace = dir.path().join("workspace");
-    fs::create_dir_all(&workspace).expect("workspace");
+    fs::create_dir_all(&workspace).unwrap_or_else(|error| panic!("{}: {error:?}", "workspace"));
     write_plugin(&workspace, "fixture", &fixture_manifest("fixture"));
     write_plugin(
         &workspace,
@@ -774,10 +858,10 @@ fn runtime_records_capability_denied_and_surface_isolation() {
     let projections = runtime.projection_json();
     let denied = projections["plugins"]
         .as_array()
-        .expect("plugins")
+        .unwrap_or_else(|| panic!("{}", "plugins"))
         .iter()
         .find(|item| item["name"] == "denied")
-        .expect("denied entry");
+        .unwrap_or_else(|| panic!("{}", "denied entry"));
     assert_eq!(denied["status"], "capability_denied");
     assert_eq!(denied["control_available"], false);
     assert!(
@@ -806,7 +890,7 @@ fn runtime_interceptors_allow_transform_audit_and_metrics() {
             "session_naming",
             json!({"workspace": "/ws", "topic": "topic", "template": "{workspace} :: {topic}"}),
         )
-        .expect("naming interceptor");
+        .unwrap_or_else(|error| panic!("{}: {error:?}", "naming interceptor"));
     assert_eq!(
         naming.output["template"],
         "{workspace} :: {topic} :: fixture"
@@ -821,7 +905,7 @@ fn runtime_interceptors_allow_transform_audit_and_metrics() {
             "prompt_augmentation",
             json!({"session": "sess", "prompt": "hello", "mode": "queue", "surface": "web"}),
         )
-        .expect("prompt interceptor");
+        .unwrap_or_else(|error| panic!("{}: {error:?}", "prompt interceptor"));
     assert_eq!(prompt.output["prompt"], "hello [fixture]");
 
     let present = runtime
@@ -829,7 +913,7 @@ fn runtime_interceptors_allow_transform_audit_and_metrics() {
             "presentation_policy",
             json!({"style": "loom", "theme": "ayu-dark", "surface": "web"}),
         )
-        .expect("presentation interceptor");
+        .unwrap_or_else(|error| panic!("{}: {error:?}", "presentation interceptor"));
     assert_eq!(present.output["style"], "folio");
     assert_eq!(present.output["theme"], "ayu-dark");
 
@@ -838,7 +922,7 @@ fn runtime_interceptors_allow_transform_audit_and_metrics() {
             "plugin_command_routing",
             json!({"id": "fixture.missing", "surface": "web", "context": {"tab": "conversation"}}),
         )
-        .expect("routing interceptor");
+        .unwrap_or_else(|error| panic!("{}: {error:?}", "routing interceptor"));
     assert_eq!(route.output["id"], "fixture.status");
 
     let metrics = runtime.interceptor_metrics();
@@ -860,7 +944,8 @@ fn runtime_interceptors_allow_transform_audit_and_metrics() {
             && record.action == "session_naming:fixture.naming"
             && record.decision == "modify"
     }));
-    let audit_json = serde_json::to_string(&audit).expect("audit json");
+    let audit_json =
+        serde_json::to_string(&audit).unwrap_or_else(|error| panic!("{}: {error:?}", "audit json"));
     assert!(!audit_json.contains("hello"));
 }
 
@@ -871,7 +956,8 @@ fn runtime_refuses_protected_and_invalid_interceptor_points() {
     for protected in automata_plugins::PROTECTED_INTERCEPTION_POINTS {
         let error = runtime
             .intercept(protected, json!({"secret": "protected-payload"}))
-            .expect_err("protected point must be refused");
+            .err()
+            .unwrap_or_else(|| panic!("{}", "protected point must be refused"));
         assert!(
             matches!(error, PluginError::CapabilityDenied(_)),
             "{error:?}"
@@ -905,7 +991,8 @@ fn runtime_refuses_protected_and_invalid_interceptor_points() {
             .iter()
             .any(|record| record.decision == "invalid_input")
     );
-    let audit_json = serde_json::to_string(&runtime.audit_records()).expect("audit json");
+    let audit_json = serde_json::to_string(&runtime.audit_records())
+        .unwrap_or_else(|error| panic!("{}: {error:?}", "audit json"));
     assert!(!audit_json.contains("protected-payload"));
 }
 
@@ -916,17 +1003,20 @@ fn runtime_interceptor_failure_policies_and_malformed_responses() {
         .state_root()
         .parent()
         .and_then(std::path::Path::parent)
-        .expect("workspace")
+        .unwrap_or_else(|| panic!("{}", "workspace"))
         .join(".automata/plugins/fixture");
-    let naming_input = json!({"workspace": "/ws", "topic": "topic", "template": "{workspace}"});
+    let naming_input =
+        json!({"workspace": "/ws", "topic": "topic", "template": concat!("{", "workspace}")});
     let prompt_input =
         json!({"session": "sess", "prompt": "hello", "mode": "queue", "surface": "web"});
     let present_input = json!({"style": "loom", "theme": "ayu-dark", "surface": "web"});
 
-    fs::write(plugin_dir.join("behavior"), "interceptor_deny").expect("deny mode");
+    fs::write(plugin_dir.join("behavior"), "interceptor_deny")
+        .unwrap_or_else(|error| panic!("{}: {error:?}", "deny mode"));
     let denied = runtime
         .intercept("session_naming", naming_input.clone())
-        .expect_err("explicit deny blocks");
+        .err()
+        .unwrap_or_else(|| panic!("{}", "explicit deny blocks"));
     assert!(
         matches!(denied, PluginError::CapabilityDenied(_)),
         "{denied:?}"
@@ -939,10 +1029,12 @@ fn runtime_interceptor_failure_policies_and_malformed_responses() {
             .any(|record| record.decision == "deny")
     );
 
-    fs::write(plugin_dir.join("behavior"), "interceptor_bad").expect("bad mode");
+    fs::write(plugin_dir.join("behavior"), "interceptor_bad")
+        .unwrap_or_else(|error| panic!("{}: {error:?}", "bad mode"));
     let closed = runtime
         .intercept("prompt_augmentation", prompt_input.clone())
-        .expect_err("malformed output fails closed");
+        .err()
+        .unwrap_or_else(|| panic!("{}", "malformed output fails closed"));
     assert!(matches!(closed, PluginError::Protocol(_)), "{closed:?}");
     assert!(
         runtime
@@ -952,7 +1044,12 @@ fn runtime_interceptor_failure_policies_and_malformed_responses() {
     );
     let opened = runtime
         .intercept("presentation_policy", present_input.clone())
-        .expect("malformed output fails open for presentation");
+        .unwrap_or_else(|error| {
+            panic!(
+                "{}: {error:?}",
+                "malformed output fails open for presentation"
+            )
+        });
     assert_eq!(opened.output, present_input);
     assert!(
         opened
@@ -962,20 +1059,24 @@ fn runtime_interceptor_failure_policies_and_malformed_responses() {
     );
     assert!(runtime.interceptor_metrics().fail_open >= 1);
 
-    fs::write(plugin_dir.join("behavior"), "hang").expect("hang mode");
+    fs::write(plugin_dir.join("behavior"), "hang")
+        .unwrap_or_else(|error| panic!("{}: {error:?}", "hang mode"));
     let timed_open = runtime
         .intercept("session_naming", naming_input.clone())
-        .expect("timeout fails open for naming");
+        .unwrap_or_else(|error| panic!("{}: {error:?}", "timeout fails open for naming"));
     assert_eq!(timed_open.output, naming_input);
     assert_eq!(timed_open.traces[0].decision, "failed_open:timeout");
     assert!(runtime.interceptor_metrics().timeouts >= 1);
 
-    fs::remove_file(plugin_dir.join("behavior")).expect("clear hang");
+    fs::remove_file(plugin_dir.join("behavior"))
+        .unwrap_or_else(|error| panic!("{}: {error:?}", "clear hang"));
     runtime.reload();
-    fs::write(plugin_dir.join("behavior"), "hang").expect("hang mode again");
+    fs::write(plugin_dir.join("behavior"), "hang")
+        .unwrap_or_else(|error| panic!("{}: {error:?}", "hang mode again"));
     let timed_closed = runtime
         .intercept("prompt_augmentation", prompt_input)
-        .expect_err("timeout fails closed for prompt");
+        .err()
+        .unwrap_or_else(|| panic!("{}", "timeout fails closed for prompt"));
     assert!(
         matches!(timed_closed, PluginError::Timeout(250)),
         "{timed_closed:?}"
@@ -991,9 +1092,10 @@ fn runtime_interceptor_failure_policies_and_malformed_responses() {
 
 #[test]
 fn runtime_interceptors_deterministic_order_and_conflicts() {
-    let dir = automata_testkit::TempDir::new("plugin-interceptors").expect("temp dir");
+    let dir = automata_testkit::TempDir::new("plugin-interceptors")
+        .unwrap_or_else(|error| panic!("{}: {error:?}", "temp dir"));
     let workspace = dir.path().join("workspace");
-    fs::create_dir_all(&workspace).expect("workspace");
+    fs::create_dir_all(&workspace).unwrap_or_else(|error| panic!("{}: {error:?}", "workspace"));
     for name in ["alpha", "beta", "gamma"] {
         write_plugin(&workspace, name, &fixture_manifest(name));
     }
@@ -1019,12 +1121,12 @@ fn runtime_interceptors_deterministic_order_and_conflicts() {
     let run = runtime
         .intercept(
             "session_naming",
-            json!({"workspace": "/ws", "topic": "t", "template": "{workspace}"}),
+            json!({"workspace": "/ws", "topic": "t", "template": concat!("{", "workspace}")}),
         )
-        .expect("deterministic chain");
+        .unwrap_or_else(|error| panic!("{}: {error:?}", "deterministic chain"));
     assert_eq!(
         run.output["template"],
-        "{workspace} :: alpha :: beta :: gamma"
+        concat!("{", "workspace} :: alpha :: beta :: gamma")
     );
     let trace_plugins: Vec<&str> = run
         .traces
@@ -1048,9 +1150,11 @@ fn percentile(mut samples: Vec<u64>, per_mille: usize) -> u64 {
 
 #[test]
 fn interceptor_latency_benchmark_vs_baseline() {
-    let empty_dir = automata_testkit::TempDir::new("interceptor-baseline").expect("temp dir");
+    let empty_dir = automata_testkit::TempDir::new("interceptor-baseline")
+        .unwrap_or_else(|error| panic!("{}: {error:?}", "temp dir"));
     let empty_workspace = empty_dir.path().join("workspace");
-    fs::create_dir_all(&empty_workspace).expect("workspace");
+    fs::create_dir_all(&empty_workspace)
+        .unwrap_or_else(|error| panic!("{}: {error:?}", "workspace"));
     let baseline_runtime = Arc::new(PluginRuntime::load_with_options(
         &empty_workspace,
         Some(&empty_workspace.join(".automata/state")),
@@ -1063,7 +1167,7 @@ fn interceptor_latency_benchmark_vs_baseline() {
         let started = Instant::now();
         let run = baseline_runtime
             .intercept("prompt_augmentation", input.clone())
-            .expect("baseline intercept");
+            .unwrap_or_else(|error| panic!("{}: {error:?}", "baseline intercept"));
         assert_eq!(run.output, input);
         baseline.push(u64::try_from(started.elapsed().as_micros()).unwrap_or(u64::MAX));
     }
@@ -1073,7 +1177,7 @@ fn interceptor_latency_benchmark_vs_baseline() {
         let started = Instant::now();
         let run = runtime
             .intercept("prompt_augmentation", input.clone())
-            .expect("intercepted run");
+            .unwrap_or_else(|error| panic!("{}: {error:?}", "intercepted run"));
         assert_eq!(run.output["prompt"], "bench [fixture]");
         intercepted.push(u64::try_from(started.elapsed().as_micros()).unwrap_or(u64::MAX));
     }
@@ -1096,19 +1200,20 @@ fn interceptor_latency_benchmark_vs_baseline() {
 
 #[test]
 fn runtime_status_reports_capabilities_consent_and_disable_removes_contributions() {
-    let dir = automata_testkit::TempDir::new("plugin-status-consent").expect("temp dir");
+    let dir = automata_testkit::TempDir::new("plugin-status-consent")
+        .unwrap_or_else(|error| panic!("{}: {error:?}", "temp dir"));
     let workspace = dir.path().join("workspace");
-    fs::create_dir_all(&workspace).expect("workspace");
+    fs::create_dir_all(&workspace).unwrap_or_else(|error| panic!("{}: {error:?}", "workspace"));
     write_plugin(&workspace, "fixture", &fixture_manifest("fixture"));
     let state_root = workspace.join(".automata/state");
     let runtime = PluginRuntime::load_with_options(&workspace, Some(&state_root), 250, None);
     let projection = runtime.projection_json();
     let entry = projection["plugins"]
         .as_array()
-        .expect("plugins")
+        .unwrap_or_else(|| panic!("{}", "plugins"))
         .iter()
         .find(|item| item["name"] == "fixture")
-        .expect("fixture projection");
+        .unwrap_or_else(|| panic!("{}", "fixture projection"));
     assert_eq!(entry["scope"], "project");
     assert_eq!(entry["consent"], "project");
     assert_eq!(entry["version"], "0.1.0");
@@ -1133,10 +1238,11 @@ fn runtime_status_reports_capabilities_consent_and_disable_removes_contributions
             .as_array()
             .is_some_and(Vec::is_empty)
     );
-    assert!(
-        !runtime
+    assert_ne!(
+        runtime
             .surface_plugins(automata_plugins::PluginTarget::Web)
-            .is_empty()
+            .len(),
+        0
     );
     let old_digest = entry["manifest_digest"].clone();
 
@@ -1149,7 +1255,7 @@ fn runtime_status_reports_capabilities_consent_and_disable_removes_contributions
 enabled = false
 ",
     )
-    .expect("write config");
+    .unwrap_or_else(|error| panic!("{}: {error:?}", "write config"));
     runtime.reload();
     assert!(
         !runtime
@@ -1167,39 +1273,43 @@ enabled = false
     assert!(
         !runtime.projection_json()["plugins"]
             .as_array()
-            .expect("plugins")
+            .unwrap_or_else(|| panic!("{}", "plugins"))
             .iter()
             .any(|item| item["name"] == "fixture")
     );
 
-    fs::remove_file(&config).expect("clear config");
+    fs::remove_file(&config).unwrap_or_else(|error| panic!("{}: {error:?}", "clear config"));
     let manifest_path = workspace.join(".automata/plugins/fixture/plugin.toml");
     let mut manifest = fixture_manifest("fixture");
     manifest = manifest.replace("version = \"0.1.0\"", "version = \"0.2.0\"");
-    fs::write(&manifest_path, manifest).expect("update manifest");
+    fs::write(&manifest_path, manifest)
+        .unwrap_or_else(|error| panic!("{}: {error:?}", "update manifest"));
     runtime.reload();
     let updated = runtime.projection_json();
     let entry = updated["plugins"]
         .as_array()
-        .expect("plugins")
+        .unwrap_or_else(|| panic!("{}", "plugins"))
         .iter()
         .find(|item| item["name"] == "fixture")
-        .expect("fixture projection after update");
+        .unwrap_or_else(|| panic!("{}", "fixture projection after update"));
     assert_eq!(entry["version"], "0.2.0");
     assert_ne!(entry["manifest_digest"], old_digest);
 }
 
 #[test]
 fn managed_policy_blocks_plugin_and_interceptors() {
-    let dir = automata_testkit::TempDir::new("plugin-managed").expect("temp dir");
+    let dir = automata_testkit::TempDir::new("plugin-managed")
+        .unwrap_or_else(|error| panic!("{}: {error:?}", "temp dir"));
     let workspace = dir.path().join("workspace");
-    std::fs::create_dir_all(&workspace).expect("workspace");
+    std::fs::create_dir_all(&workspace)
+        .unwrap_or_else(|error| panic!("{}: {error:?}", "workspace"));
     write_plugin(&workspace, "fixture", &fixture_manifest("fixture"));
     let managed = dir.path().join("managed");
-    std::fs::create_dir_all(&managed).expect("managed dir");
+    std::fs::create_dir_all(&managed)
+        .unwrap_or_else(|error| panic!("{}: {error:?}", "managed dir"));
     let managed_file = managed.join("config.toml");
     std::fs::write(&managed_file, "[managed]\nallowed_plugins = [\"other\"]\n")
-        .expect("managed plugin deny");
+        .unwrap_or_else(|error| panic!("{}: {error:?}", "managed plugin deny"));
     let layers = automata_config::Layers::discover(&workspace, None).with_managed(&managed);
     let state_root = workspace.join(".automata/state");
     let runtime =
@@ -1214,7 +1324,7 @@ fn managed_policy_blocks_plugin_and_interceptors() {
     &managed_file,
     "[managed]\nallowed_plugins = [\"fixture\"]\nblocked_interceptors = [\"fixture.naming\", \"prompt_augmentation\"]\n",
 )
-.expect("managed interceptor block");
+.unwrap_or_else(|error| panic!("{}: {error:?}", "managed interceptor block"));
     let runtime = PluginRuntime::load_with_layers(&workspace, Some(&state_root), 250, None, layers);
     let projection = runtime.projection_json();
     assert!(

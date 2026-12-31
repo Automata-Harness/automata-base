@@ -9,6 +9,7 @@
 //! `FORMAT` is the marker the first line carries. When this test changes, that
 //! line should change with it, which is the whole reason the marker exists.
 
+#[path = "support/shape.rs"]
 mod support;
 
 use automata_context::{Compiler, DataBlock, Input, Limits, SkillEntry};

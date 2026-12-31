@@ -110,11 +110,13 @@ impl DataBlock {
     }
 
     /// What the block is.
+    #[must_use]
     pub fn label(&self) -> &str {
         &self.label
     }
 
     /// What it says.
+    #[must_use]
     pub fn body(&self) -> &str {
         &self.body
     }
@@ -141,21 +143,36 @@ pub struct ContextPart {
     keep: bool,
 }
 
+/// Whether budget pressure evicts a context part early or last.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+pub enum ContextRetention {
+    /// Evict under budget pressure.
+    Evict,
+    /// Pin the part against budget eviction.
+    Keep,
+}
+
 impl ContextPart {
     /// A context part with a one-line label, a body and its eviction rule.
-    pub fn new(label: impl Into<String>, body: impl Into<String>, keep: bool) -> Self {
+    pub fn new(
+        label: impl Into<String>,
+        body: impl Into<String>,
+        retention: ContextRetention,
+    ) -> Self {
         Self {
             block: DataBlock::new(label, body),
-            keep,
+            keep: matches!(retention, ContextRetention::Keep),
         }
     }
 
     /// The data block this part carries.
-    pub fn block(&self) -> &DataBlock {
+    #[must_use]
+    pub const fn block(&self) -> &DataBlock {
         &self.block
     }
 
     /// Whether budget pressure leaves this part for last.
+    #[must_use]
     pub const fn keep(&self) -> bool {
         self.keep
     }
@@ -270,6 +287,7 @@ pub struct Input {
 
 impl Input {
     /// An empty request: every section empty.
+    #[must_use]
     pub fn new() -> Self {
         Self::default()
     }
@@ -353,7 +371,7 @@ impl Input {
 
     /// The same input, with the last user message held back from trimming.
     #[must_use]
-    pub fn with_protect_last_user(mut self) -> Self {
+    pub const fn with_protect_last_user(mut self) -> Self {
         self.protect_last_user = true;
         self
     }
@@ -409,7 +427,7 @@ impl Lines {
     }
 
     /// Whether the section contributes nothing.
-    pub(crate) fn is_empty(&self) -> bool {
+    pub(crate) const fn is_empty(&self) -> bool {
         self.head.is_empty() && self.blocks.is_empty() && self.tail.is_empty()
     }
 

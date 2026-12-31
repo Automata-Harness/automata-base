@@ -288,7 +288,11 @@ impl WsTransport {
     /// loop, and the answer is written on the same socket. The event is still
     /// buffered: the session drains it afterwards, finds the request already
     /// answered, and turns the recorded refusal into the command's denial.
-    fn exchange(&self, socket: &mut WebSocket, id: i64) -> Result<Value, TransportError> {
+    fn exchange(
+        &self,
+        mut socket: MutexGuard<'_, WebSocket>,
+        id: i64,
+    ) -> Result<Value, TransportError> {
         loop {
             let text = socket.read_text()?;
             let value: Value =
@@ -334,16 +338,12 @@ impl WsTransport {
 }
 
 impl Transport for WsTransport {
-    #[allow(
-        clippy::significant_drop_tightening,
-        reason = "the socket is held for the send and the whole exchange: a second command must not interleave between the request and its response"
-    )]
     fn call(&self, method: &str, params: Value) -> Result<Value, TransportError> {
         let id = self.next_id.fetch_add(1, Ordering::Relaxed);
         let request = serde_json::json!({"id": id, "method": method, "params": params});
         let mut socket = lock(&self.socket);
         socket.send_text(&request.to_string())?;
-        self.exchange(&mut socket, id)
+        self.exchange(socket, id)
     }
 
     fn events(&self) -> Vec<Value> {

@@ -91,25 +91,25 @@ pub enum Entry {
 impl Entry {
     /// The position in the log this entry came from.
     #[must_use]
-    pub fn seq(&self) -> Seq {
+    pub const fn seq(&self) -> Seq {
         match self {
-            Entry::Prompt { seq, .. }
-            | Entry::ModelCall { seq, .. }
-            | Entry::ToolCall { seq, .. }
-            | Entry::Compaction { seq, .. }
-            | Entry::Failure { seq, .. } => *seq,
+            Self::Prompt { seq, .. }
+            | Self::ModelCall { seq, .. }
+            | Self::ToolCall { seq, .. }
+            | Self::Compaction { seq, .. }
+            | Self::Failure { seq, .. } => *seq,
         }
     }
 
     /// The tag of the fact this entry was drawn from.
     #[must_use]
-    pub fn kind(&self) -> &'static str {
+    pub const fn kind(&self) -> &'static str {
         match self {
-            Entry::Prompt { .. } => automata_events::kinds::PROMPT_SUBMITTED,
-            Entry::ModelCall { .. } => automata_events::kinds::MODEL_CALL_FINISHED,
-            Entry::ToolCall { .. } => automata_events::kinds::TOOL_CALL_FINISHED,
-            Entry::Compaction { .. } => automata_events::kinds::CONTEXT_COMPACTED,
-            Entry::Failure { .. } => automata_events::kinds::ERROR_RECORDED,
+            Self::Prompt { .. } => automata_events::kinds::PROMPT_SUBMITTED,
+            Self::ModelCall { .. } => automata_events::kinds::MODEL_CALL_FINISHED,
+            Self::ToolCall { .. } => automata_events::kinds::TOOL_CALL_FINISHED,
+            Self::Compaction { .. } => automata_events::kinds::CONTEXT_COMPACTED,
+            Self::Failure { .. } => automata_events::kinds::ERROR_RECORDED,
         }
     }
 }
