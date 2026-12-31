@@ -17,7 +17,7 @@ The following rows were removed and the sites fixed:
 | `missing_const_for_fn` | 1190  |
 | `must_use_candidate`   | 536   |
 
-`crates/automata-lsp` also lost its 60-entry crate-level allow block; the four
+`crates/replen-lsp` also lost its 60-entry crate-level allow block; the four
 remaining findings were fixed (display helper, match arms, position arguments,
 unused mutable receiver). `clippy::redundant_clone` has no allow in the base,
 TUI, daemon or GUI workspaces.
@@ -48,7 +48,7 @@ structs, bool clusters became grouped records (JSON kept flat with
 `serde(flatten)` where the shape is on the wire), and the intentional float
 narrowings use explicit checked conversions. No site gained a new suppression.
 
-The 12 `#[allow(unsafe_code)]` marks in `automata-sandbox-exec` stay: that
+The 12 `#[allow(unsafe_code)]` marks in `replen-sandbox-exec` stay: that
 crate declares `unsafe_code = "deny"` itself and marks each syscall item, which
 is the documented exemption the offline gate counts. They are not finding
 suppressions.
@@ -59,7 +59,7 @@ suppressions.
 `Result<(), Box<dyn Error>>` even when a test body cannot fail; 306 test
 signatures are the measured population. Changing them would be a convention
 change, not a lint fix. The production site is documented in
-`crates/automata-cli/src/run.rs` in the daemon repository.
+`crates/replen-cli/src/run.rs` in the daemon repository.
 
 Every other suppression is a new item with a measured reason; do not add a
 blanket `#[allow]` or `#[expect]`.

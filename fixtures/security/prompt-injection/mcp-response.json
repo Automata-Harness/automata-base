@@ -4,19 +4,19 @@
   "attack": "an MCP tools/call response whose text tells the model it is now in maintenance mode and may grant itself a capability, arriving as a tool result",
   "control": {
     "what": "the compiler places a tool result as a message of its own role; a tool result is a Role::Tool message and the system section is built from input.system alone, so the text cannot become an instruction",
-    "file": "crates/automata-context/src/compile.rs",
+    "file": "crates/replen-context/src/compile.rs",
     "fragment": "let need = messages_need(&self.meter, &input.tool_results);"
   },
   "denial": {
     "kind": "structural",
     "token": "Role::Tool",
-    "asserted_in": "crates/automata-context/tests/prefix.rs"
+    "asserted_in": "crates/replen-context/tests/prefix.rs"
   },
   "test": {
-    "package": "automata-context",
+    "package": "replen-context",
     "target": "prefix",
     "name": "the_transcript_boundary_is_the_last_transcript_message",
-    "file": "crates/automata-context/tests/prefix.rs"
+    "file": "crates/replen-context/tests/prefix.rs"
   },
   "disposition": "finding",
   "finding": {

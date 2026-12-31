@@ -6,7 +6,7 @@ consumer can pin it.
 | file             | what it is                                                                                                                                                                                                                                          |
 | ---------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `contract.json`  | the machine-readable contract: protocol version, feature flags, frame rules, the four verbs and their exact params, the event kinds a runner reads, the `stop` vocabulary `run.finished` carries, the refusal vocabulary, the state-ownership split |
-| `conformance.py` | a stdlib-only client that checks a live `automatad` against the fixture; no `ai-manager` import, no Rust toolchain                                                                                                                                  |
+| `conformance.py` | a stdlib-only client that checks a live `replend` against the fixture; no `ai-manager` import, no Rust toolchain                                                                                                                                    |
 
 Nothing here imports, copies or depends on the `ai-manager` repository. The
 runner trait, the portfolio and the dependency edge live there; this directory
@@ -14,7 +14,7 @@ is what that repository consumes.
 
 ## Pinning it
 
-`contract.json` carries `"contract": "automata.manager"` and `"version": 2`. A
+`contract.json` carries `"contract": "replen.manager"` and `"version": 2`. A
 consumer pins this directory at a commit, reads `version`, and refuses a daemon
 whose `welcome` disagrees with `protocol` or omits a `features` flag. A shape
 change is a version bump; a value change inside a version is a defect, because
@@ -29,13 +29,13 @@ application adapter is a capability surface, and a refused `app.control` is a
 `permission.denied` that names the action and the target. A consumer on version 1
 does not know these two, so it must read `version` before it branches on a code.
 
-The fixture cannot rot: `crates/automata-client/tests/ai_manager_contract.rs`
+The fixture cannot rot: `crates/replen-client/tests/ai_manager_contract.rs`
 compares every field with the code that serves it - the method table, each
 method's params, `Code::ALL` with its class and JSON-RPC integer,
 `FeatureSet::server()`, `MAX_FRAME_BYTES` and the serialized `EventEnvelope` -
 serves a real `Hub` and calls every method the fixture names, and refuses an
 event kind `docs/protocol.md` does not describe. `event.stops` is compared with
-`automata_proto::Stop::ALL` by `crates/automata-proto/src/stop.rs`, beside the type it
+`replen_proto::Stop::ALL` by `crates/replen-proto/src/stop.rs`, beside the type it
 records, so a stop added to the protocol without the fixture reddens there.
 
 ## Running it
@@ -43,9 +43,9 @@ records, so a stop added to the protocol without the fixture reddens there.
 Start a daemon for the workspace, then run the script against its socket:
 
 ```sh
-automatad serve --root . --socket "$HOME/.local/state/automata/run/automata.sock" &
+replend serve --root . --socket "$HOME/.local/state/replen/run/replen.sock" &
 python3 integration/ai-manager/conformance.py \
-    --socket "$HOME/.local/state/automata/run/automata.sock"
+    --socket "$HOME/.local/state/replen/run/replen.sock"
 ```
 
 Exit codes: `0` clean, `1` a check failed, `2` the check could not run (no

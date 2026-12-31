@@ -2,7 +2,7 @@
   "budget": {
     "max_chars": 8000,
     "truncated": false,
-    "used_chars": 647
+    "used_chars": 643
   },
   "caller_chat_session_id": "chat",
   "chat_session_id": "chat",
@@ -11,7 +11,7 @@
   "generated_from": "registry",
   "pending_notifications": [],
   "read_only": false,
-  "schema": "automata.terminal-snapshot.v1",
+  "schema": "replen.terminal-snapshot.v1",
   "sequence": 0,
   "subscriptions": [],
   "terminals": [
@@ -27,7 +27,7 @@
       "program": null,
       "purpose": "default python terminal",
       "read_only": false,
-      "schema": "automata.terminal.v1",
+      "schema": "replen.terminal.v1",
       "state": "idle",
       "tools_executed": [],
       "unread": 0

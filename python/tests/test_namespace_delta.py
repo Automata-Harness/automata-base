@@ -3,7 +3,7 @@
 Every test here reads the `done` frame a real runtime process wrote, because the
 report is a property of a process: the namespace before the cell, the namespace
 after it, and the AST the cell was compiled from are all the runtime's, and a
-test that called :func:`automata_runtime.delta.report` with a dict it built would
+test that called :func:`replen_runtime.delta.report` with a dict it built would
 prove the function and not the cell.
 
 The report is deliberately a vector of facts rather than a number: names with
@@ -17,7 +17,7 @@ import json
 from typing import TYPE_CHECKING
 
 import pytest
-from automata_runtime.protocol import MAX_DELTA_NAME_CHARS, MAX_DELTA_NAMES
+from replen_runtime.protocol import MAX_DELTA_NAME_CHARS, MAX_DELTA_NAMES
 
 if TYPE_CHECKING:
     from pathlib import Path
@@ -345,7 +345,7 @@ def test_a_deferred_body_the_cell_itself_runs_is_still_not_read(
 
     Each cell defines a body and then calls or iterates it, so `helper` is
     loaded while the cell runs - `RAN` proves the call happened - and `read` is
-    still empty. That is the under-approximation `crates/automata-kernel/PROTOCOL.md`
+    still empty. That is the under-approximation `crates/replen-kernel/PROTOCOL.md`
     names: telling a deferred body that runs from one that does not needs a call
     graph, which this field promises none of, so the report states the syntactic
     fact instead of guessing the dynamic one. A report that started naming

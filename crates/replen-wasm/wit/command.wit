@@ -1,0 +1,20 @@
+package replen:addon@1.0.0;
+
+/// A slash command an addon registers with the harness.
+interface command {
+    use host.{refusal};
+
+    /// Run the command with the words the user typed after its name. The
+    /// result is what the client shows; a refusal is the typed failure the
+    /// host handed back.
+    run: func(arguments: list<string>) -> result<string, refusal>;
+}
+
+/// The world a command addon targets.
+///
+/// It imports the host interface and nothing else: no WASI, no filesystem and
+/// no network. Commands run on user invocation, never on the model's.
+world command-addon {
+    import host;
+    export command;
+}

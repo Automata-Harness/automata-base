@@ -1,11 +1,11 @@
 """The MCP surface: its typed binding, its names, and one call per verb.
 
-``python/automata_runtime/ai/mcp.py`` declares the four ``mcp.*`` capabilities over
-the client in ``automata_mcp``. ``install`` binds it as ``ai.mcp``; an unbound
+``python/replen_runtime/ai/mcp.py`` declares the four ``mcp.*`` capabilities over
+the client in ``replen_mcp``. ``install`` binds it as ``ai.mcp``; an unbound
 namespace still reaches the same capability through the dynamic ``_Dynamic``,
 which carries no signature and no docstring for ``help()``. That fallback is why
 this test exists: without it, deleting ``_install(root, "mcp", _mcp)`` from
-``automata_runtime/ai/__init__.py`` leaves ruff, ty and the whole suite green, and
+``replen_runtime/ai/__init__.py`` leaves ruff, ty and the whole suite green, and
 ``ai.mcp`` silently regresses to the dynamic binding.
 
 ``test_vault.py`` is the precedent this mirrors. ``test_ai_bridge.py`` proves the
@@ -21,7 +21,7 @@ import inspect
 
 import pytest
 
-MODULE = "automata_runtime.ai.mcp"
+MODULE = "replen_runtime.ai.mcp"
 
 #: Every exported callable and the parameters its docstring promises.
 SIGNATURES = {
@@ -40,7 +40,7 @@ def test_install_binds_the_hand_written_module_as_the_mcp_namespace() -> None:
     capability but carries no signature and no docstring for ``help()``.
     """
     module = importlib.import_module(MODULE)
-    package = importlib.import_module("automata_runtime.ai")
+    package = importlib.import_module("replen_runtime.ai")
     root = package.install()
     # `Root` annotates `vault` but not `mcp`, so the binding reads as `object`
     # here; its own dict is what `install` wrote, and reading that is the same

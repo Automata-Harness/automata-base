@@ -44,15 +44,15 @@ if problems:
 print(f"package: {len(meta['packages'])} crate manifests carry publish metadata and a crate README")
 PY
 mkdir -p target/gates/api
-CARGO_NET_OFFLINE=true cargo public-api --simplified -p automata-base >target/gates/api/automata-base.public-api.txt
+CARGO_NET_OFFLINE=true cargo public-api --simplified -p replen-base >target/gates/api/replen-base.public-api.txt
 if ! git describe --tags --abbrev=0 --match 'v*' >/dev/null 2>&1; then
-    echo "package: no release baseline tag yet; automata-base public API captured as first-release baseline"
+    echo "package: no release baseline tag yet; replen-base public API captured as first-release baseline"
 else
     command -v cargo-semver-checks >/dev/null || {
         echo "package: cargo-semver-checks missing" >&2
         exit 2
     }
     tag=$(git describe --tags --abbrev=0 --match 'v*')
-    cargo semver-checks check-release -p automata-base --baseline-rev "$tag" --offline
+    cargo semver-checks check-release -p replen-base --baseline-rev "$tag" --offline
 fi
 echo "package: package list, metadata, public API and semver policy clean"

@@ -13,16 +13,16 @@ import sys
 from typing import cast
 
 import pytest
-from automata_runtime.journal import (
+from replen_runtime.journal import (
     canonical_json,
     validate_journal_records,
 )
-from automata_runtime.replay_diagnostics import (
+from replen_runtime.replay_diagnostics import (
     DIAGNOSTICS_SCHEMA,
     diagnose_report,
     diff_values,
 )
-from automata_runtime.terminal_host import TerminalHost
+from replen_runtime.terminal_host import TerminalHost
 
 ROOT = pathlib.Path(__file__).resolve().parents[2]
 
@@ -65,8 +65,8 @@ def test_diagnostics_tool_compares_tool_calls_hashes_outputs_and_transcripts() -
         "span_id": "a3",
         "kind": "outcome",
         "status": "ok",
-        "tool": "automata.terminal.run",
-        "canonical": "automata.terminal.run",
+        "tool": "replen.terminal.run",
+        "canonical": "replen.terminal.run",
         "terminal_id": "main",
         "run_id": "main-run_1",
         "args_redacted": {"id": "main", "code": "print('one')"},
@@ -84,7 +84,7 @@ def test_diagnostics_tool_compares_tool_calls_hashes_outputs_and_transcripts() -
             {
                 "action_id": "a3",
                 "source_seq": 3,
-                "tool": "automata.terminal.run",
+                "tool": "replen.terminal.run",
                 "run_id": "main-run_1",
                 "status": "diverged",
                 "diverged": True,
@@ -129,7 +129,7 @@ def test_diagnostics_cli_reads_journal_and_replay_and_fails_on_divergence(
                     "span_id": "a1",
                     "kind": "outcome",
                     "status": "ok",
-                    "tool": "automata.fs.write",
+                    "tool": "replen.fs.write",
                     "terminal_id": "main",
                     "run_id": None,
                     "args_redacted": {"path": "x"},
@@ -151,7 +151,7 @@ def test_diagnostics_cli_reads_journal_and_replay_and_fails_on_divergence(
                     {
                         "action_id": "a1",
                         "source_seq": 1,
-                        "tool": "automata.fs.write",
+                        "tool": "replen.fs.write",
                         "status": "matched",
                         "replayed_result": {"path": "x", "bytes": 1},
                         "replayed_result_digest": "a" * 64,
@@ -166,7 +166,7 @@ def test_diagnostics_cli_reads_journal_and_replay_and_fails_on_divergence(
     command = [
         sys.executable,
         "-m",
-        "automata_runtime.replay_diagnostics",
+        "replen_runtime.replay_diagnostics",
         "--journal",
         str(journal_path),
         "--replay",
@@ -213,7 +213,7 @@ def test_controlled_seeded_run_matches_recorded_hashes_after_reload(
     )
     code = (
         "import random, time\n"
-        "automata.fs.write('seed.txt', 'stable')\n"
+        "replen.fs.write('seed.txt', 'stable')\n"
         "print(random.randint(0, 10**9))\n"
         "print(time.time_ns())\n"
         "print(time.monotonic_ns())\n"
@@ -225,7 +225,7 @@ def test_controlled_seeded_run_matches_recorded_hashes_after_reload(
         as_dict(item)
         for item in records
         if as_dict(item)["kind"] == "intent"
-        and as_dict(item)["tool"] == "automata.terminal.run"
+        and as_dict(item)["tool"] == "replen.terminal.run"
     )
     assert run_intent["runtime_controls"] == {
         "random_seed": 1234,
@@ -285,7 +285,7 @@ def test_random_time_fixture_produces_structured_divergence_with_ids(
     outcome = next(
         record
         for record in host.journal
-        if record.kind == "outcome" and record.canonical == "automata.terminal.run"
+        if record.kind == "outcome" and record.canonical == "replen.terminal.run"
     )
     report = host.live_reexecution("chat", "live")
     assert report["diverged"] is True
@@ -344,7 +344,7 @@ def test_repeated_fork_and_recorded_tool_runs_leave_source_bytes_identical(
     (ws / "data.txt").write_text("original\n", encoding="utf-8")
     host = TerminalHost(ws, state_dir=tmp_path / "state", yield_ms=0)
     code = (
-        "edit = automata.fs.edit('data.txt', 'original', 'changed')\n"
+        "edit = replen.fs.edit('data.txt', 'original', 'changed')\n"
         "print('x' * 20000)\n"
         "print(edit['path'])\n"
     )
@@ -460,9 +460,9 @@ def test_recorded_generation_components_restore_config_from_snapshot(
     tmp_path: pathlib.Path,
 ) -> None:
     ws = tmp_path / "ws"
-    (ws / ".automata").mkdir(parents=True)
-    (ws / ".automata" / "config.toml").write_text("model = 'v1'\n", encoding="utf-8")
-    (ws / ".automata" / "providers.toml").write_text(
+    (ws / ".replen").mkdir(parents=True)
+    (ws / ".replen" / "config.toml").write_text("model = 'v1'\n", encoding="utf-8")
+    (ws / ".replen" / "providers.toml").write_text(
         "provider = 'v1'\n", encoding="utf-8"
     )
     host = TerminalHost(ws, state_dir=tmp_path / "state", yield_ms=0)
@@ -475,11 +475,11 @@ def test_recorded_generation_components_restore_config_from_snapshot(
     outcome = next(
         record
         for record in host.journal
-        if record.kind == "outcome" and record.canonical == "automata.terminal.run"
+        if record.kind == "outcome" and record.canonical == "replen.terminal.run"
     )
     recorded = copy.deepcopy(outcome.generations)
-    (ws / ".automata" / "config.toml").write_text("model = 'v2'\n", encoding="utf-8")
-    (ws / ".automata" / "providers.toml").write_text(
+    (ws / ".replen" / "config.toml").write_text("model = 'v2'\n", encoding="utf-8")
+    (ws / ".replen" / "providers.toml").write_text(
         "provider = 'v2'\n", encoding="utf-8"
     )
     changed = host._generation_components()
@@ -508,7 +508,7 @@ def test_missing_generation_component_reports_structured_divergence(
     index = next(
         idx
         for idx, record in enumerate(host._journal)
-        if record.kind == "outcome" and record.canonical == "automata.terminal.run"
+        if record.kind == "outcome" and record.canonical == "replen.terminal.run"
     )
     outcome = host._journal[index]
     host._journal[index] = dataclasses.replace(
@@ -553,7 +553,7 @@ def test_changed_generation_component_reports_structured_divergence(
     index = next(
         idx
         for idx, record in enumerate(host._journal)
-        if record.kind == "outcome" and record.canonical == "automata.terminal.run"
+        if record.kind == "outcome" and record.canonical == "replen.terminal.run"
     )
     outcome = host._journal[index]
     changed_generations = copy.deepcopy(outcome.generations)
@@ -582,20 +582,20 @@ def test_review_replay_stays_exact_after_generation_change_and_invokes_no_tools(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     ws = tmp_path / "ws"
-    (ws / ".automata").mkdir(parents=True)
-    (ws / ".automata" / "config.toml").write_text("model = 'v1'\n", encoding="utf-8")
+    (ws / ".replen").mkdir(parents=True)
+    (ws / ".replen" / "config.toml").write_text("model = 'v1'\n", encoding="utf-8")
     host = TerminalHost(ws, state_dir=tmp_path / "state", yield_ms=0)
     host.call_json_tool(
         "chat",
         "main",
         "terminal_run",
-        {"code": "automata.fs.write('x.txt', 'v1')\nprint('exact')"},
+        {"code": "replen.fs.write('x.txt', 'v1')\nprint('exact')"},
     )
     before = host.review_replay("chat")
     original_journal = canonical_json(source_records(host))
-    (ws / ".automata" / "config.toml").write_text("model = 'v2'\n", encoding="utf-8")
+    (ws / ".replen" / "config.toml").write_text("model = 'v2'\n", encoding="utf-8")
     changed_workspace = workspace_digest(ws)
-    monkeypatch.setenv("AUTOMATA_PROVIDER_MODEL", "changed-model")
+    monkeypatch.setenv("REPLEN_PROVIDER_MODEL", "changed-model")
     host._package_generation_cache = None
     host._package_descriptors = [{"namespace": "todo", "tools": [{"name": "x"}]}]
     old_generation = host._generation

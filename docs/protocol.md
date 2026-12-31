@@ -1,8 +1,8 @@
 # Client protocol
 
 Status: **implemented.** `F0.6` designed it, wrote it and owns it. The protocol
-lives in `crates/automata-proto`; the daemon serves it from
-`crates/automata-daemon/src/serve.rs` behind `automatad serve`. This document describes
+lives in `crates/replen-proto`; the daemon serves it from
+`crates/replen-daemon/src/serve.rs` behind `replend serve`. This document describes
 what the code does. If the two disagree, the code is the bug and this file is
 the contract - the tests in both crates are named after the rules below.
 
@@ -11,38 +11,38 @@ author can see the surface and so a change to it is a change to a document.
 
 What it is not: an implementation guide, a stability promise beyond the version
 number, or a second protocol. There is exactly one; a second one is forbidden by
-the repo profile. `automata_proto::client::Client` is the reference client.
+the repo profile. `replen_proto::client::Client` is the reference client.
 
 ## Which binary owns the socket
 
-**`automatad` does.** It is the only program that binds, modes and accepts on the
-workspace socket, and the rules below are its. `automata serve` is a front door, not a
+**`replend` does.** It is the only program that binds, modes and accepts on the
+workspace socket, and the rules below are its. `replen serve` is a front door, not a
 second daemon: the verb resolves the daemon program the way the terminal client
-does (`automata_client::launch::daemon_program`, which honours `AUTOMATA_DAEMON`) and
-**execs** `automatad serve` with its own `--root` and `--socket`, so there is one
-process, one socket and one exit code. A daemon started by `automata serve` keeps the
+does (`replen_client::launch::daemon_program`, which honours `REPLEN_DAEMON`) and
+**execs** `replend serve` with its own `--root` and `--socket`, so there is one
+process, one socket and one exit code. A daemon started by `replen serve` keeps the
 terminal's session: `Ctrl-C` is how the person who started it stops it. Only a
-daemon started by a client (`automata-tui`, through `automata_client::launch::spawn`)
-carries `AUTOMATA_DAEMON_DETACH` and calls `setsid`.
+daemon started by a client (`replen-tui`, through `replen_client::launch::spawn`)
+carries `REPLEN_DAEMON_DETACH` and calls `setsid`.
 
-`automata serve --protocol jsonrpc --socket <path>` is the entry point `SPEC.md`
+`replen serve --protocol jsonrpc --socket <path>` is the entry point `SPEC.md`
 section 9 documents for another harness, so the verb accepts `--protocol`. It
 checks the value against the one protocol this build speaks and forwards
-nothing about it: `automatad serve` has no `--protocol` option, and the daemon it
+nothing about it: `replend serve` has no `--protocol` option, and the daemon it
 execs speaks `jsonrpc` and only `jsonrpc`. Any other value is a usage error
 (exit 2) that names the value and `jsonrpc`, never a silent fallback.
 
-`automata-tui` is a client of the same socket, and it starts the daemon when nothing
+`replen-tui` is a client of the same socket, and it starts the daemon when nothing
 is listening. Nothing else may bind it.
 
 ## Transport and framing
 
 - A Unix domain socket per workspace, path from config, default
-  `<workspace.state_dir>/run/automata.sock`. `state_dir` is the key `SPEC.md` section
+  `<workspace.state_dir>/run/replen.sock`. `state_dir` is the key `SPEC.md` section
   3 puts derived state under, so the socket is a configured path rather than a
-  constant; `automatad serve --socket <path>` overrides it. The built-in default for
+  constant; `replend serve --socket <path>` overrides it. The built-in default for
   `state_dir` is installation-wide, so a machine hosting several workspaces sets
-  it per workspace or passes `--socket`. One `automatad` process may host several
+  it per workspace or passes `--socket`. One `replend` process may host several
   workspace hubs; the initial workspace keeps the requested socket, additional
   workspaces use derived sockets under the machine state directory. The embedded
   HTTP surface aggregates their sessions. Loopback only; no TCP listener in v1.
@@ -82,7 +82,7 @@ refused with `protocol.handshake_required`.
 ```json
 {"jsonrpc":"2.0","id":1,"method":"hello","params":{
   "protocol":"1.1",
-  "client":{"name":"automata-tui","version":"0.1.0"},
+  "client":{"name":"replen-tui","version":"0.1.0"},
   "features":["event.cursor","event.filter","session.multiplex"]}}
 ```
 
@@ -91,7 +91,7 @@ The answer is `welcome`:
 ```json
 {"jsonrpc":"2.0","id":1,"result":{
   "protocol":"1.1",
-  "server":{"name":"automatad","version":"0.1.0"},
+  "server":{"name":"replend","version":"0.1.0"},
   "features":["event.cursor","event.filter","session.multiplex"]}}
 ```
 
@@ -99,8 +99,8 @@ The answer is `welcome`:
   both directions**, and the connection is closed: a client that decodes these
   bytes under rules the daemon does not share will fail later, somewhere that
   says nothing about the version. The handshake is lockstep: the rule is
-  `automata_core::Version::check_peer`, which accepts the same major and the same
-  minor and refuses a minor on either side. `automata_core::Version::check` (which
+  `replen_core::Version::check_peer`, which accepts the same major and the same
+  minor and refuses a minor on either side. `replen_core::Version::check` (which
   accepts an older minor) is the rule for reading data, not for a peer that
   writes back. The check runs before `params` is decoded, so a hello from
   another minor is `protocol.version_mismatch` even when it also carries a
@@ -138,7 +138,7 @@ field and whether it was in the envelope or in `params`.
 | `session.pause` | `session`, `paused?` | `session`, `paused` |
 | `session.list` | none | `sessions[]`: `session`, `title?`, `last_seq` |
 | `session.resume` | `session` | `session`, `title?`, `last_seq` |
-| `plan.get` | `session` | `session`, `plan?` (owned by `automata-plan`) |
+| `plan.get` | `session` | `session`, `plan?` (owned by `replen-plan`) |
 | `board.status` | none | `running`, `ready`, `held_by_cap`, `weight`, `cap`, `available`, `reason?`, `cores`, `load`, `memory_gib`, `free_memory_gib`, `age_seconds` |
 | `run.list` | `session` | `runs[]`: `run`, `session`, `state` |
 | `run.get` | `run` | `run`, `session`, `state` |
@@ -229,7 +229,7 @@ field and whether it was in the envelope or in `params`.
   snapshots carry refs, not base64 payloads. `put` accepts base64 transport,
   `get` returns bytes for the provider edge, and `list` returns metadata.
   Blobs are materialised read-only (0444) under
-  `.automata/sessions/<session>/attachments/<digest>.blob`, and non-image
+  `.replen/sessions/<session>/attachments/<digest>.blob`, and non-image
   prompt mentions name that read-only path with an explicit not-watched label.
 - **Streaming and reasoning events**: `turn.delta` carries coalesced answer
   batches, `reasoning.delta` carries displayable provider reasoning fragments
@@ -256,9 +256,9 @@ a value in it would compile. The daemon fills it from `SecretError`'s `Display`,
 which renders the provider, the path, the mode, the owner and the line number and
 never the value. The line is held by
 tests, not by the type: `a_locked_store_is_unknown_with_a_reason_not_absent` in
-`crates/automata-daemon/src/key_presence.rs` plants a canary in a refused credentials
+`crates/replen-daemon/src/key_presence.rs` plants a canary in a refused credentials
 file and asserts it reaches neither the answer's JSON nor its `Debug`, and
-`redaction_covers_all_paths` in `crates/automata-secrets/tests/canary.rs` proves the
+`redaction_covers_all_paths` in `crates/replen-secrets/tests/canary.rs` proves the
 `Display` half. The daemon resolves presence through the tree's one credential
 resolver and never exposes the value. A refusal is not absence: `unknown` is the
 honest answer when presence was not proved, and the client must not tell an
@@ -307,12 +307,12 @@ it cannot change which provider a model call uses.
 
 `credential.list`, `credential.set` and `credential.remove` are the one path to
 the credential store. The daemon answers all three through
-`automata_secrets::auth`, the same functions `automata auth list`, `automata auth set` and
-`automata auth remove` call, so the TUI and the CLI cannot drift into two stores.
+`replen_secrets::auth`, the same functions `replen auth list`, `replen auth set` and
+`replen auth remove` call, so the TUI and the CLI cannot drift into two stores.
 `credential.list` takes no parameters: a client cannot name a path or a store,
 because the store's path is the global layer's and a checkout must not be able
 to redirect it. Each row carries `provider`, `last_four` (the `****last4` tail
-`automata auth list` prints) and `source` (`keyring`, `credentials_file` or
+`replen auth list` prints) and `source` (`keyring`, `credentials_file` or
 `environment` with the variable's name), and the result names the `file` the
 list read so a client can show the store a removal would edit without resolving
 a second path. `credential.set` takes a `provider` and the `value`; the value is
@@ -329,14 +329,14 @@ directory.
 
 `skills.validate`, `skills.install` and `skills.remove` are the three catalog
 verbs the config sheet's SKILLS section cannot answer with a read. The daemon
-answers all three through `automata_cli::skills`, the functions `automata skills
-validate`, `automata skills install` and `automata skills remove` run, so the TUI and the
+answers all three through `replen_cli::skills`, the functions `replen skills
+validate`, `replen skills install` and `replen skills remove` run, so the TUI and the
 CLI cannot drift into two copy rules or two lifecycle journals. `skills.validate`
 takes no parameters: it reads the workspace's layers and returns the CLI's
 report plus one `refusals` row per sentence, each naming its file and key.
 `skills.install` takes a source `path` and returns the manifest's `name` and the
 `destination` the package landed in; the client names no destination, so an
-install always lands under the workspace's `.automata/skills/<name>`, and a copy whose
+install always lands under the workspace's `.replen/skills/<name>`, and a copy whose
 promotion refuses is removed before the refusal is returned. `skills.remove`
 takes a `name` and returns the `package` that left the layer and
 `history_kept: true`; the lifecycle journal keeps every earlier line. A
@@ -344,8 +344,8 @@ destructive verb asks in the client before it sends the request, and the client
 never copies or deletes a file itself.
 
 `addons.list`, `addons.install`, `addons.remove` and `addons.doctor` are the
-four registry verbs, answered through `automata_cli::addons`, the functions `automata
-addons list`, `automata addons install`, `automata addons remove` and `automata addons
+four registry verbs, answered through `replen_cli::addons`, the functions `replen
+addons list`, `replen addons install`, `replen addons remove` and `replen addons
 doctor` run, so the TUI and the CLI cannot drift into two copy rules or two
 pin journals. `addons.list` takes no parameters and returns one `addons` row
 per installed addon in id order: its `state`, its `digest` and the `order`
@@ -353,7 +353,7 @@ it loads in, plus the `version`, `kind`, `capabilities` and `requires` the
 surface shows in detail. `addons.install` takes a source `path` and returns
 the `id`, `version`, `state` and `digest` the pin recorded; the client names
 no destination, so an install always lands under the workspace's
-`.automata/addons/<id>`. `addons.remove` takes an `id` and returns the `id` and the
+`.replen/addons/<id>`. `addons.remove` takes an `id` and returns the `id` and the
 number of addons that `remaining`; when another active addon requires it, the
 refusal names the requiring addon. `addons.doctor` takes no parameters and
 returns one `findings` row per addon with the CLI's `status`, `detail`,
@@ -364,7 +364,7 @@ file itself.
 `config.set` writes one key in one layer, and the layer has one value:
 `workspace`. ADR-0012 decision 4 says a client writes the workspace layer and
 only the workspace layer; a type with no other variant cannot be made to write
-the global layer, a project layer or `~/.config/automata/credentials.toml` by a
+the global layer, a project layer or `~/.config/replen/credentials.toml` by a
 caller. `value` is a TOML-shaped scalar or a list of strings (`{"kind":"bool",
 "value":true}`, `{"kind":"text","value":"rebase"}`, `{"kind":"list",
 "value":["a"]}`); a constant and a table are not shapes the settings surface
@@ -372,7 +372,7 @@ writes. `hash` is the content hash `config.explain` reported for the file the
 write targets: a file that has changed since is refused with its path and both
 hashes, so two clients cannot clobber each other and the second learns why. A
 key path that names the credentials store is refused by name - a secret is not a
-setting, and adding one stays `automata auth set`. The **value** is not inspected: a
+setting, and adding one stays `replen auth set`. The **value** is not inspected: a
 `Text` or `List` may hold any string, including one shaped like a key, because
 the daemon cannot tell a secret from a policy string. The guarantee is about
 naming, not content: no member can name a destination, and a credential-shaped
@@ -403,7 +403,7 @@ layers are two rows and two pins. `delta` lists the answerable artifacts that
 are not accepted, each with the risk on the same line (`carries 11 commands`,
 `directs tool use`), and the states are `pending`, `accepted` and `declined`; a
 decline is remembered against the bytes that were declined. A checkout skill
-with a Python `tools` section is **not** in `delta`: `automata-skills`' overlay has no
+with a Python `tools` section is **not** in `delta`: `replen-skills`' overlay has no
 branch for this record, so accepting it here cannot unlock it, and S5.6 owns that
 load. It is listed in `refused` with the reason, never offered as a checkbox. `restricted`
 says what runs meanwhile, and a timeout does not narrow it: an unanswered
@@ -431,7 +431,7 @@ position in `options`, and an index outside the set is refused as
 action's answer string. A decline is not an option: the action refuses, taking
 its `on_refusal` edge when the graph declares one; a graph that does not (the
 shipped board's `open`, for example) stops with the refusal instead of
-defaulting. The question's facts are `automata-questions`': `asked`, `answered`
+defaulting. The question's facts are `replen-questions`': `asked`, `answered`
 and `cancelled`, and the daemon folds them into the inbox it already serves.
 A question never expires; it waits until a person answers it or the run is
 cancelled.
@@ -530,7 +530,7 @@ Events arrive as notifications named `event`:
   It is workspace-wide, so it orders across sessions; within one session it is
   still strictly increasing.
 - `session` is absent for a workspace-level event.
-- `kind` is an **open set** owned by the daemon (`automata-events`), not an enum: a
+- `kind` is an **open set** owned by the daemon (`replen-events`), not an enum: a
   client that meets a kind it does not know ignores it, which is the only way a
   kind can ever be added.
 - `data` is opaque to the protocol. That is also why no provider detail can leak
@@ -659,7 +659,7 @@ the daemon selected and never loads the whole graph.
   - `source`: `kind` (`symbol`, `file` or `note`), `path`, `language`, `first`,
     `last`, `total`, `lines` and, when there is no excerpt, `reason`. `path` is
     workspace-relative - the project root joined with the file path, or
-    `.automata/vault/<note>` for a note - so the client can open or copy it without a
+    `.replen/vault/<note>` for a note - so the client can open or copy it without a
     second lookup. A symbol's window starts at its doc comment and is capped at
     60 lines; a file shows its top; a note shows its raw first section (the
     client renders it). `total` and `first`/`last` are how a client says how
@@ -685,7 +685,7 @@ the daemon selected and never loads the whole graph.
   The same answer carries the map's two lenses, when the request asks for
   them. They are optional members of `graph.node`, not two more methods:
   - `path_to` names the route's target. The daemon parses both endpoints as
-    `SymbolRef`s and runs `automata_graph::queries::path` once, from `node` to
+    `SymbolRef`s and runs `replen_graph::queries::path` once, from `node` to
     `path_to`, with `filters.depth` as the bound; a file or a note endpoint is
     `protocol.invalid_params` naming it, because a route is a walk over
     `edges` and only symbols have edges. The answer's `path` member carries
@@ -696,7 +696,7 @@ the daemon selected and never loads the whole graph.
     the edge that reached it. A route's trust is its weakest edge, never an
     average.
   - `impact` asks for the reverse closure. The daemon runs
-    `automata_graph::queries::impact` once, with `filters.depth` as the depth and
+    `replen_graph::queries::impact` once, with `filters.depth` as the depth and
     the node page as the row cap, and the answer's `impact` member carries
     `seed`, `rows[]` (the same fields as a step, with `depth`) and `envelope`.
   - Both envelopes spell `depth`, `limit`, `returned`, `total`, `frontier`,
@@ -714,7 +714,7 @@ the daemon selected and never loads the whole graph.
 `visibility`, `coverage` and `categories`, all arrays of the graph's own
 vocabulary tags, and `depth` (1 to 3; zero is one hop). An unknown tag is
 `protocol.invalid_params` naming the word, not a silently empty selection. The
-daemon parses every word into `automata_graph`'s closed sets, so the protocol adds no
+daemon parses every word into `replen_graph`'s closed sets, so the protocol adds no
 second vocabulary. `depth` is read differently by the two walking methods:
 `graph.view` counts the cluster as depth 1 and adds one hop per step;
 `graph.node` uses it as the ego radius (depth 1 is the one-hop ego, 2 two hops,
@@ -728,7 +728,7 @@ its reason from `graph.overview`; a cluster or node call in that workspace is
 `protocol.invalid_params`, because there is no cluster to name. A graph that
 exists but cannot be read is a reason on the overview and a refusal on the
 deeper reads. No method writes: they open the derived index through
-`automata_graph::queries::reader`, which reads the schema version and refuses a
+`replen_graph::queries::reader`, which reads the schema version and refuses a
 mismatch instead of creating the directory, migrating the file or changing its
 journal mode. An old or unreadable graph is the reason the client shows, not a
 write the daemon performed, and the graph is never loaded into the client.
@@ -737,14 +737,14 @@ write the daemon performed, and the graph is never loaded into the client.
 
 A session's stream also carries one **workspace graph fact**: a `display` event
 with `kind: graph_view`, `data` set to the `Subgraph` document
-`automata_graph::api::Subgraph` serializes - `nodes`, `edges`, `summary` - and
+`replen_graph::api::Subgraph` serializes - `nodes`, `edges`, `summary` - and
 `origin: daemon` on the display wrapper. The daemon publishes it immediately
 after `session.created`, in the same session, so a TUI that attaches replays it
 and the graph pane draws the newest daemon-marked one.
 
 - **It is the workspace lens, not a walk.** The query is
-  `automata_graph::api::workspace_subgraph`, which is
-  `GraphQuery::workspace(automata_graph::api::WORKSPACE_LIMIT)` over the workspace's
+  `replen_graph::api::workspace_subgraph`, which is
+  `GraphQuery::workspace(replen_graph::api::WORKSPACE_LIMIT)` over the workspace's
   graph: every file, symbol and note the index holds, and the edges among them.
   `summary.depth` is `0` because expanding a selection that already contains
   every node adds nothing; `summary.limit` is the row cap, `summary.matched` is
@@ -754,7 +754,7 @@ and the graph pane draws the newest daemon-marked one.
 - **The same shape the canvas exporter draws.** The canvas is a lens over the
   same `Subgraph`; there is no second serialization and no second query.
 - **No graph, no fact.** A workspace that has never been indexed has no
-  `.automata/index/graph.db`, and the session carries only `session.created`; the
+  `.replen/index/graph.db`, and the session carries only `session.created`; the
   client draws its empty state ("the daemon sends one when the workspace has a
   readable graph"). A graph that exists but cannot be read is a `display` fact
   with `kind: note`, `topic: graph` and a `text` stating the failure: the
@@ -882,7 +882,7 @@ the TUI Symbols view.
 
 A session measures itself from its own log: the per-command facts are a
 projection over the events already written, not a second store and not a
-metrics sidecar. `crates/automata-telemetry` holds the fold
+metrics sidecar. `crates/replen-telemetry` holds the fold
 (`SessionTelemetry::project`), and it reads no clock, so a recorded log
 projects to the same numbers however long after the run it is read.
 
@@ -905,15 +905,15 @@ contains:
 
 - **`cell_statement` is the only kind this tree writes.** Both tool
   dispatchers refuse every name but `repl` before they emit anything
-  (`crates/automata-daemon/src/turn.rs`, `crates/automata-cli/src/run.rs`), so every
+  (`crates/replen-daemon/src/turn.rs`, `crates/replen-cli/src/run.rs`), so every
   `tool_call` row in a log is a `repl` call.
 - **`skill_invocation`.** `skill.call` is a capability reached *inside* a cell
-  (`ai.skill.call(..)`, `crates/automata-cli/src/capability.rs`), so **a skill
+  (`ai.skill.call(..)`, `crates/replen-cli/src/capability.rs`), so **a skill
   invocation today is one `cell_statement`** that happens to call one. The
   `skill.call` name is reserved for the producer that will write its own row.
-- **`mcp_call`.** `crates/automata-mcp` is a client now, but nothing writes an
+- **`mcp_call`.** `crates/replen-mcp` is a client now, but nothing writes an
   `mcp.call` *event*: `ai.mcp.call` records an audit line
-  (`crates/automata-tools/src/mcp.rs`), not a `tool_call` row, and both dispatchers
+  (`crates/replen-tools/src/mcp.rs`), not a `tool_call` row, and both dispatchers
   still refuse every tool name but `repl`. The name is reserved for the
   producer whose fold `H9.2d` wrote, and no log this build writes carries one.
 - **`tool_call`** becomes reachable when a second tool is registered; the
@@ -948,8 +948,8 @@ up. An `error.recorded` whose cause is not a command - a provider timeout, say
 named.
 
 **Attribution is only as good as the cause.** Both writers in this tree chain
-`causation` to the *previous row* (`crates/automata-cli/src/run.rs`,
-`crates/automata-session/src/session.rs`), so for their logs `causation` is
+`causation` to the *previous row* (`crates/replen-cli/src/run.rs`,
+`crates/replen-session/src/session.rs`), so for their logs `causation` is
 adjacency spelled differently. A **non-chained** cause - an `error.recorded`
 whose cause is a command several rows back, with unrelated events between -
 is what the fold is written for, and the store accepts any position as a
@@ -985,7 +985,7 @@ exhausted retry, and `is_none()` does not mean "this is not a code".
 **The decision is doc-only: the field stays a string.** The other answer is a
 wire change - a field carrying an `ErrorCode` plus a second member for the
 operator spelling, so a client could branch on the closed-set half. It moves
-`ErrorRecorded.code` in `automata-events`, `Failure.code` in `automata-telemetry` and the
+`ErrorRecorded.code` in `replen-events`, `Failure.code` in `replen-telemetry` and the
 conformance fixture in `integration/ai-manager/`, and it is a producer change
 with its own item. Until that lands, this document records what the wire
 carries rather than leaving a reader to infer a type the field does not have.
@@ -996,7 +996,7 @@ membership and the spellings it does not hold.
 
 Only the interpreter knows what a cell defined and what it reused, so the kernel
 reports it. Every `done` frame carries a bounded `namespace` member
-(`crates/automata-kernel/PROTOCOL.md`), and the row the session's log holds for it is
+(`crates/replen-kernel/PROTOCOL.md`), and the row the session's log holds for it is
 `namespace.delta` - one event per cell, in the existing log, not a second store.
 **`H9.2i` owns that append**; this section is the row's shape and what it may
 carry, and the last paragraph says what is not wired yet.
@@ -1027,7 +1027,7 @@ observed:
   read, because defining a function does not run it; what the definition itself
   runs - a decorator, a default value, an annotation - is.
 - **`read` under-approximates, and the row says so by never claiming more.**
-  `crates/automata-kernel/PROTOCOL.md` carries the paragraph: a deferred body the
+  `crates/replen-kernel/PROTOCOL.md` carries the paragraph: a deferred body the
   same cell calls or iterates - a generator expression passed to `sum`, a `def`
   or a lambda called in its own cell, `next(gen)` on a generator just built - is
   not reported, though the cell loaded it while it ran. Deciding that needs a
@@ -1042,10 +1042,10 @@ observed:
   kernel. `hidden` is the count of both, so a bounded row never reads as a
   complete one.
 
-`automata_events::Payload::NamespaceDelta` is the vocabulary, and
+`replen_events::Payload::NamespaceDelta` is the vocabulary, and
 `CellOutcome::namespace` is where the kernel hands it to a run. **The append is
-not wired yet**: the two run dispatchers (`crates/automata-cli/src/run.rs`,
-`crates/automata-daemon/src/turn.rs`) still write `tool_call.finished` and no
+not wired yet**: the two run dispatchers (`crates/replen-cli/src/run.rs`,
+`crates/replen-daemon/src/turn.rs`) still write `tool_call.finished` and no
 `namespace.delta` row, which is why this section names the row rather than
 pointing at one in a log this build writes. That is `H9.2i`, filed: the row, the
 `RunFacts`/`CellDigest` plumbing for `CellOutcome::namespace`, and a log-level
@@ -1067,8 +1067,8 @@ them:
   is the number that justifies batching and artifacts: bytes the session wrote
   and the model did not pay for.
 
-`automata_telemetry::context::CellOutput` is one cell's record and
-`OutputReport::project` is the session's fold. `automata_kernel::artifact::Tail`
+`replen_telemetry::context::CellOutput` is one cell's record and
+`OutputReport::project` is the session's fold. `replen_kernel::artifact::Tail`
 already carries the two facts the arithmetic reads - `bytes` is the whole file
 and `text` is the inline tail - and `Tail::delivered` and `Tail::saved` are that
 arithmetic, so a report does not read a file a second time to ask its length.
@@ -1094,7 +1094,7 @@ and each is worth more than the rating it replaces:
   question again in the same session? A repeat is evidence the first answer did
   not settle the question, and it needs no judgment at all.
 
-`automata_telemetry::McpUseReport::project` is the fold, and it reports **four
+`replen_telemetry::McpUseReport::project` is the fold, and it reports **four
 separate counts per server** - never a merged one:
 
 | Field | Meaning |
@@ -1138,7 +1138,7 @@ this build's logs contain it.
 
 ### The session's context, section by section
 
-`automata_context::ContextUsage::project` folds a session's compile reports into the
+`replen_context::ContextUsage::project` folds a session's compile reports into the
 session's total: the request budgets and spend summed, and one `SectionUsage`
 per `SectionKind`, in `SectionKind::ALL` order. `used` and `share` are both sums
 over the requests that carried the section, so the largest `used` names the
@@ -1148,7 +1148,7 @@ a section the compiler cut still reports the bytes it kept, not the bytes it
 wanted.
 
 Prompt-cache read and write tokens are the provider's counts, kept per call in
-`automata_telemetry::context::CacheUsage` and summed by `CacheReport::project`. The
+`replen_telemetry::context::CacheUsage` and summed by `CacheReport::project`. The
 ratio is `read / input` in whole percent, and it is **unknown** when no prompt
 was reported: the denominator is missing, so `0%` would be a measurement nobody
 took.
@@ -1157,8 +1157,8 @@ took.
 
 The report types are the session's shape, not a second log. The run dispatchers
 hold the facts they read - `CellOutcome`'s artifact tails and result,
-`automata_agent::Run`'s compile reports and the ledger's usage - but
-`crates/automata-cli/src/run.rs` and `crates/automata-daemon/src/turn.rs` do not assemble
+`replen_agent::Run`'s compile reports and the ledger's usage - but
+`crates/replen-cli/src/run.rs` and `crates/replen-daemon/src/turn.rs` do not assemble
 the report yet, and no event kind carries a cell's produced and delivered
 bytes. The command projection (H9.2a), this context report and the namespace
 delta are composed into one document, which `/statistics` draws. The daemon
@@ -1213,7 +1213,7 @@ document, and every member is required:
 **`null` is the projection's `unknown`, and an absent member is malformed.** A
 parser that read them the same way would report a missing measurement as a
 zero, which is the one error the projection's own documentation exists to
-prevent. The view that reads the fact is `crates/automata-tui/src/statistics.rs`;
+prevent. The view that reads the fact is `crates/replen-tui/src/statistics.rs`;
 it prints `unknown` for a null and refuses a malformed document with
 `client.malformed`, naming the member.
 
@@ -1224,11 +1224,11 @@ numbers would be a different command and a prompt, and this one is neither.
 
 ## Session finish
 
-`automata finish --session <id>` ends a recorded session the way `/statistics` reads
+`replen finish --session <id>` ends a recorded session the way `/statistics` reads
 one: as a fold over the log, not a second store. It writes
-`<root>/.automata/sessions/<id>/finish.toml` - the report document, with the schema
-`automata.finish-report/1` - and `<root>/.automata/sessions/<id>/finish-prompt.md`, the
-prompt the session's model is sent. `automatad finish --report <file>` is the
+`<root>/.replen/sessions/<id>/finish.toml` - the report document, with the schema
+`replen.finish-report/1` - and `<root>/.replen/sessions/<id>/finish-prompt.md`, the
+prompt the session's model is sent. `replend finish --report <file>` is the
 headless sibling that reads such a document and writes the proposed diff.
 
 The report is the H9.2 projection and the H9.2e judgments: `requests` counts
@@ -1252,17 +1252,17 @@ A clean session produces a report and no draft. A draft offered with no
 observation is refused (`a proposal with no observation behind it is refused`)
 before a file is written, and an unknown proposal kind is refused by name.
 Promotion is not this document's step. A skill proposal is a real draft at
-`.automata/skill-drafts/<name>/` that `reject`, `validate` and `promote` resolve; a
+`.replen/skill-drafts/<name>/` that `reject`, `validate` and `promote` resolve; a
 prompt or workflow proposal waits under
-`.automata/skill-drafts/proposed/<kind>/<name>/` with its `before` digest and the
+`.replen/skill-drafts/proposed/<kind>/<name>/` with its `before` digest and the
 prompt's `before_version`; no code reads that layout yet, and a bridge that
 applies it is a separate change. A proposal that fails keeps
 `state = "draft"`; its numbers live in the verifier's report at
-`.automata/improve/verdicts/round-<n>.json`.
+`.replen/improve/verdicts/round-<n>.json`.
 
 The `finish` method is the same fold over the wire. It takes `session` and
-`promote`, answered by `automata_cli::finish::finish_session` - the function
-`automata finish` runs - and writes `finish.toml` and `finish-prompt.md` in the
+`promote`, answered by `replen_cli::finish::finish_session` - the function
+`replen finish` runs - and writes `finish.toml` and `finish-prompt.md` in the
 session's directory under the daemon's own root. The answer carries the report
 it wrote (`requests`, `commands`, `failures`, `verdicts`, the
 `disagreements` the engine derived, and `preference` when one was recorded),
@@ -1275,16 +1275,16 @@ drawing an empty diff.
 **`promote` must be false.** It is the one step finish does not take, and the
 field exists so a client that asks for it is answered rather than ignored: the
 daemon refuses `promote: true` under `protocol.invalid_params` with the same
-sentence `automata finish --promote` prints, and writes nothing. The TUI's surface
+sentence `replen finish --promote` prints, and writes nothing. The TUI's surface
 offers no promote action at all; it refuses the word before a request is sent.
 The session's model leaves its draft at
-`.automata/sessions/<id>/finish-draft.toml` (a `DraftInput` document), which is
+`.replen/sessions/<id>/finish-draft.toml` (a `DraftInput` document), which is
 where the method looks for a proposal, so a client never names a file.
 
 ## What a session cost
 
-`automata cost --session <id>` is the money half of the same projection:
-`automata_telemetry::CostReport::project` folds `model_call.started`,
+`replen cost --session <id>` is the money half of the same projection:
+`replen_telemetry::CostReport::project` folds `model_call.started`,
 `model_call.finished` and `budget.settled` rows into per-model and per-run
 totals, and the verb prints them. It reads no clock - a call's latency is the
 `ts` delta between its two rows - so the same log reports the same numbers
@@ -1306,17 +1306,17 @@ however long after the run it is read.
 The Work for this surface asks for cost **per item**. The log cannot answer it:
 `budget.reserved` and `budget.settled` record the session and the run and no
 item, so a fold groups by run and the report says `runs`, not `items`. The
-ledger holds the item (`automata_budget::Attribution::item`); it is dropped at the
+ledger holds the item (`replen_budget::Attribution::item`); it is dropped at the
 writer.
 
 Naming the run a settlement came from is not attribution to an item, and
 publishing a per-run, per-model table as per-item cost would be a number whose
 inputs were chosen to make it come out. Making the row carry the item is a
 producer change: a field on both budget rows, plus every constructor of them -
-**16 sites** across `crates/automata-store/src/projection/budget.rs` (10),
-`crates/automata-store/tests/common/mod.rs` (2), `crates/automata-store/src/projection/run.rs`
-(2, both match arms), `crates/automata-store/src/projection/mod.rs` (1) and
-`crates/automata-session/tests/resume.rs` (1) - none of which this item's scope
+**16 sites** across `crates/replen-store/src/projection/budget.rs` (10),
+`crates/replen-store/tests/common/mod.rs` (2), `crates/replen-store/src/projection/run.rs`
+(2, both match arms), `crates/replen-store/src/projection/mod.rs` (1) and
+`crates/replen-session/tests/resume.rs` (1) - none of which this item's scope
 names. The field would also have to be `null` for every row already written,
 because a settlement from before it existed cannot be re-attributed.
 
@@ -1346,7 +1346,7 @@ count is unknown until a producer writes one.
 
 ### The same six absences, stated once
 
-`NOT_RECORDED` in `crates/automata-telemetry/src/cost.rs` is the list a report prints
+`NOT_RECORDED` in `crates/replen-telemetry/src/cost.rs` is the list a report prints
 beside its numbers, and it is the contract rather than a footnote: cached input
 (so no cache hit rate), reasoning tokens (counted inside `output_tokens`),
 money (the pool charges weighted tokens and credits, and the log records no
@@ -1355,7 +1355,7 @@ attempt after it) and a review count (no event kind records one). A surface that
 drops the list is presenting an absence as a zero.
 
 The **TUI is not this fold**. The F4 MONEY page
-(`crates/automata-tui/src/spend.rs`) draws the ledger's own report from `budget.get`,
+(`crates/replen-tui/src/spend.rs`) draws the ledger's own report from `budget.get`,
 which does carry per-model `cache_read`/`cache_write` and a currency when the
 ledger has one; the log fold and the ledger report answer different questions
 from different inputs, and the page is the ledger's. There is one cost view, not
@@ -1363,14 +1363,14 @@ two: a second page beside `spend.rs` would be the same question asked twice.
 
 ### The exported document
 
-`automata cost --json` prints one JSON document, rendered by hand in
-`crates/automata-telemetry/src/export.rs` over the canonical `automata_events::Json` the
+`replen cost --json` prints one JSON document, rendered by hand in
+`crates/replen-telemetry/src/export.rs` over the canonical `replen_events::Json` the
 event crate already owns. It carries a `schema` member that a reader looks up
 **by name**; `Json::object` is a `BTreeMap`, so the members emit sorted and the
 version is not the first one:
 
 ```
-{"models":[…],"not_recorded":[…],"runs":[…],"schema":"automata.cost/1",
+{"models":[…],"not_recorded":[…],"runs":[…],"schema":"replen.cost/1",
  "session":"…","totals":{…}}
 ```
 
@@ -1381,26 +1381,26 @@ know; a member may not be renamed, retyped or removed without one. An unknown is
 permission reason, failure message or credential is in the document: every
 member is a count, a name, an identifier, an elapsed time or `null`.
 
-`serde` is deliberately not a dependency of `automata-telemetry`: the document has one
+`serde` is deliberately not a dependency of `replen-telemetry`: the document has one
 encoder, and a derive would be a second.
 
 ### The fixture
 
-`.automata/sessions/` is gitignored, so a clean checkout has no log and an evidence
-command would report an empty session. `automata cost --session fixture` therefore
+`.replen/sessions/` is gitignored, so a clean checkout has no log and an evidence
+command would report an empty session. `replen cost --session fixture` therefore
 reads a fixture log built into the command
-(`crates/automata-cli/src/cost.rs`, the `FIXTURE` constant): one canonical JSON row
+(`crates/replen-cli/src/cost.rs`, the `FIXTURE` constant): one canonical JSON row
 per line - `seq`, `ts`, `actor`, `kind`, `body` - with each body handed to
 `Payload::decode`, so the fixture is a log and not a second format. Every other
 session name reads
-`<root>/.automata/sessions/<id>/events.sqlite` through the store's verified read-only
-open, which is `automata replay`'s path.
+`<root>/.replen/sessions/<id>/events.sqlite` through the store's verified read-only
+open, which is `replen replay`'s path.
 
 ## Turns
 
 `session.prompt` accepts the input and answers with the run that now carries
 it; the turn itself arrives on the event stream. The daemon drives
-`automata_agent::Agent` on its own thread, so the prompt call returns before the
+`replen_agent::Agent` on its own thread, so the prompt call returns before the
 turn ends and `session.cancel` can arrive while it is still running.
 
 The daemon publishes these kinds for one run. `data` is the daemon's, so a
@@ -1429,9 +1429,9 @@ provider's first token is part of the thought's duration. A span that never
 produced a displayable fragment publishes no `reasoning.finished`.
 
 `stop` is the closed set's **spelling**: the wire member is one of the ten
-strings `automata_proto::Stop` names, and `integration/ai-manager/contract.json`
+strings `replen_proto::Stop` names, and `integration/ai-manager/contract.json`
 records them in that order. A string is all the wire carries, so what a client
-gets depends on how it reads it. A client that links `automata_proto` gets the type
+gets depends on how it reads it. A client that links `replen_proto` gets the type
 and matches the variant, and a variant added to the enum reddens that `match`
 until the client decides what the new stop means. A client that speaks only the
 wire gets the string, and can branch on a spelling this document does not
@@ -1587,7 +1587,7 @@ board's commands, and the item's `workflow:` line is written by the host.
 
 ### The answer's cadence
 
-`automata_agent::Agent::run` takes a sink (`automata_agent::Sink`) and calls it once per
+`replen_agent::Agent::run` takes a sink (`replen_agent::Sink`) and calls it once per
 text frame, at the moment the frame is pulled from the provider's stream. The
 daemon's sink publishes those fragments as `turn.delta`, so the answer reaches a
 subscriber while the provider is still talking, not after the turn settles.
@@ -1673,10 +1673,10 @@ first turn's last events.
 ## One writer per session
 
 A session's directory and its artifact tree have one writer at a time, and the
-rule covers **both entry points**: a daemon run and a headless `automata run`
+rule covers **both entry points**: a daemon run and a headless `replen run`
 against the same session are not two writers. The two entries do not share one
 log: the daemon's event log is the in-memory `Hub` log (`HubState.log` in
-`crates/automata-proto/src/server.rs`), while a headless run keeps
+`crates/replen-proto/src/server.rs`), while a headless run keeps
 `<session>/events.sqlite` on disk. What they share is the session directory,
 which both write into - the cell artifacts under `out/` and the stderr logs are
 names in it - and the lock keeps that tree to one writer.
@@ -1686,7 +1686,7 @@ names in it - and the lock keeps that tree to one writer.
   first run and reopened by every later one; its existence is not the lock.
 - The daemon takes it in `session.prompt`, **before the run id is minted**, and
   holds it until the run's terminal event has been published. A refused prompt
-  therefore never names a run that did not exist. `automata run` takes the same file
+  therefore never names a run that did not exist. `replen run` takes the same file
   before its body directory exists and holds it until the run's facts are
   appended.
 - Contention is `protocol.invalid_request`, the row the prompt refusal table
@@ -1695,7 +1695,7 @@ names in it - and the lock keeps that tree to one writer.
   the lock**, from the record below, so "the daemon" and "a headless run" are
   distinguishable to the person reading it.
 - The holder record is one ASCII line, `<writer> <pid>`, where `writer` is
-  `daemon` or `automata-run`. It is advisory: the `flock` is the rule, and a record
+  `daemon` or `replen-run`. It is advisory: the `flock` is the rule, and a record
   that cannot be read or parsed is an unnamed writer, not a free lock. A writer
   that dies between taking the lock and writing its name still held it while it
   lived.
@@ -1704,12 +1704,12 @@ names in it - and the lock keeps that tree to one writer.
   or marker file over the same state.
 
 A headless run names a session the daemon created by its **identifier**
-(`automata run --session sess_...`). The identifier is a safe path component, and
-both entries spell the directory `.automata/sessions/<identifier>/`. A short name
+(`replen run --session sess_...`). The identifier is a safe path component, and
+both entries spell the directory `.replen/sessions/<identifier>/`. A short name
 still derives an identifier, and then the directory is the **name** rather than
 the identifier, because a directory called `headless` is what a person can find;
 the log's `session` member is the derived identifier, and
-`automata replay --session <name>` reads that directory. The daemon always spells the
+`replen replay --session <name>` reads that directory. The daemon always spells the
 identifier, so a session it created is addressable by a headless run without
 decoding anything.
 
@@ -1835,9 +1835,9 @@ read. The stamp is what `head` is compared with: a disagreement is refused, and
 a graph with no stamp answers with `no_commit` rather than pretending to be
 fresh.
 
-The command line is `automata tests for <project:key>`, `automata tests since <rev>` and
-`automata symbols of <project:key>`, with `--root`, `--depth`, `--no-limit` and
-`--head`. The three forms are answered in process by `automata_cli::selection`, the
+The command line is `replen tests for <project:key>`, `replen tests since <rev>` and
+`replen symbols of <project:key>`, with `--root`, `--depth`, `--no-limit` and
+`--head`. The three forms are answered in process by `replen_cli::selection`, the
 same shared functions the daemon's `tests` and `symbols` methods call, so the
 command line and the TUI cannot drift into two selections. Each option belongs
 to a command and an option outside its list is refused, never dropped: `--depth`
@@ -1870,7 +1870,7 @@ line that says how much of the suite it is. Two renders of one answer differ
 only in `age_ms`, which is measured from the clock.
 
 `tests` and `symbols` are the two protocol methods over that selection. The
-daemon answers both from `automata_cli::selection`, rooted at the workspace it owns:
+daemon answers both from `replen_cli::selection`, rooted at the workspace it owns:
 `tests` takes `paths` and answers one row per attributed and unattributed test
 plus a `unknown` blind spot row per gap, `symbols` takes one `test` identity
 and answers the symbols it reaches. Each test and symbol row carries the
@@ -1893,9 +1893,9 @@ always present: a surface that drops it must not present the rows as a gate.
   token, no peer credential check and no TLS. A second principal that can read
   the socket file can speak the protocol, and nothing here would notice.
 - The shape of a plan projection, an event payload or a permission rule. Those
-  belong to `automata-plan`, `automata-events` and `automata-permissions`, and are versioned by
+  belong to `replen-plan`, `replen-events` and `replen-permissions`, and are versioned by
   `SCHEMA`.
-- Which methods the daemon answers today. `automatad serve` implements `hello`,
+- Which methods the daemon answers today. `replend serve` implements `hello`,
   `session.create`, `session.ensure`, `session.list`, `session.resume`,
   `session.prompt`, `session.cancel`, `subscribe`, `budget.get`, `agent.card`,
   `board.status`, `graph.overview`, `graph.view`, `graph.node`, `graph.rebuild`,
@@ -1917,9 +1917,9 @@ always present: a surface that drops it must not present the rows as a gate.
 ## The workflow graph
 
 `workflow.graph` is the one read a client has for a run. The daemon resolves the
-workflow layer with `automata_config::workflow` (built-in, global, workspace,
-project), parses the winning document with `automata_plan::workflow` and projects the
-run with `automata_orchestrator::workflow::RunTrace` - the executor's own
+workflow layer with `replen_config::workflow` (built-in, global, workspace,
+project), parses the winning document with `replen_plan::workflow` and projects the
+run with `replen_orchestrator::workflow::RunTrace` - the executor's own
 `RunReport` plus the start, end and per-step stamps the host measured. A client
 never names a file, a document or a layer, and it holds no second graph.
 
@@ -1945,9 +1945,9 @@ no step or retry is invented.
 
 ## Python terminal protocol projection
 
-The terminal-first clients consume daemon-owned versioned records: `automata.terminal.v1`
-summaries, `automata.terminal-run.v1` runs, `automata.terminal-snapshot.v1`
-envelopes, `automata.terminal-delta.v1` events and `automata.terminal-event.v1`
+The terminal-first clients consume daemon-owned versioned records: `replen.terminal.v1`
+summaries, `replen.terminal-run.v1` runs, `replen.terminal-snapshot.v1`
+envelopes, `replen.terminal-delta.v1` events and `replen.terminal-event.v1`
 run/notification/semantic records. Snapshots carry chat/caller scope, ordered
 terminals with state/cursor/unread/purpose/owner read-only projection, tombstones,
 subscriptions, pending notifications and a bounded budget; deltas carry monotonic
@@ -1957,7 +1957,7 @@ transcript from snapshot plus deltas strictly after the cursor.
 JSON terminal tools (`terminal_create`, `terminal_run`, `terminal_read`,
 `terminal_wait`, `terminal_notify`, `terminal_status`, `terminal_list`,
 `terminal_interrupt`, `terminal_terminate`, `terminal_update`, `terminal_start`) and
-Python `automata.terminal.<method>` calls share identity, ordering, journal spans
+Python `replen.terminal.<method>` calls share identity, ordering, journal spans
 and authorization; host tool call ids are the idempotency key. Observer snapshots
 are read-only and observer mutations return typed `terminal.read_only` or
 `permission.denied` journaled refusals. Notifications carry status/cursor only;

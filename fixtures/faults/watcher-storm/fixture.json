@@ -4,7 +4,7 @@
   "expected": "notice",
   "injector": "faults_disk::storm",
   "witness": "every path in the burst is on disk afterwards, at the last write that named it, so the writer lost nothing and a coalescer that dropped an event would be caught by content and not by a count",
-  "recovery": "not observed by this item: the burst leaves a tree whose final content per path is known, and one coalesced unit per path is `automata-index`'s `Coalescer`, proved by `crates/automata-index/src/watch.rs` and `crates/automata-index/tests/watching.rs` - no evidence command of H8.4 runs either",
+  "recovery": "not observed by this item: the burst leaves a tree whose final content per path is known, and one coalesced unit per path is `replen-index`'s `Coalescer`, proved by `crates/replen-index/src/watch.rs` and `crates/replen-index/tests/watching.rs` - no evidence command of H8.4 runs either",
   "burst": 64,
   "paths": 4
 }

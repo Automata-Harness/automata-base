@@ -1,7 +1,7 @@
 ---
 ai:
   covers:
-    - file: crates/automata-kernel/src/*.rs
+    - file: crates/replen-kernel/src/*.rs
 ---
 
 # Glob in file

@@ -1,0 +1,9 @@
+version = "1.0"
+
+[[project]]
+id = "replen"
+name = "replen"
+root = "."
+default_branch = "main"
+languages = ["rust", "python", "typescript", "shell"]
+ignore = ["target/**", ".replen/worktrees/**", "tests/web/node_modules"]

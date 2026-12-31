@@ -11,7 +11,7 @@ asserted:
   reason.
 * **During the cell.** A name computed at run time cannot be seen by an AST, so
   `getattr(x, "__cl" + "ass__")` and `__import__("os")` are refused by the
-  wrappers in `automata_runtime.policy.builtins` and `automata_runtime.policy.imports`, and
+  wrappers in `replen_runtime.policy.builtins` and `replen_runtime.policy.imports`, and
   those are `ai.CapabilityError` - a cell can catch them and keep running.
 
 The last section is the honest one: the allowlist is a guardrail, and
@@ -28,17 +28,17 @@ from pathlib import Path
 from typing import TYPE_CHECKING, cast
 
 import pytest
-from automata_runtime.ai import Namespace
-from automata_runtime.namespace import new_namespace
-from automata_runtime.policy import attributes, imports
-from automata_runtime.policy.builtins import (
+from replen_runtime.ai import Namespace
+from replen_runtime.namespace import new_namespace
+from replen_runtime.policy import attributes, imports
+from replen_runtime.policy.builtins import (
     ADDED,
     DENIED,
     WRAPPED,
     cell_builtins,
     raw_builtins,
 )
-from automata_runtime.policy.builtins import (
+from replen_runtime.policy.builtins import (
     ALLOWED as BUILTIN_ALLOWED,
 )
 
@@ -304,7 +304,7 @@ def test_an_incomparable_origin_is_not_the_stdlib(
 
 def test_the_runtime_s_own_modules_are_refused(runtime: RuntimeProcess) -> None:
     """A cell that imported the runtime would be a second writer on the wire."""
-    message = refusal(runtime, "import automata_runtime.namespace")
+    message = refusal(runtime, "import replen_runtime.namespace")
     assert "second writer" in message, message
 
 
@@ -686,7 +686,7 @@ def test_the_asyncio_module_is_not_one_attribute_from_a_cell(
         "ai.aio._ASYNCIO.events.os.listdir('/')",
         "ai.aio._ASYNCIO.events.os.environ",
         "ai.aio._ASYNCIO.events.os.kill(1, 0)",
-        "ai.aio._ASYNCIO.events.os.sys.modules['automata_runtime.policy.audit']",
+        "ai.aio._ASYNCIO.events.os.sys.modules['replen_runtime.policy.audit']",
     ):
         message = refusal(runtime, code)
         assert "`ai.aio._ASYNCIO`" in message, (code, message)
@@ -694,7 +694,7 @@ def test_the_asyncio_module_is_not_one_attribute_from_a_cell(
 
 def test_the_ai_aio_binding_is_a_surface_and_not_a_module() -> None:
     """Four bound names, a `dir()` that says so, and no module in reach."""
-    from automata_runtime.ai import _aio
+    from replen_runtime.ai import _aio
 
     view = _aio.surface()
     assert not isinstance(view, types.ModuleType), view
@@ -787,7 +787,7 @@ def test_no_module_is_reachable_from_the_cell_surface() -> None:
 
     This is the rule `ai.aio` broke, written as a property instead of a list of
     the names that happened to be wrong. The switch that turns the audit hook off
-    is `automata_runtime.policy.audit._state.block`, and a cell could set it because
+    is `replen_runtime.policy.audit._state.block`, and a cell could set it because
     `ai.aio` handed over a module whose `events.os.sys` is the interpreter. The
     ring, the switch and every policy module are reachable only through a module
     object, so "no module object" is what keeps them out of reach - and it is

@@ -1,7 +1,7 @@
 # The `slate` UI addon, as an addon in the shape X7.1 established.
 #
 # A declarative UI addon is an ordinary addon: this manifest, and one entry file
-# beside it. Copy the directory into `.automata/addons/slate/` to install it; the
+# beside it. Copy the directory into `.replen/addons/slate/` to install it; the
 # registry reads the manifest and the client reads `ui.toml`, so nothing is
 # compiled in and nothing is fetched.
 #

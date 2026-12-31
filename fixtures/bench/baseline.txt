@@ -1,4 +1,4 @@
-schema automata.bench/1
+schema replen.bench/1
 source reference
 provider reference-script
 model reference-script

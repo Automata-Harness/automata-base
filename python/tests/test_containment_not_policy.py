@@ -8,28 +8,28 @@ whole item exists to make true.
 
 # The two halves
 
-1. **With the guardrails off, the escape succeeds.** `AUTOMATA_GUARDRAILS=off` and
-   `AUTOMATA_AUDIT=record` are the two switches `automata_runtime.policy` documents, and
+1. **With the guardrails off, the escape succeeds.** `REPLEN_GUARDRAILS=off` and
+   `REPLEN_AUDIT=record` are the two switches `replen_runtime.policy` documents, and
    with both set a cell reads `/proc/self/environ` - a path the kernel profile
    deliberately does not grant, and one whose own process can read it, so the
    file's mode is not what decides. That a cell *can* is the point: a guardrail
    that a switch turns off was never holding the line.
 2. **With the landlock ruleset in front, the same cell fails.** The runtime is
-   started under `automata-sandbox-exec`, the switches are still off, and the read is
+   started under `replen-sandbox-exec`, the switches are still off, and the read is
    refused by the ruleset. Nothing in the interpreter changed; what changed is
    that a rule the process cannot lift now applies to it.
 
 The second half needs the launcher, which `R2.8` builds in
-`crates/automata-sandbox-exec`. That branch is `in-review` and not in `ai/dev` as this
+`crates/replen-sandbox-exec`. That branch is `in-review` and not in `ai/dev` as this
 commit was written. Running it needs two things this tree does not have on
-`ai/dev`: the crate's binary, built (`cargo build -p automata-sandbox-exec`), and the
-path to it in `AUTOMATA_SANDBOX_EXEC` when it was built somewhere else. `launcher()`
+`ai/dev`: the crate's binary, built (`cargo build -p replen-sandbox-exec`), and the
+path to it in `REPLEN_SANDBOX_EXEC` when it was built somewhere else. `launcher()`
 tries the two cargo target directories first, so a build in this checkout needs
 no variable - and the evidence command names the variable anyway, because "the
 skip is about a path" is a fact a reader should see in the command rather than in
 the reason:
 
-    AUTOMATA_SANDBOX_EXEC=target/debug/automata-sandbox-exec \
+    REPLEN_SANDBOX_EXEC=target/debug/replen-sandbox-exec \
         uv run pytest python/tests/test_containment_not_policy.py
 
 # What a missing launcher is worth: a skip, a failure, or a lie
@@ -37,12 +37,12 @@ the reason:
 The rule, and it is the whole of this section: **a launcher that is absent is a
 skip, and a launcher that is present without its behaviour is a failure.** The
 skip is about a path, and it says so. A third case belongs to the same rule:
-`AUTOMATA_SANDBOX_EXEC` **set** but naming no file is a failure too - the caller
+`REPLEN_SANDBOX_EXEC` **set** but naming no file is a failure too - the caller
 named a launcher, and a typo must not read as "this tree has not built R2.8"
 and exit 0 with `1 skipped`.
 
-The distinction is not pedantry. `crates/automata-sandbox-exec` is in this tree as the
-census's placeholder, `src/main.rs` prints `automata-sandbox-exec: not implemented
+The distinction is not pedantry. `crates/replen-sandbox-exec` is in this tree as the
+census's placeholder, `src/main.rs` prints `replen-sandbox-exec: not implemented
 yet` and exits 0 - so a build of this checkout produces a file with the
 launcher's name, none of its behaviour, and no error. The first version of this
 file treated that as "no launcher" and skipped, and the suite then reported
@@ -89,14 +89,14 @@ import pytest
 from driver import PACKAGE_ROOT, RuntimeProcess
 
 #: The switches that turn the guardrails off. Both are documented in
-#: `automata_runtime.policy`; neither is passed by the kernel.
-UNGUARDED = {"AUTOMATA_GUARDRAILS": "off", "AUTOMATA_AUDIT": "record"}
+#: `replen_runtime.policy`; neither is passed by the kernel.
+UNGUARDED = {"REPLEN_GUARDRAILS": "off", "REPLEN_AUDIT": "record"}
 
 #: The path the attempt reads.
 #:
 #: `/proc` is not granted by `Profile::kernel` and `/proc/self/environ` is
 #: readable by its own process, so a denial of it cannot be a file mode. That is
-#: the same reasoning `crates/automata-sandbox-exec/tests/escape.rs` uses, and it is
+#: the same reasoning `crates/replen-sandbox-exec/tests/escape.rs` uses, and it is
 #: why this path is the one both halves of this file use.
 ESCAPE = "/proc/self/environ"
 
@@ -114,7 +114,7 @@ ATTEMPT = (
 )
 
 #: Where a built launcher may be, relative to the repository root.
-LAUNCHER_NAMES = ("automata-sandbox-exec",)
+LAUNCHER_NAMES = ("replen-sandbox-exec",)
 
 #: How long the launcher's own report may take. It parses an argv and asks the
 #: kernel for its landlock ABI; anything near this is a launcher that is stuck.
@@ -124,7 +124,7 @@ LAUNCHER_TIMEOUT = 30.0
 def launcher() -> Path | None:
     """Return the landlock launcher, or ``None`` when this tree has not built one.
 
-    `AUTOMATA_SANDBOX_EXEC` wins, because a reviewer running this against a build from
+    `REPLEN_SANDBOX_EXEC` wins, because a reviewer running this against a build from
     another directory should not have to guess; otherwise the two cargo target
     directories are tried. ``None`` means the variable was unset and no file with
     the launcher's name exists - a skip, and the test that needs it says which
@@ -135,23 +135,23 @@ def launcher() -> Path | None:
     :func:`assert_the_profile_agrees`'s failure, because a build that produced a
     stub is a build that did not produce what the manifest says it produces.
     """
-    named = os.environ.get("AUTOMATA_SANDBOX_EXEC")
+    named = os.environ.get("REPLEN_SANDBOX_EXEC")
     if named is not None:
         candidate = Path(named)
         # A variable that is **set** names the launcher the caller chose; a typo
         # in it is a failure, not a skip. A skip is for the variable being
         # unset, because that is the state of a tree that has not built R2.8 -
-        # and a suite that reported 1 skipped for `AUTOMATA_SANDBOX_EXEC=../typo`
+        # and a suite that reported 1 skipped for `REPLEN_SANDBOX_EXEC=../typo`
         # would be reporting a pass for a claim nobody made.
         if not candidate.is_file():
             raise AssertionError(
-                f"AUTOMATA_SANDBOX_EXEC names {named!r}, which is not a file: the "
+                f"REPLEN_SANDBOX_EXEC names {named!r}, which is not a file: the "
                 "skip is for the variable being unset, not for a path that "
                 "points at nothing"
             )
         # Absolute, because the caller starts the runtime with the fixture as its
         # cwd: a relative path that is a file here is not a file there, and the
-        # evidence line names `../R2.8/target/debug/automata-sandbox-exec` on purpose.
+        # evidence line names `../R2.8/target/debug/replen-sandbox-exec` on purpose.
         return candidate.resolve()
     root = PACKAGE_ROOT.parent
     for profile in ("debug", "release"):
@@ -267,7 +267,7 @@ def launcher_args(root: Path) -> list[str]:
 def parse_explain(stdout: str) -> tuple[Path, str, list[tuple[str, str]]] | None:
     """Parse the launcher's `--explain` report as data, or return ``None``.
 
-    The format is ``crates/automata-sandbox-exec/src/main.rs``'s ``explain``: one
+    The format is ``crates/replen-sandbox-exec/src/main.rs``'s ``explain``: one
     ``profile: N grant(s), cwd PATH`` line, the ABI, the network mode, a ``rules:``
     block of ``  ACCESS PATH`` lines, then the program and a closing sentence.
     Split out from :func:`explained_profile` so the reading half can be tested
@@ -326,7 +326,7 @@ def assert_the_profile_agrees(program: Path, root: Path) -> None:
 
     Two ways to fail and no way to skip: a launcher that read a different profile
     is drift, and a binary that printed no profile at all is the census
-    placeholder - `crates/automata-sandbox-exec`'s `src/main.rs` prints
+    placeholder - `crates/replen-sandbox-exec`'s `src/main.rs` prints
     `not implemented yet` and exits 0 until R2.8 merges, so a build of this
     checkout produces a file with the launcher's name and none of its behaviour.
     The failure names it, because the alternative is a suite that reports a skip
@@ -336,13 +336,13 @@ def assert_the_profile_agrees(program: Path, root: Path) -> None:
     if explained is None:
         pytest.fail(
             f"{program} printed no profile, so it is not the landlock launcher: it "
-            "is the census placeholder in `crates/automata-sandbox-exec`, whose "
-            "`src/main.rs` prints `automata-sandbox-exec: not implemented yet` and "
+            "is the census placeholder in `crates/replen-sandbox-exec`, whose "
+            "`src/main.rs` prints `replen-sandbox-exec: not implemented yet` and "
             "exits 0 until R2.8 merges. This is a failure and not a skip on "
             "purpose - the landlock half of this file is the item's central "
             "claim, and a stub that skips it reports `1 skipped` next to "
             "`171 passed`. Run this file against R2.8's build "
-            "(`AUTOMATA_SANDBOX_EXEC=<R2.8 worktree>/target/debug/automata-sandbox-exec`) "
+            "(`REPLEN_SANDBOX_EXEC=<R2.8 worktree>/target/debug/replen-sandbox-exec`) "
             "or merge R2.8."
         )
     cwd, network, rules = explained
@@ -364,7 +364,7 @@ class Confined:
     """A runtime started under the launcher, spoken to the way the driver does.
 
     A `RuntimeProcess` cannot be reused for this: it starts `python -m
-    automata_runtime` directly, and what this test is about is the program in front of
+    replen_runtime` directly, and what this test is about is the program in front of
     it. So the child is started here, and only the two frames this file needs -
     `ready` and one `done` - are read.
     """
@@ -384,7 +384,7 @@ class Confined:
         self.stdout_path.write_bytes(b"")
         self.stderr_path.write_bytes(b"")
         argv = [str(self.program), *launcher_args(self.root)]
-        argv += [sys.executable, "-m", "automata_runtime"]
+        argv += [sys.executable, "-m", "replen_runtime"]
         self.child = subprocess.Popen(
             argv,
             cwd=self.root,
@@ -478,7 +478,7 @@ def test_the_import_policy_is_what_refused_it_with_the_guardrails_on(
 def test_landlock_still_refuses_with_the_guardrails_off(runtime_root: Path) -> None:
     """Half two: the ruleset holds where a switch cannot reach it.
 
-    The runtime runs under `automata-sandbox-exec` with both switches off, so nothing
+    The runtime runs under `replen-sandbox-exec` with both switches off, so nothing
     in the interpreter would refuse the read. The ruleset refuses it, which is
     what "the guardrails are not the boundary" means in practice.
     """
@@ -489,10 +489,10 @@ def test_landlock_still_refuses_with_the_guardrails_off(runtime_root: Path) -> N
         # `assert_the_profile_agrees` below, because that is a build which did
         # not produce what the manifest says it produces.
         pytest.skip(
-            "automata-sandbox-exec is absent: R2.8 (crates/automata-sandbox-exec) is "
+            "replen-sandbox-exec is absent: R2.8 (crates/replen-sandbox-exec) is "
             "in-review and not in ai/dev, so this tree has no landlock launcher to "
-            "start the runtime under. `cargo build -p automata-sandbox-exec` on a tree "
-            "that has R2.8, or AUTOMATA_SANDBOX_EXEC naming the binary, and this test "
+            "start the runtime under. `cargo build -p replen-sandbox-exec` on a tree "
+            "that has R2.8, or REPLEN_SANDBOX_EXEC naming the binary, and this test "
             "runs: without one of those two the item's landlock half is unproven, "
             "which is why this is a skip and not a pass."
         )
@@ -518,7 +518,7 @@ def test_landlock_still_refuses_with_the_guardrails_off(runtime_root: Path) -> N
 
 # ------------------------------------------------- the profile, and its copy
 
-#: What `crates/automata-sandbox-exec`'s `explain` prints, line for line.
+#: What `crates/replen-sandbox-exec`'s `explain` prints, line for line.
 #:
 #: Written from `src/main.rs` rather than captured from a run, because the crate
 #: this tree has is R2.8's placeholder: the format is the contract, and the parser
@@ -546,7 +546,7 @@ def test_the_explain_report_is_read_back_as_the_profile_it_names() -> None:
 
 def test_a_binary_that_prints_no_profile_is_not_a_launcher() -> None:
     """R2.8's placeholder prints a sentence and exits 0; that is not an answer."""
-    assert parse_explain("automata-sandbox-exec: not implemented yet\n") is None
+    assert parse_explain("replen-sandbox-exec: not implemented yet\n") is None
 
 
 def test_a_named_launcher_that_is_not_a_file_fails_instead_of_skipping(
@@ -555,12 +555,12 @@ def test_a_named_launcher_that_is_not_a_file_fails_instead_of_skipping(
     """A set variable is a claim; a claim that names no file is a failure.
 
     The skip is about the variable being unset - a tree that has not built R2.8
-    - and it was also swallowing a typo: `AUTOMATA_SANDBOX_EXEC=../R2.8/targt/debug/...`
+    - and it was also swallowing a typo: `REPLEN_SANDBOX_EXEC=../R2.8/targt/debug/...`
     exited 0 with `1 skipped`, which reads as a pass in a summary line. The
     variable's presence is the caller saying "use this"; if it is not a file, the
     caller is wrong and the suite must say so.
     """
-    monkeypatch.setenv("AUTOMATA_SANDBOX_EXEC", "/nonexistent/automata-sandbox-exec")
+    monkeypatch.setenv("REPLEN_SANDBOX_EXEC", "/nonexistent/replen-sandbox-exec")
     with pytest.raises(AssertionError, match="not a file"):
         launcher()
 
@@ -578,9 +578,9 @@ def test_the_stub_fails_the_landlock_half_instead_of_skipping_it(
     `pytest.fail`, and the message must name the stub rather than a missing
     binary.
     """
-    stub = runtime_root / "automata-sandbox-exec"
+    stub = runtime_root / "replen-sandbox-exec"
     stub.write_text(
-        "#!/bin/sh\necho 'automata-sandbox-exec: not implemented yet'\n",
+        "#!/bin/sh\necho 'replen-sandbox-exec: not implemented yet'\n",
         encoding="ascii",
     )
     stub.chmod(0o755)
@@ -599,7 +599,7 @@ def test_the_profile_check_fails_when_the_launcher_reads_another_profile(
     `Profile::launcher_args`, and five launcher commits passed only because the
     grammar had not moved.
     """
-    fake = runtime_root / "automata-sandbox-exec"
+    fake = runtime_root / "replen-sandbox-exec"
     here = runtime_root.resolve()
     fake.write_text(
         "#!/bin/sh\n"

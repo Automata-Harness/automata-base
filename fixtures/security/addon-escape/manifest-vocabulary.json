@@ -4,19 +4,19 @@
   "attack": "an addon.toml that asks for fs:write, net:connect, secret:read or process:spawn, the ambient capabilities a vendored component would want",
   "control": {
     "what": "the capability vocabulary is closed and holds no fs:, net:, secret: or process: word, and parse answers None for a tag that is not in it, so there is no spelling for ambient access",
-    "file": "crates/automata-addons/src/capability.rs",
+    "file": "crates/replen-addons/src/capability.rs",
     "fragment": "_ => None,"
   },
   "denial": {
     "kind": "typed",
     "token": "UnknownCapability",
-    "asserted_in": "crates/automata-addons/src/manifest.rs"
+    "asserted_in": "crates/replen-addons/src/manifest.rs"
   },
   "test": {
-    "package": "automata-addons",
+    "package": "replen-addons",
     "target": "lib",
     "name": "an_unknown_capability_names_the_addon_and_the_capability",
-    "file": "crates/automata-addons/src/manifest.rs"
+    "file": "crates/replen-addons/src/manifest.rs"
   },
   "disposition": "denied"
 }

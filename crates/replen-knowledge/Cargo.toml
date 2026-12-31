@@ -1,0 +1,38 @@
+[package]
+name = "replen-knowledge"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+publish.workspace = true
+license = "MIT OR Apache-2.0"
+description = "Retrieval: fusion, budgets and provenance."
+documentation = "https://docs.rs/replen-knowledge"
+repository.workspace = true
+homepage.workspace = true
+readme = "README.md"
+keywords.workspace = true
+categories.workspace = true
+
+[dependencies]
+serde.workspace = true
+serde_json.workspace = true
+replen-core = { version = "0.1.0", path = "../replen-core" }
+replen-graph = { version = "0.1.0", path = "../replen-graph" }
+replen-index = { version = "0.1.0", path = "../replen-index" }
+replen-workspace = { version = "0.1.0", path = "../replen-workspace" }
+replen-errors = { version = "0.1.0", path = "../replen-errors" }
+replen-labels = { version = "0.1.0", path = "../replen-labels" }
+replen-vault = { version = "0.1.0", path = "../replen-vault" }
+replen-bridge = { version = "0.1.0", path = "../replen-bridge" }
+replen-kernel = { version = "0.1.0", path = "../replen-kernel" }
+replen-permissions = { version = "0.1.0", path = "../replen-permissions" }
+
+[dev-dependencies]
+replen-extract = { version = "0.1.0", path = "../replen-extract" }
+replen-testkit = { version = "0.1.0", path = "../replen-testkit" }
+
+[lints]
+workspace = true
+
+[package.metadata.docs.rs]
+all-features = true

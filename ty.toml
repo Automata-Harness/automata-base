@@ -54,4 +54,4 @@ root = ["python", "python/tests", "scripts", "scripts/coord", "fixtures"]
 # The build tree, the lanes and the uv environment are not this project's
 # source. `python/tests/fixtures` holds emitted YAML rather than Python, and ty
 # checks no `.yaml` file, so it needs no exclusion of its own.
-exclude = ["target", ".automata/worktrees", ".venv"]
+exclude = ["target", ".replen/worktrees", ".venv"]

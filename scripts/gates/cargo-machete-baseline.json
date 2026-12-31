@@ -1,172 +1,172 @@
 {
   "crates": [
     {
-      "package_name": "automata-routing",
-      "unused": ["automata-errors", "serde"]
+      "package_name": "replen-routing",
+      "unused": ["replen-errors", "serde"]
     },
     {
-      "package_name": "automata-proto",
-      "unused": ["automata-errors"]
+      "package_name": "replen-proto",
+      "unused": ["replen-errors"]
     },
     {
-      "package_name": "automata-context",
-      "unused": ["automata-core", "automata-errors"]
+      "package_name": "replen-context",
+      "unused": ["replen-core", "replen-errors"]
     },
     {
-      "package_name": "automata-index",
-      "unused": ["automata-errors"]
+      "package_name": "replen-index",
+      "unused": ["replen-errors"]
     },
     {
-      "package_name": "automata-delegates",
-      "unused": ["automata-errors"]
+      "package_name": "replen-delegates",
+      "unused": ["replen-errors"]
     },
     {
-      "package_name": "automata-roles",
-      "unused": ["automata-errors"]
+      "package_name": "replen-roles",
+      "unused": ["replen-errors"]
     },
     {
-      "package_name": "automata-questions",
-      "unused": ["automata-errors"]
+      "package_name": "replen-questions",
+      "unused": ["replen-errors"]
     },
     {
-      "package_name": "automata-coverage",
-      "unused": ["automata-errors"]
+      "package_name": "replen-coverage",
+      "unused": ["replen-errors"]
     },
     {
-      "package_name": "automata-errors",
-      "unused": ["automata-core"]
+      "package_name": "replen-errors",
+      "unused": ["replen-core"]
     },
     {
-      "package_name": "automata-vault",
-      "unused": ["automata-errors", "serde"]
+      "package_name": "replen-vault",
+      "unused": ["replen-errors", "serde"]
     },
     {
-      "package_name": "automata-sandbox",
-      "unused": ["automata-errors"]
+      "package_name": "replen-sandbox",
+      "unused": ["replen-errors"]
     },
     {
-      "package_name": "automata-decide",
-      "unused": ["automata-core", "automata-errors"]
+      "package_name": "replen-decide",
+      "unused": ["replen-core", "replen-errors"]
     },
     {
-      "package_name": "automata-canvas",
-      "unused": ["automata-core"]
+      "package_name": "replen-canvas",
+      "unused": ["replen-core"]
     },
     {
-      "package_name": "automata-graph",
-      "unused": ["automata-errors"]
+      "package_name": "replen-graph",
+      "unused": ["replen-errors"]
     },
     {
-      "package_name": "automata-wasm",
-      "unused": ["automata-core"]
+      "package_name": "replen-wasm",
+      "unused": ["replen-core"]
     },
     {
-      "package_name": "automata-policy",
-      "unused": ["automata-core"]
+      "package_name": "replen-policy",
+      "unused": ["replen-core"]
     },
     {
-      "package_name": "automata-labels",
-      "unused": ["automata-errors"]
+      "package_name": "replen-labels",
+      "unused": ["replen-errors"]
     },
     {
-      "package_name": "automata-scip",
-      "unused": ["automata-core", "automata-errors"]
+      "package_name": "replen-scip",
+      "unused": ["replen-core", "replen-errors"]
     },
     {
-      "package_name": "automata-embed",
-      "unused": ["automata-core", "automata-errors"]
+      "package_name": "replen-embed",
+      "unused": ["replen-core", "replen-errors"]
     },
     {
-      "package_name": "automata-net",
-      "unused": ["automata-core", "automata-errors"]
+      "package_name": "replen-net",
+      "unused": ["replen-core", "replen-errors"]
     },
     {
-      "package_name": "automata-extract",
-      "unused": ["automata-core", "automata-errors"]
+      "package_name": "replen-extract",
+      "unused": ["replen-core", "replen-errors"]
     },
     {
-      "package_name": "automata-secrets",
-      "unused": ["automata-errors"]
+      "package_name": "replen-secrets",
+      "unused": ["replen-errors"]
     },
     {
-      "package_name": "automata-config",
-      "unused": ["automata-errors"]
+      "package_name": "replen-config",
+      "unused": ["replen-errors"]
     },
     {
-      "package_name": "automata-plan",
-      "unused": ["automata-errors"]
+      "package_name": "replen-plan",
+      "unused": ["replen-errors"]
     },
     {
-      "package_name": "automata-addons",
-      "unused": ["automata-errors"]
+      "package_name": "replen-addons",
+      "unused": ["replen-errors"]
     },
     {
-      "package_name": "automata-client",
+      "package_name": "replen-client",
       "unused": ["serde"]
     },
     {
-      "package_name": "automata-tools",
+      "package_name": "replen-tools",
       "unused": ["tree-sitter"]
     },
     {
-      "package_name": "automata-mcp",
-      "unused": ["automata-core"]
+      "package_name": "replen-mcp",
+      "unused": ["replen-core"]
     },
     {
-      "package_name": "automata-permissions",
-      "unused": ["automata-errors"]
+      "package_name": "replen-permissions",
+      "unused": ["replen-errors"]
     },
     {
-      "package_name": "automata-instructions",
-      "unused": ["automata-core", "automata-errors", "serde"]
+      "package_name": "replen-instructions",
+      "unused": ["replen-core", "replen-errors", "serde"]
     },
     {
-      "package_name": "automata-skills",
+      "package_name": "replen-skills",
       "unused": ["serde"]
     },
     {
-      "package_name": "automata-workspace",
-      "unused": ["automata-errors"]
+      "package_name": "replen-workspace",
+      "unused": ["replen-errors"]
     },
     {
-      "package_name": "automata-resolve",
-      "unused": ["automata-core", "automata-errors"]
+      "package_name": "replen-resolve",
+      "unused": ["replen-core", "replen-errors"]
     },
     {
-      "package_name": "automata-shell",
-      "unused": ["automata-core", "automata-errors"]
+      "package_name": "replen-shell",
+      "unused": ["replen-core", "replen-errors"]
     },
     {
-      "package_name": "automata-bridge",
+      "package_name": "replen-bridge",
       "unused": ["serde"]
     },
     {
-      "package_name": "automata-knowledge",
-      "unused": ["automata-errors"]
+      "package_name": "replen-knowledge",
+      "unused": ["replen-errors"]
     },
     {
-      "package_name": "automata-git",
-      "unused": ["automata-errors"]
+      "package_name": "replen-git",
+      "unused": ["replen-errors"]
     },
     {
-      "package_name": "automata-store",
-      "unused": ["automata-errors", "serde"]
+      "package_name": "replen-store",
+      "unused": ["replen-errors", "serde"]
     },
     {
-      "package_name": "automata-budget",
-      "unused": ["automata-errors"]
+      "package_name": "replen-budget",
+      "unused": ["replen-errors"]
     },
     {
-      "package_name": "automata-events",
+      "package_name": "replen-events",
       "unused": ["serde"]
     },
     {
-      "package_name": "automata-merge",
-      "unused": ["automata-errors"]
+      "package_name": "replen-merge",
+      "unused": ["replen-errors"]
     },
     {
-      "package_name": "automata-orchestrator",
-      "unused": ["automata-errors"]
+      "package_name": "replen-orchestrator",
+      "unused": ["replen-errors"]
     }
   ]
 }

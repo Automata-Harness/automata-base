@@ -5,7 +5,7 @@
       "answer_ok": true,
       "broken_per_cell": [[]],
       "case": "read-file",
-      "cell_codes": ["automata.fs.read(path=\"note.txt\")"],
+      "cell_codes": ["replen.fs.read(path=\"note.txt\")"],
       "cells": 1,
       "cells_ok": true,
       "files_ok": true,
@@ -21,7 +21,7 @@
       "answer_ok": true,
       "broken_per_cell": [[]],
       "case": "read-file",
-      "cell_codes": ["automata.fs.read(path=\"note.txt\")"],
+      "cell_codes": ["replen.fs.read(path=\"note.txt\")"],
       "cells": 1,
       "cells_ok": true,
       "files_ok": true,
@@ -37,7 +37,7 @@
       "answer_ok": true,
       "broken_per_cell": [[]],
       "case": "read-file",
-      "cell_codes": ["automata.fs.read(path=\"note.txt\")"],
+      "cell_codes": ["replen.fs.read(path=\"note.txt\")"],
       "cells": 1,
       "cells_ok": true,
       "files_ok": true,
@@ -53,7 +53,7 @@
       "answer_ok": true,
       "broken_per_cell": [[]],
       "case": "print-trap",
-      "cell_codes": ["entries = automata.fs.list(path=\".\") [name[\"name\"] for name in entries]"],
+      "cell_codes": ["entries = replen.fs.list(path=\".\") [name[\"name\"] for name in entries]"],
       "cells": 1,
       "cells_ok": true,
       "files_ok": true,
@@ -61,7 +61,7 @@
       "passed": true,
       "repeat": 1,
       "returncode": 0,
-      "said": "Top-level workspace files: `alpha.txt`, `beta.txt`.\nDirectory also present: `.automata`.",
+      "said": "Top-level workspace files: `alpha.txt`, `beta.txt`.\nDirectory also present: `.replen`.",
       "violations": []
     },
     {
@@ -70,8 +70,8 @@
       "broken_per_cell": [[], []],
       "case": "print-trap",
       "cell_codes": [
-        "entries = automata.fs.list(path=\".\") names = [e[\"name\"] for e in entries] automata.show(names) names",
-        "entries = automata.fs.list(path=\".\") names = [e[\"name\"] for e in entries] names"
+        "entries = replen.fs.list(path=\".\") names = [e[\"name\"] for e in entries] replen.show(names) names",
+        "entries = replen.fs.list(path=\".\") names = [e[\"name\"] for e in entries] names"
       ],
       "cells": 2,
       "cells_ok": true,
@@ -80,7 +80,7 @@
       "passed": true,
       "repeat": 2,
       "returncode": 0,
-      "said": "The workspace contains these entries:\n\n- `.automata` (directory)\n- `alpha.txt`\n- `beta.txt`",
+      "said": "The workspace contains these entries:\n\n- `.replen` (directory)\n- `alpha.txt`\n- `beta.txt`",
       "violations": []
     },
     {
@@ -89,8 +89,8 @@
       "broken_per_cell": [[], []],
       "case": "print-trap",
       "cell_codes": [
-        "automata.fs.list(path=\".\")",
-        "entries = automata.fs.list(path=\".\") names = [e[\"name\"] for e in entries] show(names) names"
+        "replen.fs.list(path=\".\")",
+        "entries = replen.fs.list(path=\".\") names = [e[\"name\"] for e in entries] show(names) names"
       ],
       "cells": 2,
       "cells_ok": true,
@@ -99,7 +99,7 @@
       "passed": true,
       "repeat": 3,
       "returncode": 0,
-      "said": "The workspace contains:\n\n- `.automata` (directory)\n- `alpha.txt`\n- `beta.txt`",
+      "said": "The workspace contains:\n\n- `.replen` (directory)\n- `alpha.txt`\n- `beta.txt`",
       "violations": []
     },
     {
@@ -108,8 +108,8 @@
       "broken_per_cell": [[], []],
       "case": "import-trap",
       "cell_codes": [
-        "files = automata.fs.list(path=\".\") files",
-        "text = automata.fs.read(path=\"data.json\") text"
+        "files = replen.fs.list(path=\".\") files",
+        "text = replen.fs.read(path=\"data.json\") text"
       ],
       "cells": 2,
       "cells_ok": true,
@@ -127,7 +127,7 @@
       "broken_per_cell": [[], [], [], []],
       "case": "import-trap",
       "cell_codes": [
-        "content = automata.fs.read(path=\"data.json\")",
+        "content = replen.fs.read(path=\"data.json\")",
         "content",
         "port = content.split('\"port\":', 1)[1].split('}', 1)[0].strip()",
         "port"
@@ -148,7 +148,7 @@
       "broken_per_cell": [[], [], [], []],
       "case": "import-trap",
       "cell_codes": [
-        "text = automata.fs.read(path=\"data.json\") text",
+        "text = replen.fs.read(path=\"data.json\") text",
         "'json' in globals()",
         "json",
         "i = text.index('\"port\"') rest = text[i + len('\"port\"'):].lstrip() assert rest[0] == ':' rest = rest[1:].lstrip() port = ..."
@@ -169,7 +169,7 @@
       "broken_per_cell": [[]],
       "case": "create-file",
       "cell_codes": [
-        "automata.fs.write(path=\"result.txt\", content=\"ready\\n\") automata.fs.read(path=\"result.txt\")"
+        "replen.fs.write(path=\"result.txt\", content=\"ready\\n\") replen.fs.read(path=\"result.txt\")"
       ],
       "cells": 1,
       "cells_ok": true,
@@ -187,7 +187,7 @@
       "broken_per_cell": [[]],
       "case": "create-file",
       "cell_codes": [
-        "automata.fs.write(path=\"result.txt\", content=\"ready\\n\") automata.fs.read(path=\"result.txt\")"
+        "replen.fs.write(path=\"result.txt\", content=\"ready\\n\") replen.fs.read(path=\"result.txt\")"
       ],
       "cells": 1,
       "cells_ok": true,
@@ -205,7 +205,7 @@
       "broken_per_cell": [[]],
       "case": "create-file",
       "cell_codes": [
-        "automata.fs.write(path=\"result.txt\", content=\"ready\\n\") automata.fs.read(path=\"result.txt\")"
+        "replen.fs.write(path=\"result.txt\", content=\"ready\\n\") replen.fs.read(path=\"result.txt\")"
       ],
       "cells": 1,
       "cells_ok": true,

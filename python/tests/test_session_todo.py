@@ -7,10 +7,10 @@ from pathlib import Path
 from typing import TYPE_CHECKING
 
 import pytest
-from automata_runtime.repl_tools import install
+from replen_runtime.repl_tools import install
 
 if TYPE_CHECKING:
-    from automata_runtime.repl_tools import ToolsRoot
+    from replen_runtime.repl_tools import ToolsRoot
 
 TOOLS = (
     "list_items",
@@ -60,8 +60,8 @@ def _descriptor(root: Path) -> str:
 def todo(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> ToolsRoot:
     session = tmp_path / "s1"
     session.mkdir()
-    monkeypatch.setenv("AUTOMATA_SESSION_DIR", str(session))
-    monkeypatch.setenv("AUTOMATA_REPL_TOOLS", _descriptor(tmp_path))
+    monkeypatch.setenv("REPLEN_SESSION_DIR", str(session))
+    monkeypatch.setenv("REPLEN_REPL_TOOLS", _descriptor(tmp_path))
     return install()
 
 
@@ -271,7 +271,7 @@ def test_session_isolation_and_corrupt_state(
     todo.todo.add_item("session one")
     second = tmp_path / "s2"
     second.mkdir()
-    monkeypatch.setenv("AUTOMATA_SESSION_DIR", str(second))
+    monkeypatch.setenv("REPLEN_SESSION_DIR", str(second))
     assert todo.todo.list_items()["items"] == []
     todo.todo.add_item("session two")
     state = json.loads((second / "todo.json").read_text())
@@ -287,8 +287,8 @@ def test_session_isolation_and_corrupt_state(
 def test_bundled_root_fallback_discovers_tracked_todo(
     monkeypatch: pytest.MonkeyPatch, tmp_path: Path
 ) -> None:
-    monkeypatch.delenv("AUTOMATA_REPL_TOOLS", raising=False)
-    monkeypatch.setenv("AUTOMATA_BUNDLED_TOOLS", str(PACKAGE.parent))
+    monkeypatch.delenv("REPLEN_REPL_TOOLS", raising=False)
+    monkeypatch.setenv("REPLEN_BUNDLED_TOOLS", str(PACKAGE.parent))
     monkeypatch.chdir(tmp_path)
     root = install()
     assert "todo" in root.namespaces

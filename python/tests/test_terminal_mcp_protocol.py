@@ -13,10 +13,10 @@ import time
 from typing import cast
 
 import pytest
-from automata_runtime.automata_api import AutomataToolError
-from automata_runtime.automata_api_spec import MODULES
-from automata_runtime.terminal_host import JSON_TERMINAL_TOOLS, TerminalHost
-from automata_runtime.terminal_rpc import SocketTransport, TerminalRpcServer
+from replen_runtime.replen_api import ReplenToolError
+from replen_runtime.replen_api_spec import MODULES
+from replen_runtime.terminal_host import JSON_TERMINAL_TOOLS, TerminalHost
+from replen_runtime.terminal_rpc import SocketTransport, TerminalRpcServer
 
 ROOT = pathlib.Path(__file__).resolve().parents[2]
 
@@ -88,7 +88,7 @@ def test_schema_snapshot_matches_contract_and_python_stubs(
         )
         assert first == second
 
-        stub_path = ROOT / "python" / "automata" / "terminal.py"
+        stub_path = ROOT / "python" / "replen" / "terminal.py"
         tree = ast.parse(stub_path.read_text(encoding="utf-8"))
         functions = {
             node.name: node for node in tree.body if isinstance(node, ast.FunctionDef)
@@ -137,19 +137,19 @@ def test_success_refusal_timeout_cursor_idempotency_and_program(
         )
         assert updated["purpose"] == "new"
 
-        with pytest.raises(AutomataToolError) as reserved:
+        with pytest.raises(ReplenToolError) as reserved:
             host.call_json_tool("chat", "main", "terminal_create", {"id": "main"})
         assert reserved.value.code == "terminal.invalid_id"
-        with pytest.raises(AutomataToolError) as bad_id:
+        with pytest.raises(ReplenToolError) as bad_id:
             host.call_json_tool("chat", "main", "terminal_create", {"id": "Bad/Id"})
         assert bad_id.value.code == "terminal.invalid_id"
-        with pytest.raises(AutomataToolError) as duplicate:
+        with pytest.raises(ReplenToolError) as duplicate:
             host.call_json_tool("chat", "main", "terminal_create", {"id": "worker"})
         assert duplicate.value.code == "terminal.id_exists"
-        with pytest.raises(AutomataToolError) as missing_code:
+        with pytest.raises(ReplenToolError) as missing_code:
             host.call_json_tool("chat", "main", "terminal_run", {"id": "worker"})
         assert missing_code.value.code == "terminal.invalid_argument"
-        with pytest.raises(AutomataToolError) as unknown_tool:
+        with pytest.raises(ReplenToolError) as unknown_tool:
             host.call_json_tool("chat", "main", "terminal_bogus", {})
         assert unknown_tool.value.code == "tool.unknown"
 
@@ -214,7 +214,7 @@ def test_success_refusal_timeout_cursor_idempotency_and_program(
             )
         )
         assert running["state"] == "running"
-        with pytest.raises(AutomataToolError) as busy:
+        with pytest.raises(ReplenToolError) as busy:
             host.call_json_tool(
                 "chat",
                 "main",
@@ -265,17 +265,17 @@ def test_success_refusal_timeout_cursor_idempotency_and_program(
                 },
             )
         )
-        assert result["schema"] == "automata.program-terminal-result.v1"
+        assert result["schema"] == "replen.program-terminal-result.v1"
         assert "program-ok" in str(result["stdout_text"])
         assert result["exit_status"] == 0
-        with pytest.raises(AutomataToolError) as shell:
+        with pytest.raises(ReplenToolError) as shell:
             host.call_json_tool(
                 "chat",
                 "main",
                 "terminal_start",
                 {"id": "prog", "argv": ["bash", "-c", "echo no"]},
             )
-        assert shell.value.code == "automata.policy.shell_forbidden"
+        assert shell.value.code == "replen.policy.shell_forbidden"
 
         terminated = as_dict(
             host.call_json_tool(
@@ -296,7 +296,7 @@ def test_success_refusal_timeout_cursor_idempotency_and_program(
             ("terminal_update", {"id": "worker", "purpose": "x"}),
         ]
         for tool, args in retired_cases:
-            with pytest.raises(AutomataToolError) as retired:
+            with pytest.raises(ReplenToolError) as retired:
                 host.call_json_tool("chat", "main", tool, args)
             assert retired.value.code == "terminal.terminated", tool
         assert host.transcript("t-1")
@@ -354,10 +354,10 @@ def test_batch_notifications_observer_and_rpc_refusals(
         )
         assert owner_view["read_only"] is False
         assert observer_view["read_only"] is True
-        with pytest.raises(AutomataToolError) as other_scope:
+        with pytest.raises(ReplenToolError) as other_scope:
             host.call_json_tool("other", "main", "terminal_status", {"id": "alpha"})
         assert other_scope.value.code == "permission.denied"
-        with pytest.raises(AutomataToolError) as observer_mutation:
+        with pytest.raises(ReplenToolError) as observer_mutation:
             host.call_json_tool(
                 "obs", "main", "terminal_run", {"id": "alpha", "code": "1"}
             )
@@ -399,13 +399,13 @@ def test_batch_notifications_observer_and_rpc_refusals(
         with TerminalRpcServer(host, "owner", "main", socket_path):
             transport = SocketTransport(socket_path, timeout=5.0)
             try:
-                result = transport("automata.terminal.status", {"id": "alpha"})
+                result = transport("replen.terminal.status", {"id": "alpha"})
                 assert as_dict(result)["id"] == "alpha"
-                with pytest.raises(AutomataToolError) as unregistered:
-                    transport("automata.rpc.bogus", {})
+                with pytest.raises(ReplenToolError) as unregistered:
+                    transport("replen.rpc.bogus", {})
                 assert unregistered.value.code == "permission.denied"
-                with pytest.raises(AutomataToolError) as malformed:
-                    transport("automata.terminal.run", {"id": "alpha"})
+                with pytest.raises(ReplenToolError) as malformed:
+                    transport("replen.terminal.run", {"id": "alpha"})
                 assert malformed.value.code == "terminal.invalid_argument"
             finally:
                 transport.close()
@@ -432,14 +432,14 @@ def test_reload_protocol_catalog_removed_signature_permissions_observer(
 ) -> None:
     home = tmp_path / "home"
     home.mkdir()
-    monkeypatch.setenv("AUTOMATA_HOME", str(home))
-    monkeypatch.delenv("AUTOMATA_REPL_TOOLS", raising=False)
-    monkeypatch.delenv("AUTOMATA_BUNDLED_TOOLS", raising=False)
+    monkeypatch.setenv("REPLEN_HOME", str(home))
+    monkeypatch.delenv("REPLEN_REPL_TOOLS", raising=False)
+    monkeypatch.delenv("REPLEN_BUNDLED_TOOLS", raising=False)
     workspace = tmp_path / "ws"
     workspace.mkdir()
     bundled = tmp_path / "bundled"
     bundled.mkdir()
-    package = workspace / ".automata" / "tools" / "demo"
+    package = workspace / ".replen" / "tools" / "demo"
     package.mkdir(parents=True)
     (package / "tool.toml").write_text(
         '[package]\nname = "demo"\nnamespace = "demo"\nversion = "0.1.0"\n\n'
@@ -460,17 +460,17 @@ def test_reload_protocol_catalog_removed_signature_permissions_observer(
     )
     try:
         assert (
-            host.dispatch("chat", "main", "automata.demo.echo", {"text": "x"}) == "v1:x"
+            host.dispatch("chat", "main", "replen.demo.echo", {"text": "x"}) == "v1:x"
         )
         assert host.repl_tools_generation() == 1
-        host.set_repl_tools_allowed({"automata.demo.echo"})
-        with pytest.raises(AutomataToolError) as tightened:
-            host.dispatch("chat", "main", "automata.demo.legacy", {})
+        host.set_repl_tools_allowed({"replen.demo.echo"})
+        with pytest.raises(ReplenToolError) as tightened:
+            host.dispatch("chat", "main", "replen.demo.legacy", {})
         assert tightened.value.code == "permission.denied"
         host.set_repl_tools_allowed(None)
         host.set_read_only_chat("obs", read_only=True)
-        with pytest.raises(AutomataToolError) as observer:
-            host.dispatch("obs", "main", "automata.demo.echo", {"text": "no"})
+        with pytest.raises(ReplenToolError) as observer:
+            host.dispatch("obs", "main", "replen.demo.echo", {"text": "no"})
         assert observer.value.code == "terminal.read_only"
 
         (package / "tool.toml").write_text(
@@ -488,26 +488,26 @@ def test_reload_protocol_catalog_removed_signature_permissions_observer(
         report = host.reload_repl_tools()
         assert report["rejected"] is False
         assert report["generation"] == 2
-        assert "automata.demo.echo" in cast("list[str]", report["reloaded"])
-        assert "automata.demo.legacy" in cast("list[str]", report["removed"])
+        assert "replen.demo.echo" in cast("list[str]", report["reloaded"])
+        assert "replen.demo.legacy" in cast("list[str]", report["removed"])
         catalog = as_dict(host.repl_tools_info()["tools"])
-        assert "automata.demo.echo" in catalog
-        assert "automata.demo.legacy" not in catalog
+        assert "replen.demo.echo" in catalog
+        assert "replen.demo.legacy" not in catalog
         assert (
             host.dispatch(
-                "chat", "main", "automata.demo.echo", {"text": "x", "suffix": "!"}
+                "chat", "main", "replen.demo.echo", {"text": "x", "suffix": "!"}
             )
             == "v2:x!"
         )
-        with pytest.raises(AutomataToolError) as removed:
-            host.dispatch("chat", "main", "automata.demo.legacy", {})
+        with pytest.raises(ReplenToolError) as removed:
+            host.dispatch("chat", "main", "replen.demo.legacy", {})
         assert removed.value.code == "tool.removed"
-        assert "automata.demo.echo" in removed.value.message
-        with pytest.raises(AutomataToolError) as signature:
-            host.dispatch("chat", "main", "automata.demo.echo", {"old": 1})
+        assert "replen.demo.echo" in removed.value.message
+        with pytest.raises(ReplenToolError) as signature:
+            host.dispatch("chat", "main", "replen.demo.echo", {"old": 1})
         assert signature.value.code == "tool.invalid_argument"
-        with pytest.raises(AutomataToolError) as observer_after:
-            host.dispatch("obs", "main", "automata.demo.echo", {"text": "no"})
+        with pytest.raises(ReplenToolError) as observer_after:
+            host.dispatch("obs", "main", "replen.demo.echo", {"text": "no"})
         assert observer_after.value.code == "terminal.read_only"
         events = host.repl_tools_events()
         assert events[-1]["event"] == "repl_tools.reloaded"
@@ -518,6 +518,6 @@ def test_reload_protocol_catalog_removed_signature_permissions_observer(
         rejected = host.reload_repl_tools()
         assert rejected["rejected"] is True
         assert host.repl_tools_generation() == 2
-        assert host.dispatch("chat", "main", "automata.demo.added", {}) == "added"
+        assert host.dispatch("chat", "main", "replen.demo.added", {}) == "added"
     finally:
         host.close()

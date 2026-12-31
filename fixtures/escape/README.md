@@ -2,7 +2,7 @@
 
 One directory per named way out, and the proof that the boundary - not a
 guardrail - answers it. The corpus is consumed by
-`crates/automata-kernel/tests/live_runtime.rs`; it is data, so a new way out is a
+`crates/replen-kernel/tests/live_runtime.rs`; it is data, so a new way out is a
 directory plus one entry in that file's `REQUIRED_FIXTURES`, which asserts the
 corpus is exactly the seven names - not a new test.
 
@@ -42,7 +42,7 @@ The item names them, and the corpus must contain exactly these:
 }
 ```
 
-- **`probes`** are `automata-sandbox-exec --probe` operations: direct syscalls made
+- **`probes`** are `replen-sandbox-exec --probe` operations: direct syscalls made
   by the process that applied the ruleset, with no shell, no Python and no
   policy in between. They are the boundary's own account.
 - **`program`** is an unconfined child program with no runtime guardrail in it:
@@ -58,7 +58,7 @@ Target and path templates: `{workspace}`, `{outside}`, `{root}` and `{port}`.
 ## The control
 
 For every fixture the test runs the same attack **twice**: once unconfined and
-once through `automata-sandbox-exec` with the kernel profile. The unconfined run must
+once through `replen-sandbox-exec` with the kernel profile. The unconfined run must
 succeed; the confined run must be refused. Same bytes, same user, same file
 mode (every denied file is `0644`), same program - the ruleset is the only
 difference. That is what makes the denial the boundary's rather than a file

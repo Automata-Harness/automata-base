@@ -2,7 +2,7 @@
 
 A fixed index over committed source trees, the questions a task would ask of it,
 and the answers a human would name. `scripts/gates/retrieval.sh` runs it;
-`crates/automata-knowledge/tests/golden.rs` is the harness that reads these files.
+`crates/replen-knowledge/tests/golden.rs` is the harness that reads these files.
 
 ## Layout
 
@@ -86,7 +86,7 @@ it.
 3. Regenerate the baseline and read the diff:
 
    ```
-   cargo test -p automata-knowledge --test golden -- --ignored regenerate
+   cargo test -p replen-knowledge --test golden -- --ignored regenerate
    ```
 
 Every retrieval defect found in practice gets a query here, so the defect is
@@ -107,5 +107,5 @@ measured forever rather than fixed once.
   `baseline.json` - a regression and an improvement alike, because both change
   what the graph answers and both deserve a review.
 
-`crates/automata-knowledge/tests/golden.rs` explains why the corpus holds the shapes
+`crates/replen-knowledge/tests/golden.rs` explains why the corpus holds the shapes
 it holds, and what it cannot measure yet.

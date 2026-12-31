@@ -1,6 +1,6 @@
 {
   "k": 10,
-  "regenerate": "cargo test -p automata-knowledge --test golden -- --ignored regenerate",
+  "regenerate": "cargo test -p replen-knowledge --test golden -- --ignored regenerate",
   "queries": [
     {
       "id": "store-open",

@@ -1,7 +1,7 @@
 """The private skill roots: which paths a cell may import from, and which not.
 
 The kernel copies a skill's directory and its overlay outside the workspace, puts
-the copy on ``sys.path`` and names it in ``AUTOMATA_SKILLS``. These tests drive a real
+the copy on ``sys.path`` and names it in ``REPLEN_SKILLS``. These tests drive a real
 runtime process, because the property is about the process's import path: the
 working directory must be gone, a cell that adds a path must be refused, and a
 path the kernel really passed must import.
@@ -20,7 +20,7 @@ if TYPE_CHECKING:
 
 
 def _skills(*entries: tuple[str, Path]) -> str:
-    """Build the JSON value the kernel sets in ``AUTOMATA_SKILLS``."""
+    """Build the JSON value the kernel sets in ``REPLEN_SKILLS``."""
     return json.dumps([{"name": name, "paths": [str(path)]} for name, path in entries])
 
 
@@ -29,7 +29,7 @@ def test_a_private_skill_root_is_on_sys_path_and_importable(runtime_root: Path) 
     try:
         (skill_root / "skillmod.py").write_text("VALUE = 7\n", encoding="utf-8")
         runtime = RuntimeProcess(runtime_root).start(
-            env={"AUTOMATA_SKILLS": _skills(("demo", skill_root))}
+            env={"REPLEN_SKILLS": _skills(("demo", skill_root))}
         )
         try:
             assert runtime.execute("import skillmod\nskillmod.VALUE")["result"] == "7"
@@ -58,7 +58,7 @@ def test_a_cell_cannot_add_a_workspace_import_path(runtime_root: Path) -> None:
     # The policy's own allowlist refuses `sys`, so the raw routes are only
     # reachable in the diagnostic mode. This proves the audit hook behind that
     # policy, not a second policy.
-    runtime = RuntimeProcess(runtime_root).start(env={"AUTOMATA_GUARDRAILS": "off"})
+    runtime = RuntimeProcess(runtime_root).start(env={"REPLEN_GUARDRAILS": "off"})
     try:
         cell = (
             "import sys\n"
@@ -107,7 +107,7 @@ def test_a_skill_path_inside_the_working_directory_is_refused(
     working directory would put the cell-writable checkout back on ``sys.path``,
     so the runtime refuses the set before it installs the guard.
     """
-    from automata_runtime import skill_paths
+    from replen_runtime import skill_paths
 
     monkeypatch.chdir(runtime_root)
     with pytest.raises(ValueError, match="inside the working directory"):

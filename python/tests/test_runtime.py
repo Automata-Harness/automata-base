@@ -1,6 +1,6 @@
 """The runtime as a process: cells, results, stderr, interrupts, startup.
 
-Every test here drives a real `python -m automata_runtime` child over the wire, so
+Every test here drives a real `python -m replen_runtime` child over the wire, so
 what is asserted is the process boundary rather than a function call.
 """
 
@@ -16,13 +16,13 @@ from pathlib import Path
 from typing import cast, override
 
 import pytest
-from automata_runtime import protocol, wire
-from automata_runtime.runtime import Runtime
 from driver import (
     FRAME_TIMEOUT,
     PACKAGE_ROOT,
     RuntimeProcess,
 )
+from replen_runtime import protocol, wire
+from replen_runtime.runtime import Runtime
 
 
 def test_a_cell_returns_the_value_of_its_last_expression(
@@ -49,7 +49,7 @@ def test_a_cell_that_raises_is_a_typed_error_and_the_kernel_survives(
     assert error["message"] == "ZeroDivisionError: division by zero"
     # The traceback starts at the cell, not at the runtime's own frames.
     assert 'File "<cell>", line 1' in error["traceback"]
-    assert "automata_runtime/namespace.py" not in error["traceback"]
+    assert "replen_runtime/namespace.py" not in error["traceback"]
     assert runtime.execute("1 + 1")["status"] == "ok"
 
 
@@ -377,7 +377,7 @@ def test_a_partial_write_does_not_fire_the_marker(
     # A host receives a line, not a byte. A cancellation while the frame is
     # short must not tell the bridge the call may be on the wire: the kernel
     # refuses an abandon for a call it never answered and tears down.
-    from automata_runtime.interrupt import CellInterrupted
+    from replen_runtime.interrupt import CellInterrupted
 
     fired: list[int] = []
     calls = 0
@@ -403,7 +403,7 @@ def test_a_partial_write_does_not_fire_the_marker(
 def test_the_complete_frame_fires_the_marker(monkeypatch: pytest.MonkeyPatch) -> None:
     # Every byte is written in one chunk; a second write call, which would mean
     # the loop overran, raises. The marker fires from the completion path.
-    from automata_runtime.interrupt import CellInterrupted
+    from replen_runtime.interrupt import CellInterrupted
 
     fired: list[int] = []
     calls = 0
@@ -434,7 +434,7 @@ def test_a_frame_nested_past_the_reader_is_unreadable_json(
     import io
     import sys
 
-    from automata_runtime import wire
+    from replen_runtime import wire
 
     # Python's json reader needs ~100,000 containers before it overflows, so
     # the document is large: the point is the exception type, not its size.
@@ -533,7 +533,7 @@ def test_a_report_the_writer_cannot_build_answers_an_error_event(
             "missing_skills": [],
         }
 
-    monkeypatch.setattr("automata_runtime.runtime.snapshot.write", operation)
+    monkeypatch.setattr("replen_runtime.runtime.snapshot.write", operation)
     try:
         runtime._serve_namespace(
             {"id": "snapshot-1", "path": "namespace.snap"}, "snapshot"
@@ -639,7 +639,7 @@ def test_a_swapped_stderr_path_is_never_reopened(
     secret = runtime_root / "not-for-the-cell.txt"
     secret.write_text("not for the cell\n", encoding="ascii")
     runtime = RuntimeProcess(runtime_root).start(
-        env={"AUTOMATA_GUARDRAILS": "off", "AUTOMATA_AUDIT": "record"}
+        env={"REPLEN_GUARDRAILS": "off", "REPLEN_AUDIT": "record"}
     )
     try:
         stdout_path, stderr_path, cell_id = runtime.cell_paths()
@@ -687,13 +687,13 @@ def test_a_cell_written_traceback_on_the_runtime_path_is_never_imported(
     before it serves and preloads ``traceback`` inside the import mark, so the
     shadow's marker is never written. The kernel's own half - refusing a
     ``PYTHONPATH`` inside the workspace before the process starts - is
-    ``crates/automata-kernel/tests/artifacts.rs::a_runtime_on_a_cell_writable_path_is_refused``.
+    ``crates/replen-kernel/tests/artifacts.rs::a_runtime_on_a_cell_writable_path_is_refused``.
     """
     package_root = runtime_root / "python"
     package_root.mkdir()
     shutil.copytree(
-        PACKAGE_ROOT / "automata_runtime",
-        package_root / "automata_runtime",
+        PACKAGE_ROOT / "replen_runtime",
+        package_root / "replen_runtime",
         ignore=shutil.ignore_patterns("__pycache__"),
     )
     marker = runtime_root / "traceback-imported"
@@ -717,7 +717,7 @@ def test_a_renamed_cell_directory_does_not_reaim_the_result(
 ) -> None:
     """`result.txt` is written through the cell directory's descriptor."""
     runtime = RuntimeProcess(runtime_root).start(
-        env={"AUTOMATA_GUARDRAILS": "off", "AUTOMATA_AUDIT": "record"}
+        env={"REPLEN_GUARDRAILS": "off", "REPLEN_AUDIT": "record"}
     )
     try:
         stdout_path, stderr_path, cell_id = runtime.cell_paths()
@@ -964,11 +964,17 @@ CALIBRATION_WARMUP = 100_000
 #: calibration loop is about 115 ms, so a startup whose work grows by about the
 #: loop's own work or more (the 5M-iteration witness adds ~100-180 ms) reds
 #: without the host deciding the verdict.
-STARTUP_BUDGET_RATIO = 1.0
+#:
+#: A fast GitHub-hosted runner (Python 3.14.11) measured 1.05-1.10 across all
+#: five samples because its arithmetic loop runs much faster relative to
+#: interpreter startup; the budget is 1.5 so a healthy fast host stays green
+#: while the gross-regression witness still reds (it adds several calibration
+#: loops on that host).
+STARTUP_BUDGET_RATIO = 1.5
 
 #: The child that measures one start and the loop it is calibrated against.
 #:
-#: `RuntimeProcess` speaks the production `-m automata_runtime` entry point and
+#: `RuntimeProcess` speaks the production `-m replen_runtime` entry point and
 #: cannot report CPU time from inside it, so this probe is its own `-c` child.
 #: It installs one spy on `wire.write_frame`: when the runtime writes `ready`,
 #: the spy adds the two measurements to the frame and forwards it otherwise
@@ -976,7 +982,7 @@ STARTUP_BUDGET_RATIO = 1.0
 #: instrumented. `started` is taken before the package is imported, so the
 #: startup number is the runtime package's imports, `Runtime.__init__` and the
 #: work up to the frame. The interpreter's own startup and the `-m` bootstrap
-#: (`runpy` and `automata_runtime.__main__`, a constant few milliseconds) are outside
+#: (`runpy` and `replen_runtime.__main__`, a constant few milliseconds) are outside
 #: the measurement: they are the same on every run and cannot hide a regression
 #: in the package this test is about.
 STARTUP_PROBE = f"""\
@@ -993,7 +999,7 @@ def spin(iterations):
 
 spin({CALIBRATION_WARMUP})
 started = user_seconds()
-import automata_runtime.wire as wire
+import replen_runtime.wire as wire
 forward = wire.write_frame
 def write_frame(fd, frame):
     if frame.get("event") == "ready":
@@ -1003,7 +1009,7 @@ def write_frame(fd, frame):
         frame["calibration_cpu_ns"] = int((user_seconds() - before) * 1e9)
     forward(fd, frame)
 wire.write_frame = write_frame
-from automata_runtime.runtime import main
+from replen_runtime.runtime import main
 raise SystemExit(main())
 """
 
@@ -1018,7 +1024,7 @@ raise SystemExit(main())
 #: dragged them in. They are no longer lazy: `dataclasses` is on the import
 #: allowlist, and the first cell preloads every allowlisted module so that a
 #: cell's import is a lookup and not a load of whatever `sys.path` points at
-#: (`automata_runtime.policy.imports.preload`). `dataclasses` imports `inspect`, so
+#: (`replen_runtime.policy.imports.preload`). `dataclasses` imports `inspect`, so
 #: both arrive on that first-cell path by design. `re` is deliberately absent:
 #: `json` imports it, so it is in `sys.modules` before the runtime has done
 #: anything and its presence says nothing about `traceback`.
@@ -1113,10 +1119,10 @@ def test_the_lazy_imports_are_preloaded_before_the_first_cell() -> None:
     """
     script = (
         "import sys\n"
-        "import automata_runtime.runtime\n"
+        "import replen_runtime.runtime\n"
         f"names = {PRELOADED!r}\n"
         "before = sorted(name for name in sys.modules if name in names)\n"
-        "from automata_runtime.namespace import execute, new_namespace\n"
+        "from replen_runtime.namespace import execute, new_namespace\n"
         "execute(new_namespace(), 'x = 1 + 1')\n"
         "after = sorted(name for name in sys.modules if name in names)\n"
         "print(before, after)\n"
@@ -1149,7 +1155,7 @@ def test_the_runtime_imports_only_the_standard_library_and_the_pin() -> None:
     import ast
 
     allowed_third_party = {"dill"}
-    package = Path(__file__).resolve().parent.parent / "automata_runtime"
+    package = Path(__file__).resolve().parent.parent / "replen_runtime"
     seen: set[str] = set()
     for source in sorted(package.glob("*.py")):
         tree = ast.parse(source.read_text(encoding="utf-8"), filename=str(source))
@@ -1176,7 +1182,7 @@ def _stdlib_names() -> set[str]:
     import sys
 
     names = set(sys.stdlib_module_names)
-    names.add("automata_runtime")
+    names.add("replen_runtime")
     return names
 
 

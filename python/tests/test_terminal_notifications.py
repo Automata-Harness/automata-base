@@ -11,8 +11,8 @@ import time
 from typing import cast
 
 import pytest
-from automata_runtime.automata_api import AutomataToolError
-from automata_runtime.terminal_host import TerminalHost
+from replen_runtime.replen_api import ReplenToolError
+from replen_runtime.terminal_host import TerminalHost
 
 ALLOWED_PAYLOAD = {
     "event_id",
@@ -196,7 +196,7 @@ def test_wait_met_timeout_self_wait_cancel_and_closed_targets(  # noqa: PLR0915
     self_wait = self_host.run_python(
         "chat",
         "main",
-        "automata.terminal.wait('main', timeout_ms=10)",
+        "replen.terminal.wait('main', timeout_ms=10)",
     )
     assert self_wait["state"] == "error"
     assert "terminal.invalid_state" in str(self_wait["exception"])
@@ -214,13 +214,13 @@ def test_wait_met_timeout_self_wait_cancel_and_closed_targets(  # noqa: PLR0915
         lambda: host.call_json_tool("chat", "main", "terminal_wait", {"id": "dead"}),
         lambda: host.call_json_tool("chat", "main", "terminal_notify", {"id": "dead"}),
     ):
-        with pytest.raises(AutomataToolError) as terminated:
+        with pytest.raises(ReplenToolError) as terminated:
             call()
         assert terminated.value.code == "terminal.terminated"
-    with pytest.raises(AutomataToolError) as idle_notify:
+    with pytest.raises(ReplenToolError) as idle_notify:
         host.call_json_tool("chat", "main", "terminal_notify", {"id": "main"})
     assert idle_notify.value.code == "terminal.no_active_run"
-    with pytest.raises(AutomataToolError) as unknown_run:
+    with pytest.raises(ReplenToolError) as unknown_run:
         host.call_json_tool(
             "chat",
             "main",
@@ -228,7 +228,7 @@ def test_wait_met_timeout_self_wait_cancel_and_closed_targets(  # noqa: PLR0915
             {"id": "worker", "run_id": "missing-run"},
         )
     assert unknown_run.value.code == "terminal.not_found"
-    with pytest.raises(AutomataToolError) as unknown_id:
+    with pytest.raises(ReplenToolError) as unknown_id:
         host.call_json_tool("chat", "main", "terminal_wait", {"id": "missing"})
     assert unknown_id.value.code == "terminal.not_found"
 

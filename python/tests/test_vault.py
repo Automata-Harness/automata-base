@@ -1,6 +1,6 @@
 """The vault surface: its names, its route, and the bytes its writer emits.
 
-``python/automata_runtime/ai/vault.py`` declares the nine annotation tools over the
+``python/replen_runtime/ai/vault.py`` declares the nine annotation tools over the
 ``vault.*`` capabilities. The first useful thing a test can do is import it and
 pin the shape: a syntax error, a name removed from ``__all__``, a renamed
 parameter, or a body that computed something locally instead of calling the
@@ -14,9 +14,9 @@ decides how to spell a frontmatter scalar, and a hand-written reader in the Rust
 test re-implemented the same rules instead of parsing them: it shared the
 writer's `char::is_control` blind spot, so it accepted `U+FFFF` and the suite
 stayed green while the emitted note was unreadable to Obsidian. The fixtures
-under ``fixtures/`` are the exact bytes ``automata_vault::tools`` emits, held there by
+under ``fixtures/`` are the exact bytes ``replen_vault::tools`` emits, held there by
 ``tools_frontmatter_update_emits_the_checked_in_yaml_round_trip`` in
-``crates/automata-vault/src/tools.rs``. This test parses them with PyYAML, which
+``crates/replen-vault/src/tools.rs``. This test parses them with PyYAML, which
 shares no assumption with either side.
 """
 
@@ -29,7 +29,7 @@ from pathlib import Path
 import pytest
 import yaml
 
-MODULE = "automata_runtime.ai.vault"
+MODULE = "replen_runtime.ai.vault"
 
 FIXTURES = Path(__file__).parent / "fixtures"
 
@@ -152,7 +152,7 @@ def test_install_binds_the_hand_written_module_as_the_vault_namespace() -> None:
     but carries no signature and no docstring for ``help()``.
     """
     module = importlib.import_module(MODULE)
-    package = importlib.import_module("automata_runtime.ai")
+    package = importlib.import_module("replen_runtime.ai")
     root = package.install()
     assert root.vault.__name__ == "ai.vault"
     assert root.vault.__doc__ == module.__doc__

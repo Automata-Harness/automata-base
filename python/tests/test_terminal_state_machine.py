@@ -10,9 +10,9 @@ import time
 from typing import cast
 
 import pytest
-from automata_runtime.automata_api import AutomataToolError
-from automata_runtime.terminal_host import TerminalHost
-from automata_runtime.terminal_state import (
+from replen_runtime.replen_api import ReplenToolError
+from replen_runtime.terminal_host import TerminalHost
+from replen_runtime.terminal_state import (
     RUN_STATES,
     TERMINAL_STATES,
     StateTransitionError,
@@ -99,27 +99,27 @@ def test_typed_state_errors_duplicate_terminated_and_busy(
     ws = tmp_path / "ws"
     ws.mkdir()
     host = TerminalHost(ws)
-    with pytest.raises(AutomataToolError) as reserved:
+    with pytest.raises(ReplenToolError) as reserved:
         host.call_json_tool("chat", "main", "terminal_create", {"id": "main"})
     assert reserved.value.code == "terminal.invalid_id"
-    with pytest.raises(AutomataToolError) as bad_id:
+    with pytest.raises(ReplenToolError) as bad_id:
         host.call_json_tool("chat", "main", "terminal_create", {"id": "Bad/Id"})
     assert bad_id.value.code == "terminal.invalid_id"
     created = as_dict(
         host.call_json_tool("chat", "main", "terminal_create", {"id": "worker"})
     )
     assert created["state"] == "idle"
-    with pytest.raises(AutomataToolError) as duplicate:
+    with pytest.raises(ReplenToolError) as duplicate:
         host.call_json_tool("chat", "main", "terminal_create", {"id": "worker"})
     assert duplicate.value.code == "terminal.id_exists"
-    with pytest.raises(AutomataToolError) as idle_interrupt:
+    with pytest.raises(ReplenToolError) as idle_interrupt:
         host.call_json_tool("chat", "main", "terminal_interrupt", {"id": "worker"})
     assert idle_interrupt.value.code == "terminal.invalid_state"
     busy = host.call_json_tool(
         "chat",
         "main",
         "terminal_run",
-        {"id": "worker", "code": "automata.terminal.run('1', id='worker')"},
+        {"id": "worker", "code": "replen.terminal.run('1', id='worker')"},
     )
     busy_dict = as_dict(busy)
     assert busy_dict["state"] == "error"
@@ -130,7 +130,7 @@ def test_typed_state_errors_duplicate_terminated_and_busy(
         "terminal_terminate",
         {"id": "worker", "reason": "done", "transcript_ref": "t-worker"},
     )
-    with pytest.raises(AutomataToolError) as terminated:
+    with pytest.raises(ReplenToolError) as terminated:
         host.call_json_tool(
             "chat",
             "main",
@@ -138,7 +138,7 @@ def test_typed_state_errors_duplicate_terminated_and_busy(
             {"id": "worker", "code": "1 + 1"},
         )
     assert terminated.value.code == "terminal.terminated"
-    with pytest.raises(AutomataToolError) as terminated_status:
+    with pytest.raises(ReplenToolError) as terminated_status:
         host.call_json_tool("chat", "main", "terminal_status", {"id": "worker"})
     assert terminated_status.value.code == "terminal.terminated"
 
@@ -194,7 +194,7 @@ def test_interrupt_and_terminate_during_run_cancel_or_kill_with_transcript(
     ]
     assert finished
     assert as_dict(finished[-1]["payload"])["run_state"] == "killed"
-    with pytest.raises(AutomataToolError) as gone:
+    with pytest.raises(ReplenToolError) as gone:
         host.call_json_tool("chat", "main", "terminal_status", {"id": "main"})
     assert gone.value.code == "terminal.terminated"
 
@@ -477,7 +477,7 @@ def test_json_schema_snapshot_matches_registry(tmp_path: pathlib.Path) -> None:
         (ROOT / "docs" / "terminal-tools.schema.json").read_text(encoding="utf-8")
     )
     assert snapshot == {
-        "schema": "automata.terminal-tools.schema.v1",
+        "schema": "replen.terminal-tools.schema.v1",
         "tools": host.json_tool_schemas(),
     }
     names = [str(item["name"]) for item in host.json_tool_schemas()]

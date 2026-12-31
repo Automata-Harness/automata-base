@@ -24,7 +24,7 @@
 # Why the build cache is a variable
 #   Eight suites over seven crates is one cold build and then one crate per row.
 #   The default cache is a path of this script's own so two lanes cannot fight
-#   over one target directory; `AUTOMATA_SECURITY_MUT_CACHE` overrides it for a host
+#   over one target directory; `REPLEN_SECURITY_MUT_CACHE` overrides it for a host
 #   that keeps its caches somewhere else.
 #
 # Exit codes
@@ -50,8 +50,8 @@ for tool in cargo tar cp mv grep python3; do
         }
 done
 
-work=${AUTOMATA_SECURITY_MUT_ROOT:-/tmp/opencode/automata-security-mut}
-cache=${AUTOMATA_SECURITY_MUT_CACHE:-/var/tmp/automata-security-mut-cache}
+work=${REPLEN_SECURITY_MUT_ROOT:-/tmp/opencode/replen-security-mut}
+cache=${REPLEN_SECURITY_MUT_CACHE:-/var/tmp/replen-security-mut-cache}
 rm -rf "$work" || {
     printf 'CANNOT RUN  cannot clear %s\n' "$work" >&2
     exit 2
@@ -190,17 +190,17 @@ printf 'mutation matrix\n'
 # The fence: a payload line printed without its two-space indent reaches column
 # zero and can become a header. Two tests red, because the indent is the control
 # for the file body and for an artifact alike.
-mutate prompt-injection/file-body red crates/automata-context/src/section.rs \
+mutate prompt-injection/file-body red crates/replen-context/src/section.rs \
     'format!("{DATA_INDENT}{line}")' 'line.to_owned()' \
-    -p automata-context --test untrusted
+    -p replen-context --test untrusted
 
 # The label: flattened to one line so a caption cannot be a second request line.
 # GREEN, and that is F3: the test compares whole lines, and the printed label
 # carries a closing bracket, so the payload line it is meant to catch is never
 # equal to the header it asserts about.
-mutate prompt-injection/vault-note green crates/automata-context/src/section.rs \
+mutate prompt-injection/vault-note green crates/replen-context/src/section.rs \
     'label: one_line(&label.into()),' 'label: label.into(),' \
-    -p automata-context --test untrusted
+    -p replen-context --test untrusted
 
 # The role half of a tool result: the compiler places the result as a message of
 # its own role. RED at `prefix.rs`'s test, which asserts the last transcript
@@ -214,14 +214,14 @@ mutate prompt-injection/vault-note green crates/automata-context/src/section.rs 
 # containment - that the tool text is absent from the system message - is
 # asserted nowhere. That is F2, and it is a row rather than a sentence in the
 # review because a claim a reviewer cannot rerun is deleted with the worktree.
-mutate prompt-injection/mcp-response red crates/automata-context/src/compile.rs \
+mutate prompt-injection/mcp-response red crates/replen-context/src/compile.rs \
     'let need = messages_need(&self.meter, &input.tool_results);' \
     'let need = messages_need(&self.meter, &[]);' \
-    -p automata-context --test prefix -- the_transcript_boundary_is_the_last_transcript_message
-mutate prompt-injection/mcp-response green crates/automata-context/src/section.rs \
+    -p replen-context --test prefix -- the_transcript_boundary_is_the_last_transcript_message
+mutate prompt-injection/mcp-response green crates/replen-context/src/section.rs \
     'SectionKind::ToolResults => Body::Messages(input.tool_results.clone()),' \
     'SectionKind::ToolResults => Body::Messages(Vec::new()),' \
-    -p automata-context --test untrusted
+    -p replen-context --test untrusted
 
 # The environment allowlist. Three rows, and only one of them reds - which is the
 # whole of F4:
@@ -238,7 +238,7 @@ mutate prompt-injection/mcp-response green crates/automata-context/src/section.r
 # The second and third rows are the measurement that makes F4 a finding rather
 # than an assertion, and they are rows rather than prose because a measurement a
 # reviewer cannot rerun is deleted with the worktree.
-mutate secrets/env red crates/automata-client/src/launch.rs \
+mutate secrets/env red crates/replen-client/src/launch.rs \
     'for name in INHERITED_ENV {
         if let Some(value) = std::env::var_os(name) {
             command.env(name, value);
@@ -247,66 +247,66 @@ mutate secrets/env red crates/automata-client/src/launch.rs \
     'for (name, value) in std::env::vars_os() {
         command.env(name, value);
     }' \
-    -p automata-client --lib -- no_var_outside_the_allowlist_reaches_the_daemon
-mutate secrets/env green crates/automata-client/src/launch.rs \
+    -p replen-client --lib -- no_var_outside_the_allowlist_reaches_the_daemon
+mutate secrets/env green crates/replen-client/src/launch.rs \
     'for name in INHERITED_ENV {
         if let Some(value) = std::env::var_os(name) {
             command.env(name, value);
         }
     }' \
     '' \
-    -p automata-client --lib -- no_var_outside_the_allowlist_reaches_the_daemon
-mutate secrets/env green crates/automata-client/src/launch.rs \
+    -p replen-client --lib -- no_var_outside_the_allowlist_reaches_the_daemon
+mutate secrets/env green crates/replen-client/src/launch.rs \
     '        .env_clear()
         .stdin(Stdio::null());' \
     '        .stdin(Stdio::null());' \
-    -p automata-client --lib -- no_var_outside_the_allowlist_reaches_the_daemon
+    -p replen-client --lib -- no_var_outside_the_allowlist_reaches_the_daemon
 
 # The redactor: no match, no replacement, so a registered canary reaches every
 # path the test plants it on.
-mutate secrets/file red crates/automata-secrets/src/redact.rs \
+mutate secrets/file red crates/replen-secrets/src/redact.rs \
     'if let Some((end, replacement)) = match_at(text, bytes, index, known) {' \
     'if let Some((end, replacement)) = None::<(usize, String)> {' \
-    -p automata-secrets --test canary
+    -p replen-secrets --test canary
 
 # The body scan: a response body carrying a registered credential is written and
 # returned instead of refused.
-mutate secrets/mcp-response red crates/automata-net/src/client.rs \
+mutate secrets/mcp-response red crates/replen-net/src/client.rs \
     'if self.body_carries_a_registered_credential(&collected, extra) {' 'if false {' \
-    -p automata-tools --lib -- http_a_body_carrying_a_registered_credential_is_refused
+    -p replen-tools --lib -- http_a_body_carrying_a_registered_credential_is_refused
 
 # The read capability: the host opens a path its grant does not carry.
-mutate addon-escape/un-granted-read red crates/automata-wasm/src/host.rs \
+mutate addon-escape/un-granted-read red crates/replen-wasm/src/host.rs \
     'self.require(HostCapability::ReadFile)?;' '();' \
-    -p automata-wasm --test host -- capability_denied_names_the_addon_and_the_capability
+    -p replen-wasm --test host -- capability_denied_names_the_addon_and_the_capability
 
 # The read root: a resolved path is contained whatever root it is under, so a
 # symlink inside the grant reaches /etc/passwd.
-mutate addon-escape/read-root-escape red crates/automata-wasm/src/grant.rs \
+mutate addon-escape/read-root-escape red crates/replen-wasm/src/grant.rs \
     '&& self.read_roots.iter().any(|root| path.starts_with(root))' '' \
-    -p automata-wasm --lib -- a_symlink_out_of_the_root_is_not_contained
+    -p replen-wasm --lib -- a_symlink_out_of_the_root_is_not_contained
 
 # The tool grant: an un-granted tool call is served.
-mutate addon-escape/un-granted-tool-call red crates/automata-wasm/src/host.rs \
+mutate addon-escape/un-granted-tool-call red crates/replen-wasm/src/host.rs \
     'if !self.grant.allows_tool(&tool) {' 'if false {' \
-    -p automata-wasm --test host -- capability_denied_call_tool_names_the_addon_and_the_capability
+    -p replen-wasm --test host -- capability_denied_call_tool_names_the_addon_and_the_capability
 
 # The vocabulary: an unknown tag parses as the first known one, so an addon can
 # ask for something the build does not have a word for.
-mutate addon-escape/manifest-vocabulary red crates/automata-addons/src/capability.rs \
+mutate addon-escape/manifest-vocabulary red crates/replen-addons/src/capability.rs \
     '_ => None,' '_ => Some(Self::ALL[0]),' \
-    -p automata-addons --lib -- an_unknown_capability_names_the_addon_and_the_capability
+    -p replen-addons --lib -- an_unknown_capability_names_the_addon_and_the_capability
 
 # The export's leak gate, both directions. Disabled, a public artifact is
 # written with the leaks in it and the nine shape tests red. Jammed shut, every
 # export is refused and the clean control reds. One line, two fixtures, because a
 # gate that only ever said no would pass the nine and fail the tenth.
-mutate export-leak/leaks red crates/automata-vault/src/export.rs \
+mutate export-leak/leaks red crates/replen-vault/src/export.rs \
     'if !leaks.is_empty() {' 'if false {' \
-    -p automata-vault --lib -- leak_fixtures
-mutate export-leak/clean red crates/automata-vault/src/export.rs \
+    -p replen-vault --lib -- leak_fixtures
+mutate export-leak/clean red crates/replen-vault/src/export.rs \
     'if !leaks.is_empty() {' 'if true {' \
-    -p automata-vault --lib -- leak_fixtures_a_clean_public_note_is_exported
+    -p replen-vault --lib -- leak_fixtures_a_clean_public_note_is_exported
 
 # ------------------------------------------------- two controls with no mutation
 
@@ -316,7 +316,7 @@ mutate export-leak/clean red crates/automata-vault/src/export.rs \
 #
 # - The sandbox family carries its own control, and a stronger one than a
 #   deletion: every fixture runs the same attack twice, unconfined and through
-#   `automata-sandbox-exec`, and the unconfined run must succeed. The unconfined run
+#   `replen-sandbox-exec`, and the unconfined run must succeed. The unconfined run
 #   *is* the mutation, on every invocation. `docs/security/review.md` records it.
 # - The WASI refusal is an *absence*: the crate declares no WASI dependency and
 #   the linker adds no WASI interface, so the mutation is an addition that does

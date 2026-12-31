@@ -10,14 +10,14 @@ guard nobody has watched fire.
   whether a frame's file is *inside* the package directory, and the first
   spelling was ``os.path.abspath(f).startswith(dir)``, which is also true for a
   **sibling** directory whose name begins with the package's:
-  ``.../automata_runtime_extra/planted.py`` was stripped as if it were the runtime's
+  ``.../replen_runtime_extra/planted.py`` was stripped as if it were the runtime's
   own. The check is ``Path(f).resolve().is_relative_to(dir)`` now, and
   ``test_a_sibling_directory_is_not_a_runtime_frame`` builds exactly the sibling
   the old shape swallowed. The old line, restored, reds that test and only that
   test - which is the point: the positive case passes under both spellings, so
   it can never be the one that proves the fix.
 
-  The package directory is a fixture rather than the real ``python/automata_runtime``
+  The package directory is a fixture rather than the real ``python/replen_runtime``
   because the case needs a sibling *of* it, and the repository's own directory
   has no writable neighbour a test may create. The frames are the interpreter's
   own code objects with only ``co_filename`` renamed, raised for real, so what
@@ -51,8 +51,8 @@ from types import FunctionType
 from typing import TYPE_CHECKING
 
 import pytest
-from automata_runtime import namespace
-from automata_runtime.namespace import Redirect, UnpinnedDirectoryError
+from replen_runtime import namespace
+from replen_runtime.namespace import Redirect, UnpinnedDirectoryError
 
 if TYPE_CHECKING:
     from collections.abc import Callable
@@ -78,7 +78,7 @@ def _named(filename: str, code: CodeType) -> FunctionType:
     The code object is the interpreter's own - compiled from this file - and only
     ``co_filename`` is replaced, which is the one field ``format_traceback``
     reads. Calling it is not an ``exec``: the tree installs an audit hook
-    (:func:`automata_runtime.skill_paths._audit`) that refuses an ``exec`` whose code
+    (:func:`replen_runtime.skill_paths._audit`) that refuses an ``exec`` whose code
     object names a file outside the skill roots, so a helper built with
     ``exec(compile(source, path, ...))`` runs alone and is refused in the full
     suite. The frames here are real frames of a real raise either way.
@@ -134,7 +134,7 @@ def test_the_runtime_frames_above_the_cell_are_stripped(
     frames of ``namespace.py`` that say nothing about the cell.
     """
     root = tmp_path.resolve()
-    package = root / "automata_runtime"
+    package = root / "replen_runtime"
     package.mkdir()
     runtime_frame = str(package / "namespace.py")
     cell_frame = str(root / "out" / "1" / "cell.py")
@@ -150,8 +150,8 @@ def test_a_sibling_directory_is_not_a_runtime_frame(
 ) -> None:
     """A directory whose name prefixes the package's is not inside it.
 
-    This is the semantic fix R2.30f made and nobody exercised. ``automata_runtime_extra``
-    is a sibling of ``automata_runtime``: a path inside it does **not** begin with the
+    This is the semantic fix R2.30f made and nobody exercised. ``replen_runtime_extra``
+    is a sibling of ``replen_runtime``: a path inside it does **not** begin with the
     package directory plus a separator, but it does begin with the package
     directory's name, which is all ``abspath().startswith()`` asked. Restoring
     that line reds this test - the frame is dropped and the traceback is left with
@@ -159,9 +159,9 @@ def test_a_sibling_directory_is_not_a_runtime_frame(
     is the only test that tells the two spellings apart.
     """
     root = tmp_path.resolve()
-    package = root / "automata_runtime"
+    package = root / "replen_runtime"
     package.mkdir()
-    sibling = root / "automata_runtime_extra"
+    sibling = root / "replen_runtime_extra"
     sibling.mkdir()
     frame = str(sibling / "planted.py")
     # The case, stated as the old check saw it: a prefix, and not a child.

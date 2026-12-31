@@ -10,15 +10,15 @@ import subprocess
 from typing import NoReturn, cast
 
 import pytest
-from automata_runtime.automata_api import (
-    AutomataContext,
-    AutomataToolError,
+from replen_runtime.replen_api import (
+    ReplenContext,
+    ReplenToolError,
     prompt_text,
     run_terminal_source,
 )
-from automata_runtime.automata_api_spec import ALL_TOOLS, MODULE_NAMES, MODULES
-from automata_runtime.terminal_host import JSON_TERMINAL_TOOLS, TerminalHost
-from automata_runtime.terminal_rpc import SocketTransport, TerminalRpcServer
+from replen_runtime.replen_api_spec import ALL_TOOLS, MODULE_NAMES, MODULES
+from replen_runtime.terminal_host import JSON_TERMINAL_TOOLS, TerminalHost
+from replen_runtime.terminal_rpc import SocketTransport, TerminalRpcServer
 
 ROOT = pathlib.Path(__file__).resolve().parents[2]
 TIMING_KEYS = {
@@ -75,15 +75,15 @@ def test_python_terminal_create_run_read_wait_status_list_terminate_sibling(  # 
 
     source = """
 main_only = "main"
-created = automata.terminal.create("helper", purpose="worker")
-helper_run = automata.terminal.run(
+created = replen.terminal.create("helper", purpose="worker")
+helper_run = replen.terminal.run(
     "print('from helper')\\nhelper_only = 42\\nhelper_only", id="helper"
 )
-helper_status = automata.terminal.status("helper")
-helper_list = automata.terminal.list()
-helper_read = automata.terminal.read("helper")
-helper_wait = automata.terminal.wait("helper", timeout_ms=0)
-main_status = automata.terminal.status("main")
+helper_status = replen.terminal.status("helper")
+helper_list = replen.terminal.list()
+helper_read = replen.terminal.read("helper")
+helper_wait = replen.terminal.wait("helper", timeout_ms=0)
+main_status = replen.terminal.status("main")
 try:
     helper_only
 except NameError:
@@ -122,7 +122,7 @@ else:
     assert as_dict(main_state.namespace["main_status"])["id"] == "main"
 
     snapshot = as_dict(host.snapshot("chat_1"))
-    assert snapshot["schema"] == "automata.terminal-snapshot.v1"
+    assert snapshot["schema"] == "replen.terminal-snapshot.v1"
     assert snapshot["read_only"] is False
     assert [as_dict(row)["id"] for row in as_list(snapshot["terminals"])] == [
         "helper",
@@ -136,7 +136,7 @@ else:
         host.dispatch(
             "chat_1",
             "main",
-            "automata.terminal.terminate",
+            "replen.terminal.terminate",
             {"id": "helper", "reason": "done", "transcript_ref": "transcript-1"},
         )
     )
@@ -152,21 +152,21 @@ else:
     assert [as_dict(row)["id"] for row in as_list(live_snapshot["terminals"])] == [
         "main"
     ]
-    with pytest.raises(AutomataToolError) as gone:
-        host.dispatch("chat_1", "main", "automata.terminal.status", {"id": "helper"})
+    with pytest.raises(ReplenToolError) as gone:
+        host.dispatch("chat_1", "main", "replen.terminal.status", {"id": "helper"})
     assert gone.value.code == "terminal.terminated"
-    with pytest.raises(AutomataToolError) as terminated_run:
+    with pytest.raises(ReplenToolError) as terminated_run:
         host.run_python("chat_1", "helper", "1 + 1")
     assert terminated_run.value.code == "terminal.terminated"
     actions = journal_actions(host)
     for canonical in (
-        "automata.terminal.create",
-        "automata.terminal.run",
-        "automata.terminal.status",
-        "automata.terminal.list",
-        "automata.terminal.read",
-        "automata.terminal.wait",
-        "automata.terminal.terminate",
+        "replen.terminal.create",
+        "replen.terminal.run",
+        "replen.terminal.status",
+        "replen.terminal.list",
+        "replen.terminal.read",
+        "replen.terminal.wait",
+        "replen.terminal.terminate",
     ):
         assert any(name == canonical and outcome == "ok" for name, outcome in actions)
 
@@ -177,18 +177,18 @@ def test_sandbox_refuses_shell_and_busy_nested_run(
     workspace = tmp_path / "ws"
     workspace.mkdir()
     host = TerminalHost(workspace)
-    with pytest.raises(AutomataToolError) as shell:
+    with pytest.raises(ReplenToolError) as shell:
         host.run_python("chat_1", "main", "import os\nos.system('true')")
-    assert shell.value.code == "automata.policy.shell_forbidden"
+    assert shell.value.code == "replen.policy.shell_forbidden"
     assert host._chats["chat_1"].terminals["main"].runs == []
     busy = host.run_python(
         "chat_1",
         "main",
-        "automata.terminal.run('x = 1', id='main')",
+        "replen.terminal.run('x = 1', id='main')",
     )
     assert busy["state"] == "error"
     assert "terminal.busy" in str(busy["exception"] or "")
-    invalid = host.run_python("chat_1", "main", "automata.terminal.create('main')")
+    invalid = host.run_python("chat_1", "main", "replen.terminal.create('main')")
     assert invalid["state"] == "error"
     assert "terminal.invalid_id" in str(invalid["exception"] or "")
 
@@ -202,23 +202,23 @@ def test_rpc_socket_serves_registered_methods_and_refuses_unknown(
     socket_path = tmp_path / "terminal.sock"
     with TerminalRpcServer(host, "chat_1", "main", socket_path):
         client = SocketTransport(socket_path)
-        context = AutomataContext(
+        context = ReplenContext(
             chat_session_id="chat_1", terminal_id="main", transport=client
         )
         namespace = run_terminal_source(
-            "created = automata.terminal.create('rpc_helper', purpose='via rpc')\n"
-            "status = automata.terminal.status('rpc_helper')\n",
+            "created = replen.terminal.create('rpc_helper', purpose='via rpc')\n"
+            "status = replen.terminal.status('rpc_helper')\n",
             context,
         )
         assert as_dict(namespace["created"])["id"] == "rpc_helper"
         status = as_dict(namespace["status"])
         assert status["id"] == "rpc_helper"
         assert status["purpose"] == "via rpc"
-        with pytest.raises(AutomataToolError) as refused:
+        with pytest.raises(ReplenToolError) as refused:
             client("daemon.shutdown", {})
         assert refused.value.code == "permission.denied"
-        with pytest.raises(AutomataToolError) as missing:
-            client("automata.terminal.status", {})
+        with pytest.raises(ReplenToolError) as missing:
+            client("replen.terminal.status", {})
         assert missing.value.code == "terminal.invalid_argument"
         client.close()
         assert "rpc_helper" in host._chats["chat_1"].terminals
@@ -230,22 +230,22 @@ def _run_python_parity(host: TerminalHost) -> list[object]:
         host.dispatch(
             "chat_1",
             "main",
-            "automata.terminal.create",
+            "replen.terminal.create",
             {"id": "worker", "purpose": "p"},
         )
     )
     results.append(host.run_python("chat_1", "worker", "print('hello')\n6 * 7"))
     results.append(
-        host.dispatch("chat_1", "main", "automata.terminal.status", {"id": "worker"})
+        host.dispatch("chat_1", "main", "replen.terminal.status", {"id": "worker"})
     )
     results.append(
-        host.dispatch("chat_1", "main", "automata.terminal.read", {"id": "worker"})
+        host.dispatch("chat_1", "main", "replen.terminal.read", {"id": "worker"})
     )
     results.append(
         host.dispatch(
             "chat_1",
             "main",
-            "automata.terminal.wait",
+            "replen.terminal.wait",
             {"id": "worker", "cursor": None, "timeout_ms": 0},
         )
     )
@@ -253,30 +253,30 @@ def _run_python_parity(host: TerminalHost) -> list[object]:
         host.dispatch(
             "chat_1",
             "main",
-            "automata.terminal.update",
+            "replen.terminal.update",
             {"id": "worker", "purpose": "p2"},
         )
     )
-    with pytest.raises(AutomataToolError) as duplicate:
+    with pytest.raises(ReplenToolError) as duplicate:
         host.dispatch(
             "chat_1",
             "main",
-            "automata.terminal.create",
+            "replen.terminal.create",
             {"id": "worker", "purpose": "again"},
         )
     results.append({"error": duplicate.value.code})
     results.append(
-        host.run_python("chat_1", "worker", "automata.terminal.run('1', id='worker')")
+        host.run_python("chat_1", "worker", "replen.terminal.run('1', id='worker')")
     )
     results.append(
         host.dispatch(
             "chat_1",
             "main",
-            "automata.terminal.terminate",
+            "replen.terminal.terminate",
             {"id": "worker", "reason": "done", "transcript_ref": "parity-1"},
         )
     )
-    with pytest.raises(AutomataToolError) as terminated:
+    with pytest.raises(ReplenToolError) as terminated:
         host.run_python("chat_1", "worker", "1 + 1")
     results.append({"error": terminated.value.code})
     return results
@@ -322,7 +322,7 @@ def _run_json_parity(host: TerminalHost) -> list[object]:
             {"id": "worker", "purpose": "p2"},
         )
     )
-    with pytest.raises(AutomataToolError) as duplicate:
+    with pytest.raises(ReplenToolError) as duplicate:
         host.call_json_tool(
             "chat_1",
             "main",
@@ -337,7 +337,7 @@ def _run_json_parity(host: TerminalHost) -> list[object]:
             "terminal_run",
             {
                 "id": "worker",
-                "code": "automata.terminal.run('1', id='worker')",
+                "code": "replen.terminal.run('1', id='worker')",
                 "timeout_ms": 30000,
             },
         )
@@ -350,7 +350,7 @@ def _run_json_parity(host: TerminalHost) -> list[object]:
             {"id": "worker", "reason": "done", "transcript_ref": "parity-1"},
         )
     )
-    with pytest.raises(AutomataToolError) as terminated:
+    with pytest.raises(ReplenToolError) as terminated:
         host.call_json_tool(
             "chat_1",
             "main",
@@ -401,14 +401,14 @@ def test_registry_docs_prompts_and_package_prompts_list_every_tool_once() -> Non
         assert api_doc.count(f"| `{canonical}` |") == 1, canonical
         assert prompt.count(canonical) == 1, canonical
     for module in MODULE_NAMES:
-        assert api_doc.count(f"## automata.{module}\n") == 1
-        loaded = importlib.import_module(f"automata.{module}")
+        assert api_doc.count(f"## replen.{module}\n") == 1
+        loaded = importlib.import_module(f"replen.{module}")
         assert sorted(loaded.__all__) == sorted(spec.name for spec in MODULES[module])
     for namespace in ("git", "knowledge", "todo", "workspace"):
         manifest = (
             ROOT / "extensions" / "repl-tools" / namespace / "tool.toml"
         ).read_text(encoding="utf-8")
-        assert f"automata.{namespace}" in manifest
+        assert f"replen.{namespace}" in manifest
         assert f"tools.{namespace}" not in manifest
 
 
@@ -421,19 +421,19 @@ def test_repl_tools_have_no_bash_and_record_per_terminal_canonical_tools(
     host = TerminalHost(workspace, state_dir=state, yield_ms=0)
     # Bash and shell/process tools are not activated REPL-Tools.
     canonical = tuple(
-        f"automata.{module}.{spec.name}"
+        f"replen.{module}.{spec.name}"
         for module, specs in MODULES.items()
         for spec in specs
     )
     assert all(not name.endswith(".bash") for name in canonical)
-    assert all(not name.startswith("automata.proc.") for name in canonical)
+    assert all(not name.startswith("replen.proc.") for name in canonical)
     assert "bash" not in MODULES
     assert "proc" not in MODULES
     prompt = prompt_text()
     assert "bash is not an activated REPL-Tool" in prompt
     assert "direct bash/shell execution is forbidden" in prompt.lower()
-    assert "automata.terminal.start" in prompt
-    assert "automata.terminal.start" in canonical
+    assert "replen.terminal.start" in prompt
+    assert "replen.terminal.start" in canonical
     host.call_json_tool(
         "chat_1",
         "main",
@@ -446,7 +446,7 @@ def test_repl_tools_have_no_bash_and_record_per_terminal_canonical_tools(
         "terminal_run",
         {
             "id": "worker",
-            "code": "automata.fs.list('.')",
+            "code": "replen.fs.list('.')",
             "timeout_ms": 30000,
         },
     )
@@ -458,9 +458,9 @@ def test_repl_tools_have_no_bash_and_record_per_terminal_canonical_tools(
     worker_tools = [
         str(item) for item in as_list(terminals["worker"]["tools_executed"])
     ]
-    assert "automata.terminal.run" in worker_tools
-    assert "automata.fs.list" in worker_tools
-    assert all(tool.startswith("automata.") for tool in worker_tools)
+    assert "replen.terminal.run" in worker_tools
+    assert "replen.fs.list" in worker_tools
+    assert all(tool.startswith("replen.") for tool in worker_tools)
     assert "bash" not in worker_tools
     reloaded = TerminalHost(workspace, state_dir=state, yield_ms=0)
     reloaded_terminals = as_dict(reloaded.snapshot("chat_1"))["terminals"]
