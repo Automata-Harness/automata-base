@@ -115,6 +115,8 @@ jobs:
           cargo install --locked cargo-hack --version 0.6.48
           cargo install --locked cargo-public-api --version 0.53.0
           rustup toolchain install nightly --profile minimal
+      - name: Create the shared scratch root
+        run: mkdir -p /tmp/opencode
       - name: Run repository gates (same script as local)
         run: bash scripts/ci/gates.sh
 
