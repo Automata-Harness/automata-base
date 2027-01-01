@@ -1,7 +1,7 @@
 //! The transition table: state, event, guard, next state, effect.
 //!
 //! `INDEX.md` section "Item states" draws the diagram and `SPEC.md` section 10
-//! states the four states; [`replen_plan`] owns both as a store. This module is
+//! states the four states; [`crate::replen_plan`] owns both as a store. This module is
 //! the *policy* over that store: for one item and one event, which row applies,
 //! what else must hold before it applies, and what it writes when it does.
 //!

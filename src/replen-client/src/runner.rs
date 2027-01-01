@@ -16,7 +16,7 @@
 //! # What this module is not
 //!
 //! It adds **no method, no frame and no state store**. The method table, the
-//! params structs and the refusal vocabulary are [`replen_proto`]'s, and
+//! params structs and the refusal vocabulary are [`crate::replen_proto`]'s, and
 //! `docs/protocol.md` is the contract. A verb whose shape is not one of those
 //! four is a runner's own concern, and a runner that needs a fifth asks for a
 //! protocol method rather than growing a private one here.

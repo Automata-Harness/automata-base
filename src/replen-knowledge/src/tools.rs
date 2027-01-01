@@ -1136,7 +1136,7 @@ fn cost(item: &Value) -> usize {
 
 /// The whole symbol catalog, in identity order.
 ///
-/// [`replen_graph`] has no public query that lists a project's symbols - its
+/// [`crate::replen_graph`] has no public query that lists a project's symbols - its
 /// traversals all start from one identity - and [`SymbolMap::build`] needs the
 /// catalog, so the rows are read here. The statement is a join on the two
 /// columns the schema indexes (`symbols(project_id, key)`, `files(project_id,

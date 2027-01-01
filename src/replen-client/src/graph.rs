@@ -8,7 +8,7 @@
 //!
 //! This is a thin wrapper over [`crate::replen_client::SocketClient::call`], not a second
 //! protocol: the method table, the params structs and the refusal vocabulary
-//! are [`replen_proto`]'s. It exists so every caller of the map names one function
+//! are [`crate::replen_proto`]'s. It exists so every caller of the map names one function
 //! per level and cannot send the wrong method with the wrong params.
 
 use crate::replen_proto::Value;

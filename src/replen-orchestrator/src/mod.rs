@@ -12,8 +12,8 @@
 //!
 //! | Crate | Owns | Does not own |
 //! |---|---|---|
-//! | [`replen_plan`] | the store: four states, `Plan::apply`, validation, `Trigger`, `authority` | policy |
-//! | [`replen_decide`] | the proposal cycle: sealed sources, the retry budget, the validator | what to decide |
+//! | [`crate::replen_plan`] | the store: four states, `Plan::apply`, validation, `Trigger`, `authority` | policy |
+//! | [`crate::replen_decide`] | the proposal cycle: sealed sources, the retry budget, the validator | what to decide |
 //! | this crate | the policy: the table, the guards, the stuck report, the decision set | the store, the cycle |
 //!
 //! The store is not reimplemented here. Every state change this crate decides is

@@ -9,7 +9,7 @@
 //!
 //! This is a thin wrapper over [`crate::replen_client::SocketClient::call`], not a second
 //! protocol: the method table, the params struct and the refusal vocabulary
-//! are [`replen_proto`]'s.
+//! are [`crate::replen_proto`]'s.
 
 use crate::replen_proto::client::ClientError;
 use crate::replen_proto::method::{Method, WorkflowGraph, WorkflowGraphView};

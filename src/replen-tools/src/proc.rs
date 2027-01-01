@@ -7,9 +7,9 @@
 //!   and nothing else happens. A caller that wants a command line wants
 //!   [`Workspace::bash`], which is a different function with a different cost.
 //! - [`Workspace::bash`] takes a **script**, parses it with
-//!   [`replen_shell`], checks every command and every redirect target through the
+//!   [`crate::replen_shell`], checks every command and every redirect target through the
 //!   broker, and only then runs it. It does not hand the string to a shell:
-//!   [`replen_shell`] already decided where each command ends, so the harness
+//!   [`crate::replen_shell`] already decided where each command ends, so the harness
 //!   executes exactly what was checked. That is the "allowlist and shell
 //!   disagree" bug removed structurally rather than by care - there is no
 //!   second parser whose reading could differ.
@@ -737,7 +737,7 @@ impl Workspace {
     /// Parse `script`, check every command and every redirect target, and run
     /// what the parser found.
     ///
-    /// The parse is [`replen_shell`]'s; this function does not look for a `;` or a
+    /// The parse is [`crate::replen_shell`]'s; this function does not look for a `;` or a
     /// `|` itself. A script with any hazard is refused before anything is
     /// authorised, so a sneaky segment is denied even when the segment before
     /// it is allowed.

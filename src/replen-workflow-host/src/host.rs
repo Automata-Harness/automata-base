@@ -9,8 +9,8 @@
 //! deadline and bounded output. A gate is the same process classified through
 //! `scripts/coord/evidence.py`, not by its exit code alone: an exit 0 that
 //! printed `running 0 tests` is [`EvidenceClass::Vacuous`], and the executor
-//! treats it as red. An agent is one model call through [`replen_agent`]. A human
-//! is a question on [`replen_questions`]' record and fold, answered over the client
+//! treats it as red. An agent is one model call through [`crate::replen_agent`]. A human
+//! is a question on [`crate::replen_questions`]' record and fold, answered over the client
 //! protocol. Facts are the item's own front-matter fields, which is what a
 //! cross-node flow reads.
 //!
@@ -1516,7 +1516,7 @@ fn agent_prompt(request: &AgentRequest) -> String {
 
 /// One wait for a person: the durable record, the fold, and the waiter.
 ///
-/// The record and the fold are [`replen_questions`]': [`QuestionEvent::Asked`] and
+/// The record and the fold are [`crate::replen_questions`]': [`QuestionEvent::Asked`] and
 /// [`QuestionEvent::Answered`] are the facts, and [`Inbox`] is the projection.
 /// The map beside them is the waiter's, not a second question format: it holds
 /// the options the action offered and the answer the fold recorded, so

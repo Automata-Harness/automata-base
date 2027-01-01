@@ -1,8 +1,8 @@
 //! The turn loop: stream, tools, cancel, retry.
 //!
 //! One run is a sequence of model calls, and this crate is the thing that makes
-//! one happen. It compiles the request with [`replen_context`], streams the turn
-//! through [`replen_provider`], dispatches the tool calls the model asked for,
+//! one happen. It compiles the request with [`crate::replen_context`], streams the turn
+//! through [`crate::replen_provider`], dispatches the tool calls the model asked for,
 //! settles the budget at what the provider measured, and stops on a bound with a
 //! typed reason. Nothing here talks to a network, reads a clock, or starts a
 //! process: every one of those is a seam with a double in [`testing`].

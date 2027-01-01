@@ -26,7 +26,7 @@
 //! # The protocol is not re-derived
 //!
 //! Framing, the handshake, the method table and the refusal vocabulary are
-//! [`replen_proto`]'s, and `crate::replen_proto::client::Client` is the reference client.
+//! [`crate::replen_proto`]'s, and `crate::replen_proto::client::Client` is the reference client.
 //! This crate adds the workspace-aware layer on top: where the socket is, how a
 //! session is chosen, and what it takes to bring the daemon up. It adds no
 //! method, no frame and no socket rule of its own.

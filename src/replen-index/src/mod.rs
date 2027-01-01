@@ -5,7 +5,7 @@
 //!
 //! 1. **Discovery** walks every project root with the [`ignore`] crate, so
 //!    `.gitignore` means what it means to ripgrep rather than what it means to
-//!    a hand-written matcher. The project registry ([`replen_workspace`]) supplies
+//!    a hand-written matcher. The project registry ([`crate::replen_workspace`]) supplies
 //!    the roots, the declared languages and the workspace ignore list; a nested
 //!    project's files belong to the inner project, which is the registry's
 //!    longest-prefix rule applied while walking.

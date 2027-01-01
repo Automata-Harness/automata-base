@@ -10,7 +10,7 @@
 //! # A wrapper, not a protocol
 //!
 //! The method table, the params types and the refusal vocabulary are
-//! [`replen_proto`]'s, and the adapter behaviour is `replen-app`'s. This module exists
+//! [`crate::replen_proto`]'s, and the adapter behaviour is `replen-app`'s. This module exists
 //! so a caller names one function per verb and cannot send the wrong method with
 //! the wrong params - the same reason [`crate::replen_client::graph`] and [`crate::replen_client::workflow`]
 //! exist. It adds no frame, no field and no rule.

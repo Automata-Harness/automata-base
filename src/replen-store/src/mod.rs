@@ -7,7 +7,7 @@
 //! over it. Nothing is stored twice, so nothing can disagree.
 //!
 //! This crate is the writing side. The vocabulary - what an event is and how a
-//! body is spelled - lives in [`replen_events`], and nothing here invents a fact.
+//! body is spelled - lives in [`crate::replen_events`], and nothing here invents a fact.
 //!
 //! # The four properties
 //!
