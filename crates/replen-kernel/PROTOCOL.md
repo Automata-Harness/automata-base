@@ -572,6 +572,15 @@ as. A `json` fact's `data` **is** the value: one JSON object, not a serialized
 string a client would parse again. A `log` fact is `lines`, with an optional
 `artifact` naming the file that holds the whole log.
 
+A `show` fact's inner `kind` selects the presentation: `plain`, `markdown`,
+`latex`, `code`, `log`, `json`, `diff`, `table`, `tree`, `tests` or
+`github`. A `tests` value is `{passed, failed, skipped, total, duration_ms?,
+cases?}` with case rows `{name, state, duration_ms?, message?}` and state
+`passed`, `failed` or `skipped`. A `github` value is `{kind: "pull_request" |
+"issue", number, title, state, author?, draft?, labels?, checks?: {passed,
+failed, pending}, url?, summary?}`. Both carry a plain-text `fallback` so a
+client that does not know the kind still shows the summary.
+
 A `diff` fact carries `hunks` always, possibly empty: `[]` is what a whole-file
 write states, because the capability never read what was there and a diff
 against content nobody saw would be the drawing inventing the fact. `created`,
