@@ -61,7 +61,7 @@ fi
 
 if git ls-files -z '*.js' '*.mjs' '*.cjs' '*.jsx' '*.ts' '*.tsx' '*.json' '*.json5' '*.md' '*.yml' '*.yaml' '*.css' '*.html' | grep -zq .; then
     require prettier
-    if ! git ls-files -z '*.js' '*.mjs' '*.cjs' '*.jsx' '*.ts' '*.tsx' '*.json' '*.json5' '*.md' '*.yml' '*.yaml' '*.css' '*.html' | xargs -0 prettier --check --ignore-unknown; then
+    if ! git ls-files -z '*.js' '*.mjs' '*.cjs' '*.jsx' '*.ts' '*.tsx' '*.json' '*.json5' '*.md' '*.yml' '*.yaml' '*.css' '*.html' | while IFS= read -r -d '' path; do [ -L "$path" ] || printf '%s' "$path"; done | xargs -0 -r prettier --check --ignore-unknown; then
         status=1
     fi
 fi

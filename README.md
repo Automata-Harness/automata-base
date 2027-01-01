@@ -47,24 +47,24 @@ There are 14 single-package repositories. `replen-base` is the root umbrella and
 single shared headless/UI library; the other 13 Cargo packages are submodules under
 `components/replen-*` (or sibling checkouts `../replen-*` during development).
 
-| Repository | Kind and contents | Distribution |
-| --- | --- | --- |
-| `replen-base` | Root/umbrella; headless engine, protocol, config, permissions, plugins, UI model and Python runtime | `replen-base` on crates.io |
-| `replen-daemon` | Library-first daemon framework, embeddable API, web backend and CLI server logic | `replen-daemon` on crates.io |
-| `replen-ui-web` | Rust/WASM web frontend and static assets | `publish = false`, release/install bundle |
-| `replen-tui-lib` | TUI rendering, session and TUI-MCP library logic | `publish = false`, release/install bundle |
-| `replen-gui-lib` | Pure-Rust egui GUI library | `publish = false`, release/install bundle |
-| `replen-cli` | Single binary `replen` | `publish = false`, signed release |
-| `replend` | Single binary `replend` | `publish = false`, signed release |
-| `replen-web` | Single binary `replen-web` | `publish = false`, signed release |
-| `replen-tui` | Single binary `replen-tui` | `publish = false`, signed release |
-| `replen-tui-mcp` | Single binary `replen-tui-mcp` | `publish = false`, signed release |
-| `replen-gui` | Single binary `replen-gui` | `publish = false`, signed release |
-| `replen-coord` | Single binary `replen-coord` graph/test selection bridge | `publish = false`, signed release |
-| `replen-bench` | Single binary `replen-bench` benchmark runner | `publish = false`, signed release |
-| `replen-sandbox-exec` | Zero-runtime-dependency sandbox launcher binary | `publish = false`, signed release |
-| `replen-plugin-sdk`, `replen-plugin-goal`, `replen-plugin-todo`, `replen-plugin-ui-panels` | Go plugin SDK and UI plugins | Source-only |
-| `replen-tool-git`, `replen-tool-knowledge`, `replen-tool-todo`, `replen-tool-workspace` | Python REPL-Tools | Source-only |
+| Repository                                                                                 | Kind and contents                                                                                   | Distribution                              |
+| ------------------------------------------------------------------------------------------ | --------------------------------------------------------------------------------------------------- | ----------------------------------------- |
+| `replen-base`                                                                              | Root/umbrella; headless engine, protocol, config, permissions, plugins, UI model and Python runtime | `replen-base` on crates.io                |
+| `replen-daemon`                                                                            | Library-first daemon framework, embeddable API, web backend and CLI server logic                    | `replen-daemon` on crates.io              |
+| `replen-ui-web`                                                                            | Rust/WASM web frontend and static assets                                                            | `publish = false`, release/install bundle |
+| `replen-tui-lib`                                                                           | TUI rendering, session and TUI-MCP library logic                                                    | `publish = false`, release/install bundle |
+| `replen-gui-lib`                                                                           | Pure-Rust egui GUI library                                                                          | `publish = false`, release/install bundle |
+| `replen-cli`                                                                               | Single binary `replen`                                                                              | `publish = false`, signed release         |
+| `replend`                                                                                  | Single binary `replend`                                                                             | `publish = false`, signed release         |
+| `replen-web`                                                                               | Single binary `replen-web`                                                                          | `publish = false`, signed release         |
+| `replen-tui`                                                                               | Single binary `replen-tui`                                                                          | `publish = false`, signed release         |
+| `replen-tui-mcp`                                                                           | Single binary `replen-tui-mcp`                                                                      | `publish = false`, signed release         |
+| `replen-gui`                                                                               | Single binary `replen-gui`                                                                          | `publish = false`, signed release         |
+| `replen-coord`                                                                             | Single binary `replen-coord` graph/test selection bridge                                            | `publish = false`, signed release         |
+| `replen-bench`                                                                             | Single binary `replen-bench` benchmark runner                                                       | `publish = false`, signed release         |
+| `replen-sandbox-exec`                                                                      | Zero-runtime-dependency sandbox launcher binary                                                     | `publish = false`, signed release         |
+| `replen-plugin-sdk`, `replen-plugin-goal`, `replen-plugin-todo`, `replen-plugin-ui-panels` | Go plugin SDK and UI plugins                                                                        | Source-only                               |
+| `replen-tool-git`, `replen-tool-knowledge`, `replen-tool-todo`, `replen-tool-workspace`    | Python REPL-Tools                                                                                   | Source-only                               |
 
 ### Embedding the daemon
 

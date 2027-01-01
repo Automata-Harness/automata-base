@@ -103,7 +103,6 @@ provenance subject/tag/target, and refuses unsigned extra files. Local dry-run
 evidence adds `--allow-dry-run` and passes the emitted
 `dist/release-pubkey.pem`.
 
-
 One-line bootstrap against a signed release channel (or a local release directory):
 
 ```sh

@@ -1,6 +1,6 @@
 # Protocol reference
 
-Generated from components/base/crates/replen-proto/src/method.rs and the
+Generated from src/replen-proto/src/method.rs and the
 protocol method table in docs/protocol.md. Do not edit by hand; run
 `python3 scripts/docs/generate_references.py`.
 

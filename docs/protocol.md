@@ -80,19 +80,30 @@ The first request on a connection is `hello`. Any other method before it is
 refused with `protocol.handshake_required`.
 
 ```json
-{"jsonrpc":"2.0","id":1,"method":"hello","params":{
-  "protocol":"1.1",
-  "client":{"name":"replen-tui","version":"0.1.0"},
-  "features":["event.cursor","event.filter","session.multiplex"]}}
+{
+  "jsonrpc": "2.0",
+  "id": 1,
+  "method": "hello",
+  "params": {
+    "protocol": "1.1",
+    "client": { "name": "replen-tui", "version": "0.1.0" },
+    "features": ["event.cursor", "event.filter", "session.multiplex"]
+  }
+}
 ```
 
 The answer is `welcome`:
 
 ```json
-{"jsonrpc":"2.0","id":1,"result":{
-  "protocol":"1.1",
-  "server":{"name":"replend","version":"0.1.0"},
-  "features":["event.cursor","event.filter","session.multiplex"]}}
+{
+  "jsonrpc": "2.0",
+  "id": 1,
+  "result": {
+    "protocol": "1.1",
+    "server": { "name": "replend", "version": "0.1.0" },
+    "features": ["event.cursor", "event.filter", "session.multiplex"]
+  }
+}
 ```
 
 - **A version other than this build's is refused, naming both versions, in
@@ -119,73 +130,73 @@ Every method takes a named `params` object and returns a result object. An
 unknown member of either is refused with `protocol.unknown_field`, naming the
 field and whether it was in the envelope or in `params`.
 
-| Method | Params | Result |
-|---|---|---|
-| `hello` | `protocol`, `client`, `features` | `protocol`, `server`, `features` |
-| `session.create` | `title?`, `agent?` | `session` |
-| `session.ensure` | none | `session`, `title?`, `last_seq` |
-| `session.prompt` | `session`, `text` | `session`, `run` |
-| `session.repl` | `session`, `code`, `rerun_of?` | `session`, `run` |
-| `session.queue` | `session`, `action`, `text?`, `id?`, `reason?`, `finished?`, `mode?` | `session`, `items[]`, `paused?`, `taken?` |
-| `session.rewind` | `session`, `action`, `kept_id?`, `hidden?`, `expected_revision?` | `session`, `kept_id?`, `hidden`, `rewound_at_ms?`, `revision` |
-| `session.attachment` | `session`, `action`, `name?`, `data?`, `id?`, `upload_id?`, `offset?`, `expected_id?` | `session`, `items[]`, `attachment?`, `data?` |
-| `kernel.status` | `session` | `session`, `state`, `pid?`, `error?`, `restarts`, `crashed`, `generation` |
-| `session.cancel` | `session`, `run?`, `job?` | `cancelled` |
-| `effort` | `session`, `level?` | `session`, `level?`, `model`, `offered[]`, `note?` |
-| `session.model` | `session`, `model?` | `session`, `model`, `provider?`, `offered[]`: `id`, `provider`, `context?`, `efforts[]`, `vision` |
-| `session.agent` | `session`, `agent?` | `session`, `agent`, `label`, `offered[]`: `id`, `label`, `description` |
-| `session.goal` | `session`, `action?`, `objective?`, `tokens?`, `turns?`, `evidence?` | `session`, `goal?`: `objective`, `status`, `tokens_used`, `token_budget`, `turns_used`, `turn_budget`, `evidence?` |
-| `session.pause` | `session`, `paused?` | `session`, `paused` |
-| `session.list` | none | `sessions[]`: `session`, `title?`, `last_seq` |
-| `session.resume` | `session` | `session`, `title?`, `last_seq` |
-| `plan.get` | `session` | `session`, `plan?` (owned by `replen-plan`) |
-| `board.status` | none | `running`, `ready`, `held_by_cap`, `weight`, `cap`, `available`, `reason?`, `cores`, `load`, `memory_gib`, `free_memory_gib`, `age_seconds` |
-| `run.list` | `session` | `runs[]`: `run`, `session`, `state` |
-| `run.get` | `run` | `run`, `session`, `state` |
-| `budget.get` | `session` | `session`, `pool`, `totals`, `models[]`, `agents[]`, `turns[]`, `turns_total`, `turns_dropped`, `routes[]`, `context?`, `providers[]`, `money?`, `notes[]` |
-| `agent.card` | `session`, `role?` | `role`, `mode`, `description`, `prompt_file`, `prompt_version`, `prompt_hash`, `instructions`, `model?`, `tools[]`, `permissions[]`, `task?`, `brief?` |
-| `workflow.graph` | `session` | `workflow`, `hash`, `sealed`, `layer`, `entry`, `run?`, `nodes[]`, `edges[]`, `total_nodes`, `total_edges`, `cut` |
-| `graph.overview` | `filters?`, `limit?` | the map's `Overview` document |
-| `graph.view` | `cluster`, `filters?`, `limit?` | the map's `ClusterView` document |
-| `graph.node` | `node`, `filters?`, `path_to?`, `impact?` | the map's `NodeDetail` document, with `dossier`, `path?` and `impact?` |
-| `graph.rebuild` | none | `discovered`, `parsed`, `skipped`, `failed[]`: `file`, `reason`; `symbols`, `edges`, `labels`, `unresolved`, `commit?` |
-| `tests` | `paths[]` | `changed[]`, `direct[]`, `transitive[]`, `unattributed[]`, `unknown[]`, `graph_commit?`, `depth`, `clamped`, `suite`, `cut?`, `warn?`, `claim` |
-| `symbols` | `test`, `depth?` | `test`, `reached[]`, `unattributed`, `unknown[]`, `graph_commit?`, `depth`, `claim` |
-| `replay` | `session` | `session`, `events`, `head`, `first`, `second`, `identical`, `divergence?`: `line`, `first`, `second` |
-| `improve` | none | `path`, `entries`, `ledger` |
-| `finish` | `session`, `promote?` | `session`, `report_path`, `prompt_path`, `requests`, `commands[]`: `name`, `calls`; `failures[]`: `command`, `code`, `seq`; `verdicts[]`/`disagreements[]`: `label`, `claim`, `check`, `evidence`; `preference?`: `left`, `right`, `chosen`; `proposal?`: `kind`, `name`, `target`, `version?`, `directory`, `body` |
-| `vault.report` | none | `out`, `cards`, `files`, `manifest`, `commit?` |
-| `plan.edit` | `item`, `content` | `item`, `written` |
-| `config.explain` | `key` | `key`, `value`, `layer`, `overrides_workspace`, `overrode[]`, `hash?` |
-| `config.set` | `key`, `value`, `layer`, `hash?` | `key`, `path`, `hash`, `value`, `layer`, `overrides_workspace`, `overrode[]` |
-| `config.check` | none | `origins[]`, `keys`, `valid`, `detail` |
-| `diagnostics.doctor` | none | `checks[]`: `check`, `status`, `detail`; `summary`, `failed` |
-| `diagnostics.records` | none | `rows[]`: `id`, `name`, `status`, `verdict`, `detail`; `summary`, `malformed`, `total` |
-| `models.explain` | `role?`, `size?`, `entry?` | `mode`, `size?`, `chosen`, `report`, `rejected[]`: `name`, `reason` |
-| `credential.list` | none | `credentials[]`: `provider`, `last_four`, `source`; `file` |
-| `credential.set` | `provider`, `value` | `provider`, `last_four` |
-| `credential.remove` | `provider` | `provider`, `removed`, `file` |
-| `skills.validate` | none | `clean`, `text`, `refusals[]` |
-| `skills.install` | `path` | `name`, `destination` |
-| `skills.remove` | `name` | `name`, `package`, `history_kept` |
-| `addons.list` | none | `addons[]`: `id`, `version`, `kind`, `state`, `order?`, `digest`, `capabilities[]`, `requires[]` |
-| `addons.install` | `path` | `id`, `version`, `state`, `digest` |
-| `addons.remove` | `id` | `id`, `remaining` |
-| `addons.doctor` | none | `findings[]`: `id`, `status`, `detail`, `version`, `state`, `digest`; `failed` |
-| `permissions.explain` | `action`, `resource` | `decision`, `rule?`, `scope?`, `action`, `resource`, `refusal?`, `authority?` |
-| `workspace.trust.request` | `answers[]?` | `workspace`, `delta[]`, `refused[]?`, `restricted` (`workflows`, `skills`, `prompts`, `servers`), `pending`, `expired`, `timeout_ms`, `expires_in_ms?` |
-| `session.workflow` | `session`, `item`, `workflow?` | `session`, `run`, `workflow`, `hash`, `sealed` |
-| `session.question` | `session`, `question?`, `answer?` | `question?`, `accepted` |
-| `ask.answer` | `session`, `question`, `answer` | `accepted`, `state`, `answer?` |
-| `app.list` | none | `targets[]`: `target`, `kind`, `step_mode`, `capabilities[]` |
-| `app.describe` | `target` | `target`, `hello`, `actions[]`, `observations[]`, `permissions[]` |
-| `app.inspect` | `target`, `path?`, `filter?`, `depth?` | `target`, `level`, `nodes[]`, `truncated`, `absent?` |
-| `app.act` | `target`, `action`, `args?` | `target`, `action`, `ok`, `via`, `post` |
-| `app.observe` | `target`, `what` | `target`, `what`, `level`, `artifact?`, `value?` |
-| `app.step` | `target`, `ticks` | `target`, `tick`, `digest` |
-| `app.snapshot` | `target` | `target`, `artifact` |
-| `app.wait_for` | `target`, `predicate`, `deadline_ms` | `target`, `satisfied`, `waited_ms`, `level` |
-| `subscribe` | `from?`, `sessions?` | `cursor`, `more` |
+| Method                    | Params                                                                                | Result                                                                                                                                                                                                                                                                                                              |
+| ------------------------- | ------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `hello`                   | `protocol`, `client`, `features`                                                      | `protocol`, `server`, `features`                                                                                                                                                                                                                                                                                    |
+| `session.create`          | `title?`, `agent?`                                                                    | `session`                                                                                                                                                                                                                                                                                                           |
+| `session.ensure`          | none                                                                                  | `session`, `title?`, `last_seq`                                                                                                                                                                                                                                                                                     |
+| `session.prompt`          | `session`, `text`                                                                     | `session`, `run`                                                                                                                                                                                                                                                                                                    |
+| `session.repl`            | `session`, `code`, `rerun_of?`                                                        | `session`, `run`                                                                                                                                                                                                                                                                                                    |
+| `session.queue`           | `session`, `action`, `text?`, `id?`, `reason?`, `finished?`, `mode?`                  | `session`, `items[]`, `paused?`, `taken?`                                                                                                                                                                                                                                                                           |
+| `session.rewind`          | `session`, `action`, `kept_id?`, `hidden?`, `expected_revision?`                      | `session`, `kept_id?`, `hidden`, `rewound_at_ms?`, `revision`                                                                                                                                                                                                                                                       |
+| `session.attachment`      | `session`, `action`, `name?`, `data?`, `id?`, `upload_id?`, `offset?`, `expected_id?` | `session`, `items[]`, `attachment?`, `data?`                                                                                                                                                                                                                                                                        |
+| `kernel.status`           | `session`                                                                             | `session`, `state`, `pid?`, `error?`, `restarts`, `crashed`, `generation`                                                                                                                                                                                                                                           |
+| `session.cancel`          | `session`, `run?`, `job?`                                                             | `cancelled`                                                                                                                                                                                                                                                                                                         |
+| `effort`                  | `session`, `level?`                                                                   | `session`, `level?`, `model`, `offered[]`, `note?`                                                                                                                                                                                                                                                                  |
+| `session.model`           | `session`, `model?`                                                                   | `session`, `model`, `provider?`, `offered[]`: `id`, `provider`, `context?`, `efforts[]`, `vision`                                                                                                                                                                                                                   |
+| `session.agent`           | `session`, `agent?`                                                                   | `session`, `agent`, `label`, `offered[]`: `id`, `label`, `description`                                                                                                                                                                                                                                              |
+| `session.goal`            | `session`, `action?`, `objective?`, `tokens?`, `turns?`, `evidence?`                  | `session`, `goal?`: `objective`, `status`, `tokens_used`, `token_budget`, `turns_used`, `turn_budget`, `evidence?`                                                                                                                                                                                                  |
+| `session.pause`           | `session`, `paused?`                                                                  | `session`, `paused`                                                                                                                                                                                                                                                                                                 |
+| `session.list`            | none                                                                                  | `sessions[]`: `session`, `title?`, `last_seq`                                                                                                                                                                                                                                                                       |
+| `session.resume`          | `session`                                                                             | `session`, `title?`, `last_seq`                                                                                                                                                                                                                                                                                     |
+| `plan.get`                | `session`                                                                             | `session`, `plan?` (owned by `replen-plan`)                                                                                                                                                                                                                                                                         |
+| `board.status`            | none                                                                                  | `running`, `ready`, `held_by_cap`, `weight`, `cap`, `available`, `reason?`, `cores`, `load`, `memory_gib`, `free_memory_gib`, `age_seconds`                                                                                                                                                                         |
+| `run.list`                | `session`                                                                             | `runs[]`: `run`, `session`, `state`                                                                                                                                                                                                                                                                                 |
+| `run.get`                 | `run`                                                                                 | `run`, `session`, `state`                                                                                                                                                                                                                                                                                           |
+| `budget.get`              | `session`                                                                             | `session`, `pool`, `totals`, `models[]`, `agents[]`, `turns[]`, `turns_total`, `turns_dropped`, `routes[]`, `context?`, `providers[]`, `money?`, `notes[]`                                                                                                                                                          |
+| `agent.card`              | `session`, `role?`                                                                    | `role`, `mode`, `description`, `prompt_file`, `prompt_version`, `prompt_hash`, `instructions`, `model?`, `tools[]`, `permissions[]`, `task?`, `brief?`                                                                                                                                                              |
+| `workflow.graph`          | `session`                                                                             | `workflow`, `hash`, `sealed`, `layer`, `entry`, `run?`, `nodes[]`, `edges[]`, `total_nodes`, `total_edges`, `cut`                                                                                                                                                                                                   |
+| `graph.overview`          | `filters?`, `limit?`                                                                  | the map's `Overview` document                                                                                                                                                                                                                                                                                       |
+| `graph.view`              | `cluster`, `filters?`, `limit?`                                                       | the map's `ClusterView` document                                                                                                                                                                                                                                                                                    |
+| `graph.node`              | `node`, `filters?`, `path_to?`, `impact?`                                             | the map's `NodeDetail` document, with `dossier`, `path?` and `impact?`                                                                                                                                                                                                                                              |
+| `graph.rebuild`           | none                                                                                  | `discovered`, `parsed`, `skipped`, `failed[]`: `file`, `reason`; `symbols`, `edges`, `labels`, `unresolved`, `commit?`                                                                                                                                                                                              |
+| `tests`                   | `paths[]`                                                                             | `changed[]`, `direct[]`, `transitive[]`, `unattributed[]`, `unknown[]`, `graph_commit?`, `depth`, `clamped`, `suite`, `cut?`, `warn?`, `claim`                                                                                                                                                                      |
+| `symbols`                 | `test`, `depth?`                                                                      | `test`, `reached[]`, `unattributed`, `unknown[]`, `graph_commit?`, `depth`, `claim`                                                                                                                                                                                                                                 |
+| `replay`                  | `session`                                                                             | `session`, `events`, `head`, `first`, `second`, `identical`, `divergence?`: `line`, `first`, `second`                                                                                                                                                                                                               |
+| `improve`                 | none                                                                                  | `path`, `entries`, `ledger`                                                                                                                                                                                                                                                                                         |
+| `finish`                  | `session`, `promote?`                                                                 | `session`, `report_path`, `prompt_path`, `requests`, `commands[]`: `name`, `calls`; `failures[]`: `command`, `code`, `seq`; `verdicts[]`/`disagreements[]`: `label`, `claim`, `check`, `evidence`; `preference?`: `left`, `right`, `chosen`; `proposal?`: `kind`, `name`, `target`, `version?`, `directory`, `body` |
+| `vault.report`            | none                                                                                  | `out`, `cards`, `files`, `manifest`, `commit?`                                                                                                                                                                                                                                                                      |
+| `plan.edit`               | `item`, `content`                                                                     | `item`, `written`                                                                                                                                                                                                                                                                                                   |
+| `config.explain`          | `key`                                                                                 | `key`, `value`, `layer`, `overrides_workspace`, `overrode[]`, `hash?`                                                                                                                                                                                                                                               |
+| `config.set`              | `key`, `value`, `layer`, `hash?`                                                      | `key`, `path`, `hash`, `value`, `layer`, `overrides_workspace`, `overrode[]`                                                                                                                                                                                                                                        |
+| `config.check`            | none                                                                                  | `origins[]`, `keys`, `valid`, `detail`                                                                                                                                                                                                                                                                              |
+| `diagnostics.doctor`      | none                                                                                  | `checks[]`: `check`, `status`, `detail`; `summary`, `failed`                                                                                                                                                                                                                                                        |
+| `diagnostics.records`     | none                                                                                  | `rows[]`: `id`, `name`, `status`, `verdict`, `detail`; `summary`, `malformed`, `total`                                                                                                                                                                                                                              |
+| `models.explain`          | `role?`, `size?`, `entry?`                                                            | `mode`, `size?`, `chosen`, `report`, `rejected[]`: `name`, `reason`                                                                                                                                                                                                                                                 |
+| `credential.list`         | none                                                                                  | `credentials[]`: `provider`, `last_four`, `source`; `file`                                                                                                                                                                                                                                                          |
+| `credential.set`          | `provider`, `value`                                                                   | `provider`, `last_four`                                                                                                                                                                                                                                                                                             |
+| `credential.remove`       | `provider`                                                                            | `provider`, `removed`, `file`                                                                                                                                                                                                                                                                                       |
+| `skills.validate`         | none                                                                                  | `clean`, `text`, `refusals[]`                                                                                                                                                                                                                                                                                       |
+| `skills.install`          | `path`                                                                                | `name`, `destination`                                                                                                                                                                                                                                                                                               |
+| `skills.remove`           | `name`                                                                                | `name`, `package`, `history_kept`                                                                                                                                                                                                                                                                                   |
+| `addons.list`             | none                                                                                  | `addons[]`: `id`, `version`, `kind`, `state`, `order?`, `digest`, `capabilities[]`, `requires[]`                                                                                                                                                                                                                    |
+| `addons.install`          | `path`                                                                                | `id`, `version`, `state`, `digest`                                                                                                                                                                                                                                                                                  |
+| `addons.remove`           | `id`                                                                                  | `id`, `remaining`                                                                                                                                                                                                                                                                                                   |
+| `addons.doctor`           | none                                                                                  | `findings[]`: `id`, `status`, `detail`, `version`, `state`, `digest`; `failed`                                                                                                                                                                                                                                      |
+| `permissions.explain`     | `action`, `resource`                                                                  | `decision`, `rule?`, `scope?`, `action`, `resource`, `refusal?`, `authority?`                                                                                                                                                                                                                                       |
+| `workspace.trust.request` | `answers[]?`                                                                          | `workspace`, `delta[]`, `refused[]?`, `restricted` (`workflows`, `skills`, `prompts`, `servers`), `pending`, `expired`, `timeout_ms`, `expires_in_ms?`                                                                                                                                                              |
+| `session.workflow`        | `session`, `item`, `workflow?`                                                        | `session`, `run`, `workflow`, `hash`, `sealed`                                                                                                                                                                                                                                                                      |
+| `session.question`        | `session`, `question?`, `answer?`                                                     | `question?`, `accepted`                                                                                                                                                                                                                                                                                             |
+| `ask.answer`              | `session`, `question`, `answer`                                                       | `accepted`, `state`, `answer?`                                                                                                                                                                                                                                                                                      |
+| `app.list`                | none                                                                                  | `targets[]`: `target`, `kind`, `step_mode`, `capabilities[]`                                                                                                                                                                                                                                                        |
+| `app.describe`            | `target`                                                                              | `target`, `hello`, `actions[]`, `observations[]`, `permissions[]`                                                                                                                                                                                                                                                   |
+| `app.inspect`             | `target`, `path?`, `filter?`, `depth?`                                                | `target`, `level`, `nodes[]`, `truncated`, `absent?`                                                                                                                                                                                                                                                                |
+| `app.act`                 | `target`, `action`, `args?`                                                           | `target`, `action`, `ok`, `via`, `post`                                                                                                                                                                                                                                                                             |
+| `app.observe`             | `target`, `what`                                                                      | `target`, `what`, `level`, `artifact?`, `value?`                                                                                                                                                                                                                                                                    |
+| `app.step`                | `target`, `ticks`                                                                     | `target`, `tick`, `digest`                                                                                                                                                                                                                                                                                          |
+| `app.snapshot`            | `target`                                                                              | `target`, `artifact`                                                                                                                                                                                                                                                                                                |
+| `app.wait_for`            | `target`, `predicate`, `deadline_ms`                                                  | `target`, `satisfied`, `waited_ms`, `level`                                                                                                                                                                                                                                                                         |
+| `subscribe`               | `from?`, `sessions?`                                                                  | `cursor`, `more`                                                                                                                                                                                                                                                                                                    |
 
 ### Conversation state methods
 
@@ -388,8 +399,6 @@ rather than a cache. Keys that are read once when the daemon starts
 (`workspace.name`, `workspace.state_dir`, `workspace.cache_dir`) are refused with
 a sentence naming the CLI verb and the restart they need.
 
-
-
 `workspace.trust.request` is the checkout's question, and it is client-only:
 the method table is the only surface that answers it, and no capability is
 declared for it, so a cell cannot call it. The params carry no workspace path:
@@ -522,8 +531,11 @@ and it changes nothing.
 Events arrive as notifications named `event`:
 
 ```json
-{"jsonrpc":"2.0","method":"event",
- "params":{"seq":42,"session":"sess_01h...","kind":"turn.delta","data":{}}}
+{
+  "jsonrpc": "2.0",
+  "method": "event",
+  "params": { "seq": 42, "session": "sess_01h...", "kind": "turn.delta", "data": {} }
+}
 ```
 
 - `seq` is the cursor: strictly increasing, assigned by the daemon, never reused.
@@ -678,12 +690,12 @@ the daemon selected and never loads the whole graph.
   - `encapsulates`: one sentence saying what the node holds (symbols for a
     file, calls and callers for a symbol, its own link and claim rows for a
     note).
-  The dossier adds reads to the same reader the detail opened: one connection,
-  one method, one graph. A source path is resolved under its project root and
-  refused when it leaves the workspace; a missing or oversized file is the
-  `source.reason` the client draws, not a refusal of the node page.
-  The same answer carries the map's two lenses, when the request asks for
-  them. They are optional members of `graph.node`, not two more methods:
+    The dossier adds reads to the same reader the detail opened: one connection,
+    one method, one graph. A source path is resolved under its project root and
+    refused when it leaves the workspace; a missing or oversized file is the
+    `source.reason` the client draws, not a refusal of the node page.
+    The same answer carries the map's two lenses, when the request asks for
+    them. They are optional members of `graph.node`, not two more methods:
   - `path_to` names the route's target. The daemon parses both endpoints as
     `SymbolRef`s and runs `replen_graph::queries::path` once, from `node` to
     `path_to`, with `filters.depth` as the bound; a file or a note endpoint is
@@ -788,10 +800,10 @@ in the kernel's `DISPLAY_KINDS`: that is the closed set a cell may emit through
 
 The child runs a session has, one row each, in spawn order.
 
-| member | meaning |
-|---|---|
+| member     | meaning                                                                                                                                                                |
+| ---------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `agents[]` | one entry per child: `id`, `role`, `state`, and - when the runtime knows them - `task`, `model`, `elapsed`, `tokens`, `cost`, `lane`, `transcript`, `summary`, `error` |
-| `hidden` | how many rows the bound left out; absent when nothing was cut |
+| `hidden`   | how many rows the bound left out; absent when nothing was cut                                                                                                          |
 
 `state` is the closed set `queued`, `planning`, `acting`, `reviewing`, `done`,
 `idle`, `waiting`, `failed`. The first five are the run machine a client draws
@@ -829,11 +841,11 @@ for the TUI Subagents view.
 
 The names the session's kernel holds, split by what they are bound to.
 
-| member | meaning |
-|---|---|
-| `variables[]` | one entry per binding that is not callable: `name`, `kind` |
-| `functions[]` | the same for a callable binding |
-| `hidden` | how many names the bound left out; absent when nothing was cut |
+| member        | meaning                                                        |
+| ------------- | -------------------------------------------------------------- |
+| `variables[]` | one entry per binding that is not callable: `name`, `kind`     |
+| `functions[]` | the same for a callable binding                                |
+| `hidden`      | how many names the bound left out; absent when nothing was cut |
 
 `kind` is `constant`, `function` or `unknown`. The last is a name the cell read
 that the inventory has never been told about, which is the ordinary case after
@@ -854,7 +866,7 @@ and states that empty table once, so a client that keeps the newest fact clears
 the previous run's names rather than drawing names after the process that held
 them ended.
 
-A *redefinition* the frame does not restate - a `def` over an existing name -
+A _redefinition_ the frame does not restate - a `def` over an existing name -
 keeps one row and the kind the frame last stated. The frame reports what a cell
 **added**, not what it overwrote, and this daemon does not read Python to learn
 more: the interpreter is the only authority on a namespace, and a second reader
@@ -864,12 +876,12 @@ would be a second interpreter.
 
 Per-cell symbol metadata emitted by the runtime and projected per terminal.
 
-| member | meaning |
-|---|---|
-| `terminal` | terminal id the cell ran in (`main` for the session kernel) |
+| member      | meaning                                                     |
+| ----------- | ----------------------------------------------------------- |
+| `terminal`  | terminal id the cell ran in (`main` for the session kernel) |
 | `symbols[]` | changed definitions: `name`, `kind`, `size`, `date`, `cell` |
-| `removed[]` | names that left the namespace or terminal |
-| `hidden` | rows beyond the 128-row bound |
+| `removed[]` | names that left the namespace or terminal                   |
+| `hidden`    | rows beyond the 128-row bound                               |
 
 `kind` is `function`, `class`, `constant`, `variable` or `module`; `size` is
 the UTF-8 byte length of the definition source, `date` is epoch milliseconds,
@@ -907,12 +919,12 @@ contains:
   dispatchers refuse every name but `repl` before they emit anything
   (`crates/replen-daemon/src/turn.rs`, `crates/replen-cli/src/run.rs`), so every
   `tool_call` row in a log is a `repl` call.
-- **`skill_invocation`.** `skill.call` is a capability reached *inside* a cell
+- **`skill_invocation`.** `skill.call` is a capability reached _inside_ a cell
   (`ai.skill.call(..)`, `crates/replen-cli/src/capability.rs`), so **a skill
   invocation today is one `cell_statement`** that happens to call one. The
   `skill.call` name is reserved for the producer that will write its own row.
 - **`mcp_call`.** `crates/replen-mcp` is a client now, but nothing writes an
-  `mcp.call` *event*: `ai.mcp.call` records an audit line
+  `mcp.call` _event_: `ai.mcp.call` records an audit line
   (`crates/replen-tools/src/mcp.rs`), not a `tool_call` row, and both dispatchers
   still refuse every tool name but `repl`. The name is reserved for the
   producer whose fold `H9.2d` wrote, and no log this build writes carries one.
@@ -923,14 +935,14 @@ Giving a skill invocation or an MCP call its own row is a **producer** change -
 an event that carries it - and belongs to the event work beside this
 projection, not to the fold. The projection does not invent rows.
 
-| Field | Derived from |
-|---|---|
-| `calls` | the `tool_call.started` rows of that kind |
-| `finished` | the `tool_call.finished` rows of that kind |
-| `elapsed` | the `ts` delta between a `tool_call.started` row and the `tool_call.finished` row that closes it |
+| Field             | Derived from                                                                                                    |
+| ----------------- | --------------------------------------------------------------------------------------------------------------- |
+| `calls`           | the `tool_call.started` rows of that kind                                                                       |
+| `finished`        | the `tool_call.finished` rows of that kind                                                                      |
+| `elapsed`         | the `ts` delta between a `tool_call.started` row and the `tool_call.finished` row that closes it                |
 | `failures[].code` | the `error.recorded` row's `code`, verbatim: a `String` that may hold an operator spelling or a closed-set code |
-| `failures[].seq` | the position of that `error.recorded` row |
-| `failures[].run` | the `run` of the command that caused it, not the error row's own |
+| `failures[].seq`  | the position of that `error.recorded` row                                                                       |
+| `failures[].run`  | the `run` of the command that caused it, not the error row's own                                                |
 
 A command is paired with its finish in log order, by run and tool name: the
 run loop writes the two rows adjacent, one pair per call. `elapsed` is
@@ -944,11 +956,12 @@ A failure is attributed to the kind of the `tool_call` row its `causation`
 names, and its `run` is taken from that row: an error row that names another
 run (or none) is a log defect, and the command's run is the one a caller looks
 up. An `error.recorded` whose cause is not a command - a provider timeout, say
+
 - is reported as **unattributed** rather than assigned to a kind the log never
-named.
+  named.
 
 **Attribution is only as good as the cause.** Both writers in this tree chain
-`causation` to the *previous row* (`crates/replen-cli/src/run.rs`,
+`causation` to the _previous row_ (`crates/replen-cli/src/run.rs`,
 `crates/replen-session/src/session.rs`), so for their logs `causation` is
 adjacency spelled differently. A **non-chained** cause - an `error.recorded`
 whose cause is a command several rows back, with unrelated events between -
@@ -1001,14 +1014,14 @@ reports it. Every `done` frame carries a bounded `namespace` member
 **`H9.2i` owns that append**; this section is the row's shape and what it may
 carry, and the last paragraph says what is not wired yet.
 
-| Field | Meaning |
-|---|---|
-| `session` | the session whose log holds the row |
-| `run` | the run the cell belongs to |
-| `cell` | the kernel's cell id, as the `done` frame named it |
-| `added` | the names bound after the cell that were not bound before it, each `{name, kind}` with `kind` `constant` or `function` |
-| `read` | the names bound before the cell that the cell's own statements load |
-| `hidden` | how many names the report dropped |
+| Field     | Meaning                                                                                                                |
+| --------- | ---------------------------------------------------------------------------------------------------------------------- |
+| `session` | the session whose log holds the row                                                                                    |
+| `run`     | the run the cell belongs to                                                                                            |
+| `cell`    | the kernel's cell id, as the `done` frame named it                                                                     |
+| `added`   | the names bound after the cell that were not bound before it, each `{name, kind}` with `kind` `constant` or `function` |
+| `read`    | the names bound before the cell that the cell's own statements load                                                    |
+| `hidden`  | how many names the report dropped                                                                                      |
 
 It is a vector of facts, never a score, and each member is one the runtime
 observed:
@@ -1097,19 +1110,19 @@ and each is worth more than the rating it replaces:
 `replen_telemetry::McpUseReport::project` is the fold, and it reports **four
 separate counts per server** - never a merged one:
 
-| Field | Meaning |
-|---|---|
-| `calls` | `mcp.call` rows naming the server |
-| `tools` | the tool names called, each with its own count |
-| `returned_bytes` | the bytes of the answer digests that succeeded |
-| `elapsed` | the `ts` delta between each call's two rows |
-| `used_downstream` | answers carrying an identifier found in later text |
-| `unused` | answers carrying an identifier found nowhere later |
-| `no_identifier` | answers carrying no identifier this fold knows, so use is not observable |
-| `requeried` | calls followed by a near-identical query to the same server |
-| `failed` | `ok: false`, or an `error.recorded` whose `causation` names the call |
-| `empty` | a successful call whose answer was empty |
-| `unmeasured` | a call with no `tool_call.finished` row |
+| Field             | Meaning                                                                  |
+| ----------------- | ------------------------------------------------------------------------ |
+| `calls`           | `mcp.call` rows naming the server                                        |
+| `tools`           | the tool names called, each with its own count                           |
+| `returned_bytes`  | the bytes of the answer digests that succeeded                           |
+| `elapsed`         | the `ts` delta between each call's two rows                              |
+| `used_downstream` | answers carrying an identifier found in later text                       |
+| `unused`          | answers carrying an identifier found nowhere later                       |
+| `no_identifier`   | answers carrying no identifier this fold knows, so use is not observable |
+| `requeried`       | calls followed by a near-identical query to the same server              |
+| `failed`          | `ok: false`, or an `error.recorded` whose `causation` names the call     |
+| `empty`           | a successful call whose answer was empty                                 |
+| `unmeasured`      | a call with no `tool_call.finished` row                                  |
 
 A call that **failed**, a call that returned **nothing**, and a call that
 returned something **unused** mean three different things and are counted
@@ -1134,7 +1147,6 @@ answer the log kept, not the bytes on the wire. And as the section above says,
 no producer writes an `mcp.call` row yet: this is the shape the fold reads, and
 a test that folds a recording is the proof of the arithmetic, not a claim that
 this build's logs contain it.
-
 
 ### The session's context, section by section
 
@@ -1193,22 +1205,22 @@ The view reads the projection from a `display` fact whose `kind` is
 it lands the view answers `client.unreported`. The fact's `data` is the whole
 document, and every member is required:
 
-| Member | Meaning |
-|---|---|
-| `session` | the session the projection folds |
-| `commands[]` | the four kinds, each exactly once, in projection order |
-| `commands[].kind` | `cell_statement`, `skill_invocation`, `tool_call` or `mcp_call` |
-| `commands[].calls` / `.finished` | the started and finished rows of that kind |
-| `commands[].elapsed_ms` | the summed `ts` delta, or `null` when a call did not pair |
-| `commands[].failures[]` | `seq`, `code` and `run` (or `null`), as the projection reports them |
-| `unattributed[]` | failures whose cause is not a command, in the same shape |
-| `namespace[]` | one cell's `cell`, `run`, `added[]` (`name`, `kind`), `read[]` and `hidden` |
-| `output.cells[]` | one cell's `produced`, and `delivered`/`saved` (or `null`) |
-| `output.produced` / `.delivered` / `.saved` / `.unmeasured` / `.whole` | the session's totals |
-| `cache.calls` / `.input` / `.read` / `.write` | the provider's prompt and cache counts |
-| `cache.read_percent` | `read / input` in whole percent, or `null` with no prompt |
-| `mcp.servers[]` | `server`, `calls`, `tools[]` (`tool`, `calls`), `returned_bytes`, `elapsed_ms`, `used_downstream`, `unused`, `no_identifier`, `requeried`, `failed`, `empty`, `unmeasured` |
-| `mcp.unparsed` / `.orphans` | rows whose server could not be read, and finishes with no start |
+| Member                                                                 | Meaning                                                                                                                                                                    |
+| ---------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `session`                                                              | the session the projection folds                                                                                                                                           |
+| `commands[]`                                                           | the four kinds, each exactly once, in projection order                                                                                                                     |
+| `commands[].kind`                                                      | `cell_statement`, `skill_invocation`, `tool_call` or `mcp_call`                                                                                                            |
+| `commands[].calls` / `.finished`                                       | the started and finished rows of that kind                                                                                                                                 |
+| `commands[].elapsed_ms`                                                | the summed `ts` delta, or `null` when a call did not pair                                                                                                                  |
+| `commands[].failures[]`                                                | `seq`, `code` and `run` (or `null`), as the projection reports them                                                                                                        |
+| `unattributed[]`                                                       | failures whose cause is not a command, in the same shape                                                                                                                   |
+| `namespace[]`                                                          | one cell's `cell`, `run`, `added[]` (`name`, `kind`), `read[]` and `hidden`                                                                                                |
+| `output.cells[]`                                                       | one cell's `produced`, and `delivered`/`saved` (or `null`)                                                                                                                 |
+| `output.produced` / `.delivered` / `.saved` / `.unmeasured` / `.whole` | the session's totals                                                                                                                                                       |
+| `cache.calls` / `.input` / `.read` / `.write`                          | the provider's prompt and cache counts                                                                                                                                     |
+| `cache.read_percent`                                                   | `read / input` in whole percent, or `null` with no prompt                                                                                                                  |
+| `mcp.servers[]`                                                        | `server`, `calls`, `tools[]` (`tool`, `calls`), `returned_bytes`, `elapsed_ms`, `used_downstream`, `unused`, `no_identifier`, `requeried`, `failed`, `empty`, `unmeasured` |
+| `mcp.unparsed` / `.orphans`                                            | rows whose server could not be read, and finishes with no start                                                                                                            |
 
 **`null` is the projection's `unknown`, and an absent member is malformed.** A
 parser that read them the same way would report a missing measurement as a
@@ -1290,16 +1302,16 @@ totals, and the verb prints them. It reads no clock - a call's latency is the
 `ts` delta between its two rows - so the same log reports the same numbers
 however long after the run it is read.
 
-| Field | Derived from |
-|---|---|
-| `models[].calls` / `finished` | the `model_call.started` and `.finished` rows naming that provider and model |
-| `models[].input` / `output` | the `input_tokens` and `output_tokens` of its finished rows, summed |
-| `models[].latency` | the `ts` delta between a call's two rows, summed; `unknown` when one call did not pair |
-| `models[].cache_hit_rate` | **nothing**: `model_call.finished` records no cached tokens, so the rate is `null`, never `0` |
-| `runs[].reserved` / `settled` | the `reserved` and `actual` of the `budget.settled` rows naming that run, summed |
-| `runs[].interventions` / `denied` | the `permission.answered` rows naming that run, and how many of them said `allowed: false` |
-| `runs[].failures` | the `error.recorded` rows naming that run |
-| `totals` | the sums of the rows above, plus `failures_without_run` |
+| Field                             | Derived from                                                                                  |
+| --------------------------------- | --------------------------------------------------------------------------------------------- |
+| `models[].calls` / `finished`     | the `model_call.started` and `.finished` rows naming that provider and model                  |
+| `models[].input` / `output`       | the `input_tokens` and `output_tokens` of its finished rows, summed                           |
+| `models[].latency`                | the `ts` delta between a call's two rows, summed; `unknown` when one call did not pair        |
+| `models[].cache_hit_rate`         | **nothing**: `model_call.finished` records no cached tokens, so the rate is `null`, never `0` |
+| `runs[].reserved` / `settled`     | the `reserved` and `actual` of the `budget.settled` rows naming that run, summed              |
+| `runs[].interventions` / `denied` | the `permission.answered` rows naming that run, and how many of them said `allowed: false`    |
+| `runs[].failures`                 | the `error.recorded` rows naming that run                                                     |
+| `totals`                          | the sums of the rows above, plus `failures_without_run`                                       |
 
 ### Attribution stops at the run
 
@@ -1406,22 +1418,22 @@ turn ends and `session.cancel` can arrive while it is still running.
 The daemon publishes these kinds for one run. `data` is the daemon's, so a
 member may be added; a client that does not know a kind ignores it.
 
-| Kind | `data` |
-|---|---|
-| `prompt.submitted` | `run`, `text`, `origin` - `user` for the owner, `job` for the harness's wake turn; `system_kind` - `wake` or `goal` for a job turn |
-| `prompt.injected` | `run`, `text`, `origin` - a queued steer prompt appended as a user turn at a model boundary |
-| `run.started` | `run` |
-| `tool_call.started` | `run`, `call`, `tool`, `arguments` |
-| `display` | `run`, `kind`, `data`, `origin` - one typed display fact (`ADR-0009`) |
-| `tool_call.finished` | `run`, `call`, `tool`, `ok`, `summary` |
-| `context.round` | `run`, `call`, `attempt`, `model`, `messages[]` - the exact messages one attempt sends, each with `role`, `text`, `tokens_est` and optional `meta`; `outline[]` - labeled client jump targets with `id`, `label`, `kind`, `role`, `message`, `start_line`, `end_line`, `tokens_est` and `preview` |
-| `turn.delta` | `run`, `call`, `attempt`, `text` - one coalesced batch of one attempt's answer, published while the turn runs |
-| `reasoning.delta` | `run`, `call`, `attempt`, `text`, `elapsed_ms` - one displayable provider reasoning summary fragment for one model call, kept separate from answer deltas; `elapsed_ms` is measured from the request that opened the attempt |
-| `reasoning.block` | `run`, `call`, `attempt`, `kind`, `displayable`, `elapsed_ms`, `seconds` - one completed provider reasoning block; opaque/unavailable blocks are labelled rather than invented |
-| `reasoning.finished` | `run`, `call`, `attempt`, `elapsed_ms`, `seconds` - the final duration of one displayable reasoning span, published once when the model moves on to text, a tool call, a completed block or the run end |
-| `error.recorded` | `run`, `code`, `message` - a run that failed |
-| `run.finished` | `run`, `stop`, `turns`, `tool_calls`, `weighted` |
-| `spend.checked` | `action`, `resource`, `decision`, `code` - pre-spend gate audit (no prompt or credential) |
+| Kind                 | `data`                                                                                                                                                                                                                                                                                            |
+| -------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `prompt.submitted`   | `run`, `text`, `origin` - `user` for the owner, `job` for the harness's wake turn; `system_kind` - `wake` or `goal` for a job turn                                                                                                                                                                |
+| `prompt.injected`    | `run`, `text`, `origin` - a queued steer prompt appended as a user turn at a model boundary                                                                                                                                                                                                       |
+| `run.started`        | `run`                                                                                                                                                                                                                                                                                             |
+| `tool_call.started`  | `run`, `call`, `tool`, `arguments`                                                                                                                                                                                                                                                                |
+| `display`            | `run`, `kind`, `data`, `origin` - one typed display fact (`ADR-0009`)                                                                                                                                                                                                                             |
+| `tool_call.finished` | `run`, `call`, `tool`, `ok`, `summary`                                                                                                                                                                                                                                                            |
+| `context.round`      | `run`, `call`, `attempt`, `model`, `messages[]` - the exact messages one attempt sends, each with `role`, `text`, `tokens_est` and optional `meta`; `outline[]` - labeled client jump targets with `id`, `label`, `kind`, `role`, `message`, `start_line`, `end_line`, `tokens_est` and `preview` |
+| `turn.delta`         | `run`, `call`, `attempt`, `text` - one coalesced batch of one attempt's answer, published while the turn runs                                                                                                                                                                                     |
+| `reasoning.delta`    | `run`, `call`, `attempt`, `text`, `elapsed_ms` - one displayable provider reasoning summary fragment for one model call, kept separate from answer deltas; `elapsed_ms` is measured from the request that opened the attempt                                                                      |
+| `reasoning.block`    | `run`, `call`, `attempt`, `kind`, `displayable`, `elapsed_ms`, `seconds` - one completed provider reasoning block; opaque/unavailable blocks are labelled rather than invented                                                                                                                    |
+| `reasoning.finished` | `run`, `call`, `attempt`, `elapsed_ms`, `seconds` - the final duration of one displayable reasoning span, published once when the model moves on to text, a tool call, a completed block or the run end                                                                                           |
+| `error.recorded`     | `run`, `code`, `message` - a run that failed                                                                                                                                                                                                                                                      |
+| `run.finished`       | `run`, `stop`, `turns`, `tool_calls`, `weighted`                                                                                                                                                                                                                                                  |
+| `spend.checked`      | `action`, `resource`, `decision`, `code` - pre-spend gate audit (no prompt or credential)                                                                                                                                                                                                         |
 
 A reasoning span opens when the attempt's request is sent, after
 `context.round`, and not at the first displayed fragment: the wait for the
@@ -1467,13 +1479,13 @@ daemon registers it before the bridge starts it, the cell may end, and the job
 outlives the turn that started it. The daemon publishes four kinds beside the
 run's own, and one flush record for the turn a job wakes:
 
-| Kind | `data` |
-|---|---|
-| `job.started` | `run`, `id`, `capability` - the deferred call was registered |
-| `job.progress` | `run`, `id`, `capability`, `line`, `elapsed` - one line, in milliseconds |
-| `job.milestone` | `run`, `id`, `line`, `index` - a matching `wake_on` line that may start a turn |
-| `job.finished` | `run`, `id`, `capability`, `exit`, `digest`, `artifact`, `elapsed` - the one terminal frame |
-| `jobs.flush` | `run`, `reason`, `ids`, `order` - the record of one turn boundary |
+| Kind            | `data`                                                                                      |
+| --------------- | ------------------------------------------------------------------------------------------- |
+| `job.started`   | `run`, `id`, `capability` - the deferred call was registered                                |
+| `job.progress`  | `run`, `id`, `capability`, `line`, `elapsed` - one line, in milliseconds                    |
+| `job.milestone` | `run`, `id`, `line`, `index` - a matching `wake_on` line that may start a turn              |
+| `job.finished`  | `run`, `id`, `capability`, `exit`, `digest`, `artifact`, `elapsed` - the one terminal frame |
+| `jobs.flush`    | `run`, `reason`, `ids`, `order` - the record of one turn boundary                           |
 
 `id` is the kernel's call id (`call-<n>`); `run` is the run whose kernel
 registered it, because call ids restart with every kernel. `exit` is one word -
@@ -1562,13 +1574,13 @@ whose `workflow:name@path` artifact is not accepted is refused with
 
 A workflow run publishes its own kinds beside the ordinary `run.started`:
 
-| Kind | `data` |
-|---|---|
-| `run.started` | `run` |
-| `workflow.started` | `run`, `workflow`, `hash`, `sealed`, `item` |
-| `workflow.step` | `run`, `node`, `outcome`, `edge?`, `next?`, `finished?` |
-| `workflow.finished` | `run`, `state`, `steps`, `item`, `detached` |
-| `question.asked` | `question`, `prompt`, `options` |
+| Kind                | `data`                                                                           |
+| ------------------- | -------------------------------------------------------------------------------- |
+| `run.started`       | `run`                                                                            |
+| `workflow.started`  | `run`, `workflow`, `hash`, `sealed`, `item`                                      |
+| `workflow.step`     | `run`, `node`, `outcome`, `edge?`, `next?`, `finished?`                          |
+| `workflow.finished` | `run`, `state`, `steps`, `item`, `detached`                                      |
+| `question.asked`    | `question`, `prompt`, `options`                                                  |
 | `question.answered` | `question`, `state` (`answered`, `declined` or `cancelled`), `index?`, `source?` |
 
 `workflow.step` is one node entry: `outcome` is `succeeded`, `failed`,
@@ -1644,13 +1656,13 @@ returns, so a cell's facts arrive together at its end rather than while it runs.
 
 A prompt is refused, before a run id is minted, with one of these codes:
 
-| Code | Class | When |
-|---|---|---|
-| `protocol.unknown_session` | terminal | the session does not exist |
-| `protocol.unknown_agent` | terminal | the session's `agent` is not a role this build knows |
-| `provider.not_admitted` | needs-human | the daemon has no provider configured |
-| `budget.exhausted` | needs-human | the pool cannot promise one ordinary turn |
-| `protocol.invalid_request` | terminal | a run is already in flight for the session, or another process holds its run lock |
+| Code                       | Class       | When                                                                              |
+| -------------------------- | ----------- | --------------------------------------------------------------------------------- |
+| `protocol.unknown_session` | terminal    | the session does not exist                                                        |
+| `protocol.unknown_agent`   | terminal    | the session's `agent` is not a role this build knows                              |
+| `provider.not_admitted`    | needs-human | the daemon has no provider configured                                             |
+| `budget.exhausted`         | needs-human | the pool cannot promise one ordinary turn                                         |
+| `protocol.invalid_request` | terminal    | a run is already in flight for the session, or another process holds its run lock |
 
 `session.cancel` carries the session and, optionally, the run. Absent means
 the session's in-flight run. With `job` it names one deferred capability call
@@ -1757,7 +1769,7 @@ and `cursor` equals the last sequence it received. That must hold with a filter
 set, including when the log's tail belongs to a session the filter hides, and
 including when nothing matches at all.
 
-A subscriber that stops *reading* is a different case, and it is disconnected
+A subscriber that stops _reading_ is a different case, and it is disconnected
 rather than buffered: its cursor is still in the log, so reconnecting from it
 fills the gap. The daemon shuts the socket down rather than leaving a reader
 waiting, so an overflowing client costs its queue and then nothing. That
@@ -1772,7 +1784,7 @@ client that connects and sends nothing parks two threads, which is the ordinary
 price of a blocking accept loop. There is no idle timeout, deliberately: a
 client that waits between prompts is behaving correctly, and reaping it for
 being quiet would break the case the protocol exists to serve. The disconnect
-above is for a client that has stopped *reading*, which is a different thing.
+above is for a client that has stopped _reading_, which is a different thing.
 
 ## The test selection
 
@@ -1853,7 +1865,7 @@ file the index has never seen is selected rather than silently omitted; a path
 the graph does not hold is a named `unindexed` blind spot.
 
 **Every answer carries the same sentence: a subset for iteration; the merge
-gate runs the full suite.** A selection is regression-test *candidate*
+gate runs the full suite.** A selection is regression-test _candidate_
 selection, and no surface may present it as a substitute for the gate. The
 graph records the commit it was built from; a caller that names another one is
 refused, because a test set read from another tree is a wrong answer rather
@@ -1914,6 +1926,7 @@ always present: a surface that drops it must not present the rows as a gate.
   than being silently absent from the model's world. The HTTP capability's
   client allowlist comes from the workspace's `[network] allow` entries and its
   permission decision from `net.http`; an empty allowlist reaches nothing.
+
 ## The workflow graph
 
 `workflow.graph` is the one read a client has for a run. The daemon resolves the
