@@ -15,7 +15,7 @@ keywords.workspace = true
 categories.workspace = true
 
 [dependencies]
-wasmtime = { version = "=51.0.0", default-features = false, features = [
+wasmtime = { version = "=51.0.2", default-features = false, features = [
   "component-model",
   "cranelift",
   "runtime",
