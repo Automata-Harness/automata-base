@@ -490,8 +490,7 @@ mod tests {
     }
 
     #[test]
-    fn a_remove_is_a_deleted_diff_with_no_hunks()
-    -> Result<(), Box<dyn std::error::Error>> {
+    fn a_remove_is_a_deleted_diff_with_no_hunks() -> Result<(), Box<dyn std::error::Error>> {
         let result = json!({
             "path": "src/gone.rs",
             "removed": true,
