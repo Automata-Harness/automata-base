@@ -141,7 +141,7 @@ def check_headers(root: pathlib.Path) -> list[str]:
     problems: list[str] = []
     for rel in tracked(root):
         path = root / rel
-        if path.is_symlink() or not path.is_file() or not is_source(path):
+        if not path.is_file() or not is_source(path):
             continue
         if rel not in baseline and not has_header(path):
             problems.append(

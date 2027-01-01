@@ -1,0 +1,32 @@
+# Skills an item may name without a declaration, and the reason each one is
+# allowed to stay a name.
+#
+# `scripts/gates/skills.py` fails when an item's `skills:` field names a skill
+# with no `.replen/skills/<name>/SKILL.toml`. That is the rule, and the default
+# answer to a missing skill is to author it or to take the name out of the item.
+#
+# This table is the one exception, and it is a file rather than a flag on
+# purpose. A name retired here is retired in the repository, for every run and
+# every reviewer, with the sentence that says why. `skills.py` refuses a reason
+# that is not a string, one under four words, and one that names no existing
+# path or test; it also refuses an entry whose name *does* have a declaration:
+# a name that exists needs no excuse.
+#
+# What belongs here: a skill that was decided against, not one that is late.
+# "Nobody has written it yet" is the gap this gate exists to close; a name that
+# is merely unwritten comes out of the item. What belongs here is a name whose
+# guidance is now somewhere else - a document, a gate step, another skill - and
+# the reason says where.
+#
+# The shape, one line per name, alphabetical:
+#
+#   [retired]
+#   example-name = "Superseded by docs/skills.md, which is the contract it restated."
+#
+# Empty today: S5.1b authored the eight skills the plan needs and removed every
+# other name from the items that carried it, rather than retiring a name whose
+# guidance does not exist anywhere. The removals are recorded in
+# `.replen/skills/README.md`, which is the list a future item should read before
+# adding a name back.
+
+[retired]

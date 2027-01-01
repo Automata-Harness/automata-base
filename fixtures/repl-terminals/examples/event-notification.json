@@ -1,0 +1,15 @@
+{
+  "schema": "replen.terminal-event.v1",
+  "seq": 2,
+  "ts_ms": 1050,
+  "chat_session_id": "chat_1",
+  "terminal_id": "main",
+  "run_id": "run_1",
+  "kind": "notification",
+  "cursor": "c0:2",
+  "read_only": false,
+  "payload": {
+    "state": "idle",
+    "run_state": "ok"
+  }
+}

@@ -1,0 +1,23 @@
+{
+  "action": "opened",
+  "pull_request": {
+    "base": {
+      "ref": "main"
+    },
+    "body": "Tries a new parser.",
+    "draft": false,
+    "head": {
+      "ref": "feature/parser",
+      "sha": "abc123def456"
+    },
+    "number": 11,
+    "title": "Change widget parsing"
+  },
+  "repository": {
+    "full_name": "owner/repo"
+  },
+  "sender": {
+    "login": "alice",
+    "type": "User"
+  }
+}

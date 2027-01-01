@@ -1,0 +1,23 @@
+{
+  "labels": [
+    {
+      "title": "replen"
+    }
+  ],
+  "object_attributes": {
+    "action": "open",
+    "description": "Body text",
+    "iid": 3,
+    "title": "Fix GitLab widget",
+    "updated_at": "2026-12-24T10:00:00Z"
+  },
+  "object_kind": "issue",
+  "project": {
+    "id": 42,
+    "path_with_namespace": "group/project"
+  },
+  "user": {
+    "id": 7,
+    "username": "alice"
+  }
+}

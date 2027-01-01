@@ -2,10 +2,14 @@
 
 ## Current phase
 
-Pre-production, private repositories only: <code>main</code> is the active
-branch with one squashed root commit, workflows remain disabled, and no public
-package, mirror, Pages or public release is enabled. Production activation is
-owner-gated (see the umbrella docs/runbooks/production-activation.md).
+Public pre-1.0. The 13 component/umbrella repositories are public; `dev` is the
+default integration branch and `main` is release-only. CI, security workflows,
+rulesets, Renovate and release-plz are active. The 65 `replen-base` crates,
+`replen-cli`, `replen-tui` and `replen-tui-mcp` are published to
+crates.io; GUI/Web/daemon crates are experimental and unpublished. The strict
+Rust gate (zero suppressions) is a prerequisite for the public flip and for
+publication. See [ADR-0001](docs/adr/0001-public-visibility-and-publishing.md)
+and [the public activation runbook](docs/runbooks/production-activation.md).
 
 ## Themes
 
@@ -23,13 +27,14 @@ decisions and public launch dates are never implied by roadmap text.
 
 ## Release cadence and changelog
 
-- No fixed public cadence while private. Release candidates are cut from a
-  green pinned umbrella/component state and tagged only by the owner/release
-  authority (<code>v0.1.0-rc.1</code> is the current private candidate checkpoint).
-- Production release flow: component change -> component tag -> umbrella pin
-  update/lockfiles -> release dry-run/sign/verify -> install smoke -> rollback
-  rehearsal -> owner approval.
+- Public cadence follows the release-plz version/changelog PR into `dev`, a
+  release PR `dev -> main`, and a protected `v*` tag on `main`.
+- The tag runs `release.yml`, which publishes the eligible crates to crates.io
+  through the `release` environment and trusted publishing, and creates the
+  GitHub release.
+- Component release: component change -> release-plz PR -> component tag ->
+  `bump-component-pins` updates the umbrella gitlinks, `versions.toml` and
+  `Cargo.lock` -> install smoke -> rollback rehearsal -> owner approval.
 - [CHANGELOG.md](CHANGELOG.md) is generated from Angular commits by
-  release-plz/git-cliff when the release flow runs; never hand-publish packages,
-  mirrors or public release notes while private. Roadmap/changelog changes follow
-  the same review/DCO process as code.
+  release-plz/git-cliff. Roadmap/changelog changes follow the same review and
+  DCO process as code.

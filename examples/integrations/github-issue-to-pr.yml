@@ -1,0 +1,30 @@
+# SPDX-License-Identifier: MIT OR Apache-2.0
+name: Replen issue fix
+
+on:
+  issues:
+    types: [opened, reopened, labeled]
+
+permissions:
+  contents: write
+  issues: write
+  pull-requests: write
+
+jobs:
+  replen:
+    if: contains(github.event.issue.labels.*.name, 'replen')
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: replen-harness/replen@v0.1.0
+        with:
+          token: ${{ github.token }}
+          llm-provider: mock
+          policy: .github/replen-policy.json
+          target-branch: main
+          trigger-label: replen
+          max-turns: '6'
+          max-tokens: '150000'
+          max-tool-calls: '16'

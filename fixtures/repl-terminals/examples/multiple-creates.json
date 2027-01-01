@@ -1,0 +1,38 @@
+{
+  "schema": "replen.terminal-batch-example.v1",
+  "calls": [
+    {
+      "tool": "terminal_create",
+      "args": {
+        "id": "main",
+        "kind": "python"
+      }
+    },
+    {
+      "tool": "terminal_create",
+      "args": {
+        "id": "helper",
+        "kind": "python"
+      }
+    },
+    {
+      "tool": "terminal_create",
+      "args": {
+        "id": "worker",
+        "kind": "program",
+        "argv": [
+          "python3",
+          "-V"
+        ]
+      }
+    }
+  ],
+  "expected": {
+    "created": [
+      "main",
+      "helper",
+      "worker"
+    ],
+    "state": "idle"
+  }
+}

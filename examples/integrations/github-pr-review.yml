@@ -1,0 +1,27 @@
+# SPDX-License-Identifier: MIT OR Apache-2.0
+name: Replen PR review
+
+on:
+  pull_request:
+    types: [opened, synchronize, reopened, ready_for_review]
+
+permissions:
+  contents: read
+  issues: write
+  pull-requests: write
+
+jobs:
+  review:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: replen-harness/replen@v0.1.0
+        with:
+          token: ${{ github.token }}
+          llm-provider: mock
+          policy: .github/replen-policy.json
+          trigger-label: replen
+          max-turns: '6'
+          max-tokens: '150000'

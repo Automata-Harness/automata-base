@@ -1,0 +1,228 @@
+{
+  "version": 1,
+  "tasks": [
+    {
+      "id": "sym-parse-file",
+      "category": "symbol",
+      "query": ["read a tool package manifest file into its validated package representation"],
+      "expected": {
+        "path": "crates/replen-repl-tools/src/lib.rs",
+        "name": "parse_file"
+      },
+      "needs_read": true
+    },
+    {
+      "id": "sym-retrieve",
+      "category": "symbol",
+      "query": ["answer a corpus query using the recorded revision and token budget"],
+      "expected": {
+        "path": "crates/replen-knowledge/src/absorb_retrieve.rs",
+        "name": "retrieve"
+      },
+      "needs_read": true
+    },
+    {
+      "id": "sym-bridge-call",
+      "category": "symbol",
+      "query": ["send one capability call frame and return the host answer"],
+      "expected": {
+        "path": "python/replen_runtime/ai/_bridge.py",
+        "name": "call"
+      },
+      "needs_read": true
+    },
+    {
+      "id": "sym-repl-mcp-wrap",
+      "category": "symbol",
+      "query": ["wrap MCP list and call verbs into per server namespaces"],
+      "expected": {
+        "path": "python/replen_runtime/ai/repl_mcp.py",
+        "name": "wrap"
+      },
+      "needs_read": true
+    },
+    {
+      "id": "sym-parse-grant",
+      "category": "symbol",
+      "query": ["parse a filesystem access grant declaration from a manifest"],
+      "expected": {
+        "path": "crates/replen-repl-tools/src/lib.rs",
+        "name": "parse_grant"
+      },
+      "needs_read": true
+    },
+    {
+      "id": "sym-reader",
+      "category": "symbol",
+      "query": ["open a graph reader over a workspace root"],
+      "expected": {
+        "path": "crates/replen-graph/src/queries.rs",
+        "name": "reader"
+      },
+      "needs_read": true
+    },
+    {
+      "id": "sym-impact",
+      "category": "symbol",
+      "query": ["compute the reverse closure of a node with a depth bound"],
+      "expected": {
+        "path": "crates/replen-graph/src/queries.rs",
+        "name": "impact"
+      },
+      "needs_read": true
+    },
+    {
+      "id": "sym-validate-slug",
+      "category": "symbol",
+      "query": ["validate a package slug is lowercase kebab case"],
+      "expected": {
+        "path": "crates/replen-repl-tools/src/lib.rs",
+        "name": "validate_slug"
+      },
+      "needs_read": true
+    },
+    {
+      "id": "doc-absorb-index",
+      "category": "doc",
+      "query": [
+        "corpus index keyed by content hash rendered canonically refusal of another revision"
+      ],
+      "expected": {
+        "path": "crates/replen-knowledge/src/absorb_index.rs"
+      },
+      "needs_read": false
+    },
+    {
+      "id": "doc-context-fusion",
+      "category": "doc",
+      "query": ["reciprocal rank fusion of notes decisions labels symbols graph and code signals"],
+      "expected": {
+        "path": "crates/replen-knowledge/src/fusion.rs"
+      },
+      "needs_read": false
+    },
+    {
+      "id": "doc-extension-surfaces",
+      "category": "doc",
+      "query": [
+        "four independent extension surfaces skills REPL-Tools Go plugins REPL-MCP trust models"
+      ],
+      "expected": {
+        "path": "docs/extensions.md"
+      },
+      "needs_read": false
+    },
+    {
+      "id": "doc-security-claims",
+      "category": "doc",
+      "query": [
+        "containment boundary Landlock permission broker sandbox extensions untrusted until reviewed"
+      ],
+      "expected": {
+        "path": "docs/security.md"
+      },
+      "needs_read": false
+    },
+    {
+      "id": "code-kestrel",
+      "category": "codename",
+      "query": ["Kestrel"],
+      "expected": {
+        "path": "crates/replen-knowledge/src/fusion.rs"
+      },
+      "needs_read": false
+    },
+    {
+      "id": "code-marlin",
+      "category": "codename",
+      "query": ["Marlin"],
+      "expected": {
+        "path": "crates/replen-cli/src/extensions.rs"
+      },
+      "needs_read": false
+    },
+    {
+      "id": "code-orchid",
+      "category": "codename",
+      "query": ["Orchid"],
+      "expected": {
+        "path": "python/replen_runtime/policy/imports.py"
+      },
+      "needs_read": false
+    },
+    {
+      "id": "ext-lighthouse",
+      "category": "external",
+      "query": ["Lighthouse specification"],
+      "expected": {
+        "target_id": "external:lighthouse"
+      },
+      "needs_read": false
+    },
+    {
+      "id": "ori-repl-tools",
+      "category": "orientation",
+      "query": ["which crate owns extension tool manifest validation"],
+      "expected": {
+        "path_prefix": "crates/replen-repl-tools"
+      },
+      "needs_read": false
+    },
+    {
+      "id": "ori-graph",
+      "category": "orientation",
+      "query": ["where is the graph query crate"],
+      "expected": {
+        "path_prefix": "crates/replen-graph"
+      },
+      "needs_read": false
+    },
+    {
+      "id": "ori-policy",
+      "category": "orientation",
+      "query": ["where are Python runtime policy checks"],
+      "expected": {
+        "path_prefix": "python/replen_runtime/policy"
+      },
+      "needs_read": false
+    },
+    {
+      "id": "id-load-manifest",
+      "category": "identifier",
+      "query": ["load_manifest"],
+      "expected": {
+        "path": "crates/replen-repl-tools/src/lib.rs",
+        "name": "load_manifest"
+      },
+      "needs_read": true
+    },
+    {
+      "id": "id-corpus-index",
+      "category": "identifier",
+      "query": ["CorpusIndex"],
+      "expected": {
+        "path": "crates/replen-knowledge/src/absorb_index.rs",
+        "name": "CorpusIndex"
+      },
+      "needs_read": true
+    },
+    {
+      "id": "neg-quantum",
+      "category": "negative",
+      "query": ["xylophonic quasar hypergrid telemetry"],
+      "expected": {
+        "none": true
+      },
+      "needs_read": false
+    },
+    {
+      "id": "neg-zephyr",
+      "category": "negative",
+      "query": ["Zephyr unicorn singularity ledger"],
+      "expected": {
+        "none": true
+      },
+      "needs_read": false
+    }
+  ]
+}

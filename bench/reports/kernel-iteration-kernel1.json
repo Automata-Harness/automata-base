@@ -1,0 +1,1840 @@
+{
+  "aggregates": {
+    "arms": {
+      "knowledge": {
+        "calls_per_success": 11.0,
+        "mean_calls": 9.9,
+        "mean_calls_on_success": 10.0,
+        "mean_tokens": 4465.4,
+        "mean_tokens_on_success": 4407.78,
+        "step_success_rate": 0.9783,
+        "step_successes": 45,
+        "step_total": 46,
+        "success_rate": 0.9,
+        "successes": 9,
+        "tasks": 10,
+        "tokens_per_success": 4961.56,
+        "total_calls": 99,
+        "total_tokens": 44654
+      },
+      "naive_db": {
+        "calls_per_success": 78.5,
+        "mean_calls": 15.7,
+        "mean_calls_on_success": 12.5,
+        "mean_tokens": 7602.4,
+        "mean_tokens_on_success": 5824.0,
+        "step_success_rate": 0.4783,
+        "step_successes": 22,
+        "step_total": 46,
+        "success_rate": 0.2,
+        "successes": 2,
+        "tasks": 10,
+        "tokens_per_success": 38012.0,
+        "total_calls": 157,
+        "total_tokens": 76024
+      },
+      "naive_grep": {
+        "calls_per_success": null,
+        "mean_calls": 18.1,
+        "mean_calls_on_success": null,
+        "mean_tokens": 11648.4,
+        "mean_tokens_on_success": null,
+        "step_success_rate": 0.0217,
+        "step_successes": 1,
+        "step_total": 46,
+        "success_rate": 0.0,
+        "successes": 0,
+        "tasks": 10,
+        "tokens_per_success": null,
+        "total_calls": 181,
+        "total_tokens": 116484
+      }
+    }
+  },
+  "label": "iteration-kernel1",
+  "rows": [
+    {
+      "arm": "knowledge",
+      "budget_exceeded": false,
+      "calls": 12,
+      "category": "chain",
+      "step_count": 5,
+      "step_successes": 5,
+      "steps": [
+        {
+          "calls": 2,
+          "selected": "fs/open.c:1399-1425",
+          "success": true,
+          "tokens": 566
+        },
+        {
+          "calls": 2,
+          "selected": "fs/namei.c:3952-3967",
+          "success": true,
+          "tokens": 569
+        },
+        {
+          "calls": 2,
+          "selected": "fs/namei.c:3913-3950",
+          "success": true,
+          "tokens": 658
+        },
+        {
+          "calls": 4,
+          "selected": "fs/namei.c:3730-3786",
+          "success": true,
+          "tokens": 1069
+        },
+        {
+          "calls": 2,
+          "selected": "fs/open.c:907-1022",
+          "success": true,
+          "tokens": 1205
+        }
+      ],
+      "success": true,
+      "task": "kernel-open-chain",
+      "tokens": 4067
+    },
+    {
+      "arm": "naive_db",
+      "budget_exceeded": false,
+      "calls": 20,
+      "category": "chain",
+      "step_count": 5,
+      "step_successes": 2,
+      "steps": [
+        {
+          "calls": 4,
+          "selected": "fs/open.c:1375-1455",
+          "success": true,
+          "tokens": 2210
+        },
+        {
+          "calls": 4,
+          "selected": "net/sunrpc/debugfs.c:46-126",
+          "success": false,
+          "tokens": 1971
+        },
+        {
+          "calls": 4,
+          "selected": "fs/namei.c:3842-3922",
+          "success": true,
+          "tokens": 2191
+        },
+        {
+          "calls": 4,
+          "selected": "fs/internal.h:122-202",
+          "success": false,
+          "tokens": 2285
+        },
+        {
+          "calls": 4,
+          "selected": "fs/namei.c:3681-3761",
+          "success": false,
+          "tokens": 1878
+        }
+      ],
+      "success": false,
+      "task": "kernel-open-chain",
+      "tokens": 10535
+    },
+    {
+      "arm": "naive_grep",
+      "budget_exceeded": false,
+      "calls": 20,
+      "category": "chain",
+      "step_count": 5,
+      "step_successes": 0,
+      "steps": [
+        {
+          "calls": 4,
+          "selected": "arch/x86/crypto/aes-gcm-avx10-x86_64.S:69",
+          "success": false,
+          "tokens": 3063
+        },
+        {
+          "calls": 4,
+          "selected": "fs/9p/v9fs_vfs.h:15",
+          "success": false,
+          "tokens": 2547
+        },
+        {
+          "calls": 4,
+          "selected": "arch/x86/Kconfig:3158",
+          "success": false,
+          "tokens": 2548
+        },
+        {
+          "calls": 4,
+          "selected": "fs/afs/internal.h:45",
+          "success": false,
+          "tokens": 2881
+        },
+        {
+          "calls": 4,
+          "selected": "fs/afs/callback.c:40",
+          "success": false,
+          "tokens": 2657
+        }
+      ],
+      "success": false,
+      "task": "kernel-open-chain",
+      "tokens": 13696
+    },
+    {
+      "arm": "knowledge",
+      "budget_exceeded": false,
+      "calls": 10,
+      "category": "chain",
+      "step_count": 5,
+      "step_successes": 5,
+      "steps": [
+        {
+          "calls": 2,
+          "selected": "fs/namei.c:2714-2722",
+          "success": true,
+          "tokens": 496
+        },
+        {
+          "calls": 2,
+          "selected": "fs/namei.c:2601-2620",
+          "success": true,
+          "tokens": 615
+        },
+        {
+          "calls": 2,
+          "selected": "fs/namei.c:2568-2599",
+          "success": true,
+          "tokens": 632
+        },
+        {
+          "calls": 2,
+          "selected": "fs/namei.c:2343-2436",
+          "success": true,
+          "tokens": 1067
+        },
+        {
+          "calls": 2,
+          "selected": "fs/namei.c:2036-2060",
+          "success": true,
+          "tokens": 727
+        }
+      ],
+      "success": true,
+      "task": "kernel-namei-path",
+      "tokens": 3537
+    },
+    {
+      "arm": "naive_db",
+      "budget_exceeded": false,
+      "calls": 17,
+      "category": "chain",
+      "step_count": 5,
+      "step_successes": 2,
+      "steps": [
+        {
+          "calls": 3,
+          "selected": "fs/namei.c:2643-2723",
+          "success": true,
+          "tokens": 1477
+        },
+        {
+          "calls": 4,
+          "selected": "fs/open.c:488-568",
+          "success": false,
+          "tokens": 2003
+        },
+        {
+          "calls": 2,
+          "selected": "fs/namei.c:2562-2642",
+          "success": true,
+          "tokens": 956
+        },
+        {
+          "calls": 4,
+          "selected": "fs/namei.c:2522-2602",
+          "success": false,
+          "tokens": 1906
+        },
+        {
+          "calls": 4,
+          "selected": "include/linux/soc/mediatek/mtk-mmsys.h:1-81",
+          "success": false,
+          "tokens": 1844
+        }
+      ],
+      "success": false,
+      "task": "kernel-namei-path",
+      "tokens": 8186
+    },
+    {
+      "arm": "naive_grep",
+      "budget_exceeded": false,
+      "calls": 20,
+      "category": "chain",
+      "step_count": 5,
+      "step_successes": 0,
+      "steps": [
+        {
+          "calls": 4,
+          "selected": "fs/cachefiles/cache.c:40",
+          "success": false,
+          "tokens": 2555
+        },
+        {
+          "calls": 4,
+          "selected": "fs/ext4/crypto.c:23",
+          "success": false,
+          "tokens": 2748
+        },
+        {
+          "calls": 4,
+          "selected": "arch/x86/Makefile:357",
+          "success": false,
+          "tokens": 2654
+        },
+        {
+          "calls": 4,
+          "selected": "fs/autofs/autofs_i.h:165",
+          "success": false,
+          "tokens": 2359
+        },
+        {
+          "calls": 4,
+          "selected": "arch/x86/boot/compressed/kaslr.c:8",
+          "success": false,
+          "tokens": 2681
+        }
+      ],
+      "success": false,
+      "task": "kernel-namei-path",
+      "tokens": 12997
+    },
+    {
+      "arm": "knowledge",
+      "budget_exceeded": false,
+      "calls": 10,
+      "category": "chain",
+      "step_count": 5,
+      "step_successes": 5,
+      "steps": [
+        {
+          "calls": 2,
+          "selected": "fs/read_write.c:701-718",
+          "success": true,
+          "tokens": 515
+        },
+        {
+          "calls": 2,
+          "selected": "fs/read_write.c:549-578",
+          "success": true,
+          "tokens": 672
+        },
+        {
+          "calls": 2,
+          "selected": "mm/filemap.c:2610-2716",
+          "success": true,
+          "tokens": 1313
+        },
+        {
+          "calls": 2,
+          "selected": "mm/filemap.c:2523-2588",
+          "success": true,
+          "tokens": 1068
+        },
+        {
+          "calls": 2,
+          "selected": "fs/read_write.c:663-693",
+          "success": true,
+          "tokens": 650
+        }
+      ],
+      "success": true,
+      "task": "kernel-read-write",
+      "tokens": 4218
+    },
+    {
+      "arm": "naive_db",
+      "budget_exceeded": false,
+      "calls": 19,
+      "category": "chain",
+      "step_count": 5,
+      "step_successes": 1,
+      "steps": [
+        {
+          "calls": 3,
+          "selected": "fs/read_write.c:682-762",
+          "success": true,
+          "tokens": 1653
+        },
+        {
+          "calls": 4,
+          "selected": "fs/smb/client/misc.c:324-404",
+          "success": false,
+          "tokens": 1991
+        },
+        {
+          "calls": 4,
+          "selected": "mm/filemap.c:2444-2524",
+          "success": false,
+          "tokens": 1936
+        },
+        {
+          "calls": 4,
+          "selected": "include/trace/events/filemap.h:56-136",
+          "success": false,
+          "tokens": 1783
+        },
+        {
+          "calls": 4,
+          "selected": "fs/smb/server/vfs.c:1001-1081",
+          "success": false,
+          "tokens": 1812
+        }
+      ],
+      "success": false,
+      "task": "kernel-read-write",
+      "tokens": 9175
+    },
+    {
+      "arm": "naive_grep",
+      "budget_exceeded": false,
+      "calls": 20,
+      "category": "chain",
+      "step_count": 5,
+      "step_successes": 0,
+      "steps": [
+        {
+          "calls": 4,
+          "selected": "README:5",
+          "success": false,
+          "tokens": 2201
+        },
+        {
+          "calls": 4,
+          "selected": "fs/btrfs/file-item.c:52",
+          "success": false,
+          "tokens": 2692
+        },
+        {
+          "calls": 4,
+          "selected": "fs/fat/file.c:212",
+          "success": false,
+          "tokens": 2085
+        },
+        {
+          "calls": 4,
+          "selected": "arch/x86/kernel/amd_gart_64.c:98",
+          "success": false,
+          "tokens": 2882
+        },
+        {
+          "calls": 4,
+          "selected": "fs/pnode.c:120",
+          "success": false,
+          "tokens": 2719
+        }
+      ],
+      "success": false,
+      "task": "kernel-read-write",
+      "tokens": 12579
+    },
+    {
+      "arm": "knowledge",
+      "budget_exceeded": false,
+      "calls": 12,
+      "category": "chain",
+      "step_count": 5,
+      "step_successes": 5,
+      "steps": [
+        {
+          "calls": 2,
+          "selected": "net/socket.c:755-772",
+          "success": true,
+          "tokens": 596
+        },
+        {
+          "calls": 3,
+          "selected": "net/socket.c:739-745",
+          "success": true,
+          "tokens": 631
+        },
+        {
+          "calls": 2,
+          "selected": "net/socket.c:727-737",
+          "success": true,
+          "tokens": 601
+        },
+        {
+          "calls": 3,
+          "selected": "security/security.c:4641-4644",
+          "success": true,
+          "tokens": 627
+        },
+        {
+          "calls": 2,
+          "selected": "net/ipv4/tcp.c:1352-1361",
+          "success": true,
+          "tokens": 504
+        }
+      ],
+      "success": true,
+      "task": "kernel-socket-send",
+      "tokens": 2959
+    },
+    {
+      "arm": "naive_db",
+      "budget_exceeded": false,
+      "calls": 14,
+      "category": "chain",
+      "step_count": 5,
+      "step_successes": 5,
+      "steps": [
+        {
+          "calls": 3,
+          "selected": "net/socket.c:681-761",
+          "success": true,
+          "tokens": 1387
+        },
+        {
+          "calls": 3,
+          "selected": "net/socket.c:681-761",
+          "success": true,
+          "tokens": 1387
+        },
+        {
+          "calls": 2,
+          "selected": "net/socket.c:681-761",
+          "success": true,
+          "tokens": 973
+        },
+        {
+          "calls": 2,
+          "selected": "security/security.c:4601-4681",
+          "success": true,
+          "tokens": 1015
+        },
+        {
+          "calls": 4,
+          "selected": "net/ipv4/tcp.c:1284-1364",
+          "success": true,
+          "tokens": 2166
+        }
+      ],
+      "success": true,
+      "task": "kernel-socket-send",
+      "tokens": 6928
+    },
+    {
+      "arm": "naive_grep",
+      "budget_exceeded": false,
+      "calls": 20,
+      "category": "chain",
+      "step_count": 5,
+      "step_successes": 0,
+      "steps": [
+        {
+          "calls": 4,
+          "selected": "net/bluetooth/bnep/core.c:76",
+          "success": false,
+          "tokens": 2665
+        },
+        {
+          "calls": 4,
+          "selected": "net/bluetooth/bnep/core.c:76",
+          "success": false,
+          "tokens": 2665
+        },
+        {
+          "calls": 4,
+          "selected": "net/bluetooth/bnep/core.c:76",
+          "success": false,
+          "tokens": 2669
+        },
+        {
+          "calls": 4,
+          "selected": "crypto/algif_rng.c:133",
+          "success": false,
+          "tokens": 2544
+        },
+        {
+          "calls": 4,
+          "selected": "net/tls/tls_sw.c:907",
+          "success": false,
+          "tokens": 2584
+        }
+      ],
+      "success": false,
+      "task": "kernel-socket-send",
+      "tokens": 13127
+    },
+    {
+      "arm": "knowledge",
+      "budget_exceeded": false,
+      "calls": 9,
+      "category": "chain",
+      "step_count": 4,
+      "step_successes": 4,
+      "steps": [
+        {
+          "calls": 2,
+          "selected": "kernel/sched/core.c:6775-6787",
+          "success": true,
+          "tokens": 628
+        },
+        {
+          "calls": 3,
+          "selected": "kernel/sched/core.c:6548-6699",
+          "success": true,
+          "tokens": 1696
+        },
+        {
+          "calls": 2,
+          "selected": "kernel/sched/core.c:5159-5241",
+          "success": true,
+          "tokens": 1174
+        },
+        {
+          "calls": 2,
+          "selected": "kernel/sched/core.c:4127-4288",
+          "success": true,
+          "tokens": 1868
+        }
+      ],
+      "success": true,
+      "task": "kernel-sched-wakeup",
+      "tokens": 5366
+    },
+    {
+      "arm": "naive_db",
+      "budget_exceeded": false,
+      "calls": 14,
+      "category": "chain",
+      "step_count": 4,
+      "step_successes": 1,
+      "steps": [
+        {
+          "calls": 4,
+          "selected": "include/asm-generic/preempt.h:42-122",
+          "success": false,
+          "tokens": 1942
+        },
+        {
+          "calls": 4,
+          "selected": "include/asm-generic/preempt.h:42-122",
+          "success": false,
+          "tokens": 1942
+        },
+        {
+          "calls": 2,
+          "selected": "kernel/sched/core.c:5081-5161",
+          "success": true,
+          "tokens": 969
+        },
+        {
+          "calls": 4,
+          "selected": "fs/userfaultfd.c:83-163",
+          "success": false,
+          "tokens": 2133
+        }
+      ],
+      "success": false,
+      "task": "kernel-sched-wakeup",
+      "tokens": 6986
+    },
+    {
+      "arm": "naive_grep",
+      "budget_exceeded": false,
+      "calls": 16,
+      "category": "chain",
+      "step_count": 4,
+      "step_successes": 0,
+      "steps": [
+        {
+          "calls": 4,
+          "selected": "arch/x86/coco/tdx/tdx.c:273",
+          "success": false,
+          "tokens": 2810
+        },
+        {
+          "calls": 4,
+          "selected": "arch/x86/coco/tdx/tdx.c:273",
+          "success": false,
+          "tokens": 2810
+        },
+        {
+          "calls": 4,
+          "selected": "arch/x86/include/asm/cpu_entry_area.h:110",
+          "success": false,
+          "tokens": 2814
+        },
+        {
+          "calls": 4,
+          "selected": "include/linux/sched/topology.h:138",
+          "success": false,
+          "tokens": 2556
+        }
+      ],
+      "success": false,
+      "task": "kernel-sched-wakeup",
+      "tokens": 10990
+    },
+    {
+      "arm": "knowledge",
+      "budget_exceeded": false,
+      "calls": 10,
+      "category": "chain",
+      "step_count": 4,
+      "step_successes": 4,
+      "steps": [
+        {
+          "calls": 4,
+          "selected": "mm/page_alloc.c:4715-4777",
+          "success": true,
+          "tokens": 1194
+        },
+        {
+          "calls": 2,
+          "selected": "mm/page_alloc.c:3066-3093",
+          "success": true,
+          "tokens": 666
+        },
+        {
+          "calls": 2,
+          "selected": "mm/page_alloc.c:1586-1609",
+          "success": true,
+          "tokens": 608
+        },
+        {
+          "calls": 2,
+          "selected": "mm/page_alloc.c:3335-3506",
+          "success": true,
+          "tokens": 1724
+        }
+      ],
+      "success": true,
+      "task": "kernel-page-alloc",
+      "tokens": 4192
+    },
+    {
+      "arm": "naive_db",
+      "budget_exceeded": false,
+      "calls": 14,
+      "category": "chain",
+      "step_count": 4,
+      "step_successes": 2,
+      "steps": [
+        {
+          "calls": 4,
+          "selected": "include/linux/gfp.h:161-241",
+          "success": false,
+          "tokens": 2731
+        },
+        {
+          "calls": 2,
+          "selected": "mm/page_alloc.c:3003-3083",
+          "success": true,
+          "tokens": 973
+        },
+        {
+          "calls": 4,
+          "selected": "mm/page_alloc.c:1585-1665",
+          "success": true,
+          "tokens": 2220
+        },
+        {
+          "calls": 4,
+          "selected": "mm/slub.c:2407-2487",
+          "success": false,
+          "tokens": 1840
+        }
+      ],
+      "success": false,
+      "task": "kernel-page-alloc",
+      "tokens": 7764
+    },
+    {
+      "arm": "naive_grep",
+      "budget_exceeded": false,
+      "calls": 13,
+      "category": "chain",
+      "step_count": 4,
+      "step_successes": 1,
+      "steps": [
+        {
+          "calls": 4,
+          "selected": "arch/x86/include/asm/pgtable_32.h:56",
+          "success": false,
+          "tokens": 2687
+        },
+        {
+          "calls": 3,
+          "selected": "mm/vmstat.c:1654",
+          "success": false,
+          "tokens": 1300
+        },
+        {
+          "calls": 2,
+          "selected": "mm/page_alloc.c:1586",
+          "success": true,
+          "tokens": 1659
+        },
+        {
+          "calls": 4,
+          "selected": "arch/x86/boot/compressed/efi_mixed.S:13",
+          "success": false,
+          "tokens": 3225
+        }
+      ],
+      "success": false,
+      "task": "kernel-page-alloc",
+      "tokens": 8871
+    },
+    {
+      "arm": "knowledge",
+      "budget_exceeded": false,
+      "calls": 8,
+      "category": "chain",
+      "step_count": 4,
+      "step_successes": 4,
+      "steps": [
+        {
+          "calls": 2,
+          "selected": "net/netlink/af_netlink.c:1325-1358",
+          "success": true,
+          "tokens": 661
+        },
+        {
+          "calls": 2,
+          "selected": "net/netlink/af_netlink.c:1304-1323",
+          "success": true,
+          "tokens": 649
+        },
+        {
+          "calls": 2,
+          "selected": "net/netlink/af_netlink.c:1267-1273",
+          "success": true,
+          "tokens": 502
+        },
+        {
+          "calls": 2,
+          "selected": "net/netlink/af_netlink.c:1216-1254",
+          "success": true,
+          "tokens": 768
+        }
+      ],
+      "success": true,
+      "task": "kernel-netlink",
+      "tokens": 2580
+    },
+    {
+      "arm": "naive_db",
+      "budget_exceeded": false,
+      "calls": 11,
+      "category": "chain",
+      "step_count": 4,
+      "step_successes": 4,
+      "steps": [
+        {
+          "calls": 3,
+          "selected": "net/netlink/af_netlink.c:1285-1365",
+          "success": true,
+          "tokens": 1326
+        },
+        {
+          "calls": 2,
+          "selected": "net/netlink/af_netlink.c:1285-1365",
+          "success": true,
+          "tokens": 797
+        },
+        {
+          "calls": 2,
+          "selected": "net/netlink/af_netlink.c:1212-1292",
+          "success": true,
+          "tokens": 849
+        },
+        {
+          "calls": 4,
+          "selected": "net/netlink/af_netlink.c:1161-1241",
+          "success": true,
+          "tokens": 1748
+        }
+      ],
+      "success": true,
+      "task": "kernel-netlink",
+      "tokens": 4720
+    },
+    {
+      "arm": "naive_grep",
+      "budget_exceeded": false,
+      "calls": 16,
+      "category": "chain",
+      "step_count": 4,
+      "step_successes": 0,
+      "steps": [
+        {
+          "calls": 4,
+          "selected": "include/uapi/linux/capability.h:330",
+          "success": false,
+          "tokens": 2281
+        },
+        {
+          "calls": 4,
+          "selected": "include/uapi/linux/ethtool_netlink.h:5",
+          "success": false,
+          "tokens": 2303
+        },
+        {
+          "calls": 4,
+          "selected": "arch/x86/configs/x86_64_defconfig:97",
+          "success": false,
+          "tokens": 2317
+        },
+        {
+          "calls": 4,
+          "selected": "crypto/acompress.c:18",
+          "success": false,
+          "tokens": 2087
+        }
+      ],
+      "success": false,
+      "task": "kernel-netlink",
+      "tokens": 8988
+    },
+    {
+      "arm": "knowledge",
+      "budget_exceeded": false,
+      "calls": 10,
+      "category": "chain",
+      "step_count": 5,
+      "step_successes": 5,
+      "steps": [
+        {
+          "calls": 2,
+          "selected": "kernel/fork.c:2118-2676",
+          "success": true,
+          "tokens": 4249
+        },
+        {
+          "calls": 2,
+          "selected": "kernel/fork.c:2745-2830",
+          "success": true,
+          "tokens": 1090
+        },
+        {
+          "calls": 2,
+          "selected": "fs/exec.c:1876-1959",
+          "success": true,
+          "tokens": 933
+        },
+        {
+          "calls": 2,
+          "selected": "fs/exec.c:1821-1874",
+          "success": true,
+          "tokens": 727
+        },
+        {
+          "calls": 2,
+          "selected": "fs/exec.c:1222-1402",
+          "success": true,
+          "tokens": 1699
+        }
+      ],
+      "success": true,
+      "task": "kernel-fork-exec",
+      "tokens": 8698
+    },
+    {
+      "arm": "naive_db",
+      "budget_exceeded": false,
+      "calls": 17,
+      "category": "chain",
+      "step_count": 5,
+      "step_successes": 2,
+      "steps": [
+        {
+          "calls": 4,
+          "selected": "mm/shmem.c:2895-2975",
+          "success": false,
+          "tokens": 2015
+        },
+        {
+          "calls": 4,
+          "selected": "fs/btrfs/send.c:8203-8283",
+          "success": false,
+          "tokens": 1768
+        },
+        {
+          "calls": 4,
+          "selected": "fs/exec.c:2081-2161",
+          "success": false,
+          "tokens": 1831
+        },
+        {
+          "calls": 2,
+          "selected": "fs/exec.c:1761-1841",
+          "success": true,
+          "tokens": 805
+        },
+        {
+          "calls": 3,
+          "selected": "fs/exec.c:1163-1243",
+          "success": true,
+          "tokens": 1463
+        }
+      ],
+      "success": false,
+      "task": "kernel-fork-exec",
+      "tokens": 7882
+    },
+    {
+      "arm": "naive_grep",
+      "budget_exceeded": false,
+      "calls": 20,
+      "category": "chain",
+      "step_count": 5,
+      "step_successes": 0,
+      "steps": [
+        {
+          "calls": 4,
+          "selected": "fs/dlm/lock.c:250",
+          "success": false,
+          "tokens": 2420
+        },
+        {
+          "calls": 4,
+          "selected": "arch/x86/mm/pgtable.c:134",
+          "success": false,
+          "tokens": 2494
+        },
+        {
+          "calls": 4,
+          "selected": "crypto/blake2b_generic.c:11",
+          "success": false,
+          "tokens": 2430
+        },
+        {
+          "calls": 4,
+          "selected": "arch/x86/entry/syscalls/syscall_32.tbl:26",
+          "success": false,
+          "tokens": 2625
+        },
+        {
+          "calls": 4,
+          "selected": "arch/x86/include/asm/thread_info.h:241",
+          "success": false,
+          "tokens": 2335
+        }
+      ],
+      "success": false,
+      "task": "kernel-fork-exec",
+      "tokens": 12304
+    },
+    {
+      "arm": "knowledge",
+      "budget_exceeded": false,
+      "calls": 9,
+      "category": "multi-target",
+      "step_count": 4,
+      "step_successes": 4,
+      "steps": [
+        {
+          "calls": 2,
+          "selected": "mm/util.c:575-596",
+          "success": true,
+          "tokens": 559
+        },
+        {
+          "calls": 2,
+          "selected": "mm/mmap.c:283-502",
+          "success": true,
+          "tokens": 1901
+        },
+        {
+          "calls": 2,
+          "selected": "mm/mmap.c:1579-1611",
+          "success": true,
+          "tokens": 731
+        },
+        {
+          "calls": 3,
+          "selected": "mm/mmap.c:871-922",
+          "success": true,
+          "tokens": 862
+        }
+      ],
+      "success": true,
+      "task": "kernel-mmap",
+      "tokens": 4053
+    },
+    {
+      "arm": "naive_db",
+      "budget_exceeded": false,
+      "calls": 13,
+      "category": "multi-target",
+      "step_count": 4,
+      "step_successes": 2,
+      "steps": [
+        {
+          "calls": 3,
+          "selected": "mm/util.c:526-606",
+          "success": true,
+          "tokens": 1472
+        },
+        {
+          "calls": 4,
+          "selected": "kernel/bpf/mmap_unlock_work.h:-35-45",
+          "success": false,
+          "tokens": 1466
+        },
+        {
+          "calls": 4,
+          "selected": "fs/proc/task_nommu.c:47-127",
+          "success": false,
+          "tokens": 2234
+        },
+        {
+          "calls": 2,
+          "selected": "mm/mmap.c:802-882",
+          "success": true,
+          "tokens": 1036
+        }
+      ],
+      "success": false,
+      "task": "kernel-mmap",
+      "tokens": 6208
+    },
+    {
+      "arm": "naive_grep",
+      "budget_exceeded": false,
+      "calls": 16,
+      "category": "multi-target",
+      "step_count": 4,
+      "step_successes": 0,
+      "steps": [
+        {
+          "calls": 4,
+          "selected": "arch/x86/include/asm/page_64.h:19",
+          "success": false,
+          "tokens": 2387
+        },
+        {
+          "calls": 4,
+          "selected": "fs/afs/callback.c:40",
+          "success": false,
+          "tokens": 2736
+        },
+        {
+          "calls": 4,
+          "selected": "fs/iomap/direct-io.c:111",
+          "success": false,
+          "tokens": 2774
+        },
+        {
+          "calls": 4,
+          "selected": "arch/x86/mm/hugetlbpage.c:23",
+          "success": false,
+          "tokens": 2316
+        }
+      ],
+      "success": false,
+      "task": "kernel-mmap",
+      "tokens": 10213
+    },
+    {
+      "arm": "knowledge",
+      "budget_exceeded": false,
+      "calls": 9,
+      "category": "multi-target",
+      "step_count": 5,
+      "step_successes": 4,
+      "steps": [
+        {
+          "calls": 2,
+          "selected": "init/main.c:903-1114",
+          "success": true,
+          "tokens": 1787
+        },
+        {
+          "calls": 2,
+          "selected": "init/main.c:1360-1367",
+          "success": true,
+          "tokens": 547
+        },
+        {
+          "calls": 2,
+          "selected": "init/main.c:1460-1533",
+          "success": true,
+          "tokens": 924
+        },
+        {
+          "calls": 2,
+          "selected": "fs/open.c:907-1022",
+          "success": true,
+          "tokens": 1205
+        },
+        {
+          "calls": 1,
+          "selected": "symbol:include/linux/mlx5/mlx5_ifc.h:11509:mlx5_ifc_uplink_pci_interface_document_bits",
+          "success": false,
+          "tokens": 521
+        }
+      ],
+      "success": false,
+      "task": "kernel-mixed-init",
+      "tokens": 4984
+    },
+    {
+      "arm": "naive_db",
+      "budget_exceeded": false,
+      "calls": 18,
+      "category": "multi-target",
+      "step_count": 5,
+      "step_successes": 1,
+      "steps": [
+        {
+          "calls": 4,
+          "selected": "arch/x86/mm/pat/set_memory.c:444-524",
+          "success": false,
+          "tokens": 1826
+        },
+        {
+          "calls": 4,
+          "selected": "arch/x86/kvm/vmx/nested.c:7089-7169",
+          "success": false,
+          "tokens": 1930
+        },
+        {
+          "calls": 2,
+          "selected": "init/main.c:1401-1481",
+          "success": true,
+          "tokens": 918
+        },
+        {
+          "calls": 4,
+          "selected": "fs/namei.c:3681-3761",
+          "success": false,
+          "tokens": 1878
+        },
+        {
+          "calls": 4,
+          "selected": null,
+          "success": false,
+          "tokens": 1088
+        }
+      ],
+      "success": false,
+      "task": "kernel-mixed-init",
+      "tokens": 7640
+    },
+    {
+      "arm": "naive_grep",
+      "budget_exceeded": false,
+      "calls": 20,
+      "category": "multi-target",
+      "step_count": 5,
+      "step_successes": 0,
+      "steps": [
+        {
+          "calls": 4,
+          "selected": "arch/x86/boot/compressed/misc.h:185",
+          "success": false,
+          "tokens": 3013
+        },
+        {
+          "calls": 4,
+          "selected": "arch/x86/entry/entry_fred.c:124",
+          "success": false,
+          "tokens": 2604
+        },
+        {
+          "calls": 4,
+          "selected": "arch/x86/include/asm/fpu/api.h:25",
+          "success": false,
+          "tokens": 2630
+        },
+        {
+          "calls": 4,
+          "selected": "fs/afs/callback.c:40",
+          "success": false,
+          "tokens": 2657
+        },
+        {
+          "calls": 4,
+          "selected": null,
+          "success": false,
+          "tokens": 1815
+        }
+      ],
+      "success": false,
+      "task": "kernel-mixed-init",
+      "tokens": 12719
+    }
+  ],
+  "stats": {
+    "index_kinds": {
+      "directory": 681,
+      "external": 1,
+      "file": 13497,
+      "index": 12,
+      "symbol": 187149
+    },
+    "index_seconds": 235.86,
+    "indexed_files": 13497,
+    "kernel": "linux-6.12",
+    "naive_build_seconds": 7.29,
+    "naive_corpus_files": 13497,
+    "refresh": {
+      "config_targets": 1,
+      "indexed_files": 13497,
+      "ok": true,
+      "removed_files": 0,
+      "revision": 1,
+      "targets": 201340,
+      "unchanged_files": 0,
+      "updated_files": 13497
+    },
+    "target_count": 201340,
+    "workspace": "/tmp/opencode/linux-kernel-bench"
+  },
+  "tasks": [
+    {
+      "category": "chain",
+      "id": "kernel-open-chain",
+      "max_calls": 24,
+      "max_reads_per_step": 3,
+      "steps": [
+        {
+          "expected": {
+            "end_line": 1425,
+            "line": 1399,
+            "name": "do_sys_openat2",
+            "path": "fs/open.c"
+          },
+          "needs_read": true,
+          "query": ["do_sys_openat2"]
+        },
+        {
+          "expected": {
+            "end_line": 3967,
+            "line": 3952,
+            "name": "do_filp_open",
+            "path": "fs/namei.c"
+          },
+          "needs_read": true,
+          "query": ["do_filp_open"]
+        },
+        {
+          "expected": {
+            "end_line": 3950,
+            "line": 3913,
+            "name": "path_openat",
+            "path": "fs/namei.c"
+          },
+          "needs_read": true,
+          "query": ["path_openat"]
+        },
+        {
+          "expected": {
+            "end_line": 3786,
+            "line": 3730,
+            "name": "do_open",
+            "path": "fs/namei.c"
+          },
+          "needs_read": true,
+          "query": ["do_open"]
+        },
+        {
+          "expected": {
+            "end_line": 1022,
+            "line": 907,
+            "name": "do_dentry_open",
+            "path": "fs/open.c"
+          },
+          "needs_read": true,
+          "query": ["do_dentry_open"]
+        }
+      ]
+    },
+    {
+      "category": "chain",
+      "id": "kernel-namei-path",
+      "max_calls": 24,
+      "max_reads_per_step": 3,
+      "steps": [
+        {
+          "expected": {
+            "end_line": 2722,
+            "line": 2714,
+            "name": "kern_path",
+            "path": "fs/namei.c"
+          },
+          "needs_read": true,
+          "query": ["kern_path"]
+        },
+        {
+          "expected": {
+            "end_line": 2620,
+            "line": 2601,
+            "name": "filename_lookup",
+            "path": "fs/namei.c"
+          },
+          "needs_read": true,
+          "query": ["filename_lookup"]
+        },
+        {
+          "expected": {
+            "end_line": 2599,
+            "line": 2568,
+            "name": "path_lookupat",
+            "path": "fs/namei.c"
+          },
+          "needs_read": true,
+          "query": ["path_lookupat"]
+        },
+        {
+          "expected": {
+            "end_line": 2436,
+            "line": 2343,
+            "name": "link_path_walk",
+            "path": "fs/namei.c"
+          },
+          "needs_read": true,
+          "query": ["link_path_walk"]
+        },
+        {
+          "expected": {
+            "end_line": 2060,
+            "line": 2036,
+            "name": "walk_component",
+            "path": "fs/namei.c"
+          },
+          "needs_read": true,
+          "query": ["walk_component"]
+        }
+      ]
+    },
+    {
+      "category": "chain",
+      "id": "kernel-read-write",
+      "max_calls": 24,
+      "max_reads_per_step": 3,
+      "steps": [
+        {
+          "expected": {
+            "end_line": 718,
+            "line": 701,
+            "name": "ksys_read",
+            "path": "fs/read_write.c"
+          },
+          "needs_read": true,
+          "query": ["ksys_read"]
+        },
+        {
+          "expected": {
+            "end_line": 578,
+            "line": 549,
+            "name": "vfs_read",
+            "path": "fs/read_write.c"
+          },
+          "needs_read": true,
+          "query": ["vfs_read"]
+        },
+        {
+          "expected": {
+            "end_line": 2716,
+            "line": 2610,
+            "name": "filemap_read",
+            "path": "mm/filemap.c"
+          },
+          "needs_read": true,
+          "query": ["filemap_read"]
+        },
+        {
+          "expected": {
+            "end_line": 2588,
+            "line": 2523,
+            "name": "filemap_get_pages",
+            "path": "mm/filemap.c"
+          },
+          "needs_read": true,
+          "query": ["filemap_get_pages"]
+        },
+        {
+          "expected": {
+            "end_line": 693,
+            "line": 663,
+            "name": "vfs_write",
+            "path": "fs/read_write.c"
+          },
+          "needs_read": true,
+          "query": ["vfs_write"]
+        }
+      ]
+    },
+    {
+      "category": "chain",
+      "id": "kernel-socket-send",
+      "max_calls": 24,
+      "max_reads_per_step": 3,
+      "steps": [
+        {
+          "expected": {
+            "end_line": 772,
+            "line": 755,
+            "name": "sock_sendmsg",
+            "path": "net/socket.c"
+          },
+          "needs_read": true,
+          "query": ["sock_sendmsg"]
+        },
+        {
+          "expected": {
+            "end_line": 745,
+            "line": 739,
+            "name": "__sock_sendmsg",
+            "path": "net/socket.c"
+          },
+          "needs_read": true,
+          "query": ["__sock_sendmsg"]
+        },
+        {
+          "expected": {
+            "end_line": 737,
+            "line": 727,
+            "name": "sock_sendmsg_nosec",
+            "path": "net/socket.c"
+          },
+          "needs_read": true,
+          "query": ["sock_sendmsg_nosec"]
+        },
+        {
+          "expected": {
+            "end_line": 4644,
+            "line": 4641,
+            "name": "security_socket_sendmsg",
+            "path": "security/security.c"
+          },
+          "needs_read": true,
+          "query": ["security_socket_sendmsg"]
+        },
+        {
+          "expected": {
+            "end_line": 1361,
+            "line": 1352,
+            "name": "tcp_sendmsg",
+            "path": "net/ipv4/tcp.c"
+          },
+          "needs_read": true,
+          "query": ["tcp_sendmsg"]
+        }
+      ]
+    },
+    {
+      "category": "chain",
+      "id": "kernel-sched-wakeup",
+      "max_calls": 24,
+      "max_reads_per_step": 3,
+      "steps": [
+        {
+          "expected": {
+            "end_line": 6787,
+            "line": 6775,
+            "name": "schedule",
+            "path": "kernel/sched/core.c"
+          },
+          "needs_read": true,
+          "query": ["schedule"]
+        },
+        {
+          "expected": {
+            "end_line": 6699,
+            "line": 6548,
+            "name": "__schedule",
+            "path": "kernel/sched/core.c"
+          },
+          "needs_read": true,
+          "query": ["__schedule"]
+        },
+        {
+          "expected": {
+            "end_line": 5241,
+            "line": 5159,
+            "name": "finish_task_switch",
+            "path": "kernel/sched/core.c"
+          },
+          "needs_read": true,
+          "query": ["finish_task_switch"]
+        },
+        {
+          "expected": {
+            "end_line": 4288,
+            "line": 4127,
+            "name": "try_to_wake_up",
+            "path": "kernel/sched/core.c"
+          },
+          "needs_read": true,
+          "query": ["try_to_wake_up"]
+        }
+      ]
+    },
+    {
+      "category": "chain",
+      "id": "kernel-page-alloc",
+      "max_calls": 24,
+      "max_reads_per_step": 3,
+      "steps": [
+        {
+          "expected": {
+            "end_line": 4777,
+            "line": 4715,
+            "name": "__alloc_pages_noprof",
+            "path": "mm/page_alloc.c"
+          },
+          "needs_read": true,
+          "query": ["__alloc_pages_noprof"]
+        },
+        {
+          "expected": {
+            "end_line": 3093,
+            "line": 3066,
+            "name": "rmqueue",
+            "path": "mm/page_alloc.c"
+          },
+          "needs_read": true,
+          "query": ["rmqueue"]
+        },
+        {
+          "expected": {
+            "end_line": 1609,
+            "line": 1586,
+            "name": "__rmqueue_smallest",
+            "path": "mm/page_alloc.c"
+          },
+          "needs_read": true,
+          "query": ["__rmqueue_smallest"]
+        },
+        {
+          "expected": {
+            "end_line": 3506,
+            "line": 3335,
+            "name": "get_page_from_freelist",
+            "path": "mm/page_alloc.c"
+          },
+          "needs_read": true,
+          "query": ["get_page_from_freelist"]
+        }
+      ]
+    },
+    {
+      "category": "chain",
+      "id": "kernel-netlink",
+      "max_calls": 24,
+      "max_reads_per_step": 3,
+      "steps": [
+        {
+          "expected": {
+            "end_line": 1358,
+            "line": 1325,
+            "name": "netlink_unicast",
+            "path": "net/netlink/af_netlink.c"
+          },
+          "needs_read": true,
+          "query": ["netlink_unicast"]
+        },
+        {
+          "expected": {
+            "end_line": 1323,
+            "line": 1304,
+            "name": "netlink_unicast_kernel",
+            "path": "net/netlink/af_netlink.c"
+          },
+          "needs_read": true,
+          "query": ["netlink_unicast_kernel"]
+        },
+        {
+          "expected": {
+            "end_line": 1273,
+            "line": 1267,
+            "name": "netlink_sendskb",
+            "path": "net/netlink/af_netlink.c"
+          },
+          "needs_read": true,
+          "query": ["netlink_sendskb"]
+        },
+        {
+          "expected": {
+            "end_line": 1254,
+            "line": 1216,
+            "name": "netlink_attachskb",
+            "path": "net/netlink/af_netlink.c"
+          },
+          "needs_read": true,
+          "query": ["netlink_attachskb"]
+        }
+      ]
+    },
+    {
+      "category": "chain",
+      "id": "kernel-fork-exec",
+      "max_calls": 24,
+      "max_reads_per_step": 3,
+      "steps": [
+        {
+          "expected": {
+            "end_line": 2676,
+            "line": 2118,
+            "name": "copy_process",
+            "path": "kernel/fork.c"
+          },
+          "needs_read": true,
+          "query": ["copy_process"]
+        },
+        {
+          "expected": {
+            "end_line": 2830,
+            "line": 2745,
+            "name": "kernel_clone",
+            "path": "kernel/fork.c"
+          },
+          "needs_read": true,
+          "query": ["kernel_clone"]
+        },
+        {
+          "expected": {
+            "end_line": 1959,
+            "line": 1876,
+            "name": "do_execveat_common",
+            "path": "fs/exec.c"
+          },
+          "needs_read": true,
+          "query": ["do_execveat_common"]
+        },
+        {
+          "expected": {
+            "end_line": 1874,
+            "line": 1821,
+            "name": "bprm_execve",
+            "path": "fs/exec.c"
+          },
+          "needs_read": true,
+          "query": ["bprm_execve"]
+        },
+        {
+          "expected": {
+            "end_line": 1402,
+            "line": 1222,
+            "name": "begin_new_exec",
+            "path": "fs/exec.c"
+          },
+          "needs_read": true,
+          "query": ["begin_new_exec"]
+        }
+      ]
+    },
+    {
+      "category": "multi-target",
+      "id": "kernel-mmap",
+      "max_calls": 24,
+      "max_reads_per_step": 3,
+      "steps": [
+        {
+          "expected": {
+            "end_line": 596,
+            "line": 575,
+            "name": "vm_mmap_pgoff",
+            "path": "mm/util.c"
+          },
+          "needs_read": true,
+          "query": ["vm_mmap_pgoff"]
+        },
+        {
+          "expected": {
+            "end_line": 502,
+            "line": 283,
+            "name": "do_mmap",
+            "path": "mm/mmap.c"
+          },
+          "needs_read": true,
+          "query": ["do_mmap"]
+        },
+        {
+          "expected": {
+            "end_line": 1611,
+            "line": 1579,
+            "name": "mmap_region",
+            "path": "mm/mmap.c"
+          },
+          "needs_read": true,
+          "query": ["mmap_region"]
+        },
+        {
+          "expected": {
+            "end_line": 922,
+            "line": 871,
+            "name": "__get_unmapped_area",
+            "path": "mm/mmap.c"
+          },
+          "needs_read": true,
+          "query": ["__get_unmapped_area"]
+        }
+      ]
+    },
+    {
+      "category": "multi-target",
+      "id": "kernel-mixed-init",
+      "max_calls": 24,
+      "max_reads_per_step": 3,
+      "steps": [
+        {
+          "expected": {
+            "end_line": 1114,
+            "line": 903,
+            "name": "start_kernel",
+            "path": "init/main.c"
+          },
+          "needs_read": true,
+          "query": ["start_kernel"]
+        },
+        {
+          "expected": {
+            "end_line": 1367,
+            "line": 1360,
+            "name": "do_basic_setup",
+            "path": "init/main.c"
+          },
+          "needs_read": true,
+          "query": ["do_basic_setup"]
+        },
+        {
+          "expected": {
+            "end_line": 1533,
+            "line": 1460,
+            "name": "kernel_init",
+            "path": "init/main.c"
+          },
+          "needs_read": true,
+          "query": ["kernel_init"]
+        },
+        {
+          "expected": {
+            "end_line": 1022,
+            "line": 907,
+            "name": "do_dentry_open",
+            "path": "fs/open.c"
+          },
+          "needs_read": true,
+          "query": ["do_dentry_open"]
+        },
+        {
+          "expected": {
+            "target_id": "external:kernel-docs"
+          },
+          "needs_read": false,
+          "query": ["Linux kernel documentation index"]
+        }
+      ]
+    }
+  ]
+}

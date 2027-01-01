@@ -1,0 +1,15 @@
+{
+  "schema": "replen.perf.thresholds.v1",
+  "web_state_p95_ms": 300.0,
+  "web_tui_state_p95_ms": 150.0,
+  "web_state_bytes": 1500000,
+  "web_tui_state_bytes": 300000,
+  "tui_signal_bytes": 128,
+  "tui_signal_update_ms": 250.0,
+  "server_rss_kib": 262144,
+  "event_replay_p95_ms": 2000.0,
+  "event_replay_bytes": 8000000,
+  "soak_rss_growth_kib": 65536,
+  "soak_fd_growth": 8,
+  "soak_iterations": 24
+}

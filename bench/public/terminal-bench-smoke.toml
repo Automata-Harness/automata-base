@@ -1,0 +1,22 @@
+suite = "terminal-bench"
+version = "fixture-v1"
+commit = "0000000000000000000000000000000000000000"
+image_digest = "sha256:0000000000000000000000000000000000000000000000000000000000000000"
+subset = 2
+tasks = ["csv-total", "dedupe-tags", "json-repair"]
+
+[environment]
+os = "ubuntu-24.04"
+runner = "replen-bench"
+toolchain = "rust-1.100.0"
+
+[model]
+provider = "fixture"
+id = "reference-script"
+effort = "low"
+temperature = 0.0
+
+[limits]
+max_tokens = 8000
+timeout_s = 60
+max_cost_usd = 0.10

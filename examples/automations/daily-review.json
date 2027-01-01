@@ -1,0 +1,26 @@
+{
+  "id": "daily-review",
+  "name": "Daily review",
+  "enabled": true,
+  "trigger": {
+    "type": "cron",
+    "expression": "0 9 * * 1-5",
+    "timezone": "Europe/Berlin"
+  },
+  "action": {
+    "type": "prompt",
+    "text": "Review yesterday's changes, test results and open risks.",
+    "mode": "queue"
+  },
+  "policy": {
+    "requires_approval": true,
+    "max_concurrency": 1,
+    "timeout_ms": 30000,
+    "max_retries": 1,
+    "max_runs_per_hour": 2,
+    "on_failure": "disable"
+  },
+  "catch_up": "run_once",
+  "created_ms": 0,
+  "updated_ms": 0
+}

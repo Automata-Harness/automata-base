@@ -1,0 +1,25 @@
+{
+  "schema": "replen.terminal-snapshot.v1",
+  "chat_session_id": "chat_1",
+  "caller_chat_session_id": "chat_1",
+  "generated_at_ms": 1200,
+  "read_only": false,
+  "generated_from": "compaction",
+  "terminals": [
+    {
+      "schema": "replen.terminal.v1",
+      "id": "main",
+      "chat_session_id": "chat_1",
+      "kind": "python",
+      "state": "idle",
+      "owner_chat_session_id": "chat_1",
+      "read_only": false,
+      "purpose": "default python terminal",
+      "created_at_ms": 1000,
+      "cursor": "c0:2",
+      "unread": 1,
+      "active_run_id": null,
+      "program": null
+    }
+  ]
+}

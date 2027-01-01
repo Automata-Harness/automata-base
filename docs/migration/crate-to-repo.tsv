@@ -1,0 +1,74 @@
+crate	repo	directory	publishable	description
+replen-addons	replen-base	crates/replen-addons	yes	The addon registry, capabilities and hooks.
+replen-agent	replen-base	crates/replen-agent	yes	The turn loop: stream, tools, cancel, retry.
+replen-agent-skills	replen-base	crates/replen-agent-skills	yes	Standard Agent Skills (SKILL.md) parsing, discovery and activation.
+replen-app	replen-base	crates/replen-app	yes	The application adapter protocol, and the desktop adapter.
+replen-bench	replen	crates/replen-bench	no	Benchmark tasks, their acceptance checks and the four-number report.
+replen-bridge	replen-base	crates/replen-bridge	yes	The typed RPC between Python and Rust.
+replen-budget	replen-base	crates/replen-budget	yes	Work credits: reserve, settle, refund.
+replen-canvas	replen-base	crates/replen-canvas	yes	JSON Canvas export of the graph.
+replen-cli	replen-daemon	crates/replen-cli	no	The `replen` command.
+replen-client	replen-base	crates/replen-client	yes	The client that speaks the daemon protocol.
+replen-config	replen-base	crates/replen-config	yes	Layered configuration with provenance and `explain`.
+replen-context	replen-base	crates/replen-context	yes	The context compiler and its section budgets.
+replen-coord	replen	crates/replen-coord	no	The coordinator's own deterministic helpers.
+replen-core	replen-base	crates/replen-core	yes	Identifiers, versions and the shared vocabulary.
+replen-coverage	replen-base	crates/replen-coverage	yes	Claims, semantic hashes, statuses and the lockfile.
+replen-daemon	replen-daemon	crates/replen-daemon	no	The workspace daemon: one writer, one event log.
+replen-decide	replen-base	crates/replen-decide	yes	Decision requests, proposals and their validator.
+replen-delegates	replen-base	crates/replen-delegates	yes	Child runs, their kernels and their briefs.
+replen-docs	replen-base	crates/replen-docs	yes	Dependency documentation: lockfile, ingester, staleness.
+replen-embed	replen-base	crates/replen-embed	yes	Pinned local embeddings and their cache.
+replen-errors	replen-base	crates/replen-errors	yes	The error taxonomy and its model-facing formatting.
+replen-evals	replen-base	crates/replen-evals	yes	Behavioural evals: what the agent did, not what it said.
+replen-events	replen-base	crates/replen-events	yes	The event vocabulary, one type per fact.
+replen-extract	replen-base	crates/replen-extract	yes	Tree-sitter extraction, the approximate tier.
+replen-git	replen-base	crates/replen-git	yes	Lanes: worktrees, branches and commit policy.
+replen-graph	replen-base	crates/replen-graph	yes	The derived code graph: schema, queries, labels.
+replen-gui	replen-gui	crates/replen-gui	no	Pure-Rust egui GUI for Replen.
+replen-index	replen-base	crates/replen-index	yes	Discovery, watching and incremental indexing.
+replen-instructions	replen-base	crates/replen-instructions	yes	AGENTS.md import and instruction precedence.
+replen-kernel	replen-base	crates/replen-kernel	yes	The CPython supervisor, protocol and artifacts.
+replen-knowledge	replen-base	crates/replen-knowledge	yes	Retrieval: fusion, budgets and provenance.
+replen-labels	replen-base	crates/replen-labels	yes	The label registry and the semantic router.
+replen-lsp	replen-base	crates/replen-lsp	yes	Language servers: sessions, backends, diagnostics.
+replen-mcp	replen-base	crates/replen-mcp	yes	The MCP client and server adapters.
+replen-merge	replen-base	crates/replen-merge	yes	The merge queue and its conflict handling.
+replen-net	replen-base	crates/replen-net	yes	HTTP with host policy, SSRF protection and redaction.
+replen-orchestrator	replen-base	crates/replen-orchestrator	yes	The transition table and the stuck detector.
+replen-permissions	replen-base	crates/replen-permissions	yes	Actions, resources, scopes and rule resolution.
+replen-plan	replen-base	crates/replen-plan	yes	The plan store, its schema and validation.
+replen-plugins	replen-base	crates/replen-plugins	yes	Out-of-process Go plugin host for Replen.
+replen-policy	replen-base	crates/replen-policy	yes	Policies: the rung ladder before any model is asked.
+replen-proto	replen-base	crates/replen-proto	yes	The client protocol: JSON-RPC methods and events.
+replen-provider	replen-base	crates/replen-provider	yes	The provider trait and its adapters.
+replen-pybindings	replen-base	crates/replen-pybindings	no	Internal Rust extension bindings exposed behind Python REPL modules.
+replen-questions	replen-base	crates/replen-questions	yes	Questions, triage and policy auto-answers.
+replen-repl-mcp	replen-base	crates/replen-repl-mcp	yes	REPL-MCP configuration: session-scoped MCP servers without skill coupling.
+replen-repl-tools	replen-base	crates/replen-repl-tools	yes	REPL-Tools manifests: session-local typed Python tool packages.
+replen-research	replen-base	crates/replen-research	yes	Keyless paper and citation lookup.
+replen-resolve	replen-base	crates/replen-resolve	yes	Name resolution, confidence and ambiguity.
+replen-roles	replen-base	crates/replen-roles	yes	Role authority, allowlists and output schemas.
+replen-routing	replen-base	crates/replen-routing	yes	Model selection from criteria, with a recorded reason.
+replen-sandbox	replen-base	crates/replen-sandbox	yes	Sandbox profiles: landlock, grants, network modes.
+replen-sandbox-exec	replen-base	crates/replen-sandbox-exec	no	Applies a landlock ruleset, then execs.
+replen-scheduler	replen-base	crates/replen-scheduler	yes	Readiness, conflicts, slots and reservations.
+replen-scip	replen-base	crates/replen-scip	yes	SCIP indexes, the precise tier.
+replen-secrets	replen-base	crates/replen-secrets	yes	Credential resolution, zeroization and redaction.
+replen-session	replen-base	crates/replen-session	yes	Session state as a projection, and resume.
+replen-shell	replen-base	crates/replen-shell	yes	The shell parser: what the shell will actually run.
+replen-skills	replen-base	crates/replen-skills	yes	The SKILL.toml catalog, overlays and clean room.
+replen-store	replen-base	crates/replen-store	yes	The append-only event store, projections and replay.
+replen-telemetry	replen-base	crates/replen-telemetry	yes	Tokens, cache, cost and interventions.
+replen-testkit	replen-base	crates/replen-testkit	no	Fake provider, fake clock, temp workspace.
+replen-tools	replen-base	crates/replen-tools	yes	Native capabilities behind the `ai` bridge.
+replen-tui	replen-tui	crates/replen-tui	no	Cell-grid Rust terminal client for Replen.
+replen-tui-mcp	replen-tui	crates/replen-tui-mcp	no	Headless MCP server and path explorer for the Replen TUI.
+replen-ui	replen-base	crates/replen-ui	yes	Shared Rust UI model: scene tree, themes, layout and semantic actions.
+replen-ui-web	replen-daemon	crates/replen-ui-web	no	Rust/WASM web frontend for Replen.
+replen-vault	replen-base	crates/replen-vault	yes	The Obsidian vault: parse, index, write, export.
+replen-vault-tools	replen-base	crates/replen-vault-tools	yes	The `ai.vault` annotation capabilities, over the vault's disk store.
+replen-wasm	replen-base	crates/replen-wasm	yes	The WASM component host and its host functions.
+replen-web	replen-daemon	crates/replen-web	no	Loopback Rust web backend for Replen.
+replen-workflow-host	replen-base	crates/replen-workflow-host	yes	The production workflow host shared by the daemon and `replen run`.
+replen-workspace	replen-base	crates/replen-workspace	yes	The workspace manifest and project registry.

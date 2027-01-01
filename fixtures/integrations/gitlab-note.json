@@ -1,0 +1,27 @@
+{
+  "merge_request": {
+    "description": "Body text",
+    "iid": 5,
+    "last_commit": {
+      "id": "deadbeef1234"
+    },
+    "source_branch": "feature/parser",
+    "target_branch": "main",
+    "title": "GitLab parser change"
+  },
+  "object_attributes": {
+    "id": 700,
+    "note": "/replen review",
+    "noteable_iid": 5,
+    "noteable_type": "MergeRequest"
+  },
+  "object_kind": "note",
+  "project": {
+    "id": 42,
+    "path_with_namespace": "group/project"
+  },
+  "user": {
+    "id": 8,
+    "username": "bob"
+  }
+}

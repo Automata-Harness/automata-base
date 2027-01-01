@@ -85,7 +85,7 @@ def check_groups(root: pathlib.Path) -> list[str]:
         for token in re.findall(r"(?:[A-Za-z0-9_./-]+\.(?:py|sh))", command):
             if not (root / token).is_file():
                 problems.append(f"groups.toml {name} names missing script {token}")
-    needs = re.search(r"ci-required:.*?needs:\s*\[([^\]]+)\]", workflow, re.DOTALL)
+    needs = re.search(r"ci-required:.*?needs:\s*\[([^\]]+)\]", workflow, re.S)
     if needs is None:
         problems.append("ci-required needs list not found")
     else:
@@ -143,18 +143,32 @@ def check_versions(root: pathlib.Path) -> list[str]:
         if not sub.is_dir():
             problems.append(f"submodule path missing: {path}")
             continue
-        actual = subprocess.run(
-            ["git", "-C", str(sub), "rev-parse", "HEAD"],
+        link = subprocess.run(
+            ["git", "-C", str(root), "ls-tree", "HEAD", "--", path],
             capture_output=True,
             text=True,
             check=False,
         )
-        if actual.returncode != 0:
-            problems.append(f"submodule not initialized: {path}")
-        elif actual.stdout.strip() != entry.get("commit"):
+        fields = link.stdout.split()
+        if link.returncode != 0 or len(fields) < 3 or fields[1] != "commit":
+            problems.append(f"{path}: gitlink not recorded in HEAD tree")
+        elif fields[2] != entry.get("commit"):
             problems.append(
-                f"{path}: gitlink {actual.stdout.strip()} != versions.toml {entry.get('commit')}"
+                f"{path}: gitlink {fields[2]} != versions.toml {entry.get('commit')}"
             )
+        if (sub / ".git").exists():
+            actual = subprocess.run(
+                ["git", "-C", str(sub), "rev-parse", "HEAD"],
+                capture_output=True,
+                text=True,
+                check=False,
+            )
+            if actual.returncode != 0:
+                problems.append(f"submodule checkout unreadable: {path}")
+            elif actual.stdout.strip() != entry.get("commit"):
+                problems.append(
+                    f"{path}: checkout {actual.stdout.strip()} != versions.toml {entry.get('commit')}"
+                )
         if (sub / ".gitmodules").exists():
             problems.append(f"{path}: nested .gitmodules forbidden")
         if entry.get("url", "").startswith(

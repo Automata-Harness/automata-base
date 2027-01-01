@@ -1,0 +1,25 @@
+# Pinned component revisions for the private umbrella.
+# Update only through a reviewed PR on dev; CI/release use gitlinks.
+
+[components]
+"components/replen-daemon" = { repo = "replen-daemon", kind = "rust", url = "../replen-daemon.git", commit = "027993cf12f0b660eda37d697897482b0003195a", branch = "feat/package-restructure" }
+"components/replen-ui-web" = { repo = "replen-ui-web", kind = "rust", url = "../replen-ui-web.git", commit = "2ad3f7bb925ff6c8016378d708cdc149862b241c", branch = "feat/package-restructure" }
+"components/replen-tui-lib" = { repo = "replen-tui-lib", kind = "rust", url = "../replen-tui-lib.git", commit = "fe63e8224ed9e86bb3fd4dd6989b1e27f6c08ccb", branch = "feat/package-restructure" }
+"components/replen-gui-lib" = { repo = "replen-gui-lib", kind = "rust", url = "../replen-gui-lib.git", commit = "5dfad97aa4796b9c680d19a6beb0f52734b6d68c", branch = "feat/package-restructure" }
+"components/replen-cli" = { repo = "replen-cli", kind = "rust", url = "../replen-cli.git", commit = "d7db44ce462b6f267f82b782c65951dae0d48f3d", branch = "feat/package-restructure" }
+"components/replend" = { repo = "replend", kind = "rust", url = "../replend.git", commit = "3215bf5afa138e6b12e85cbe916765fa25ed998d", branch = "feat/package-restructure" }
+"components/replen-web" = { repo = "replen-web", kind = "rust", url = "../replen-web.git", commit = "81a0bd3d409f5aff83347991470925b3d4a6d3a9", branch = "feat/package-restructure" }
+"components/replen-tui" = { repo = "replen-tui", kind = "rust", url = "../replen-tui.git", commit = "9d6a9f7ff109e93cdac1c93f4c0a7e11a8ff30f6", branch = "feat/package-restructure" }
+"components/replen-tui-mcp" = { repo = "replen-tui-mcp", kind = "rust", url = "../replen-tui-mcp.git", commit = "a69edca595a3211115c7c6c03b3ef9ae6333e2f5", branch = "feat/package-restructure" }
+"components/replen-gui" = { repo = "replen-gui", kind = "rust", url = "../replen-gui.git", commit = "c48351f72634e9a0a55620fbaa06d88cdca0f835", branch = "feat/package-restructure" }
+"components/replen-coord" = { repo = "replen-coord", kind = "rust", url = "../replen-coord.git", commit = "41e84c434324c5c83173afd5dba88e318fbed3bf", branch = "feat/package-restructure" }
+"components/replen-bench" = { repo = "replen-bench", kind = "rust", url = "../replen-bench.git", commit = "c68a6436e8e5f895590a1fee2fd9bea8c13864d7", branch = "feat/package-restructure" }
+"components/replen-sandbox-exec" = { repo = "replen-sandbox-exec", kind = "rust", url = "../replen-sandbox-exec.git", commit = "92798143945b53a8fb2ba27312416e05723ea155", branch = "feat/package-restructure" }
+"plugins/sdk" = { repo = "replen-plugin-sdk", kind = "go", url = "../replen-plugin-sdk.git", commit = "4f3051ca92aaf9d49f6c4820124a5b2967cd2b35", branch = "dev" }
+"plugins/goal" = { repo = "replen-plugin-goal", kind = "go", url = "../replen-plugin-goal.git", commit = "1999ef1c1a3fc6e17f6a9f871b033d190d2ba0ec", branch = "dev" }
+"plugins/todo" = { repo = "replen-plugin-todo", kind = "go", url = "../replen-plugin-todo.git", commit = "a85963732d38799145451dabe288ab1fab662a87", branch = "dev" }
+"plugins/ui-panels" = { repo = "replen-plugin-ui-panels", kind = "go", url = "../replen-plugin-ui-panels.git", commit = "b48697de56fe51c9173c74ab2a690898e1e41bdc", branch = "dev" }
+"repl-tools/git" = { repo = "replen-tool-git", kind = "python", url = "../replen-tool-git.git", commit = "1357692107a232ae0a2fb9d6dd7d33774638340b", branch = "dev" }
+"repl-tools/knowledge" = { repo = "replen-tool-knowledge", kind = "python", url = "../replen-tool-knowledge.git", commit = "107c89778533525fd92a2c8f2ef6ae7861003749", branch = "dev" }
+"repl-tools/todo" = { repo = "replen-tool-todo", kind = "python", url = "../replen-tool-todo.git", commit = "b827521180ebc5f0fe172a28969b7a842fb0e72b", branch = "dev" }
+"repl-tools/workspace" = { repo = "replen-tool-workspace", kind = "python", url = "../replen-tool-workspace.git", commit = "c7b32804dd8619a886553d7fb43b769f24c5cfef", branch = "dev" }

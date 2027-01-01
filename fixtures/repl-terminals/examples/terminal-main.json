@@ -1,0 +1,19 @@
+{
+  "schema": "replen.terminal.v1",
+  "id": "main",
+  "chat_session_id": "chat_1",
+  "kind": "python",
+  "state": "idle",
+  "owner_chat_session_id": "chat_1",
+  "read_only": false,
+  "purpose": "default python terminal",
+  "created_at_ms": 1000,
+  "cursor": "c0",
+  "unread": 0,
+  "active_run_id": null,
+  "program": null,
+  "tools_executed": [
+    "replen.terminal.run",
+    "replen.fs.list"
+  ]
+}

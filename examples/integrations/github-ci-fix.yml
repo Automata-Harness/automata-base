@@ -1,0 +1,30 @@
+# SPDX-License-Identifier: MIT OR Apache-2.0
+name: Replen CI failure fix
+
+on:
+  workflow_run:
+    workflows: [ci]
+    types: [completed]
+
+permissions:
+  actions: read
+  contents: write
+  issues: write
+  pull-requests: write
+
+jobs:
+  fix:
+    if: github.event.workflow_run.conclusion == 'failure'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: replen-harness/replen@v0.1.0
+        with:
+          token: ${{ github.token }}
+          llm-provider: mock
+          policy: .github/replen-policy.json
+          trigger-label: replen
+          max-turns: '8'
+          max-tokens: '200000'

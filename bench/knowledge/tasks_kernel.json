@@ -1,0 +1,544 @@
+{
+  "version": 1,
+  "kernel": "linux-6.12",
+  "workspace": "/tmp/opencode/linux-kernel-bench",
+  "tasks": [
+    {
+      "id": "kernel-open-chain",
+      "category": "chain",
+      "max_calls": 24,
+      "max_reads_per_step": 3,
+      "steps": [
+        {
+          "query": ["do_sys_openat2"],
+          "expected": {
+            "path": "fs/open.c",
+            "name": "do_sys_openat2",
+            "line": 1399,
+            "end_line": 1425
+          },
+          "needs_read": true
+        },
+        {
+          "query": ["do_filp_open"],
+          "expected": {
+            "path": "fs/namei.c",
+            "name": "do_filp_open",
+            "line": 3952,
+            "end_line": 3967
+          },
+          "needs_read": true
+        },
+        {
+          "query": ["path_openat"],
+          "expected": {
+            "path": "fs/namei.c",
+            "name": "path_openat",
+            "line": 3913,
+            "end_line": 3950
+          },
+          "needs_read": true
+        },
+        {
+          "query": ["do_open"],
+          "expected": {
+            "path": "fs/namei.c",
+            "name": "do_open",
+            "line": 3730,
+            "end_line": 3786
+          },
+          "needs_read": true
+        },
+        {
+          "query": ["do_dentry_open"],
+          "expected": {
+            "path": "fs/open.c",
+            "name": "do_dentry_open",
+            "line": 907,
+            "end_line": 1022
+          },
+          "needs_read": true
+        }
+      ]
+    },
+    {
+      "id": "kernel-namei-path",
+      "category": "chain",
+      "max_calls": 24,
+      "max_reads_per_step": 3,
+      "steps": [
+        {
+          "query": ["kern_path"],
+          "expected": {
+            "path": "fs/namei.c",
+            "name": "kern_path",
+            "line": 2714,
+            "end_line": 2722
+          },
+          "needs_read": true
+        },
+        {
+          "query": ["filename_lookup"],
+          "expected": {
+            "path": "fs/namei.c",
+            "name": "filename_lookup",
+            "line": 2601,
+            "end_line": 2620
+          },
+          "needs_read": true
+        },
+        {
+          "query": ["path_lookupat"],
+          "expected": {
+            "path": "fs/namei.c",
+            "name": "path_lookupat",
+            "line": 2568,
+            "end_line": 2599
+          },
+          "needs_read": true
+        },
+        {
+          "query": ["link_path_walk"],
+          "expected": {
+            "path": "fs/namei.c",
+            "name": "link_path_walk",
+            "line": 2343,
+            "end_line": 2436
+          },
+          "needs_read": true
+        },
+        {
+          "query": ["walk_component"],
+          "expected": {
+            "path": "fs/namei.c",
+            "name": "walk_component",
+            "line": 2036,
+            "end_line": 2060
+          },
+          "needs_read": true
+        }
+      ]
+    },
+    {
+      "id": "kernel-read-write",
+      "category": "chain",
+      "max_calls": 24,
+      "max_reads_per_step": 3,
+      "steps": [
+        {
+          "query": ["ksys_read"],
+          "expected": {
+            "path": "fs/read_write.c",
+            "name": "ksys_read",
+            "line": 701,
+            "end_line": 718
+          },
+          "needs_read": true
+        },
+        {
+          "query": ["vfs_read"],
+          "expected": {
+            "path": "fs/read_write.c",
+            "name": "vfs_read",
+            "line": 549,
+            "end_line": 578
+          },
+          "needs_read": true
+        },
+        {
+          "query": ["filemap_read"],
+          "expected": {
+            "path": "mm/filemap.c",
+            "name": "filemap_read",
+            "line": 2610,
+            "end_line": 2716
+          },
+          "needs_read": true
+        },
+        {
+          "query": ["filemap_get_pages"],
+          "expected": {
+            "path": "mm/filemap.c",
+            "name": "filemap_get_pages",
+            "line": 2523,
+            "end_line": 2588
+          },
+          "needs_read": true
+        },
+        {
+          "query": ["vfs_write"],
+          "expected": {
+            "path": "fs/read_write.c",
+            "name": "vfs_write",
+            "line": 663,
+            "end_line": 693
+          },
+          "needs_read": true
+        }
+      ]
+    },
+    {
+      "id": "kernel-socket-send",
+      "category": "chain",
+      "max_calls": 24,
+      "max_reads_per_step": 3,
+      "steps": [
+        {
+          "query": ["sock_sendmsg"],
+          "expected": {
+            "path": "net/socket.c",
+            "name": "sock_sendmsg",
+            "line": 755,
+            "end_line": 772
+          },
+          "needs_read": true
+        },
+        {
+          "query": ["__sock_sendmsg"],
+          "expected": {
+            "path": "net/socket.c",
+            "name": "__sock_sendmsg",
+            "line": 739,
+            "end_line": 745
+          },
+          "needs_read": true
+        },
+        {
+          "query": ["sock_sendmsg_nosec"],
+          "expected": {
+            "path": "net/socket.c",
+            "name": "sock_sendmsg_nosec",
+            "line": 727,
+            "end_line": 737
+          },
+          "needs_read": true
+        },
+        {
+          "query": ["security_socket_sendmsg"],
+          "expected": {
+            "path": "security/security.c",
+            "name": "security_socket_sendmsg",
+            "line": 4641,
+            "end_line": 4644
+          },
+          "needs_read": true
+        },
+        {
+          "query": ["tcp_sendmsg"],
+          "expected": {
+            "path": "net/ipv4/tcp.c",
+            "name": "tcp_sendmsg",
+            "line": 1352,
+            "end_line": 1361
+          },
+          "needs_read": true
+        }
+      ]
+    },
+    {
+      "id": "kernel-sched-wakeup",
+      "category": "chain",
+      "max_calls": 24,
+      "max_reads_per_step": 3,
+      "steps": [
+        {
+          "query": ["schedule"],
+          "expected": {
+            "path": "kernel/sched/core.c",
+            "name": "schedule",
+            "line": 6775,
+            "end_line": 6787
+          },
+          "needs_read": true
+        },
+        {
+          "query": ["__schedule"],
+          "expected": {
+            "path": "kernel/sched/core.c",
+            "name": "__schedule",
+            "line": 6548,
+            "end_line": 6699
+          },
+          "needs_read": true
+        },
+        {
+          "query": ["finish_task_switch"],
+          "expected": {
+            "path": "kernel/sched/core.c",
+            "name": "finish_task_switch",
+            "line": 5159,
+            "end_line": 5241
+          },
+          "needs_read": true
+        },
+        {
+          "query": ["try_to_wake_up"],
+          "expected": {
+            "path": "kernel/sched/core.c",
+            "name": "try_to_wake_up",
+            "line": 4127,
+            "end_line": 4288
+          },
+          "needs_read": true
+        }
+      ]
+    },
+    {
+      "id": "kernel-page-alloc",
+      "category": "chain",
+      "max_calls": 24,
+      "max_reads_per_step": 3,
+      "steps": [
+        {
+          "query": ["__alloc_pages_noprof"],
+          "expected": {
+            "path": "mm/page_alloc.c",
+            "name": "__alloc_pages_noprof",
+            "line": 4715,
+            "end_line": 4777
+          },
+          "needs_read": true
+        },
+        {
+          "query": ["rmqueue"],
+          "expected": {
+            "path": "mm/page_alloc.c",
+            "name": "rmqueue",
+            "line": 3066,
+            "end_line": 3093
+          },
+          "needs_read": true
+        },
+        {
+          "query": ["__rmqueue_smallest"],
+          "expected": {
+            "path": "mm/page_alloc.c",
+            "name": "__rmqueue_smallest",
+            "line": 1586,
+            "end_line": 1609
+          },
+          "needs_read": true
+        },
+        {
+          "query": ["get_page_from_freelist"],
+          "expected": {
+            "path": "mm/page_alloc.c",
+            "name": "get_page_from_freelist",
+            "line": 3335,
+            "end_line": 3506
+          },
+          "needs_read": true
+        }
+      ]
+    },
+    {
+      "id": "kernel-netlink",
+      "category": "chain",
+      "max_calls": 24,
+      "max_reads_per_step": 3,
+      "steps": [
+        {
+          "query": ["netlink_unicast"],
+          "expected": {
+            "path": "net/netlink/af_netlink.c",
+            "name": "netlink_unicast",
+            "line": 1325,
+            "end_line": 1358
+          },
+          "needs_read": true
+        },
+        {
+          "query": ["netlink_unicast_kernel"],
+          "expected": {
+            "path": "net/netlink/af_netlink.c",
+            "name": "netlink_unicast_kernel",
+            "line": 1304,
+            "end_line": 1323
+          },
+          "needs_read": true
+        },
+        {
+          "query": ["netlink_sendskb"],
+          "expected": {
+            "path": "net/netlink/af_netlink.c",
+            "name": "netlink_sendskb",
+            "line": 1267,
+            "end_line": 1273
+          },
+          "needs_read": true
+        },
+        {
+          "query": ["netlink_attachskb"],
+          "expected": {
+            "path": "net/netlink/af_netlink.c",
+            "name": "netlink_attachskb",
+            "line": 1216,
+            "end_line": 1254
+          },
+          "needs_read": true
+        }
+      ]
+    },
+    {
+      "id": "kernel-fork-exec",
+      "category": "chain",
+      "max_calls": 24,
+      "max_reads_per_step": 3,
+      "steps": [
+        {
+          "query": ["copy_process"],
+          "expected": {
+            "path": "kernel/fork.c",
+            "name": "copy_process",
+            "line": 2118,
+            "end_line": 2676
+          },
+          "needs_read": true
+        },
+        {
+          "query": ["kernel_clone"],
+          "expected": {
+            "path": "kernel/fork.c",
+            "name": "kernel_clone",
+            "line": 2745,
+            "end_line": 2830
+          },
+          "needs_read": true
+        },
+        {
+          "query": ["do_execveat_common"],
+          "expected": {
+            "path": "fs/exec.c",
+            "name": "do_execveat_common",
+            "line": 1876,
+            "end_line": 1959
+          },
+          "needs_read": true
+        },
+        {
+          "query": ["bprm_execve"],
+          "expected": {
+            "path": "fs/exec.c",
+            "name": "bprm_execve",
+            "line": 1821,
+            "end_line": 1874
+          },
+          "needs_read": true
+        },
+        {
+          "query": ["begin_new_exec"],
+          "expected": {
+            "path": "fs/exec.c",
+            "name": "begin_new_exec",
+            "line": 1222,
+            "end_line": 1402
+          },
+          "needs_read": true
+        }
+      ]
+    },
+    {
+      "id": "kernel-mmap",
+      "category": "multi-target",
+      "max_calls": 24,
+      "max_reads_per_step": 3,
+      "steps": [
+        {
+          "query": ["vm_mmap_pgoff"],
+          "expected": {
+            "path": "mm/util.c",
+            "name": "vm_mmap_pgoff",
+            "line": 575,
+            "end_line": 596
+          },
+          "needs_read": true
+        },
+        {
+          "query": ["do_mmap"],
+          "expected": {
+            "path": "mm/mmap.c",
+            "name": "do_mmap",
+            "line": 283,
+            "end_line": 502
+          },
+          "needs_read": true
+        },
+        {
+          "query": ["mmap_region"],
+          "expected": {
+            "path": "mm/mmap.c",
+            "name": "mmap_region",
+            "line": 1579,
+            "end_line": 1611
+          },
+          "needs_read": true
+        },
+        {
+          "query": ["__get_unmapped_area"],
+          "expected": {
+            "path": "mm/mmap.c",
+            "name": "__get_unmapped_area",
+            "line": 871,
+            "end_line": 922
+          },
+          "needs_read": true
+        }
+      ]
+    },
+    {
+      "id": "kernel-mixed-init",
+      "category": "multi-target",
+      "max_calls": 24,
+      "max_reads_per_step": 3,
+      "steps": [
+        {
+          "query": ["start_kernel"],
+          "expected": {
+            "path": "init/main.c",
+            "name": "start_kernel",
+            "line": 903,
+            "end_line": 1114
+          },
+          "needs_read": true
+        },
+        {
+          "query": ["do_basic_setup"],
+          "expected": {
+            "path": "init/main.c",
+            "name": "do_basic_setup",
+            "line": 1360,
+            "end_line": 1367
+          },
+          "needs_read": true
+        },
+        {
+          "query": ["kernel_init"],
+          "expected": {
+            "path": "init/main.c",
+            "name": "kernel_init",
+            "line": 1460,
+            "end_line": 1533
+          },
+          "needs_read": true
+        },
+        {
+          "query": ["do_dentry_open"],
+          "expected": {
+            "path": "fs/open.c",
+            "name": "do_dentry_open",
+            "line": 907,
+            "end_line": 1022
+          },
+          "needs_read": true
+        },
+        {
+          "query": ["Linux kernel documentation index"],
+          "expected": {
+            "target_id": "external:kernel-docs"
+          },
+          "needs_read": false
+        }
+      ]
+    }
+  ]
+}

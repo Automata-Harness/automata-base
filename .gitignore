@@ -6,6 +6,9 @@
 /.replen/http/
 /.replen/checkpoints/
 /.replen/worktrees/
+/.replen/integrations/
+extensions/jetbrains/**/.gradle/
+extensions/jetbrains/**/build/
 /.replen/cache/
 /.replen/credentials.toml
 /.replen/trust.toml
@@ -17,5 +20,4 @@ mutants.out/
 mutants.out.old/
 /plugins/*/replen-plugin-*
 dist/
-
-examples/embed/target/
+/.cargo/

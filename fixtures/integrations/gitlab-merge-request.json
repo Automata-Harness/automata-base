@@ -1,0 +1,18 @@
+{
+  "object_attributes": {
+    "action": "open",
+    "description": "Body text",
+    "iid": 5,
+    "last_commit": {
+      "id": "deadbeef1234"
+    },
+    "source_branch": "feature/parser",
+    "target_branch": "main",
+    "title": "GitLab parser change"
+  },
+  "object_kind": "merge_request",
+  "project": {
+    "id": 42,
+    "path_with_namespace": "group/project"
+  }
+}

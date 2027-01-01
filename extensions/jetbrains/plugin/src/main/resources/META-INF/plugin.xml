@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<idea-plugin>
+  <id>dev.replen.jetbrains</id>
+  <name>Replen</name>
+  <vendor>Replen</vendor>
+  <description><![CDATA[Connect the JetBrains IDE to a local Replen daemon over its JSON-RPC Unix socket. Streams messages and diffs, carries selected file context as untrusted input, and routes every permission, question and workspace-trust decision to an explicit host dialog.]]></description>
+  <depends>com.intellij.modules.platform</depends>
+  <extensions defaultExtensionNs="com.intellij">
+    <toolWindow id="Replen" anchor="right" factoryClass="dev.replen.jetbrains.ReplenToolWindowFactory"/>
+  </extensions>
+  <actions>
+    <action id="Replen.AskSelection" class="dev.replen.jetbrains.AskSelectionAction" text="Ask Replen About Selection" description="Send the selected editor text as untrusted file context">
+      <add-to-group group-id="EditorPopupMenu" anchor="last"/>
+    </action>
+  </actions>
+</idea-plugin>

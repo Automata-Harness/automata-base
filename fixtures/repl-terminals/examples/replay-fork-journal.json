@@ -1,0 +1,23 @@
+{
+  "schema": "replen.terminal-journal.v1",
+  "seq": 1,
+  "ts_ms": 1000,
+  "chat_session_id": "chat_1",
+  "actor": {
+    "chat_session_id": "chat_1",
+    "terminal_id": "main"
+  },
+  "tool": "terminal_run",
+  "terminal_id": "main",
+  "run_id": "run_1",
+  "args_redacted": {
+    "code": "print('hello')"
+  },
+  "args_digest": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+  "result_digest": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+  "output_digest": "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc",
+  "generation": "gen-1",
+  "replay_mode": "fork_replay",
+  "fork_of_chat_session_id": "chat_1",
+  "diverged": false
+}

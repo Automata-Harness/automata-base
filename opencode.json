@@ -1,0 +1,26 @@
+{
+  "$schema": "https://opencode.ai/config.json",
+  "compaction": {
+    "auto": true,
+    "reserved": 500000,
+    "preserve_recent_tokens": 40000,
+    "tail_turns": 2
+  },
+  "mcp": {
+    "servers": {
+      "replen-tui": {
+        "type": "local",
+        "command": ["./target/debug/replen-tui-mcp"],
+        "environment": {
+          "REPLEN_TUI_BIN": "./target/debug/replen-tui"
+        },
+        "disabled": false,
+        "timeout": {
+          "startup": 30000,
+          "catalog": 30000,
+          "execution": 120000
+        }
+      }
+    }
+  }
+}

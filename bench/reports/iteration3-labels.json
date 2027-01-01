@@ -1,0 +1,1376 @@
+{
+  "aggregates": {
+    "arms": {
+      "knowledge": {
+        "mean_calls": 2.348,
+        "mean_calls_on_success": 1.714,
+        "mean_tokens": 2094.57,
+        "mean_tokens_on_success": 2676.79,
+        "median_tokens": 952,
+        "success_rate": 0.6087,
+        "successes": 14,
+        "tasks": 23,
+        "tokens_per_success": 3441.07,
+        "total_calls": 54,
+        "total_tokens": 48175
+      },
+      "naive_db": {
+        "mean_calls": 2.261,
+        "mean_calls_on_success": 2.4,
+        "mean_tokens": 1430.65,
+        "mean_tokens_on_success": 1458.3,
+        "median_tokens": 1159,
+        "success_rate": 0.4348,
+        "successes": 10,
+        "tasks": 23,
+        "tokens_per_success": 3290.5,
+        "total_calls": 52,
+        "total_tokens": 32905
+      },
+      "naive_grep": {
+        "mean_calls": 2.348,
+        "mean_calls_on_success": 2.25,
+        "mean_tokens": 2090.65,
+        "mean_tokens_on_success": 2108.88,
+        "median_tokens": 1938,
+        "success_rate": 0.3478,
+        "successes": 8,
+        "tasks": 23,
+        "tokens_per_success": 6010.62,
+        "total_calls": 54,
+        "total_tokens": 48085
+      }
+    },
+    "categories": {
+      "codename": {
+        "knowledge": {
+          "mean_calls": 1.0,
+          "mean_tokens": 408.67,
+          "successes": 3,
+          "tasks": 3
+        },
+        "naive_db": {
+          "mean_calls": 1.0,
+          "mean_tokens": 192.33,
+          "successes": 0,
+          "tasks": 3
+        },
+        "naive_grep": {
+          "mean_calls": 1.0,
+          "mean_tokens": 316.0,
+          "successes": 0,
+          "tasks": 3
+        }
+      },
+      "doc": {
+        "knowledge": {
+          "mean_calls": 3.0,
+          "mean_tokens": 7794.25,
+          "successes": 3,
+          "tasks": 4
+        },
+        "naive_db": {
+          "mean_calls": 2.5,
+          "mean_tokens": 1550.75,
+          "successes": 4,
+          "tasks": 4
+        },
+        "naive_grep": {
+          "mean_calls": 2.75,
+          "mean_tokens": 2545.75,
+          "successes": 4,
+          "tasks": 4
+        }
+      },
+      "external": {
+        "knowledge": {
+          "mean_calls": 1.0,
+          "mean_tokens": 856.0,
+          "successes": 1,
+          "tasks": 1
+        },
+        "naive_db": {
+          "mean_calls": 1.0,
+          "mean_tokens": 617.0,
+          "successes": 0,
+          "tasks": 1
+        },
+        "naive_grep": {
+          "mean_calls": 1.0,
+          "mean_tokens": 954.0,
+          "successes": 0,
+          "tasks": 1
+        }
+      },
+      "identifier": {
+        "knowledge": {
+          "mean_calls": 3.0,
+          "mean_tokens": 855.0,
+          "successes": 1,
+          "tasks": 2
+        },
+        "naive_db": {
+          "mean_calls": 4.0,
+          "mean_tokens": 2632.0,
+          "successes": 0,
+          "tasks": 2
+        },
+        "naive_grep": {
+          "mean_calls": 4.0,
+          "mean_tokens": 3527.0,
+          "successes": 0,
+          "tasks": 2
+        }
+      },
+      "negative": {
+        "knowledge": {
+          "mean_calls": 1.0,
+          "mean_tokens": 439.5,
+          "successes": 1,
+          "tasks": 2
+        },
+        "naive_db": {
+          "mean_calls": 1.0,
+          "mean_tokens": 583.5,
+          "successes": 0,
+          "tasks": 2
+        },
+        "naive_grep": {
+          "mean_calls": 1.0,
+          "mean_tokens": 1154.5,
+          "successes": 0,
+          "tasks": 2
+        }
+      },
+      "orientation": {
+        "knowledge": {
+          "mean_calls": 1.0,
+          "mean_tokens": 859.33,
+          "successes": 2,
+          "tasks": 3
+        },
+        "naive_db": {
+          "mean_calls": 1.0,
+          "mean_tokens": 535.0,
+          "successes": 1,
+          "tasks": 3
+        },
+        "naive_grep": {
+          "mean_calls": 1.0,
+          "mean_tokens": 1176.33,
+          "successes": 1,
+          "tasks": 3
+        }
+      },
+      "symbol": {
+        "knowledge": {
+          "mean_calls": 3.375,
+          "mean_tokens": 1218.62,
+          "successes": 3,
+          "tasks": 8
+        },
+        "naive_db": {
+          "mean_calls": 3.125,
+          "mean_tokens": 2184.0,
+          "successes": 5,
+          "tasks": 8
+        },
+        "naive_grep": {
+          "mean_calls": 3.25,
+          "mean_tokens": 2888.5,
+          "successes": 3,
+          "tasks": 8
+        }
+      }
+    }
+  },
+  "builds": {
+    "files": 1425,
+    "index_targets": 37382,
+    "knowledge_refresh_seconds": 0.82,
+    "naive_db_build_seconds": 0.65,
+    "refresh": {
+      "config_targets": 4,
+      "indexed_files": 1425,
+      "ok": true,
+      "removed_files": 268,
+      "revision": 6,
+      "targets": 37382,
+      "unchanged_files": 1424,
+      "updated_files": 1
+    }
+  },
+  "label": "iteration3-labels",
+  "rows": [
+    {
+      "arm": "knowledge",
+      "category": "symbol",
+      "expected": {
+        "name": "parse_file",
+        "path": "crates/replen-repl-tools/src/lib.rs"
+      },
+      "query": ["read a tool package manifest file into its validated package representation"],
+      "selected": "crates/replen-roles/src/schema.rs:145-148:Validated",
+      "success": false,
+      "task": "sym-parse-file",
+      "tokens": 952,
+      "tool_calls": 4
+    },
+    {
+      "arm": "naive_db",
+      "category": "symbol",
+      "expected": {
+        "name": "parse_file",
+        "path": "crates/replen-repl-tools/src/lib.rs"
+      },
+      "query": ["read a tool package manifest file into its validated package representation"],
+      "selected": "crates/replen-repl-tools/src/lib.rs:1082",
+      "success": true,
+      "task": "sym-parse-file",
+      "tokens": 1967,
+      "tool_calls": 3
+    },
+    {
+      "arm": "naive_grep",
+      "category": "symbol",
+      "expected": {
+        "name": "parse_file",
+        "path": "crates/replen-repl-tools/src/lib.rs"
+      },
+      "query": ["read a tool package manifest file into its validated package representation"],
+      "selected": "crates/replen-provider/src/completion.rs:140",
+      "success": false,
+      "task": "sym-parse-file",
+      "tokens": 3500,
+      "tool_calls": 4
+    },
+    {
+      "arm": "knowledge",
+      "category": "symbol",
+      "expected": {
+        "name": "retrieve",
+        "path": "crates/replen-knowledge/src/absorb_retrieve.rs"
+      },
+      "query": ["answer a corpus query using the recorded revision and token budget"],
+      "selected": "crates/replen-plan/src/tools.rs:476-614:Revision",
+      "success": false,
+      "task": "sym-retrieve",
+      "tokens": 1924,
+      "tool_calls": 4
+    },
+    {
+      "arm": "naive_db",
+      "category": "symbol",
+      "expected": {
+        "name": "retrieve",
+        "path": "crates/replen-knowledge/src/absorb_retrieve.rs"
+      },
+      "query": ["answer a corpus query using the recorded revision and token budget"],
+      "selected": "crates/replen-knowledge/src/absorb_retrieve.rs:363",
+      "success": true,
+      "task": "sym-retrieve",
+      "tokens": 1159,
+      "tool_calls": 2
+    },
+    {
+      "arm": "naive_grep",
+      "category": "symbol",
+      "expected": {
+        "name": "retrieve",
+        "path": "crates/replen-knowledge/src/absorb_retrieve.rs"
+      },
+      "query": ["answer a corpus query using the recorded revision and token budget"],
+      "selected": "crates/replen-knowledge/src/absorb_retrieve.rs:348",
+      "success": true,
+      "task": "sym-retrieve",
+      "tokens": 1860,
+      "tool_calls": 2
+    },
+    {
+      "arm": "knowledge",
+      "category": "symbol",
+      "expected": {
+        "name": "call",
+        "path": "python/replen_runtime/ai/_bridge.py"
+      },
+      "query": ["send one capability call frame and return the host answer"],
+      "selected": "crates/replen-kernel/src/transport.rs:46-46:send",
+      "success": false,
+      "task": "sym-bridge-call",
+      "tokens": 1593,
+      "tool_calls": 4
+    },
+    {
+      "arm": "naive_db",
+      "category": "symbol",
+      "expected": {
+        "name": "call",
+        "path": "python/replen_runtime/ai/_bridge.py"
+      },
+      "query": ["send one capability call frame and return the host answer"],
+      "selected": "python/tests/test_ai_bridge.py:921",
+      "success": false,
+      "task": "sym-bridge-call",
+      "tokens": 2751,
+      "tool_calls": 4
+    },
+    {
+      "arm": "naive_grep",
+      "category": "symbol",
+      "expected": {
+        "name": "call",
+        "path": "python/replen_runtime/ai/_bridge.py"
+      },
+      "query": ["send one capability call frame and return the host answer"],
+      "selected": "crates/replen-kernel/tests/protocol_conformance.rs:1544",
+      "success": false,
+      "task": "sym-bridge-call",
+      "tokens": 3719,
+      "tool_calls": 4
+    },
+    {
+      "arm": "knowledge",
+      "category": "symbol",
+      "expected": {
+        "name": "wrap",
+        "path": "python/replen_runtime/ai/repl_mcp.py"
+      },
+      "query": ["wrap MCP list and call verbs into per server namespaces"],
+      "selected": "python/replen_runtime/ai/repl_mcp.py:101-109:wrap",
+      "success": true,
+      "task": "sym-repl-mcp-wrap",
+      "tokens": 968,
+      "tool_calls": 2
+    },
+    {
+      "arm": "naive_db",
+      "category": "symbol",
+      "expected": {
+        "name": "wrap",
+        "path": "python/replen_runtime/ai/repl_mcp.py"
+      },
+      "query": ["wrap MCP list and call verbs into per server namespaces"],
+      "selected": "python/replen_runtime/ai/repl_mcp.py:81",
+      "success": true,
+      "task": "sym-repl-mcp-wrap",
+      "tokens": 1230,
+      "tool_calls": 2
+    },
+    {
+      "arm": "naive_grep",
+      "category": "symbol",
+      "expected": {
+        "name": "wrap",
+        "path": "python/replen_runtime/ai/repl_mcp.py"
+      },
+      "query": ["wrap MCP list and call verbs into per server namespaces"],
+      "selected": "python/replen_runtime/ai/repl_mcp.py:61",
+      "success": true,
+      "task": "sym-repl-mcp-wrap",
+      "tokens": 1938,
+      "tool_calls": 2
+    },
+    {
+      "arm": "knowledge",
+      "category": "symbol",
+      "expected": {
+        "name": "parse_grant",
+        "path": "crates/replen-repl-tools/src/lib.rs"
+      },
+      "query": ["parse a filesystem access grant declaration from a manifest"],
+      "selected": "crates/replen-repl-tools/src/lib.rs:162-165:FilesystemGrant",
+      "success": false,
+      "task": "sym-parse-grant",
+      "tokens": 904,
+      "tool_calls": 4
+    },
+    {
+      "arm": "naive_db",
+      "category": "symbol",
+      "expected": {
+        "name": "parse_grant",
+        "path": "crates/replen-repl-tools/src/lib.rs"
+      },
+      "query": ["parse a filesystem access grant declaration from a manifest"],
+      "selected": "crates/replen-repl-tools/src/lib.rs:641",
+      "success": true,
+      "task": "sym-parse-grant",
+      "tokens": 2235,
+      "tool_calls": 4
+    },
+    {
+      "arm": "naive_grep",
+      "category": "symbol",
+      "expected": {
+        "name": "parse_grant",
+        "path": "crates/replen-repl-tools/src/lib.rs"
+      },
+      "query": ["parse a filesystem access grant declaration from a manifest"],
+      "selected": "crates/replen-repl-tools/src/lib.rs:631",
+      "success": true,
+      "task": "sym-parse-grant",
+      "tokens": 1712,
+      "tool_calls": 2
+    },
+    {
+      "arm": "knowledge",
+      "category": "symbol",
+      "expected": {
+        "name": "reader",
+        "path": "crates/replen-graph/src/queries.rs"
+      },
+      "query": ["open a graph reader over a workspace root"],
+      "selected": "crates/replen-graph/src/queries.rs:582-592:reader",
+      "success": true,
+      "task": "sym-reader",
+      "tokens": 976,
+      "tool_calls": 2
+    },
+    {
+      "arm": "naive_db",
+      "category": "symbol",
+      "expected": {
+        "name": "reader",
+        "path": "crates/replen-graph/src/queries.rs"
+      },
+      "query": ["open a graph reader over a workspace root"],
+      "selected": "crates/replen-knowledge/src/tools.rs:681",
+      "success": false,
+      "task": "sym-reader",
+      "tokens": 2807,
+      "tool_calls": 4
+    },
+    {
+      "arm": "naive_grep",
+      "category": "symbol",
+      "expected": {
+        "name": "reader",
+        "path": "crates/replen-graph/src/queries.rs"
+      },
+      "query": ["open a graph reader over a workspace root"],
+      "selected": "crates/replen-cli/src/run.rs:4903",
+      "success": false,
+      "task": "sym-reader",
+      "tokens": 3274,
+      "tool_calls": 4
+    },
+    {
+      "arm": "knowledge",
+      "category": "symbol",
+      "expected": {
+        "name": "impact",
+        "path": "crates/replen-graph/src/queries.rs"
+      },
+      "query": ["compute the reverse closure of a node with a depth bound"],
+      "selected": "crates/replen-graph/src/api.rs:1002-1007:ScopeClosure",
+      "success": false,
+      "task": "sym-impact",
+      "tokens": 1197,
+      "tool_calls": 4
+    },
+    {
+      "arm": "naive_db",
+      "category": "symbol",
+      "expected": {
+        "name": "impact",
+        "path": "crates/replen-graph/src/queries.rs"
+      },
+      "query": ["compute the reverse closure of a node with a depth bound"],
+      "selected": "crates/replen-graph/src/api.rs:1002",
+      "success": false,
+      "task": "sym-impact",
+      "tokens": 4128,
+      "tool_calls": 4
+    },
+    {
+      "arm": "naive_grep",
+      "category": "symbol",
+      "expected": {
+        "name": "impact",
+        "path": "crates/replen-graph/src/queries.rs"
+      },
+      "query": ["compute the reverse closure of a node with a depth bound"],
+      "selected": "crates/replen-proto/src/method.rs:2572",
+      "success": false,
+      "task": "sym-impact",
+      "tokens": 3657,
+      "tool_calls": 4
+    },
+    {
+      "arm": "knowledge",
+      "category": "symbol",
+      "expected": {
+        "name": "validate_slug",
+        "path": "crates/replen-repl-tools/src/lib.rs"
+      },
+      "query": ["validate a package slug is lowercase kebab case"],
+      "selected": "crates/replen-repl-tools/src/lib.rs:690-707:validate_slug",
+      "success": true,
+      "task": "sym-validate-slug",
+      "tokens": 1235,
+      "tool_calls": 3
+    },
+    {
+      "arm": "naive_db",
+      "category": "symbol",
+      "expected": {
+        "name": "validate_slug",
+        "path": "crates/replen-repl-tools/src/lib.rs"
+      },
+      "query": ["validate a package slug is lowercase kebab case"],
+      "selected": "crates/replen-repl-tools/src/lib.rs:690",
+      "success": true,
+      "task": "sym-validate-slug",
+      "tokens": 1195,
+      "tool_calls": 2
+    },
+    {
+      "arm": "naive_grep",
+      "category": "symbol",
+      "expected": {
+        "name": "validate_slug",
+        "path": "crates/replen-repl-tools/src/lib.rs"
+      },
+      "query": ["validate a package slug is lowercase kebab case"],
+      "selected": "crates/replen-addons/src/render.rs:56",
+      "success": false,
+      "task": "sym-validate-slug",
+      "tokens": 3448,
+      "tool_calls": 4
+    },
+    {
+      "arm": "knowledge",
+      "category": "doc",
+      "expected": {
+        "path": "crates/replen-knowledge/src/absorb_index.rs"
+      },
+      "query": [
+        "corpus index keyed by content hash rendered canonically refusal of another revision"
+      ],
+      "selected": "crates/replen-knowledge/src/absorb_index.rs:251-285:build",
+      "success": true,
+      "task": "doc-absorb-index",
+      "tokens": 1268,
+      "tool_calls": 3
+    },
+    {
+      "arm": "naive_db",
+      "category": "doc",
+      "expected": {
+        "path": "crates/replen-knowledge/src/absorb_index.rs"
+      },
+      "query": [
+        "corpus index keyed by content hash rendered canonically refusal of another revision"
+      ],
+      "selected": "crates/replen-knowledge/src/absorb_index.rs:202",
+      "success": true,
+      "task": "doc-absorb-index",
+      "tokens": 2351,
+      "tool_calls": 3
+    },
+    {
+      "arm": "naive_grep",
+      "category": "doc",
+      "expected": {
+        "path": "crates/replen-knowledge/src/absorb_index.rs"
+      },
+      "query": [
+        "corpus index keyed by content hash rendered canonically refusal of another revision"
+      ],
+      "selected": "crates/replen-knowledge/src/absorb_index.rs:10",
+      "success": true,
+      "task": "doc-absorb-index",
+      "tokens": 2036,
+      "tool_calls": 2
+    },
+    {
+      "arm": "knowledge",
+      "category": "doc",
+      "expected": {
+        "path": "crates/replen-knowledge/src/fusion.rs"
+      },
+      "query": ["reciprocal rank fusion of notes decisions labels symbols graph and code signals"],
+      "selected": "crates/replen-knowledge/src/fusion.rs:1-2732:fusion.rs",
+      "success": true,
+      "task": "doc-context-fusion",
+      "tokens": 26941,
+      "tool_calls": 3
+    },
+    {
+      "arm": "naive_db",
+      "category": "doc",
+      "expected": {
+        "path": "crates/replen-knowledge/src/fusion.rs"
+      },
+      "query": ["reciprocal rank fusion of notes decisions labels symbols graph and code signals"],
+      "selected": "crates/replen-knowledge/src/fusion.rs:1",
+      "success": true,
+      "task": "doc-context-fusion",
+      "tokens": 1836,
+      "tool_calls": 3
+    },
+    {
+      "arm": "naive_grep",
+      "category": "doc",
+      "expected": {
+        "path": "crates/replen-knowledge/src/fusion.rs"
+      },
+      "query": ["reciprocal rank fusion of notes decisions labels symbols graph and code signals"],
+      "selected": "crates/replen-knowledge/src/fusion.rs:3",
+      "success": true,
+      "task": "doc-context-fusion",
+      "tokens": 2767,
+      "tool_calls": 3
+    },
+    {
+      "arm": "knowledge",
+      "category": "doc",
+      "expected": {
+        "path": "docs/extensions.md"
+      },
+      "query": [
+        "four independent extension surfaces skills REPL-Tools Go plugins REPL-MCP trust models"
+      ],
+      "selected": "docs/extensions.md:1-16:Extensions: Skills, REPL-Tools, Go plugins and REPL-MCP",
+      "success": true,
+      "task": "doc-extension-surfaces",
+      "tokens": 1184,
+      "tool_calls": 2
+    },
+    {
+      "arm": "naive_db",
+      "category": "doc",
+      "expected": {
+        "path": "docs/extensions.md"
+      },
+      "query": [
+        "four independent extension surfaces skills REPL-Tools Go plugins REPL-MCP trust models"
+      ],
+      "selected": "docs/extensions.md:1",
+      "success": true,
+      "task": "doc-extension-surfaces",
+      "tokens": 1018,
+      "tool_calls": 2
+    },
+    {
+      "arm": "naive_grep",
+      "category": "doc",
+      "expected": {
+        "path": "docs/extensions.md"
+      },
+      "query": [
+        "four independent extension surfaces skills REPL-Tools Go plugins REPL-MCP trust models"
+      ],
+      "selected": "docs/extensions.md:1",
+      "success": true,
+      "task": "doc-extension-surfaces",
+      "tokens": 1949,
+      "tool_calls": 2
+    },
+    {
+      "arm": "knowledge",
+      "category": "doc",
+      "expected": {
+        "path": "docs/security.md"
+      },
+      "query": [
+        "containment boundary Landlock permission broker sandbox extensions untrusted until reviewed"
+      ],
+      "selected": "crates/replen-skills/src/lifecycle.rs:804-815:Untrusted",
+      "success": false,
+      "task": "doc-security-claims",
+      "tokens": 1784,
+      "tool_calls": 4
+    },
+    {
+      "arm": "naive_db",
+      "category": "doc",
+      "expected": {
+        "path": "docs/security.md"
+      },
+      "query": [
+        "containment boundary Landlock permission broker sandbox extensions untrusted until reviewed"
+      ],
+      "selected": "docs/security.md:14",
+      "success": true,
+      "task": "doc-security-claims",
+      "tokens": 998,
+      "tool_calls": 2
+    },
+    {
+      "arm": "naive_grep",
+      "category": "doc",
+      "expected": {
+        "path": "docs/security.md"
+      },
+      "query": [
+        "containment boundary Landlock permission broker sandbox extensions untrusted until reviewed"
+      ],
+      "selected": "docs/security.md:22",
+      "success": true,
+      "task": "doc-security-claims",
+      "tokens": 3431,
+      "tool_calls": 4
+    },
+    {
+      "arm": "knowledge",
+      "category": "codename",
+      "expected": {
+        "path": "crates/replen-knowledge/src/fusion.rs"
+      },
+      "query": ["Kestrel"],
+      "selected": "crates/replen-knowledge/src/fusion.rs",
+      "success": true,
+      "task": "code-kestrel",
+      "tokens": 219,
+      "tool_calls": 1
+    },
+    {
+      "arm": "naive_db",
+      "category": "codename",
+      "expected": {
+        "path": "crates/replen-knowledge/src/fusion.rs"
+      },
+      "query": ["Kestrel"],
+      "selected": null,
+      "success": false,
+      "task": "code-kestrel",
+      "tokens": 11,
+      "tool_calls": 1
+    },
+    {
+      "arm": "naive_grep",
+      "category": "codename",
+      "expected": {
+        "path": "crates/replen-knowledge/src/fusion.rs"
+      },
+      "query": ["Kestrel"],
+      "selected": null,
+      "success": false,
+      "task": "code-kestrel",
+      "tokens": 1,
+      "tool_calls": 1
+    },
+    {
+      "arm": "knowledge",
+      "category": "codename",
+      "expected": {
+        "path": "crates/replen-cli/src/extensions.rs"
+      },
+      "query": ["Marlin"],
+      "selected": "crates/replen-cli/src/extensions.rs",
+      "success": true,
+      "task": "code-marlin",
+      "tokens": 212,
+      "tool_calls": 1
+    },
+    {
+      "arm": "naive_db",
+      "category": "codename",
+      "expected": {
+        "path": "crates/replen-cli/src/extensions.rs"
+      },
+      "query": ["Marlin"],
+      "selected": null,
+      "success": false,
+      "task": "code-marlin",
+      "tokens": 11,
+      "tool_calls": 1
+    },
+    {
+      "arm": "naive_grep",
+      "category": "codename",
+      "expected": {
+        "path": "crates/replen-cli/src/extensions.rs"
+      },
+      "query": ["Marlin"],
+      "selected": null,
+      "success": false,
+      "task": "code-marlin",
+      "tokens": 1,
+      "tool_calls": 1
+    },
+    {
+      "arm": "knowledge",
+      "category": "codename",
+      "expected": {
+        "path": "python/replen_runtime/policy/imports.py"
+      },
+      "query": ["Orchid"],
+      "selected": "python/replen_runtime/policy/imports.py",
+      "success": true,
+      "task": "code-orchid",
+      "tokens": 795,
+      "tool_calls": 1
+    },
+    {
+      "arm": "naive_db",
+      "category": "codename",
+      "expected": {
+        "path": "python/replen_runtime/policy/imports.py"
+      },
+      "query": ["Orchid"],
+      "selected": "plugins/ui-panels/design/design.go",
+      "success": false,
+      "task": "code-orchid",
+      "tokens": 555,
+      "tool_calls": 1
+    },
+    {
+      "arm": "naive_grep",
+      "category": "codename",
+      "expected": {
+        "path": "python/replen_runtime/policy/imports.py"
+      },
+      "query": ["Orchid"],
+      "selected": "REPLEN_TUI_ACTIONS_TODO.md",
+      "success": false,
+      "task": "code-orchid",
+      "tokens": 946,
+      "tool_calls": 1
+    },
+    {
+      "arm": "knowledge",
+      "category": "external",
+      "expected": {
+        "target_id": "external:lighthouse"
+      },
+      "query": ["Lighthouse specification"],
+      "selected": "external:lighthouse",
+      "success": true,
+      "task": "ext-lighthouse",
+      "tokens": 856,
+      "tool_calls": 1
+    },
+    {
+      "arm": "naive_db",
+      "category": "external",
+      "expected": {
+        "target_id": "external:lighthouse"
+      },
+      "query": ["Lighthouse specification"],
+      "selected": null,
+      "success": false,
+      "task": "ext-lighthouse",
+      "tokens": 617,
+      "tool_calls": 1
+    },
+    {
+      "arm": "naive_grep",
+      "category": "external",
+      "expected": {
+        "target_id": "external:lighthouse"
+      },
+      "query": ["Lighthouse specification"],
+      "selected": null,
+      "success": false,
+      "task": "ext-lighthouse",
+      "tokens": 954,
+      "tool_calls": 1
+    },
+    {
+      "arm": "knowledge",
+      "category": "orientation",
+      "expected": {
+        "path_prefix": "crates/replen-repl-tools"
+      },
+      "query": ["which crate owns extension tool manifest validation"],
+      "selected": "crates/replen-decide/src/event.rs",
+      "success": false,
+      "task": "ori-repl-tools",
+      "tokens": 855,
+      "tool_calls": 1
+    },
+    {
+      "arm": "naive_db",
+      "category": "orientation",
+      "expected": {
+        "path_prefix": "crates/replen-repl-tools"
+      },
+      "query": ["which crate owns extension tool manifest validation"],
+      "selected": "crates/replen-repl-tools/src/lib.rs",
+      "success": true,
+      "task": "ori-repl-tools",
+      "tokens": 594,
+      "tool_calls": 1
+    },
+    {
+      "arm": "naive_grep",
+      "category": "orientation",
+      "expected": {
+        "path_prefix": "crates/replen-repl-tools"
+      },
+      "query": ["which crate owns extension tool manifest validation"],
+      "selected": "crates/replen-cli/src/capability.rs",
+      "success": false,
+      "task": "ori-repl-tools",
+      "tokens": 1139,
+      "tool_calls": 1
+    },
+    {
+      "arm": "knowledge",
+      "category": "orientation",
+      "expected": {
+        "path_prefix": "crates/replen-graph"
+      },
+      "query": ["where is the graph query crate"],
+      "selected": "crates/replen-graph/src/queries.rs",
+      "success": true,
+      "task": "ori-graph",
+      "tokens": 881,
+      "tool_calls": 1
+    },
+    {
+      "arm": "naive_db",
+      "category": "orientation",
+      "expected": {
+        "path_prefix": "crates/replen-graph"
+      },
+      "query": ["where is the graph query crate"],
+      "selected": "crates/replen-knowledge/src/absorb_tools.rs",
+      "success": false,
+      "task": "ori-graph",
+      "tokens": 490,
+      "tool_calls": 1
+    },
+    {
+      "arm": "naive_grep",
+      "category": "orientation",
+      "expected": {
+        "path_prefix": "crates/replen-graph"
+      },
+      "query": ["where is the graph query crate"],
+      "selected": "crates/replen-graph/src/map.rs",
+      "success": true,
+      "task": "ori-graph",
+      "tokens": 1178,
+      "tool_calls": 1
+    },
+    {
+      "arm": "knowledge",
+      "category": "orientation",
+      "expected": {
+        "path_prefix": "python/replen_runtime/policy"
+      },
+      "query": ["where are Python runtime policy checks"],
+      "selected": "python/replen_runtime/policy/imports.py",
+      "success": true,
+      "task": "ori-policy",
+      "tokens": 842,
+      "tool_calls": 1
+    },
+    {
+      "arm": "naive_db",
+      "category": "orientation",
+      "expected": {
+        "path_prefix": "python/replen_runtime/policy"
+      },
+      "query": ["where are Python runtime policy checks"],
+      "selected": "python/tests/conftest.py",
+      "success": false,
+      "task": "ori-policy",
+      "tokens": 521,
+      "tool_calls": 1
+    },
+    {
+      "arm": "naive_grep",
+      "category": "orientation",
+      "expected": {
+        "path_prefix": "python/replen_runtime/policy"
+      },
+      "query": ["where are Python runtime policy checks"],
+      "selected": "HARNESS_INSTRUCTIONS_TODO.md",
+      "success": false,
+      "task": "ori-policy",
+      "tokens": 1212,
+      "tool_calls": 1
+    },
+    {
+      "arm": "knowledge",
+      "category": "identifier",
+      "expected": {
+        "name": "load_manifest",
+        "path": "crates/replen-repl-tools/src/lib.rs"
+      },
+      "query": ["load_manifest"],
+      "selected": "crates/replen-repl-tools/src/lib.rs:1006-1019:load_manifest",
+      "success": true,
+      "task": "id-load-manifest",
+      "tokens": 1009,
+      "tool_calls": 2
+    },
+    {
+      "arm": "naive_db",
+      "category": "identifier",
+      "expected": {
+        "name": "load_manifest",
+        "path": "crates/replen-repl-tools/src/lib.rs"
+      },
+      "query": ["load_manifest"],
+      "selected": "crates/replen-addons/src/registry.rs:1202",
+      "success": false,
+      "task": "id-load-manifest",
+      "tokens": 2607,
+      "tool_calls": 4
+    },
+    {
+      "arm": "naive_grep",
+      "category": "identifier",
+      "expected": {
+        "name": "load_manifest",
+        "path": "crates/replen-repl-tools/src/lib.rs"
+      },
+      "query": ["load_manifest"],
+      "selected": "crates/replen-addons/src/registry.rs:251",
+      "success": false,
+      "task": "id-load-manifest",
+      "tokens": 3193,
+      "tool_calls": 4
+    },
+    {
+      "arm": "knowledge",
+      "category": "identifier",
+      "expected": {
+        "name": "CorpusIndex",
+        "path": "crates/replen-knowledge/src/absorb_index.rs"
+      },
+      "query": ["CorpusIndex"],
+      "selected": "fixtures/golden/corpus/tooling:1-1:tooling",
+      "success": false,
+      "task": "id-corpus-index",
+      "tokens": 701,
+      "tool_calls": 4
+    },
+    {
+      "arm": "naive_db",
+      "category": "identifier",
+      "expected": {
+        "name": "CorpusIndex",
+        "path": "crates/replen-knowledge/src/absorb_index.rs"
+      },
+      "query": ["CorpusIndex"],
+      "selected": "crates/replen-knowledge/src/absorb_retrieve.rs:363",
+      "success": false,
+      "task": "id-corpus-index",
+      "tokens": 2657,
+      "tool_calls": 4
+    },
+    {
+      "arm": "naive_grep",
+      "category": "identifier",
+      "expected": {
+        "name": "CorpusIndex",
+        "path": "crates/replen-knowledge/src/absorb_index.rs"
+      },
+      "query": ["CorpusIndex"],
+      "selected": "crates/replen-knowledge/src/absorb_graph.rs:64",
+      "success": false,
+      "task": "id-corpus-index",
+      "tokens": 3861,
+      "tool_calls": 4
+    },
+    {
+      "arm": "knowledge",
+      "category": "negative",
+      "expected": {
+        "none": true
+      },
+      "query": ["xylophonic quasar hypergrid telemetry"],
+      "selected": null,
+      "success": true,
+      "task": "neg-quantum",
+      "tokens": 89,
+      "tool_calls": 1
+    },
+    {
+      "arm": "naive_db",
+      "category": "negative",
+      "expected": {
+        "none": true
+      },
+      "query": ["xylophonic quasar hypergrid telemetry"],
+      "selected": null,
+      "success": false,
+      "task": "neg-quantum",
+      "tokens": 573,
+      "tool_calls": 1
+    },
+    {
+      "arm": "naive_grep",
+      "category": "negative",
+      "expected": {
+        "none": true
+      },
+      "query": ["xylophonic quasar hypergrid telemetry"],
+      "selected": null,
+      "success": false,
+      "task": "neg-quantum",
+      "tokens": 1252,
+      "tool_calls": 1
+    },
+    {
+      "arm": "knowledge",
+      "category": "negative",
+      "expected": {
+        "none": true
+      },
+      "query": ["Zephyr unicorn singularity ledger"],
+      "selected": null,
+      "success": false,
+      "task": "neg-zephyr",
+      "tokens": 790,
+      "tool_calls": 1
+    },
+    {
+      "arm": "naive_db",
+      "category": "negative",
+      "expected": {
+        "none": true
+      },
+      "query": ["Zephyr unicorn singularity ledger"],
+      "selected": null,
+      "success": false,
+      "task": "neg-zephyr",
+      "tokens": 594,
+      "tool_calls": 1
+    },
+    {
+      "arm": "naive_grep",
+      "category": "negative",
+      "expected": {
+        "none": true
+      },
+      "query": ["Zephyr unicorn singularity ledger"],
+      "selected": null,
+      "success": false,
+      "task": "neg-zephyr",
+      "tokens": 1057,
+      "tool_calls": 1
+    }
+  ],
+  "tasks": [
+    {
+      "category": "symbol",
+      "expected": {
+        "name": "parse_file",
+        "path": "crates/replen-repl-tools/src/lib.rs"
+      },
+      "id": "sym-parse-file",
+      "needs_read": true,
+      "query": ["read a tool package manifest file into its validated package representation"]
+    },
+    {
+      "category": "symbol",
+      "expected": {
+        "name": "retrieve",
+        "path": "crates/replen-knowledge/src/absorb_retrieve.rs"
+      },
+      "id": "sym-retrieve",
+      "needs_read": true,
+      "query": ["answer a corpus query using the recorded revision and token budget"]
+    },
+    {
+      "category": "symbol",
+      "expected": {
+        "name": "call",
+        "path": "python/replen_runtime/ai/_bridge.py"
+      },
+      "id": "sym-bridge-call",
+      "needs_read": true,
+      "query": ["send one capability call frame and return the host answer"]
+    },
+    {
+      "category": "symbol",
+      "expected": {
+        "name": "wrap",
+        "path": "python/replen_runtime/ai/repl_mcp.py"
+      },
+      "id": "sym-repl-mcp-wrap",
+      "needs_read": true,
+      "query": ["wrap MCP list and call verbs into per server namespaces"]
+    },
+    {
+      "category": "symbol",
+      "expected": {
+        "name": "parse_grant",
+        "path": "crates/replen-repl-tools/src/lib.rs"
+      },
+      "id": "sym-parse-grant",
+      "needs_read": true,
+      "query": ["parse a filesystem access grant declaration from a manifest"]
+    },
+    {
+      "category": "symbol",
+      "expected": {
+        "name": "reader",
+        "path": "crates/replen-graph/src/queries.rs"
+      },
+      "id": "sym-reader",
+      "needs_read": true,
+      "query": ["open a graph reader over a workspace root"]
+    },
+    {
+      "category": "symbol",
+      "expected": {
+        "name": "impact",
+        "path": "crates/replen-graph/src/queries.rs"
+      },
+      "id": "sym-impact",
+      "needs_read": true,
+      "query": ["compute the reverse closure of a node with a depth bound"]
+    },
+    {
+      "category": "symbol",
+      "expected": {
+        "name": "validate_slug",
+        "path": "crates/replen-repl-tools/src/lib.rs"
+      },
+      "id": "sym-validate-slug",
+      "needs_read": true,
+      "query": ["validate a package slug is lowercase kebab case"]
+    },
+    {
+      "category": "doc",
+      "expected": {
+        "path": "crates/replen-knowledge/src/absorb_index.rs"
+      },
+      "id": "doc-absorb-index",
+      "needs_read": true,
+      "query": [
+        "corpus index keyed by content hash rendered canonically refusal of another revision"
+      ]
+    },
+    {
+      "category": "doc",
+      "expected": {
+        "path": "crates/replen-knowledge/src/fusion.rs"
+      },
+      "id": "doc-context-fusion",
+      "needs_read": true,
+      "query": ["reciprocal rank fusion of notes decisions labels symbols graph and code signals"]
+    },
+    {
+      "category": "doc",
+      "expected": {
+        "path": "docs/extensions.md"
+      },
+      "id": "doc-extension-surfaces",
+      "needs_read": true,
+      "query": [
+        "four independent extension surfaces skills REPL-Tools Go plugins REPL-MCP trust models"
+      ]
+    },
+    {
+      "category": "doc",
+      "expected": {
+        "path": "docs/security.md"
+      },
+      "id": "doc-security-claims",
+      "needs_read": true,
+      "query": [
+        "containment boundary Landlock permission broker sandbox extensions untrusted until reviewed"
+      ]
+    },
+    {
+      "category": "codename",
+      "expected": {
+        "path": "crates/replen-knowledge/src/fusion.rs"
+      },
+      "id": "code-kestrel",
+      "needs_read": false,
+      "query": ["Kestrel"]
+    },
+    {
+      "category": "codename",
+      "expected": {
+        "path": "crates/replen-cli/src/extensions.rs"
+      },
+      "id": "code-marlin",
+      "needs_read": false,
+      "query": ["Marlin"]
+    },
+    {
+      "category": "codename",
+      "expected": {
+        "path": "python/replen_runtime/policy/imports.py"
+      },
+      "id": "code-orchid",
+      "needs_read": false,
+      "query": ["Orchid"]
+    },
+    {
+      "category": "external",
+      "expected": {
+        "target_id": "external:lighthouse"
+      },
+      "id": "ext-lighthouse",
+      "needs_read": false,
+      "query": ["Lighthouse specification"]
+    },
+    {
+      "category": "orientation",
+      "expected": {
+        "path_prefix": "crates/replen-repl-tools"
+      },
+      "id": "ori-repl-tools",
+      "needs_read": false,
+      "query": ["which crate owns extension tool manifest validation"]
+    },
+    {
+      "category": "orientation",
+      "expected": {
+        "path_prefix": "crates/replen-graph"
+      },
+      "id": "ori-graph",
+      "needs_read": false,
+      "query": ["where is the graph query crate"]
+    },
+    {
+      "category": "orientation",
+      "expected": {
+        "path_prefix": "python/replen_runtime/policy"
+      },
+      "id": "ori-policy",
+      "needs_read": false,
+      "query": ["where are Python runtime policy checks"]
+    },
+    {
+      "category": "identifier",
+      "expected": {
+        "name": "load_manifest",
+        "path": "crates/replen-repl-tools/src/lib.rs"
+      },
+      "id": "id-load-manifest",
+      "needs_read": true,
+      "query": ["load_manifest"]
+    },
+    {
+      "category": "identifier",
+      "expected": {
+        "name": "CorpusIndex",
+        "path": "crates/replen-knowledge/src/absorb_index.rs"
+      },
+      "id": "id-corpus-index",
+      "needs_read": true,
+      "query": ["CorpusIndex"]
+    },
+    {
+      "category": "negative",
+      "expected": {
+        "none": true
+      },
+      "id": "neg-quantum",
+      "needs_read": false,
+      "query": ["xylophonic quasar hypergrid telemetry"]
+    },
+    {
+      "category": "negative",
+      "expected": {
+        "none": true
+      },
+      "id": "neg-zephyr",
+      "needs_read": false,
+      "query": ["Zephyr unicorn singularity ledger"]
+    }
+  ]
+}

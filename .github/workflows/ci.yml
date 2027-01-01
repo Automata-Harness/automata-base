@@ -34,6 +34,8 @@ jobs:
         with:
           fetch-depth: 0
           persist-credentials: false
+      - name: Create shared scratch directories
+        run: mkdir -p /tmp/opencode target dist
       - name: Check PR title, Angular commits and DCO sign-off
         env:
           PR_TITLE: ${{ github.event.pull_request.title }}
@@ -60,6 +62,11 @@ jobs:
           ref: ${{ github.event.pull_request.head.sha || github.ref }}
           fetch-depth: 0
           persist-credentials: false
+      - name: Create shared scratch directories
+        run: mkdir -p /tmp/opencode target dist
+      - uses: dtolnay/rust-toolchain@d915a31d3cb64096b97269d1c7dd6373c82e7d31
+        with:
+          toolchain: 1.100.0
       - name: CI config, gate inventory, labels and checker self-tests
         run: bash scripts/gates/config.sh
 
@@ -71,6 +78,8 @@ jobs:
         with:
           fetch-depth: 0
           persist-credentials: false
+      - name: Create shared scratch directories
+        run: mkdir -p /tmp/opencode target dist
       - name: Free hosted runner disk space
         run: |
           sudo rm -rf /usr/local/lib/android /usr/share/dotnet /opt/ghc /usr/local/share/boost
@@ -90,6 +99,12 @@ jobs:
       - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0
         with:
           key: ${{ runner.os }}-${{ env.CACHE_VERSION }}-${{ hashFiles('**/Cargo.lock', 'rust-toolchain.toml') }}
+      - name: Checkout pinned private submodules
+        run: bash scripts/ci/checkout-submodules.sh "$GITHUB_WORKSPACE"
+
+      - uses: actions/setup-go@40f1582b2485089dde7abd97c1529aa768e1baff
+        with:
+          go-version: '1.22'
       - uses: astral-sh/setup-uv@38f3f104447c67c051c4a08e39b64a148898af3a
       - name: Install Python 3.14 for runtime tests
         run: |
@@ -101,42 +116,48 @@ jobs:
           sudo ln -sf "$python_bin" /usr/local/bin/python3
           sudo ln -sf "$python_bin" /usr/local/bin/python3.14
           echo "/usr/local/bin" >> "$GITHUB_PATH"
-
       - name: Install lint and format tools
         run: |
           sudo apt-get update
           sudo apt-get install -y shellcheck shfmt
           npm install -g prettier@3.8.1 @taplo/cli@0.7.0
       - name: Warm locked dependency cache
-        run: cargo fetch --locked
+        run: |
+          cargo fetch --locked
+          for manifest in components/replen-*/Cargo.toml; do
+            cargo fetch --locked --manifest-path "$manifest"
+          done
       - name: Install Rust dependency gates
         run: |
           cargo install --locked cargo-machete --version 0.10.1
           cargo install --locked cargo-deny --version 0.22.3
-          cargo install --locked cargo-hack --version 0.6.48
-          cargo install --locked cargo-public-api --version 0.53.0
-          rustup toolchain install nightly --profile minimal
       - name: Create the shared scratch root
         run: mkdir -p /tmp/opencode
       - name: Run repository gates (same script as local)
         run: bash scripts/ci/gates.sh
 
-  sandbox-matrix:
-    strategy:
-      fail-fast: false
-      matrix:
-        os: [ubuntu-24.04]
-    runs-on: ${{ matrix.os }}
+  live-evals:
+    if: github.event_name == 'workflow_dispatch' || github.event_name == 'schedule'
+    runs-on: ubuntu-24.04
     timeout-minutes: 30
+    env:
+      OPENAI_API_KEY: ${{ secrets.OPENAI_API_KEY }}
+      ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
+      GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
         with:
+          fetch-depth: 0
           persist-credentials: false
+      - name: Create shared scratch directories
+        run: mkdir -p /tmp/opencode target dist
+      - name: Checkout pinned private submodules
+        run: bash scripts/ci/checkout-submodules.sh "$GITHUB_WORKSPACE"
       - uses: dtolnay/rust-toolchain@d915a31d3cb64096b97269d1c7dd6373c82e7d31
         with:
           toolchain: 1.100.0
       - uses: astral-sh/setup-uv@38f3f104447c67c051c4a08e39b64a148898af3a
-      - name: Install Python 3.14 for runtime tests
+      - name: Install Python 3.14 for runtime smoke tests
         run: |
           sudo mkdir -p /usr/local/lib/uv-python
           sudo chown "$(id -u):$(id -g)" /usr/local/lib/uv-python
@@ -146,16 +167,7 @@ jobs:
           sudo ln -sf "$python_bin" /usr/local/bin/python3
           sudo ln -sf "$python_bin" /usr/local/bin/python3.14
           echo "/usr/local/bin" >> "$GITHUB_PATH"
-      - name: Create the shared scratch root
-        run: mkdir -p /tmp/opencode
-      - name: Sandbox policy decisions and arg round-trip
-        shell: bash
-        run: |
-          cargo test --locked -p replen-sandbox --lib
-          cargo test --locked -p replen-sandbox --test network --test wire
-      - name: Live confinement smoke (Linux sandbox-exec tests)
-        if: runner.os == 'Linux'
-        shell: bash
+      - name: Allow unprivileged user namespaces for sandbox smoke tests
         run: |
           if [ -e /proc/sys/kernel/apparmor_restrict_unprivileged_userns ]; then
             sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0
@@ -163,7 +175,259 @@ jobs:
           if [ -e /proc/sys/kernel/unprivileged_userns_clone ]; then
             sudo sysctl -w kernel.unprivileged_userns_clone=1
           fi
-          cargo test --locked -p replen-sandbox-exec
+      - name: Build sandbox launcher next to the smoke binaries
+        run: CARGO_TARGET_DIR=target cargo build --locked --manifest-path components/replen-sandbox-exec/Cargo.toml --bin replen-sandbox-exec
+      - name: Build replen CLI for live eval runner
+        run: CARGO_TARGET_DIR=target cargo build --locked --manifest-path components/replen-cli/Cargo.toml --bin replen
+      - name: Run opt-in live provider eval matrix
+        run: |
+          python3 evals/live_runner.py             --matrix evals/live_matrix.toml             --runner target/debug/replen             --out "$RUNNER_TEMP/live-evals"             --baseline evals/mock_baseline.json
+      - name: Upload redacted live eval artifacts
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: live-eval-report
+          path: ${{ runner.temp }}/live-evals
+          retention-days: 30
+          if-no-files-found: error
+
+  bench-smoke:
+    if: github.event_name != 'pull_request'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Create shared scratch directories
+        run: mkdir -p /tmp/opencode target dist
+      - name: Checkout pinned private submodules
+        run: bash scripts/ci/checkout-submodules.sh "$GITHUB_WORKSPACE"
+      - uses: dtolnay/rust-toolchain@d915a31d3cb64096b97269d1c7dd6373c82e7d31
+        with:
+          toolchain: 1.100.0
+      - name: Run release-candidate benchmark smoke and baseline guard
+        run: bash scripts/bench/smoke.sh
+
+  perf-smoke:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Create shared scratch directories
+        run: mkdir -p /tmp/opencode target dist
+      - name: Checkout pinned private submodules
+        run: bash scripts/ci/checkout-submodules.sh "$GITHUB_WORKSPACE"
+      - uses: dtolnay/rust-toolchain@d915a31d3cb64096b97269d1c7dd6373c82e7d31
+        with:
+          toolchain: 1.100.0
+          targets: wasm32-unknown-unknown
+      - name: Install wasm-bindgen CLI
+        run: cargo install --locked wasm-bindgen-cli --version 0.2.130
+      - uses: astral-sh/setup-uv@38f3f104447c67c051c4a08e39b64a148898af3a
+      - name: Install Python 3.14 for runtime smoke tests
+        run: |
+          sudo mkdir -p /usr/local/lib/uv-python
+          sudo chown "$(id -u):$(id -g)" /usr/local/lib/uv-python
+          export UV_PYTHON_INSTALL_DIR=/usr/local/lib/uv-python
+          uv python install 3.14
+          python_bin="$(uv python find --no-project --managed-python 3.14)"
+          sudo ln -sf "$python_bin" /usr/local/bin/python3
+          sudo ln -sf "$python_bin" /usr/local/bin/python3.14
+          echo "/usr/local/bin" >> "$GITHUB_PATH"
+      - name: Allow unprivileged user namespaces for sandbox smoke tests
+        run: |
+          if [ -e /proc/sys/kernel/apparmor_restrict_unprivileged_userns ]; then
+            sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0
+          fi
+          if [ -e /proc/sys/kernel/unprivileged_userns_clone ]; then
+            sudo sysctl -w kernel.unprivileged_userns_clone=1
+          fi
+      - name: Build sandbox launcher next to the smoke binaries
+        run: CARGO_TARGET_DIR=target cargo build --locked --manifest-path components/replen-sandbox-exec/Cargo.toml --bin replen-sandbox-exec
+      - name: Build web assets and backend for performance smoke
+        run: |
+          bash components/replen-ui-web/scripts/build-web.sh --out-dir target/web-assets
+          REPLEN_WEB_STATIC="$PWD/target/web-assets" CARGO_TARGET_DIR=target cargo build --locked --manifest-path components/replen-web/Cargo.toml --bin replen-web
+      - name: Run scale/soak performance gate
+        run: |
+          python3 scripts/perf/scale_bench.py --mode quick --reps 5 --web-bin target/debug/replen-web --gate --out target/perf-smoke.json
+
+  faults-smoke:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Create shared scratch directories
+        run: mkdir -p /tmp/opencode target dist
+      - name: Checkout pinned private submodules
+        run: bash scripts/ci/checkout-submodules.sh "$GITHUB_WORKSPACE"
+      - uses: dtolnay/rust-toolchain@d915a31d3cb64096b97269d1c7dd6373c82e7d31
+        with:
+          toolchain: 1.100.0
+          targets: wasm32-unknown-unknown
+      - name: Install wasm-bindgen CLI
+        run: cargo install --locked wasm-bindgen-cli --version 0.2.130
+      - uses: astral-sh/setup-uv@38f3f104447c67c051c4a08e39b64a148898af3a
+      - name: Install Python 3.14 for runtime smoke tests
+        run: |
+          sudo mkdir -p /usr/local/lib/uv-python
+          sudo chown "$(id -u):$(id -g)" /usr/local/lib/uv-python
+          export UV_PYTHON_INSTALL_DIR=/usr/local/lib/uv-python
+          uv python install 3.14
+          python_bin="$(uv python find --no-project --managed-python 3.14)"
+          sudo ln -sf "$python_bin" /usr/local/bin/python3
+          sudo ln -sf "$python_bin" /usr/local/bin/python3.14
+          echo "/usr/local/bin" >> "$GITHUB_PATH"
+      - name: Allow unprivileged user namespaces for sandbox smoke tests
+        run: |
+          if [ -e /proc/sys/kernel/apparmor_restrict_unprivileged_userns ]; then
+            sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0
+          fi
+          if [ -e /proc/sys/kernel/unprivileged_userns_clone ]; then
+            sudo sysctl -w kernel.unprivileged_userns_clone=1
+          fi
+      - name: Build sandbox launcher next to the smoke binaries
+        run: CARGO_TARGET_DIR=target cargo build --locked --manifest-path components/replen-sandbox-exec/Cargo.toml --bin replen-sandbox-exec
+      - name: Build web assets and daemon/CLI binaries for chaos harness
+        run: |
+          bash components/replen-ui-web/scripts/build-web.sh --out-dir target/web-assets
+          CARGO_TARGET_DIR=target cargo build --locked --manifest-path components/replen-sandbox-exec/Cargo.toml --bin replen-sandbox-exec
+          CARGO_TARGET_DIR=target cargo build --locked --manifest-path components/replen-cli/Cargo.toml --bin replen
+          REPLEN_WEB_STATIC="$PWD/target/web-assets" CARGO_TARGET_DIR=target cargo build --locked --manifest-path components/replend/Cargo.toml --bin replend
+          REPLEN_WEB_STATIC="$PWD/target/web-assets" CARGO_TARGET_DIR=target cargo build --locked --manifest-path components/replen-web/Cargo.toml --bin replen-web
+      - name: Run base fault corpus tests
+        run: cargo test --locked --lib -- faults
+      - name: Run malformed-frame and kill/restart chaos smoke
+        run: |
+          python3 scripts/faults/chaos_fuzz.py \
+            --replen target/debug/replen \
+            --daemon target/debug/replend \
+            --web target/debug/replen-web \
+            --out target/faults-smoke
+          python3 -m unittest scripts/faults/test_chaos_fuzz.py -v
+
+  telemetry-smoke:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Create shared scratch directories
+        run: mkdir -p /tmp/opencode target dist
+      - name: Checkout pinned private submodules
+        run: bash scripts/ci/checkout-submodules.sh "$GITHUB_WORKSPACE"
+      - uses: dtolnay/rust-toolchain@d915a31d3cb64096b97269d1c7dd6373c82e7d31
+        with:
+          toolchain: 1.100.0
+      - uses: astral-sh/setup-uv@38f3f104447c67c051c4a08e39b64a148898af3a
+      - name: Install Python 3.14 for runtime smoke tests
+        run: |
+          sudo mkdir -p /usr/local/lib/uv-python
+          sudo chown "$(id -u):$(id -g)" /usr/local/lib/uv-python
+          export UV_PYTHON_INSTALL_DIR=/usr/local/lib/uv-python
+          uv python install 3.14
+          python_bin="$(uv python find --no-project --managed-python 3.14)"
+          sudo ln -sf "$python_bin" /usr/local/bin/python3
+          sudo ln -sf "$python_bin" /usr/local/bin/python3.14
+          echo "/usr/local/bin" >> "$GITHUB_PATH"
+      - name: Allow unprivileged user namespaces for sandbox smoke tests
+        run: |
+          if [ -e /proc/sys/kernel/apparmor_restrict_unprivileged_userns ]; then
+            sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0
+          fi
+          if [ -e /proc/sys/kernel/unprivileged_userns_clone ]; then
+            sudo sysctl -w kernel.unprivileged_userns_clone=1
+          fi
+      - name: Build sandbox launcher next to the smoke binaries
+        run: CARGO_TARGET_DIR=target cargo build --locked --manifest-path components/replen-sandbox-exec/Cargo.toml --bin replen-sandbox-exec
+      - name: Build CLI and run telemetry audit test
+        run: |
+          cargo test --locked --manifest-path components/replen-daemon/Cargo.toml --lib telemetry
+          CARGO_TARGET_DIR=target cargo build --locked --manifest-path components/replen-cli/Cargo.toml --bin replen
+      - name: Run opt-in OTel bridge collector smoke
+        run: |
+          python3 -m unittest scripts/telemetry/test_otel_bridge.py -v
+          target/debug/replen telemetry status
+
+  docs-smoke:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Create shared scratch directories
+        run: mkdir -p /tmp/opencode target dist
+      - name: Checkout pinned private submodules
+        run: bash scripts/ci/checkout-submodules.sh "$GITHUB_WORKSPACE"
+      - name: Build and validate docs site and references
+        run: |
+          python3 scripts/docs/generate_references.py --check
+          python3 scripts/ci/check_docs_links.py
+          python3 scripts/docs/check_site_test.py
+          python3 scripts/docs/docs_tools_test.py
+          python3 scripts/docs/check_examples.py
+          python3 scripts/docs/check_examples_test.py
+          python3 scripts/docs/build_site.py --out dist/docs-site > dist/docs-site-manifest.json
+          python3 scripts/docs/check_site.py --site dist/docs-site
+      - name: Install daemon web test dependencies for Playwright
+        run: |
+          npm ci --prefix components/replen-ui-web/tests/web
+          npx --prefix components/replen-ui-web/tests/web playwright install chromium --with-deps
+      - name: Run accessible navigation smoke
+        run: node scripts/docs/site_smoke.mjs --site dist/docs-site
+
+  quickstart-smoke:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Create shared scratch directories
+        run: mkdir -p /tmp/opencode target dist
+      - name: Checkout pinned private submodules
+        run: bash scripts/ci/checkout-submodules.sh "$GITHUB_WORKSPACE"
+      - uses: dtolnay/rust-toolchain@d915a31d3cb64096b97269d1c7dd6373c82e7d31
+        with:
+          toolchain: 1.100.0
+      - uses: astral-sh/setup-uv@38f3f104447c67c051c4a08e39b64a148898af3a
+      - name: Install Python 3.14 for runtime smoke tests
+        run: |
+          sudo mkdir -p /usr/local/lib/uv-python
+          sudo chown "$(id -u):$(id -g)" /usr/local/lib/uv-python
+          export UV_PYTHON_INSTALL_DIR=/usr/local/lib/uv-python
+          uv python install 3.14
+          python_bin="$(uv python find --no-project --managed-python 3.14)"
+          sudo ln -sf "$python_bin" /usr/local/bin/python3
+          sudo ln -sf "$python_bin" /usr/local/bin/python3.14
+          echo "/usr/local/bin" >> "$GITHUB_PATH"
+      - name: Allow unprivileged user namespaces for sandbox smoke tests
+        run: |
+          if [ -e /proc/sys/kernel/apparmor_restrict_unprivileged_userns ]; then
+            sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0
+          fi
+          if [ -e /proc/sys/kernel/unprivileged_userns_clone ]; then
+            sudo sysctl -w kernel.unprivileged_userns_clone=1
+          fi
+      - name: Build sandbox launcher next to the smoke binaries
+        run: CARGO_TARGET_DIR=target cargo build --locked --manifest-path components/replen-sandbox-exec/Cargo.toml --bin replen-sandbox-exec
+      - name: Build CLI and run quickstart smoke
+        run: |
+          CARGO_TARGET_DIR=target cargo build --locked --manifest-path components/replen-cli/Cargo.toml --bin replen
+          bash scripts/docs/quickstart_smoke.sh target/debug/replen
 
   linear-history:
     if: github.event_name == 'pull_request'
@@ -183,7 +447,19 @@ jobs:
 
   ci-required:
     if: always()
-    needs: [metadata, hygiene, config, gates, sandbox-matrix, linear-history]
+    needs:
+      [
+        metadata,
+        hygiene,
+        config,
+        gates,
+        linear-history,
+        perf-smoke,
+        faults-smoke,
+        telemetry-smoke,
+        docs-smoke,
+        quickstart-smoke,
+      ]
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     steps:

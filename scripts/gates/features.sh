@@ -13,9 +13,9 @@ command -v cargo-hack >/dev/null || {
     exit 2
 }
 before=$(sha256sum Cargo.lock)
-cargo hack check -p replen-base --each-feature --locked --offline
-cargo hack check -p replen-base --no-default-features --locked --offline
-cargo hack check -p replen-base --each-feature --no-dev-deps --offline
+cargo hack check --each-feature --locked --offline
+cargo hack check --no-default-features --locked --offline
+cargo hack check --each-feature --no-dev-deps --offline
 after=$(sha256sum Cargo.lock)
 [ "$before" = "$after" ] || {
     echo "features: lockfile changed under no-dev-deps check" >&2

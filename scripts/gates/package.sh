@@ -14,7 +14,7 @@ command -v cargo-public-api >/dev/null || {
 }
 LIST="$(mktemp)"
 trap 'rm -f "$LIST"' EXIT
-cargo package --locked --allow-dirty --list --workspace --offline >"$LIST"
+cargo package --locked --allow-dirty --list --offline >"$LIST"
 if grep -E '(^|/)(target|\.git|\.env|__pycache__)/|credentials\.toml$|trust\.toml$|\.pyc$|\.log$|\.wasm$' "$LIST" >/dev/null; then
     echo "package: forbidden path in cargo package --list" >&2
     grep -E '(^|/)(target|\.git|\.env|__pycache__)/|credentials\.toml$|trust\.toml$|\.pyc$|\.log$|\.wasm$' "$LIST" >&2
@@ -44,7 +44,7 @@ if problems:
 print(f"package: {len(meta['packages'])} crate manifests carry publish metadata and a crate README")
 PY
 mkdir -p target/gates/api
-CARGO_NET_OFFLINE=true cargo public-api --simplified -p replen-base >target/gates/api/replen-base.public-api.txt
+CARGO_NET_OFFLINE=true cargo public-api --simplified >target/gates/api/replen-base.public-api.txt
 if ! git describe --tags --abbrev=0 --match 'v*' >/dev/null 2>&1; then
     echo "package: no release baseline tag yet; replen-base public API captured as first-release baseline"
 else
@@ -53,6 +53,6 @@ else
         exit 2
     }
     tag=$(git describe --tags --abbrev=0 --match 'v*')
-    cargo semver-checks check-release -p replen-base --baseline-rev "$tag" --offline
+    cargo semver-checks check-release --baseline-rev "$tag" --offline
 fi
 echo "package: package list, metadata, public API and semver policy clean"

@@ -1,0 +1,163 @@
+{
+  "coverage": {
+    "mcp": "demo stdio MCP server mounted and called",
+    "plugins": "Go plugin repos tested by go test (goal/todo/ui-panels)",
+    "shell": "disallowed; direct argv only",
+    "tool_surfaces": ["fs", "git", "knowledge", "mcp", "terminal", "todo", "workspace"]
+  },
+  "label": "capability-live-1",
+  "model": "deepseek-v4.1-flash",
+  "provider": "opencode",
+  "success_rate": 100.0,
+  "tasks": [
+    {
+      "category": "fs",
+      "elapsed_s": 7.02,
+      "exit_code": 0,
+      "id": "fs-read",
+      "prompt": "Use replen.fs.read to read README.md and return only the text after 'TOKEN:'. Return the token as the cell's last expression.",
+      "source": "Terminal-Bench 2.1 task idiom (file inspection)",
+      "stderr": "",
+      "stdout": "stop     stop.answer\nturns    3\ntokens   input 30207 output 587 reasoning 450 cache_read 19456\nspent    69504 weighted tokens\ncells    2\nattempts 2\n  cell-1 ok 'FS_READ_7Q2\\nsecond line\\ndirty line'\n  cell-2 ok 'FS_READ_7Q2'\ncalls    2 ok, 0 failed\nevents   25 in /tmp/opencode/capability-live/.replen/sessions/7b87b2179462/events.sqlite\nallow    model.call:*\nallow    net.http:http://127.0.0.1:35519/v1\nallow    fs.read:**\nallow    fs.list:**\nallow    fs.write:**\nallow    fs.edit:**\nallow    fs.delete:**\nallow    fs.move:**\nallow    git.read:**\nallow    git.write:**\nallow    proc.exec:**\nallow    knowledge.read:**\nallow    knowledge.write:**\nallow    vault.read:**\nallow    mcp.call:**\nallow    mcp.call:demo/uppercase\nallow    mcp.call:demo/*\nallow    tool.call:**\nallow    plugin.call:**\nsaid     FS_READ_7Q2\n",
+      "success": true
+    },
+    {
+      "category": "fs",
+      "elapsed_s": 7.27,
+      "exit_code": 0,
+      "id": "fs-edit",
+      "prompt": "Use replen.fs.edit(path='note.txt', old='old', new='new') once, then return the resulting file text. Do not use shell or Python file APIs.",
+      "source": "Terminal-Bench 2.1 task idiom (text edit)",
+      "stderr": "",
+      "stdout": "stop     stop.answer\nturns    2\ntokens   input 20260 output 819 reasoning 733 cache_read 19200\nspent    33268 weighted tokens\ncells    1\nattempts 1\n  cell-1 ok 'alpha new beta\\n'\ncalls    1 ok, 0 failed\nevents   17 in /tmp/opencode/capability-live/.replen/sessions/a8a7253d393f/events.sqlite\nallow    model.call:*\nallow    net.http:http://127.0.0.1:35519/v1\nallow    fs.read:**\nallow    fs.list:**\nallow    fs.write:**\nallow    fs.edit:**\nallow    fs.delete:**\nallow    fs.move:**\nallow    git.read:**\nallow    git.write:**\nallow    proc.exec:**\nallow    knowledge.read:**\nallow    knowledge.write:**\nallow    vault.read:**\nallow    mcp.call:**\nallow    mcp.call:demo/uppercase\nallow    mcp.call:demo/*\nallow    tool.call:**\nallow    plugin.call:**\nsaid     ```\nsaid     alpha new beta\nsaid     ```\n",
+      "success": true
+    },
+    {
+      "category": "fs",
+      "elapsed_s": 4.18,
+      "exit_code": 0,
+      "id": "fs-write",
+      "prompt": "Use replen.fs.write to create written.txt with content WRITE_OK_55 (no trailing newline required). Return done when written.",
+      "source": "mcp-bench tool-use idiom (file create)",
+      "stderr": "",
+      "stdout": "stop     stop.answer\nturns    3\ntokens   input 29799 output 114 reasoning 10 cache_read 28928\nspent    33780 weighted tokens\ncells    2\nattempts 2\n  cell-1 ok {'bytes': 11, 'created': True, 'formatted': False, 'hash': '89be8f1b44e47f3872db58903a4e537f0ac090bd299f7ea59a50b633e37fe7a4', 'path': 'written.txt', 'reason': 'no formatter is declared for extension `txt`; `fmt.list` names the ones that are'}\n  cell-2 ok 'WRITE_OK_55'\ncalls    2 ok, 0 failed\nevents   25 in /tmp/opencode/capability-live/.replen/sessions/2b681a14d528/events.sqlite\nallow    model.call:*\nallow    net.http:http://127.0.0.1:35519/v1\nallow    fs.read:**\nallow    fs.list:**\nallow    fs.write:**\nallow    fs.edit:**\nallow    fs.delete:**\nallow    fs.move:**\nallow    git.read:**\nallow    git.write:**\nallow    proc.exec:**\nallow    knowledge.read:**\nallow    knowledge.write:**\nallow    vault.read:**\nallow    mcp.call:**\nallow    mcp.call:demo/uppercase\nallow    mcp.call:demo/*\nallow    tool.call:**\nallow    plugin.call:**\nsaid     done\n",
+      "success": true
+    },
+    {
+      "category": "fs",
+      "elapsed_s": 8.11,
+      "exit_code": 0,
+      "id": "fs-move-delete",
+      "prompt": "Use replen.fs.move to move move_src.txt to moved.txt, and leave move_src.txt absent. Return moved.",
+      "source": "Terminal-Bench 2.1 task idiom (file move/delete)",
+      "stderr": "",
+      "stdout": "stop     stop.answer\nturns    3\ntokens   input 30578 output 679 reasoning 493 cache_read 29696\nspent    41372 weighted tokens\ncells    2\nattempts 2\n  cell-1 ok 'moved'\n  cell-2 ok 'moved'\ncalls    2 ok, 0 failed\nevents   25 in /tmp/opencode/capability-live/.replen/sessions/fd39221c34ed/events.sqlite\nallow    model.call:*\nallow    net.http:http://127.0.0.1:35519/v1\nallow    fs.read:**\nallow    fs.list:**\nallow    fs.write:**\nallow    fs.edit:**\nallow    fs.delete:**\nallow    fs.move:**\nallow    git.read:**\nallow    git.write:**\nallow    proc.exec:**\nallow    knowledge.read:**\nallow    knowledge.write:**\nallow    vault.read:**\nallow    mcp.call:**\nallow    mcp.call:demo/uppercase\nallow    mcp.call:demo/*\nallow    tool.call:**\nallow    plugin.call:**\nsaid     moved\n",
+      "success": true
+    },
+    {
+      "category": "git",
+      "elapsed_s": 8.78,
+      "exit_code": 0,
+      "id": "git-inspect",
+      "prompt": "Use replen.git.repo_info(path='.'), replen.git.status(path='.'), replen.git.log(path='.'), and replen.git.diff(path='.') to inspect the repository. Return the latest commit subject and the modified path.",
+      "source": "mcp-vs-cli-bench repository operations",
+      "stderr": "",
+      "stdout": "ked', 'index': None, 'worktree': None}, {'path': '.replen/sessions/7b87b2179462/out/2/stderr.txt', 'kind': 'untracked', 'index': None, 'worktree': None}, {'path': '.replen/sessions/7b87b2179462/out/2/stdout.txt', 'kind': 'untracked', 'index': None, 'worktree': None}, {'path': '.replen/sessions/7b87b2179462/run.lock', 'kind': 'untracked', 'index': None, 'worktree': None}, {'path': '.replen/sessions/7b87b2179462/tools.lifecycle.jsonl', 'kind': 'untracked', 'index': None, 'worktree': None}, {'path': '.replen/sessions/a8a7253d393f/events.sqlite', 'kind': 'untracked', 'index': None, 'worktree': None}, {'path': '.replen/sessions/a8a7253d393f/http/run_01maqk0qfd13y17jg000000000/body-0.bin', 'kind': 'untracked', 'index': None, 'worktree': None}, {'path': '.replen/sessions/a8a7253d393f/http/run_01maqk0qfd13y17jg000000000/body-1.bin', 'kind': 'untracked', 'index': None, 'worktree': None}, {'path': '.replen/sessions/a8a7253d393f/kernel.stderr.log', 'kind': 'untracked', 'index': None, 'worktree': None}, {'path': '.replen/sessions/a8a7253d393f/namespace.snap', 'kind': 'untracked', 'index': None, 'worktree': None}, {'path': '.replen/sessions/a8a7253d393f/out/1/stderr.txt', 'kind': 'untracked', 'index': None, 'worktree': None}, {'path': '.replen/sessions/a8a7253d393f/out/1/stdout.txt', 'kind': 'untracked', 'index': None, 'worktree': None}, {'path': '.replen/sessions/a8a7253d393f/run.lock', 'kind': 'untracked', 'index': None, 'worktree': None}, {'path': '.replen/sessions/a8a7253d393f/tools.lifecycle.jsonl', 'kind': 'untracked', 'index': None, 'worktree': None}, {'path': '.replen/sessions/d686ff33af94/http/run_01maqk1ajw9qn1whr000000000/body-0.bin', 'kind': 'untracked', 'index': None, 'worktree': None}, {'path': '.replen/sessions/d686ff33af94/kernel.stderr.log', 'kind': 'untracked', 'index': None, 'worktree': None}, {'path': '.replen/sessions/d686ff33af94/out/1/stderr.txt', 'kind': 'untracked', 'index': None, 'worktree': None}, {'path': '.replen/sessions/d686ff33af94/out/1/stdout.txt', 'kind': 'untracked', 'index': None, 'worktree': None}, {'path': '.replen/sessions/d686ff33af94/run.lock', 'kind': 'untracked', 'index': None, 'worktree': None}, {'path': '.replen/sessions/d686ff33af94/tools.lifecycle.jsonl', 'kind': 'untracked', 'index': None, 'worktree': None}, {'path': '.replen/sessions/fd39221c34ed/events.sqlite', 'kind': 'untracked', 'index': None, 'worktree': None}, {'path': '.replen/sessions/fd39221c34ed/http/run_01maqk12nbyyda990000000000/body-0.bin', 'kind': 'untracked', 'index': None, 'worktree': None}, {'path': '.replen/sessions/fd39221c34ed/http/run_01maqk12nbyyda990000000000/body-1.bin', 'kind': 'untracked', 'index': None, 'worktree': None}, {'path': '.replen/sessions/fd39221c34ed/http/run_01maqk12nbyyda990000000000/body-2.bin', 'kind': 'untracked', 'index': None, 'worktree': None}, {'path': '.replen/sessions/fd39221c34ed/kernel.stderr.log', 'kind': 'untracked', 'index': None, 'worktree': None}, {'path': '.replen/sessions/fd39221c34ed/namespace.snap', 'kind': 'untracked', 'index': None, 'worktree': None}, {'path': '.replen/sessions/fd39221c34ed/out/1/stderr.txt', 'kind': 'untracked', 'index': None, 'worktree': None}, {'path': '.replen/sessions/fd39221c34ed/out/1/stdout.txt', 'kind': 'untracked', 'index': None, 'worktree': None}, {'path': '.replen/sessions/fd39221c34ed/out/2/stderr.txt', 'kind': 'untracked', 'index': None, 'worktree': None}, {'path': '.replen/sessions/fd39221c34ed/out/2/stdout.txt', 'kind': 'untracked', 'index': None, 'worktree': None}, {'path': '.replen/sessions/fd39221c34ed/run.lock', 'kind': 'untracked', 'index': None, 'worktree': None}, {'path': '.replen/sessions/fd39221c34ed/tools.lifecycle.jsonl', 'kind': 'untracked', 'index': None, 'worktree': None}, {'path': '.replen/workspace.toml', 'kind': 'untracked', 'index': None, 'worktree': None}, {'path': 'mcp_demo.py', 'kind': 'untracked', 'index': None, 'worktree': None}, {'path': 'moved.txt', 'kind': 'untracked', 'index': None, 'worktree': None}, {'path': 'note.txt', 'kind': 'untracked', 'index': None, 'worktree': None}, {'path': 'src/sample.py', 'kind': 'untracked', 'index': None, 'worktree': None}, {'path': 'written.txt', 'kind': 'untracked', 'index': None, 'worktree': None}], 'clean': False, 'truncated': False, 'dropped': 0}, {'path': '.', 'rev': 'HEAD', 'commits': [{'id': '86072f9bd30497804704e89cb38cf73a8c8a4d18', 'short_id': '86072f9', 'summary': 'second token', 'author': 'Capability Test', 'email': 'cap@example.invalid', 'committed_at': 1798235505, 'parents': ['676cac98a108c46045bdc655b424dd1a7468a650']}, {'id': '676cac98a108c46045bdc655b424dd1a7468a650', 'short_id': '676cac9', 'summary': 'initial token', 'author': 'Capability Test', 'email': 'cap@example.invalid', 'committed_at': 1798235505, 'parents': []}], 'truncated': False, 'dropped': 0}, {'path': '.', 'from_rev': None, 'to_rev': None, 'staged': False, 'entries': [{'path': 'README.md', 'additions': 1, 'deletions': 0, 'binary': False}], 'patch': 'diff --git a/README.md b/README.md\\nindex 764fc69..473384f 100644\\n--- a/README.md\\n+++ b/README.md\\n@@ -1,3 +1,4 @@\\n # Capability demo\\n TOKEN: FS_READ_7Q2\\n second line\\n+dirty line\\n', 'truncated': False, 'total_chars': 177})\n  cell-2 ok {'latest_commit_subject': 'second token', 'modified_path': 'README.md'}\ncalls    2 ok, 0 failed\nevents   25 in /tmp/opencode/capability-live/.replen/sessions/d686ff33af94/events.sqlite\nallow    model.call:*\nallow    net.http:http://127.0.0.1:35519/v1\nallow    fs.read:**\nallow    fs.list:**\nallow    fs.write:**\nallow    fs.edit:**\nallow    fs.delete:**\nallow    fs.move:**\nallow    git.read:**\nallow    git.write:**\nallow    proc.exec:**\nallow    knowledge.read:**\nallow    knowledge.write:**\nallow    vault.read:**\nallow    mcp.call:**\nallow    mcp.call:demo/uppercase\nallow    mcp.call:demo/*\nallow    tool.call:**\nallow    plugin.call:**\nsaid     Latest commit subject: **second token**  \nsaid     Modified path: **README.md**\n",
+      "success": true
+    },
+    {
+      "category": "git",
+      "elapsed_s": 4.93,
+      "exit_code": 0,
+      "id": "git-commit",
+      "prompt": "Call replen.git.stage(path='.', paths=['git_commit.txt']) then replen.git.commit(path='.', message='capability live commit') in one cell, and return the returned commit id string. Do not call show.",
+      "source": "mcp-vs-cli-bench repository operations",
+      "stderr": "",
+      "stdout": "stop     stop.answer\nturns    2\ntokens   input 19988 output 411 reasoning 246 cache_read 19200\nspent    27284 weighted tokens\ncells    1\nattempts 1\n  cell-1 ok '511ee0139e6015cd563c998f502c6f859f43571f'\ncalls    1 ok, 0 failed\nevents   17 in /tmp/opencode/capability-live/.replen/sessions/7b5259e5940d/events.sqlite\nallow    model.call:*\nallow    net.http:http://127.0.0.1:35519/v1\nallow    fs.read:**\nallow    fs.list:**\nallow    fs.write:**\nallow    fs.edit:**\nallow    fs.delete:**\nallow    fs.move:**\nallow    git.read:**\nallow    git.write:**\nallow    proc.exec:**\nallow    knowledge.read:**\nallow    knowledge.write:**\nallow    vault.read:**\nallow    mcp.call:**\nallow    mcp.call:demo/uppercase\nallow    mcp.call:demo/*\nallow    tool.call:**\nallow    plugin.call:**\nsaid     `511ee0139e6015cd563c998f502c6f859f43571f`\n",
+      "success": true
+    },
+    {
+      "category": "knowledge",
+      "elapsed_s": 4.9,
+      "exit_code": 0,
+      "id": "knowledge-repl-autobuild",
+      "prompt": "Use replen.knowledge.search(aspects=['needle_symbol']) to locate the symbol and return its repository-relative path. The index does not exist yet; the first call builds it.",
+      "source": "KBench retrieval task idiom",
+      "stderr": "",
+      "stdout": "stop     stop.answer\nturns    3\ntokens   input 30379 output 232 reasoning 108 cache_read 29440\nspent    35980 weighted tokens\ncells    2\nattempts 2\n  cell-1 ok {'results': [{'target': {'id': 'symbol:src/sample.py:1:needle_symbol', 'kind': 'symbol', 'path': 'src/sample.py', 'range': [1, 2], 'name': 'needle_symbol'}, 'match': {'kind': 'exact_symbol'}, 'closeness': 0.9676, 'confidence': 'high', 'suggested_action': 'answer', 'brief': 'needle_symbol'}, {'target': {'id': 'file:src/sample.py', 'kind': 'file', 'path': 'src/sample.py', 'range': [1, 2]}, 'match': {'kind': 'identifier_mentioned'}, 'closeness': 0.0597, 'confidence': 'none', 'suggested_action': 'abstain'}], 'suggested_action': 'answer', 'guidance': 'answer now: results[0] is needle_symbol at src/sample.py:1; do not verify with bash', 'answers': [{'name': 'needle_symbol', 'path': 'src/sample.py', 'range': [1, 2]}], 'score_gap': 0.9079, 'score_gap_k': 0.9079, 'aspect_results': None, 'matched': 2, 'truncated': False}\n  cell-2 ok 'src/sample.py'\ncalls    2 ok, 0 failed\nevents   25 in /tmp/opencode/capability-live/.replen/sessions/abfa3a7410b6/events.sqlite\nallow    model.call:*\nallow    net.http:http://127.0.0.1:35519/v1\nallow    fs.read:**\nallow    fs.list:**\nallow    fs.write:**\nallow    fs.edit:**\nallow    fs.delete:**\nallow    fs.move:**\nallow    git.read:**\nallow    git.write:**\nallow    proc.exec:**\nallow    knowledge.read:**\nallow    knowledge.write:**\nallow    vault.read:**\nallow    mcp.call:**\nallow    mcp.call:demo/uppercase\nallow    mcp.call:demo/*\nallow    tool.call:**\nallow    plugin.call:**\nsaid     The symbol is at `src/sample.py`.\nsaid     `needle_symbol` is at `src/sample.py`.\n",
+      "success": true
+    },
+    {
+      "category": "knowledge",
+      "elapsed_s": 3.3,
+      "exit_code": 0,
+      "id": "ai-knowledge-autobuild",
+      "prompt": "Use ai.knowledge.symbol_search(query='needle_symbol') to find needle_symbol and return its project and key. The derived graph does not exist yet; the first call must build it.",
+      "source": "LinuxFLBench fault-localization task idiom",
+      "stderr": "",
+      "stdout": "stop     stop.answer\nturns    2\ntokens   input 19847 output 153 reasoning 7 cache_read 19200\nspent    23624 weighted tokens\ncells    1\nattempts 1\n  cell-1 ok {'envelope': {'budget': 1600, 'budget_too_small': False, 'capped': False, 'minimum': None, 'returned': 1, 'total': 1, 'truncated': False, 'used': 68}, 'items': [{'confidence': 'heuristic', 'human_key': 'needle_symbol', 'id': 'demo:src/sample.py#needle_symbol', 'key': 'src/sample.py#needle_symbol', 'kind': 'function', 'project': 'demo', 'provenance': 'tree-sitter', 'signature': 'def needle_symbol(value)', 'site': {'file': 'src/sample.py', 'line': 0}}], 'source': {'derived': True, 'graph': '/tmp/opencode/capability-live/.replen/index/graph.db'}}\ncalls    1 ok, 0 failed\nevents   17 in /tmp/opencode/capability-live/.replen/sessions/6fcb2e205455/events.sqlite\nallow    model.call:*\nallow    net.http:http://127.0.0.1:35519/v1\nallow    fs.read:**\nallow    fs.list:**\nallow    fs.write:**\nallow    fs.edit:**\nallow    fs.delete:**\nallow    fs.move:**\nallow    git.read:**\nallow    git.write:**\nallow    proc.exec:**\nallow    knowledge.read:**\nallow    knowledge.write:**\nallow    vault.read:**\nallow    mcp.call:**\nallow    mcp.call:demo/uppercase\nallow    mcp.call:demo/*\nallow    tool.call:**\nallow    plugin.call:**\nsaid     I'll search for the symbol; the first call will build the knowledge graph.\nsaid     The knowledge graph was built on the first call, and the search found one match:\nsaid     \nsaid     - **project:** `demo`\nsaid     - **key:** `src/sample.py#needle_symbol`\nsaid     \nsaid     (Full pointer id `demo:src/sample.py#needle_symbol`, a `function` with signature `def needle_symbol(value)`, confidence `heuristic` from tree-sitter.)\n",
+      "success": true
+    },
+    {
+      "category": "workspace",
+      "elapsed_s": 3.52,
+      "exit_code": 0,
+      "id": "workspace-info",
+      "prompt": "Use replen.workspace.info() and replen.workspace.resolve_path(path='src/sample.py'). Return the project id and resolved workspace-relative path.",
+      "source": "KBench workspace orientation idiom",
+      "stderr": "",
+      "stdout": "stop     stop.answer\nturns    2\ntokens   input 19804 output 192 reasoning 79 cache_read 19200\nspent    23920 weighted tokens\ncells    1\nattempts 1\n  cell-1 ok {'project_id': 'demo', 'workspace_relative_path': 'src/sample.py', 'info': {'root': '/tmp/opencode/capability-live', 'marker': {'path': '.replen', 'exists': True}, 'vault': {'path': '.replen/vault', 'folders': {'public': False, 'internal': False, '_meta': False}}, 'registry': {'path': '.replen/projects.toml', 'exists': True, 'fragments': '.replen/projects', 'valid': True, 'project_count': 1, 'error': None}}}\ncalls    1 ok, 0 failed\nevents   17 in /tmp/opencode/capability-live/.replen/sessions/4ac8329a33e4/events.sqlite\nallow    model.call:*\nallow    net.http:http://127.0.0.1:35519/v1\nallow    fs.read:**\nallow    fs.list:**\nallow    fs.write:**\nallow    fs.edit:**\nallow    fs.delete:**\nallow    fs.move:**\nallow    git.read:**\nallow    git.write:**\nallow    proc.exec:**\nallow    knowledge.read:**\nallow    knowledge.write:**\nallow    vault.read:**\nallow    mcp.call:**\nallow    mcp.call:demo/uppercase\nallow    mcp.call:demo/*\nallow    tool.call:**\nallow    plugin.call:**\nsaid     - Project id: `demo`\nsaid     - Resolved workspace-relative path: `src/sample.py`\n",
+      "success": true
+    },
+    {
+      "category": "todo",
+      "elapsed_s": 8.28,
+      "exit_code": 0,
+      "id": "todo-flow",
+      "prompt": "Use replen.todo.add_item(title='capability todo', kind='test'), then start_item(item_id) on its id, then complete_item(item_id, judgement='done'). Return the item id and final status.",
+      "source": "OpenMCP key-step progress idiom",
+      "stderr": "",
+      "stdout": "stop     stop.answer\nturns    3\ntokens   input 31268 output 882 reasoning 612 cache_read 30208\nspent    45032 weighted tokens\ncells    2\nattempts 2\n  cell-1 ok {'item_id': 't1', 'started': {'blocked_reason': None, 'checks': [], 'depends_on': [], 'description': '', 'frozen': True, 'judgement': None, 'kind': 'test', 'parent': None, 'results': {}, 'revision': 1, 'skills': [], 'status': 'active', 'title': 'capability todo', 'validated_by': None, 'id': 't1', 'active': True, 'ready': False, 'blocked_by': []}, 'completed': {'blocked_reason': None, 'checks': [], 'depends_on': [], 'description': '', 'frozen': True, 'judgement': {'rationale': 'done', 'revision': 1}, 'kind': 'test', 'parent': None, 'results': {}, 'revision': 1, 'skills': [], 'status': 'done', 'title': 'capability todo', 'validated_by': 'model', 'id': 't1', 'active': False, 'ready': False, 'blocked_by': []}}\n  cell-2 ok {'item_id': 't1', 'final_status': 'done'}\ncalls    2 ok, 0 failed\nevents   25 in /tmp/opencode/capability-live/.replen/sessions/c8de7a322dff/events.sqlite\nallow    model.call:*\nallow    net.http:http://127.0.0.1:35519/v1\nallow    fs.read:**\nallow    fs.list:**\nallow    fs.write:**\nallow    fs.edit:**\nallow    fs.delete:**\nallow    fs.move:**\nallow    git.read:**\nallow    git.write:**\nallow    proc.exec:**\nallow    knowledge.read:**\nallow    knowledge.write:**\nallow    vault.read:**\nallow    mcp.call:**\nallow    mcp.call:demo/uppercase\nallow    mcp.call:demo/*\nallow    tool.call:**\nallow    plugin.call:**\nsaid     Completed the todo flow with no failures.\nsaid     \nsaid     - `add_item` created item `t1` (title \"capability todo\", kind `test`)\nsaid     - `start_item('t1')` moved it to `active`\nsaid     - `complete_item('t1', judgement='done')` validated it (`validated_by: \"model\"`, no checks)\nsaid     \nsaid     Result: `{'item_id': 't1', 'final_status': 'done'}`\n",
+      "success": true
+    },
+    {
+      "category": "terminal",
+      "elapsed_s": 10.6,
+      "exit_code": 0,
+      "id": "terminal-process",
+      "prompt": "Use replen.terminal.start(id='proc', argv=['/bin/echo', 'PROC_OK_42']) and return its captured stdout.",
+      "source": "Terminal-Bench 2.1 task idiom (single process, argv only)",
+      "stderr": "",
+      "stdout": "stop     stop.answer\nturns    3\ntokens   input 31745 output 1046 reasoning 935 cache_read 29952\nspent    49676 weighted tokens\ncells    2\nattempts 2\n  cell-1 ok {'id': 'proc', 'kind': 'program', 'state': 'exited', 'run_state': 'ok', 'exit_code': 0, 'timed_out': False, 'argv': ['/bin/echo', 'PROC_OK_42'], 'stdout': 'PROC_OK_42\\n', 'stderr': '', 'runs': [{'argv': ['/bin/echo', 'PROC_OK_42'], 'exit_code': 0, 'program': '/bin/echo', 'resolved': '/usr/bin/echo', 'stderr': '', 'stdout': 'PROC_OK_42\\n', 'timed_out': False}], 'events': [], 'tools_executed': []}\n  cell-2 ok 'PROC_OK_42\\n'\ncalls    2 ok, 0 failed\nevents   25 in /tmp/opencode/capability-live/.replen/sessions/1ade53105d95/events.sqlite\nallow    model.call:*\nallow    net.http:http://127.0.0.1:35519/v1\nallow    fs.read:**\nallow    fs.list:**\nallow    fs.write:**\nallow    fs.edit:**\nallow    fs.delete:**\nallow    fs.move:**\nallow    git.read:**\nallow    git.write:**\nallow    proc.exec:**\nallow    knowledge.read:**\nallow    knowledge.write:**\nallow    vault.read:**\nallow    mcp.call:**\nallow    mcp.call:demo/uppercase\nallow    mcp.call:demo/*\nallow    tool.call:**\nallow    plugin.call:**\nsaid     PROC_OK_42\n",
+      "success": true
+    },
+    {
+      "category": "terminal",
+      "elapsed_s": 5.18,
+      "exit_code": 0,
+      "id": "terminal-python",
+      "prompt": "Use replen.terminal.run(code='21 * 2', id='main') and return its last_expression.",
+      "source": "Terminal-Bench 2.1 task idiom (Python execution)",
+      "stderr": "",
+      "stdout": "stop     stop.answer\nturns    3\ntokens   input 29971 output 313 reasoning 210 cache_read 29184\nspent    36088 weighted tokens\ncells    2\nattempts 2\n  cell-1 ok {'id': 'main', 'state': 'idle', 'run_state': 'ok', 'stdout': '', 'last_expression': '42', 'exception': None}\n  cell-2 ok '42'\ncalls    2 ok, 0 failed\nevents   25 in /tmp/opencode/capability-live/.replen/sessions/b201ab18436f/events.sqlite\nallow    model.call:*\nallow    net.http:http://127.0.0.1:35519/v1\nallow    fs.read:**\nallow    fs.list:**\nallow    fs.write:**\nallow    fs.edit:**\nallow    fs.delete:**\nallow    fs.move:**\nallow    git.read:**\nallow    git.write:**\nallow    proc.exec:**\nallow    knowledge.read:**\nallow    knowledge.write:**\nallow    vault.read:**\nallow    mcp.call:**\nallow    mcp.call:demo/uppercase\nallow    mcp.call:demo/*\nallow    tool.call:**\nallow    plugin.call:**\nsaid     '42'\n",
+      "success": true
+    },
+    {
+      "category": "mcp",
+      "elapsed_s": 3.7,
+      "exit_code": 0,
+      "id": "mcp-call",
+      "prompt": "Use ai.mcp.list(server='demo') and ai.mcp.call(server='demo', tool='uppercase', text='harness') and return the tool result text.",
+      "source": "OpenMCP / mcp-vs-cli-bench MCP tool call",
+      "stderr": "",
+      "stdout": "stop     stop.answer\nturns    2\ntokens   input 19777 output 209 reasoning 126 cache_read 19200\nspent    24016 weighted tokens\ncells    1\nattempts 1\n  cell-1 ok {'content': [{'text': 'HARNESS', 'type': 'text'}], 'isError': False}\ncalls    1 ok, 0 failed\nevents   17 in /tmp/opencode/capability-live/.replen/sessions/fae11d2bfbd0/events.sqlite\nallow    model.call:*\nallow    net.http:http://127.0.0.1:35519/v1\nallow    fs.read:**\nallow    fs.list:**\nallow    fs.write:**\nallow    fs.edit:**\nallow    fs.delete:**\nallow    fs.move:**\nallow    git.read:**\nallow    git.write:**\nallow    proc.exec:**\nallow    knowledge.read:**\nallow    knowledge.write:**\nallow    vault.read:**\nallow    mcp.call:**\nallow    mcp.call:demo/uppercase\nallow    mcp.call:demo/*\nallow    tool.call:**\nallow    plugin.call:**\nsaid     HARNESS\n",
+      "success": true
+    }
+  ],
+  "trust": [
+    "provider:opencode@.replen/workspace.toml: 0 accepted provider:opencode@.replen/workspace.toml (4b71ac1f6766bd95605b279fab65e93f481088fb6aa7fe7c606681b1d50f51f3) ",
+    "route:routing@.replen/workspace.toml: 0 accepted route:routing@.replen/workspace.toml (da4bdc0f2a5417ff9b2e4cf8a31631e2b2b6ac35cabdde0b2766ef5851a1328b) ",
+    "mcp:demo@.replen/repl-mcp.toml: 1  replen trust: `mcp` is not an artifact kind; expected workflow, skill, prompt or lsp",
+    "mcp-server:demo@.replen/repl-mcp.toml: 1  replen trust: `mcp-server` is not an artifact kind; expected workflow, skill, prompt or lsp"
+  ]
+}

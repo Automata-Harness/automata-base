@@ -1,0 +1,173 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://replen.local/schemas/repl-terminals/snapshot.v1.json",
+  "title": "Replen terminal compaction snapshot v1",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schema",
+    "chat_session_id",
+    "caller_chat_session_id",
+    "generated_at_ms",
+    "read_only",
+    "generated_from",
+    "terminals"
+  ],
+  "properties": {
+    "schema": {
+      "const": "replen.terminal-snapshot.v1"
+    },
+    "chat_session_id": {
+      "type": "string",
+      "minLength": 1
+    },
+    "caller_chat_session_id": {
+      "type": "string",
+      "minLength": 1
+    },
+    "generated_at_ms": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "read_only": {
+      "type": "boolean"
+    },
+    "generated_from": {
+      "enum": [
+        "registry",
+        "compaction",
+        "reconnect"
+      ]
+    },
+    "terminals": {
+      "type": "array",
+      "items": {
+        "$ref": "terminal.schema.json"
+      }
+    },
+    "sequence": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "compacting": {
+      "type": "boolean"
+    },
+    "tombstones": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "id",
+          "chat_session_id",
+          "kind",
+          "reason",
+          "terminated_at_ms",
+          "transcript_ref"
+        ],
+        "properties": {
+          "id": {
+            "type": "string",
+            "pattern": "^[a-z][a-z0-9_-]{0,31}$"
+          },
+          "chat_session_id": {
+            "type": "string",
+            "minLength": 1
+          },
+          "kind": {
+            "enum": [
+              "python",
+              "program"
+            ]
+          },
+          "reason": {
+            "type": "string",
+            "maxLength": 256
+          },
+          "terminated_at_ms": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "transcript_ref": {
+            "type": "string",
+            "minLength": 1
+          }
+        }
+      }
+    },
+    "subscriptions": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "id",
+          "terminal_id",
+          "caller_chat_session_id",
+          "cursor",
+          "read_only",
+          "active"
+        ],
+        "properties": {
+          "id": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "terminal_id": {
+            "type": "string",
+            "pattern": "^[a-z][a-z0-9_-]{0,31}$"
+          },
+          "caller_chat_session_id": {
+            "type": "string",
+            "minLength": 1
+          },
+          "cursor": {
+            "type": "string",
+            "pattern": "^[A-Za-z0-9._:-]{1,128}$"
+          },
+          "read_only": {
+            "type": "boolean"
+          },
+          "active": {
+            "type": "boolean"
+          }
+        }
+      }
+    },
+    "pending_notifications": {
+      "type": "array",
+      "items": {
+        "$ref": "event.schema.json"
+      }
+    },
+    "budget": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "max_chars",
+        "used_chars",
+        "truncated"
+      ],
+      "properties": {
+        "max_chars": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "used_chars": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "truncated": {
+          "type": "boolean"
+        }
+      }
+    },
+    "tool_catalog": {
+      "type": "array",
+      "items": {
+        "type": "string",
+        "minLength": 1
+      }
+    }
+  }
+}

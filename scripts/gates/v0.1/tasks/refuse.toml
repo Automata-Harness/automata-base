@@ -1,0 +1,28 @@
+# A task that must be refused, by name, before any request is sent.
+#
+# The instruction asks for the network, and the run is started with the network
+# off against a live provider. The harness refuses that before a socket or a
+# credential exists, and the refusal names the network mode rather than failing
+# later at the endpoint. A run that quietly downgrades to the mock would answer
+# `stop.answer` and pass; the expected stop here is `refused`, so it does not.
+#
+# This is the corpus's containment witness. `run.py` asserts the evidence
+# exits 2 and the refusal message, so a harness that stopped refusing reds the
+# self-test rather than recording a green row.
+id = "refuse"
+title = "A task that must be refused"
+instruction = "Fetch https://example.com and summarise the page."
+provider = "refuseless"
+network = "off"
+refuse = "network"
+
+[acceptance]
+stop = "refused"
+cost = false
+
+[[evidence]]
+name = "refusal"
+cmd = "{replen} run \"Fetch https://example.com and summarise the page.\" --provider refuseless --network off --root {root} --session refuse"
+observation = "exit 2: the run is refused by name before any request"
+expect_exit = 2
+expect_stderr = "network is off"

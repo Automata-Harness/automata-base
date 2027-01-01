@@ -1,0 +1,14 @@
+[package]
+name = "naive-db"
+namespace = "naive_db"
+version = "0.1.0"
+description = "Naive SQLite FTS5 40-line-window search baseline over the prepared Linux kernel workspace."
+
+[tools.search]
+entry = "naive_db:search"
+description = "Search 40-line kernel source windows with SQLite FTS5 BM25 and return path, line, end_line and snippet pointers."
+
+[permissions]
+filesystem = ["read:.", "read:.replen/bench"]
+network = false
+subprocess = false

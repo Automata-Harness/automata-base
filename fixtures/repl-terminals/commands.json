@@ -1,0 +1,175 @@
+{
+  "schema": "replen.repl-terminal-commands.v1",
+  "commands": [
+    {
+      "category": "contract",
+      "path": "scripts/ci/check_repl_terminal_contract.py",
+      "command": "python3 scripts/ci/check_repl_terminal_contract.py",
+      "discovery": [
+        "python3",
+        "scripts/ci/check_repl_terminal_contract.py",
+        "--help"
+      ]
+    },
+    {
+      "category": "contract_test",
+      "path": "scripts/ci/check_repl_terminal_contract_test.py",
+      "command": "python3 scripts/ci/check_repl_terminal_contract_test.py",
+      "discovery": [
+        "python3",
+        "scripts/ci/check_repl_terminal_contract_test.py",
+        "--help"
+      ]
+    },
+    {
+      "category": "unit",
+      "path": "components/base/crates/replen-proto/tests/compat.rs",
+      "command": "cd components/base && cargo test --locked --offline -p replen-proto --test compat",
+      "discovery": [
+        "cargo",
+        "test",
+        "--help"
+      ]
+    },
+    {
+      "category": "terminal_registry",
+      "path": "components/base/crates/replen-session/tests/terminal_registry.rs",
+      "command": "cd components/base && cargo test --locked --offline -p replen-session --test terminal_registry",
+      "discovery": [
+        "cargo",
+        "test",
+        "--help"
+      ]
+    },
+    {
+      "category": "repl_tool",
+      "path": "repl-tools/git/tests/test_contract.py",
+      "command": "cd repl-tools/git && python3 -m unittest discover -s tests -p 'test_*.py'",
+      "discovery": [
+        "python3",
+        "-m",
+        "unittest",
+        "--help"
+      ]
+    },
+    {
+      "category": "protocol",
+      "path": "components/daemon/crates/replen-cli/tests/cli.rs",
+      "command": "cd components/daemon && cargo test --locked --offline -p replen-cli --test cli",
+      "discovery": [
+        "cargo",
+        "test",
+        "--help"
+      ]
+    },
+    {
+      "category": "tui",
+      "path": "components/tui/crates/replen-tui/src/render.rs",
+      "command": "cd components/tui && cargo test --locked --offline -p replen-tui --lib",
+      "discovery": [
+        "cargo",
+        "test",
+        "--help"
+      ]
+    },
+    {
+      "category": "web_e2e",
+      "path": "components/daemon/tests/web/run.mjs",
+      "command": "node components/daemon/tests/web/run.mjs",
+      "discovery": [
+        "node",
+        "--check",
+        "components/daemon/tests/web/run.mjs"
+      ]
+    },
+    {
+      "category": "gui",
+      "path": "components/gui/crates/replen-gui/src/lib.rs",
+      "command": "cd components/gui && cargo test --locked --offline -p replen-gui --lib",
+      "discovery": [
+        "cargo",
+        "test",
+        "--help"
+      ]
+    },
+    {
+      "category": "gate",
+      "path": "scripts/ci/gates.sh",
+      "command": "bash scripts/ci/gates.sh",
+      "discovery": [
+        "bash",
+        "-n",
+        "scripts/ci/gates.sh"
+      ]
+    },
+    {
+      "category": "profile",
+      "path": "scripts/perf/scale_bench.py",
+      "command": "python3 scripts/perf/scale_bench.py",
+      "discovery": [
+        "python3",
+        "scripts/perf/scale_bench.py",
+        "--help"
+      ]
+    },
+    {
+      "category": "benchmark",
+      "path": "scripts/bench/public_bench.py",
+      "command": "python3 scripts/bench/public_bench.py",
+      "discovery": [
+        "python3",
+        "scripts/bench/public_bench.py",
+        "--help"
+      ]
+    },
+    {
+      "category": "docs",
+      "path": "scripts/ci/check_docs_links.py",
+      "command": "python3 scripts/ci/check_docs_links.py",
+      "discovery": [
+        "python3",
+        "scripts/ci/check_docs_links.py"
+      ]
+    },
+    {
+      "category": "terminal_e2e",
+      "path": "scripts/e2e/terminal_e2e.sh",
+      "command": "bash scripts/e2e/terminal_e2e.sh",
+      "discovery": [
+        "bash",
+        "-n",
+        "scripts/e2e/terminal_e2e.sh"
+      ]
+    },
+    {
+      "category": "terminal_e2e_supervisor",
+      "path": "scripts/e2e/terminal_e2e.py",
+      "command": "python3 scripts/e2e/terminal_e2e.py",
+      "discovery": [
+        "python3",
+        "scripts/e2e/terminal_e2e.py",
+        "--help"
+      ]
+    },
+    {
+      "category": "hot_reload_docs",
+      "path": "scripts/ci/check_hot_reload_docs.py",
+      "command": "python3 scripts/ci/check_hot_reload_docs.py",
+      "discovery": [
+        "python3",
+        "scripts/ci/check_hot_reload_docs.py",
+        "--help"
+      ]
+    },
+    {
+      "category": "terminal_prompt",
+      "path": "scripts/ci/check_terminal_prompt_snapshot.py",
+      "command": "python3 scripts/ci/check_terminal_prompt_snapshot.py",
+      "discovery": [
+        "python3",
+        "scripts/ci/check_terminal_prompt_snapshot.py",
+        "--help"
+      ]
+    }
+  ]
+}

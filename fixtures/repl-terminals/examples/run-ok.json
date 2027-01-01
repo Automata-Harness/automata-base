@@ -1,0 +1,16 @@
+{
+  "schema": "replen.terminal-run.v1",
+  "run_id": "run_1",
+  "terminal_id": "main",
+  "state": "ok",
+  "started_at_ms": 1001,
+  "ended_at_ms": 1050,
+  "stdout_text": "hello\n",
+  "last_expression": "None",
+  "exception": null,
+  "exit_status": 0,
+  "truncated": false,
+  "cursor": "c0:2",
+  "artifacts": [],
+  "semantic_events": []
+}

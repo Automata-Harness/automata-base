@@ -1,9 +1,8 @@
 #!/usr/bin/env python3
 """The prompt gate: the defects the research names, checked rather than remembered.
 
-A prompt is read on every turn. The agent prompts under
-`crates/replen-roles/prompts/` and `crates/replen-agent/prompts/`, and the
-capability descriptions the REPL shows, are the two surfaces this check governs,
+A prompt is read on every turn. The agent prompts under `prompts/` and the
+capability descriptions the REPL shows are the two surfaces this check governs,
 and both were written by hand. This gate turns the findings behind S5.12 into
 six named defects, each of which fails the tree:
 
@@ -402,22 +401,11 @@ def check_capability(path: Path) -> list[Violation]:
     return found
 
 
-# The prompts live in the crates that embed them, so each crate's package
-# carries the bytes its `include_str!` reads. The legacy root directory is not
-# scanned: a prompt that drifted back there would be a second copy nothing ships.
-PROMPT_DIRS = (
-    "crates/replen-roles/prompts",
-    "crates/replen-agent/prompts",
-)
-
-
 def corpus(root: Path) -> tuple[list[Path], list[Path]]:
     """Find the prompt files and the in-scope capability modules under `root`."""
-    prompts: list[Path] = []
-    for relative in PROMPT_DIRS:
-        directory = root / relative
-        if directory.is_dir():
-            prompts.extend(sorted(directory.glob("*.md")))
+    prompts = (
+        sorted((root / "prompts").glob("*.md")) if (root / "prompts").is_dir() else []
+    )
     modules: list[Path] = []
     ai = root / "python/replen_runtime/ai"
     if ai.is_dir():

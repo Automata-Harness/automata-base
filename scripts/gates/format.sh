@@ -47,24 +47,21 @@ fi
 
 if git ls-files -z '*.py' | grep -zq .; then
     if [ -f pyproject.toml ] && [ -f uv.lock ] && command -v uv >/dev/null 2>&1; then
-        uv run --frozen ruff format --check . || status=1
+        git ls-files -z '*.py' | xargs -0 uv run --frozen ruff format --check || status=1
     elif command -v ruff >/dev/null 2>&1; then
-        ruff format --check . || status=1
+        git ls-files -z '*.py' | xargs -0 ruff format --check || status=1
     elif command -v uvx >/dev/null 2>&1; then
-        uvx --from ruff==0.17.6 ruff format --check . || status=1
+        git ls-files -z '*.py' | xargs -0 uvx --from ruff==0.17.6 ruff format --check ||
+            status=1
     else
         echo "format: ruff or uv missing" >&2
         exit 2
     fi
 fi
 
-prettier_files=()
-while IFS= read -r -d '' file; do
-    [ -L "$file" ] || prettier_files+=("$file")
-done < <(git ls-files -z '*.js' '*.mjs' '*.cjs' '*.jsx' '*.ts' '*.tsx' '*.json' '*.json5' '*.md' '*.yml' '*.yaml' '*.css' '*.html')
-if [ "${#prettier_files[@]}" -gt 0 ]; then
+if git ls-files -z '*.js' '*.mjs' '*.cjs' '*.jsx' '*.ts' '*.tsx' '*.json' '*.json5' '*.md' '*.yml' '*.yaml' '*.css' '*.html' | grep -zq .; then
     require prettier
-    if ! printf '%s\0' "${prettier_files[@]}" | xargs -0 prettier --check --ignore-unknown; then
+    if ! git ls-files -z '*.js' '*.mjs' '*.cjs' '*.jsx' '*.ts' '*.tsx' '*.json' '*.json5' '*.md' '*.yml' '*.yaml' '*.css' '*.html' | xargs -0 prettier --check --ignore-unknown; then
         status=1
     fi
 fi
