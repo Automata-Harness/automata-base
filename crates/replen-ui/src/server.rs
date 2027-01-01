@@ -265,6 +265,9 @@ pub fn daemon_program(explicit: Option<&Path>) -> Result<PathBuf, String> {
     {
         return absolute_existing(&found);
     }
+    if let Some(result) = replen_core::devbuild::ensure_daemon_binary() {
+        return result;
+    }
     Err(format!(
         "cannot find {} or `replend` on PATH; build `cargo build -p replen-daemon --bin replend` or set {DAEMON_ENV}",
         sibling.display()

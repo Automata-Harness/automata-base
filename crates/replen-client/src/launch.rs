@@ -151,6 +151,11 @@ pub enum LaunchError {
         /// What the operating system said.
         source: io::Error,
     },
+    /// The checkout daemon build failed.
+    Build {
+        /// The build failure message.
+        message: String,
+    },
     /// The program could not be executed.
     Spawn {
         /// The program that was named.
@@ -187,6 +192,7 @@ impl std::fmt::Display for LaunchError {
                     path.display()
                 )
             }
+            Self::Build { message } => write!(f, "{message}"),
             Self::Spawn {
                 program,
                 log,
@@ -209,7 +215,7 @@ impl std::error::Error for LaunchError {
             }
             Self::RunDirectory { source, .. } => Some(source),
             Self::SocketPathTooLong { source } => Some(source),
-            Self::NotAbsolute { .. } => None,
+            Self::NotAbsolute { .. } | Self::Build { .. } => None,
         }
     }
 }
@@ -227,6 +233,11 @@ impl std::error::Error for LaunchError {
 pub fn daemon_program() -> Result<PathBuf, LaunchError> {
     if let Some(named) = std::env::var_os(DAEMON_ENV) {
         return absolute(PathBuf::from(named));
+    }
+    match replen_core::devbuild::ensure_daemon_binary() {
+        Some(Ok(path)) => return absolute(path),
+        Some(Err(message)) => return Err(LaunchError::Build { message }),
+        None => {}
     }
     let current = std::env::current_exe().map_err(|source| LaunchError::Sibling { source })?;
     let directory = current.parent().ok_or_else(|| LaunchError::NotAbsolute {

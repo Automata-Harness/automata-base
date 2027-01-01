@@ -44,6 +44,12 @@ Run the embedding example, which resolves configuration, resumes a session and r
 cargo run --manifest-path examples/embed/Cargo.toml --locked
 ```
 
+Component checkouts share a checkout-local dev-build helper: running a replen
+binary from its checkout target builds or updates a sibling checkout binary
+(such as `replend` or `replen-sandbox-exec`) with the same debug/release
+profile. Installed binaries never auto-build; set `REPLEN_NO_AUTOBUILD=1` to
+disable this behavior.
+
 ## Documentation
 
 - Install and extension setup: [docs/install.md](docs/install.md)

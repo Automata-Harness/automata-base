@@ -506,7 +506,7 @@ mod tests {
         fs::create_dir_all(dir)?;
         fs::write(
             dir.join("plugin.toml"),
-            "name = \"demo\"\nversion = \"0.1.0\"\nentry = \"demo\"\ncapabilities = []\ntargets = [\"tui\"]\n",
+            "name = \"demo\"\nversion = \"0.1.0\"\nentry = \"demo\"\nmanifest_version = 2\n[runtime]\ncapabilities = [\"tool:register\"]\n",
         )?;
         fs::write(dir.join("go.mod"), "module example.test/demo\n\ngo 1.22\n")?;
         fs::write(dir.join("main.go"), body)?;

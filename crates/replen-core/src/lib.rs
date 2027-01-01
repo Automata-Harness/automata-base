@@ -14,6 +14,7 @@
 //! And one name: [`WORKSPACE_MARKER`], the directory that makes a directory a
 //! workspace.
 
+pub mod devbuild;
 pub mod id;
 pub mod version;
 

@@ -352,7 +352,7 @@ fn incompatible_host_manifest_schema_and_malformed_index_are_refused() {
         );
     }
     let mut manifest = request(Some("0.2.0"), None);
-    manifest.manifest_version = 1;
+    manifest.manifest_version = 99;
     let error = verifier
         .verify(&original, &manifest)
         .err()

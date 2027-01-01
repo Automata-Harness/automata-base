@@ -31,7 +31,7 @@ through typed host interfaces. A crashed or malformed plugin stays behind the
 host boundary and becomes a typed `PluginError`.
 
 - **Discovery and manifests**: `Discovery` and `Catalog` load layered plugin
-  roots in precedence order. `PluginManifest` validates manifest versions,
+  roots in precedence order. `PluginManifest` validates manifest contributions,
   capability sets, target surfaces (`tui`, `web`, `gui`), environment
   allowlists and publisher signatures.
 - **Host process**: `PluginHost` spawns a plugin with a timeout, validates its
