@@ -13,8 +13,7 @@ use serde_json::{Value, json};
 /// Returns a serialization error if the schema cannot be encoded as JSON.
 pub fn plugin_schema_json() -> Result<String, serde_json::Error> {
     let schema = json!({
-        "manifest_legacy": crate::LEGACY_MANIFEST_VERSION,
-        "manifest_current": crate::MANIFEST_VERSION,
+        "manifest": crate::MANIFEST_VERSION,
         "ui_document": 1,
         "automation": 1,
         "plugin_protocol": "jsonrpc-lines-v1",
@@ -50,8 +49,7 @@ mod tests {
         let Ok(schema) = plugin_schema() else {
             panic!("schema json parses");
         };
-        assert_eq!(schema["manifest_legacy"], 1);
-        assert_eq!(schema["manifest_current"], 2);
+        assert_eq!(schema["manifest"], 2);
         assert_eq!(schema["ui_document"], 1);
         assert_eq!(schema["automation"], 1);
         assert_eq!(schema["plugin_protocol"], "jsonrpc-lines-v1");

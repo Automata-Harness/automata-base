@@ -14,7 +14,9 @@
 //!    name one binary without moving it;
 //! 2. the directory of the running binary, which is where cargo puts the
 //!    workspace's executables;
-//! 3. `PATH`.
+//! 3. `PATH`;
+//! 4. the sibling base checkout target for a development binary, found only
+//!    after the ordinary search has no answer.
 //!
 //! A variable that is set and names nothing is a failure rather than a
 //! fall-through: a typo silently using a different launcher is the class of
@@ -165,11 +167,64 @@ pub fn path() -> Result<PathBuf, String> {
             .parent()
             .map(|directory| directory.join(LAUNCHER))
     });
+    let checkout = checkout_launcher_path();
+    let sibling = sibling.filter(|path| is_launcher_file(path));
     search(
         named.as_deref(),
         sibling.as_deref(),
         std::env::var_os("PATH").as_deref(),
+        checkout.as_deref(),
     )
+}
+
+/// Where the sibling base checkout built `replen-sandbox-exec` for this profile.
+///
+/// Development binaries run from a component checkout can use the launcher
+/// built in the sibling base workspace without an installed copy. Tests and
+/// explicit overrides keep the ordinary search order.
+fn checkout_launcher_path() -> Option<PathBuf> {
+    let checkout = replen_core::devbuild::checkout_context()?;
+    let base = replen_core::devbuild::find_sibling_repo(
+        &checkout.root,
+        &["replen-base", "base"],
+        "crates/replen-sandbox-exec/Cargo.toml",
+    )?;
+    let candidate = base
+        .join("target")
+        .join(checkout.profile.dir_name())
+        .join(LAUNCHER);
+    is_launcher_file(&candidate).then_some(candidate)
+}
+
+/// Build the checkout launcher for the current build profile when available.
+///
+/// Returns `None` outside a checkout target or when auto-build is disabled.
+#[must_use]
+pub fn ensure_checkout_launcher() -> Option<Result<PathBuf, String>> {
+    if has_explicit_override() || adjacent_launcher_exists() || path_launcher_exists() {
+        return None;
+    }
+    replen_core::devbuild::ensure_sandbox_launcher()
+}
+
+fn adjacent_launcher_exists() -> bool {
+    std::env::current_exe().is_ok_and(|executable| {
+        executable
+            .parent()
+            .is_some_and(|directory| is_launcher_file(&directory.join(LAUNCHER)))
+    })
+}
+
+fn path_launcher_exists() -> bool {
+    std::env::var_os("PATH").is_some_and(|path| {
+        std::env::split_paths(&path).any(|directory| is_launcher_file(&directory.join(LAUNCHER)))
+    })
+}
+
+/// Whether an explicit `REPLEN_SANDBOX_EXEC` override is present.
+#[must_use]
+pub fn has_explicit_override() -> bool {
+    std::env::var_os("REPLEN_SANDBOX_EXEC").is_some_and(|value| !value.is_empty())
 }
 
 /// The search itself, over the three values [`path`] reads.
@@ -183,6 +238,7 @@ fn search(
     named: Option<&Path>,
     sibling: Option<&Path>,
     path: Option<&std::ffi::OsStr>,
+    checkout: Option<&Path>,
 ) -> Result<PathBuf, String> {
     if let Some(named) = named {
         if named.file_name().is_none_or(|name| name != LAUNCHER) {
@@ -223,6 +279,11 @@ fn search(
                 return Ok(candidate);
             }
         }
+    }
+    if let Some(checkout) = checkout
+        && is_launcher_file(checkout)
+    {
+        return Ok(checkout.to_path_buf());
     }
     Err(format!(
         "no {LAUNCHER} next to the running binary or on PATH, and REPLEN_SANDBOX_EXEC names \
@@ -277,6 +338,36 @@ mod tests {
 
     use super::{LAUNCHER, search};
 
+    #[test]
+    fn the_search_prefers_path_over_the_checkout_fallback() -> Result<(), Box<dyn Error>> {
+        let path_dir = TempDir::new("launcher-path-order")?;
+        let checkout_dir = TempDir::new("launcher-checkout-order")?;
+        let on_path =
+            replen_testkit::executable::install(path_dir.path(), LAUNCHER, "#!/bin/sh\nexit 0\n")?;
+        let checkout = checkout_dir.join(LAUNCHER);
+        replen_testkit::executable::install(checkout_dir.path(), LAUNCHER, "#!/bin/sh\nexit 0\n")?;
+        assert_eq!(
+            search(
+                None,
+                None,
+                Some(path_dir.path().as_os_str()),
+                Some(checkout.as_path()),
+            )?,
+            on_path
+        );
+        let empty = TempDir::new("launcher-empty-path")?;
+        assert_eq!(
+            search(
+                None,
+                None,
+                Some(empty.path().as_os_str()),
+                Some(checkout.as_path()),
+            )?,
+            checkout
+        );
+        Ok(())
+    }
+
     /// The search refuses a symlink, through both of the inputs that reach it.
     ///
     /// The probe is a directory holding **only** `replen-sandbox-exec -> /bin/sh`.
@@ -306,10 +397,13 @@ mod tests {
 
         let mut accepted = Vec::new();
         for (label, found) in [
-            ("PATH", search(None, None, Some(scratch.path().as_os_str()))),
+            (
+                "PATH",
+                search(None, None, Some(scratch.path().as_os_str()), None),
+            ),
             (
                 "REPLEN_SANDBOX_EXEC",
-                search(Some(link.as_path()), None, None),
+                search(Some(link.as_path()), None, None, None),
             ),
         ] {
             match found {
@@ -333,8 +427,11 @@ mod tests {
         let installed =
             replen_testkit::executable::install(scratch.path(), LAUNCHER, "#!/bin/sh\nexit 0\n")?;
         assert_eq!(installed, link);
-        assert_eq!(search(None, None, Some(scratch.path().as_os_str()))?, link);
-        assert_eq!(search(Some(link.as_path()), None, None)?, link);
+        assert_eq!(
+            search(None, None, Some(scratch.path().as_os_str()), None)?,
+            link
+        );
+        assert_eq!(search(Some(link.as_path()), None, None, None)?, link);
         Ok(())
     }
 
@@ -358,7 +455,7 @@ mod tests {
         let wrong =
             replen_testkit::executable::install(scratch.path(), "replen", "#!/bin/sh\nexit 0\n")?;
 
-        match search(Some(wrong.as_path()), None, None) {
+        match search(Some(wrong.as_path()), None, None, None) {
             Ok(path) => panic!(
                 "the search accepted a launcher under another name: {}",
                 path.display()
@@ -377,10 +474,10 @@ mod tests {
 
         let correct =
             replen_testkit::executable::install(scratch.path(), LAUNCHER, "#!/bin/sh\nexit 0\n")?;
-        assert_eq!(search(Some(correct.as_path()), None, None)?, correct);
-        assert_eq!(search(None, Some(correct.as_path()), None)?, correct);
+        assert_eq!(search(Some(correct.as_path()), None, None, None)?, correct);
+        assert_eq!(search(None, Some(correct.as_path()), None, None)?, correct);
         assert_eq!(
-            search(None, None, Some(scratch.path().as_os_str()))?,
+            search(None, None, Some(scratch.path().as_os_str()), None)?,
             correct
         );
         Ok(())

@@ -272,7 +272,7 @@ fn manifest_capability_gating_refuses_undeclared_ui_panes() {
         .join("../../plugins/replen-ui/replen-plugin-ui-panels");
     let manifest_path = dir.join("plugin.toml");
     let text = format!(
-        "name = \"replen-ui\"\nversion = \"0.1.0\"\nentry = \"{}\"\ncapabilities = [\"tool:register\"]\n",
+        "name = \"replen-ui\"\nversion = \"0.1.0\"\nentry = \"{}\"\nmanifest_version = 2\n[runtime]\ncapabilities = [\"tool:register\"]\n",
         executable.display()
     );
     std::fs::write(&manifest_path, text).unwrap_or_else(|error| panic!("{error:?}"));
