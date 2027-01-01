@@ -26,7 +26,7 @@ replen-errors = { version = "0.1.0", path = "../replen-errors" }
 replen-permissions = { version = "0.1.0", path = "../replen-permissions" }
 
 [dev-dependencies]
-replen-testkit = { version = "0.1.0", path = "../replen-testkit" }
+replen-testkit = { path = "../replen-testkit" }
 
 [lints]
 workspace = true

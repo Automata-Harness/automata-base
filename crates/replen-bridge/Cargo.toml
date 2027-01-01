@@ -25,8 +25,8 @@ replen-embed = { version = "0.1.0", path = "../replen-embed" }
 [dev-dependencies]
 replen-testkit = { version = "0.1.0", path = "../replen-testkit" }
 replen-graph = { version = "0.1.0", path = "../replen-graph" }
-replen-knowledge = { version = "0.1.0", path = "../replen-knowledge" }
-replen-research = { version = "0.1.0", path = "../replen-research" }
+replen-knowledge = { path = "../replen-knowledge" }
+replen-research = { path = "../replen-research" }
 
 [lints]
 workspace = true
