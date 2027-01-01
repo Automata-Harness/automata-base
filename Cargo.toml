@@ -16,7 +16,13 @@ autotests = false
 autoexamples = false
 autobenches = false
 
-include = ["/Cargo.toml", "/README.md", "/LICENSE-MIT", "/LICENSE-APACHE", "/src/**"]
+include = [
+  "/Cargo.toml",
+  "/README.md",
+  "/LICENSE-MIT",
+  "/LICENSE-APACHE",
+  "/src/**",
+]
 
 [lib]
 name = "replen_base"
@@ -24,28 +30,97 @@ path = "src/lib.rs"
 
 [features]
 default = ["full"]
-ui = ["dep:pulldown-cmark", "dep:serde_json", "dep:thiserror", "dep:unicode-segmentation"]
+ui = [
+  "dep:pulldown-cmark",
+  "dep:serde_json",
+  "dep:thiserror",
+  "dep:unicode-segmentation",
+]
 testkit = ["full"]
-mcp = ["ui", "dep:base64", "dep:getrandom", "dep:nix", "dep:reqwest", "dep:secrecy", "dep:serde_json", "dep:sha2", "dep:thiserror", "dep:toml", "dep:url", "dep:zeroize"]
-full = ["ui", "mcp", "dep:ast-grep-core", "dep:base64", "dep:blake3", "dep:gix", "dep:grep-matcher", "dep:grep-regex", "dep:grep-searcher", "dep:ignore", "dep:nix", "dep:notify", "dep:notify-debouncer-full", "dep:protobuf", "dep:pyo3", "dep:ring", "dep:rusqlite", "dep:scip", "dep:serde_json", "dep:serde_yaml", "dep:sha2", "dep:thiserror", "dep:toml", "dep:toml_edit", "dep:tree-sitter", "dep:tree-sitter-bash", "dep:tree-sitter-cpp", "dep:tree-sitter-glsl", "dep:tree-sitter-json", "dep:tree-sitter-luau", "dep:tree-sitter-python", "dep:tree-sitter-rust", "dep:tree-sitter-typescript", "dep:wasmtime", "dep:zstd"]
+mcp = [
+  "ui",
+  "dep:base64",
+  "dep:getrandom",
+  "dep:nix",
+  "dep:reqwest",
+  "dep:secrecy",
+  "dep:serde_json",
+  "dep:sha2",
+  "dep:thiserror",
+  "dep:toml",
+  "dep:url",
+  "dep:zeroize",
+]
+full = [
+  "ui",
+  "mcp",
+  "dep:ast-grep-core",
+  "dep:base64",
+  "dep:blake3",
+  "dep:gix",
+  "dep:grep-matcher",
+  "dep:grep-regex",
+  "dep:grep-searcher",
+  "dep:ignore",
+  "dep:nix",
+  "dep:notify",
+  "dep:notify-debouncer-full",
+  "dep:protobuf",
+  "dep:pyo3",
+  "dep:ring",
+  "dep:rusqlite",
+  "dep:scip",
+  "dep:serde_json",
+  "dep:serde_yaml",
+  "dep:sha2",
+  "dep:thiserror",
+  "dep:toml",
+  "dep:toml_edit",
+  "dep:tree-sitter",
+  "dep:tree-sitter-bash",
+  "dep:tree-sitter-cpp",
+  "dep:tree-sitter-glsl",
+  "dep:tree-sitter-json",
+  "dep:tree-sitter-luau",
+  "dep:tree-sitter-python",
+  "dep:tree-sitter-rust",
+  "dep:tree-sitter-typescript",
+  "dep:wasmtime",
+  "dep:zstd",
+]
 
 [dependencies]
 ast-grep-core = { version = "0.38.7", optional = true }
 base64 = { version = "0.22.1", optional = true }
 blake3 = { version = "1.8.7", optional = true }
 getrandom = { version = "0.3.3", optional = true }
-gix = { version = "0.90.0", default-features = false, features = ["basic", "status", "sha1", "auto-chain-error"], optional = true }
+gix = { version = "0.90.0", default-features = false, features = [
+  "basic",
+  "status",
+  "sha1",
+  "auto-chain-error",
+], optional = true }
 grep-matcher = { version = "0.1.9", optional = true }
 grep-regex = { version = "0.1.14", optional = true }
 grep-searcher = { version = "0.1.17", optional = true }
 ignore = { version = "0.4.34", optional = true }
-nix = { version = "0.31.4", features = ["signal", "process", "fs"], optional = true }
+nix = { version = "0.31.4", features = [
+  "signal",
+  "process",
+  "fs",
+], optional = true }
 notify = { version = "8.2.2", optional = true }
 notify-debouncer-full = { version = "0.7.0", optional = true }
 protobuf = { version = "=3.7.2", optional = true }
 pulldown-cmark = { version = "0.13", default-features = false, optional = true }
-pyo3 = { version = "0.30.1", features = ["extension-module", "abi3-py310"], optional = true }
-reqwest = { version = "0.12.28", default-features = false, features = ["blocking", "rustls-tls-webpki-roots"], optional = true }
+pyo3 = { version = "0.30.1", features = [
+  "extension-module",
+  "abi3-py310",
+], optional = true }
+reqwest = { version = "0.12.28", default-features = false, features = [
+  "blocking",
+  "rustls-tls-webpki-roots",
+], optional = true }
 ring = { version = "0.17.14", optional = true }
 rusqlite = { version = "0.37.0", features = ["bundled"], optional = true }
 scip = { version = "0.10.0", optional = true }
@@ -68,7 +143,13 @@ tree-sitter-rust = { version = "0.24.2", optional = true }
 tree-sitter-typescript = { version = "0.23.2", optional = true }
 unicode-segmentation = { version = "1.13.3", optional = true }
 url = { version = "2.5.8", optional = true }
-wasmtime = { version = "=51.0.0", default-features = false, features = ["component-model", "cranelift", "runtime", "std", "wat"], optional = true }
+wasmtime = { version = "=51.0.0", default-features = false, features = [
+  "component-model",
+  "cranelift",
+  "runtime",
+  "std",
+  "wat",
+], optional = true }
 zeroize = { version = "1.8.2", features = ["derive"], optional = true }
 zstd = { version = "0.14.4", optional = true }
 

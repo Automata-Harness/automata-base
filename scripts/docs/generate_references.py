@@ -21,9 +21,7 @@ def code(text: str) -> str:
 
 def protocol_methods() -> list[dict[str, str]]:
     """Extract wire methods from Rust source, enriched by docs/protocol.md."""
-    source = (ROOT / "src/replen-proto/src/method.rs").read_text(
-        encoding="utf-8"
-    )
+    source = (ROOT / "src/replen-proto/src/method.rs").read_text(encoding="utf-8")
     table = re.search(
         r"pub const fn name\(self\) -> &'static str \{(?P<table>.*?)\n    \}",
         source,

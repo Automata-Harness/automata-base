@@ -222,7 +222,7 @@ def verify_github_app_jwt(token: str, private_key_pem: str) -> bool:
         expected = hashlib.sha256(f"{header}.{payload}".encode("ascii")).digest()
         prefix = bytes.fromhex("3031300d060960864801650304020105000420")
         return recovered.to_bytes(size, "big").endswith(prefix + expected)
-    except (ValueError, AuthError, IndexError):
+    except ValueError, AuthError, IndexError:
         return False
 
 

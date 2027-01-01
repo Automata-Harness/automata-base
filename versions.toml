@@ -5,7 +5,7 @@
 "components/replen-daemon" = { repo = "replen-daemon", kind = "rust", url = "../replen-daemon.git", commit = "027993cf12f0b660eda37d697897482b0003195a", branch = "feat/package-restructure" }
 "components/replen-ui-web" = { repo = "replen-ui-web", kind = "rust", url = "../replen-ui-web.git", commit = "2ad3f7bb925ff6c8016378d708cdc149862b241c", branch = "feat/package-restructure" }
 "components/replen-tui-lib" = { repo = "replen-tui-lib", kind = "rust", url = "../replen-tui-lib.git", commit = "fe63e8224ed9e86bb3fd4dd6989b1e27f6c08ccb", branch = "feat/package-restructure" }
-"components/replen-gui-lib" = { repo = "replen-gui-lib", kind = "rust", url = "../replen-gui-lib.git", commit = "5dfad97aa4796b9c680d19a6beb0f52734b6d68c", branch = "feat/package-restructure" }
+"components/replen-gui-lib" = { repo = "replen-gui-lib", kind = "rust", url = "../replen-gui-lib.git", commit = "a0895d04d0d5edab3e960810344081d5788b40b6", branch = "feat/package-restructure" }
 "components/replen-cli" = { repo = "replen-cli", kind = "rust", url = "../replen-cli.git", commit = "d7db44ce462b6f267f82b782c65951dae0d48f3d", branch = "feat/package-restructure" }
 "components/replend" = { repo = "replend", kind = "rust", url = "../replend.git", commit = "3215bf5afa138e6b12e85cbe916765fa25ed998d", branch = "feat/package-restructure" }
 "components/replen-web" = { repo = "replen-web", kind = "rust", url = "../replen-web.git", commit = "81a0bd3d409f5aff83347991470925b3d4a6d3a9", branch = "feat/package-restructure" }

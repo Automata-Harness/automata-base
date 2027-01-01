@@ -375,20 +375,30 @@ build_binaries() {
         export REPLEN_WEB_STATIC="$web_assets"
     fi
     build_one() {
-        local package=$1 bin=$2 repo=$3
+        local bin=$1 repo=$2
         cargo build --manifest-path "$repo/Cargo.toml" --release --locked --bin "$bin"
     }
-    repo=$(component_repo cli); build_one replen-cli replen "$repo"
+    repo=$(component_repo cli)
+    build_one replen "$repo"
     # replend is its own binary repository; replen-daemon is a library.
-    repo=$(component_repo replend); build_one replend replend "$repo"
-    repo=$(component_repo web); build_one replen-web replen-web "$repo"
-    repo=$(component_repo tui-lib); : "$repo"
-    repo=$(component_repo tui); build_one replen-tui replen-tui "$repo"
-    repo=$(component_repo tui-mcp); build_one replen-tui-mcp replen-tui-mcp "$repo"
-    repo=$(component_repo gui); build_one replen-gui replen-gui "$repo"
-    repo=$(component_repo coord); build_one replen-coord replen-coord "$repo"
-    repo=$(component_repo bench); build_one replen-bench replen-bench "$repo"
-    repo=$(component_repo sandbox-exec); build_one replen-sandbox-exec replen-sandbox-exec "$repo"
+    repo=$(component_repo replend)
+    build_one replend "$repo"
+    repo=$(component_repo web)
+    build_one replen-web "$repo"
+    repo=$(component_repo tui-lib)
+    : "$repo"
+    repo=$(component_repo tui)
+    build_one replen-tui "$repo"
+    repo=$(component_repo tui-mcp)
+    build_one replen-tui-mcp "$repo"
+    repo=$(component_repo gui)
+    build_one replen-gui "$repo"
+    repo=$(component_repo coord)
+    build_one replen-coord "$repo"
+    repo=$(component_repo bench)
+    build_one replen-bench "$repo"
+    repo=$(component_repo sandbox-exec)
+    build_one replen-sandbox-exec "$repo"
     for name in "${BINARIES[@]}"; do
         [ -x "$RELEASE/$name" ] || die 2 "cargo reported success but $RELEASE/$name is missing"
     done

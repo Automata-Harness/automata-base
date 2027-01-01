@@ -414,7 +414,7 @@ def serve(socket_path: Path, log_path: Path | None) -> int:
                             continue
                         try:
                             message = json.loads(raw.decode("utf-8"))
-                        except (UnicodeDecodeError, json.JSONDecodeError):
+                        except UnicodeDecodeError, json.JSONDecodeError:
                             bridge.error(
                                 None, "protocol.invalid_request", "malformed JSON frame"
                             )
@@ -428,7 +428,7 @@ def serve(socket_path: Path, log_path: Path | None) -> int:
                             continue
                         if not bridge.handle(message):
                             break
-                except (BrokenPipeError, ConnectionResetError):
+                except BrokenPipeError, ConnectionResetError:
                     pass
     except KeyboardInterrupt:
         pass

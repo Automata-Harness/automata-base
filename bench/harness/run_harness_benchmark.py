@@ -417,7 +417,7 @@ def extract_chain(text: str) -> list[tuple[str, str, int | None]]:
                     if re.search(r"\d+", line_no)
                     else None
                 )
-            except (ValueError, AttributeError):
+            except ValueError, AttributeError:
                 number = None
             if name and path:
                 out.append((name, norm_path(path), number))

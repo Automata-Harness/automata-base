@@ -34,7 +34,7 @@ def rg_grep(workspace: Path, query: list[str], max_lines: int = 50) -> dict[str,
         proc = subprocess.run(
             args, cwd=workspace, capture_output=True, text=True, timeout=30, check=False
         )
-    except (OSError, subprocess.SubprocessError):
+    except OSError, subprocess.SubprocessError:
         corpus = R.load_corpus(workspace)
         old = R.naive_grep_search(corpus, " ".join(query), max_lines=max_lines)
         return {"query": query, **old}

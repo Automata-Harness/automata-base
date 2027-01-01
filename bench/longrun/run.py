@@ -75,7 +75,7 @@ def export_events(workspace: Path, session: str, out: Path) -> list[dict]:
         return []
     try:
         return json.loads(out.read_text(encoding="utf-8"))["archive"]["events"]
-    except (KeyError, json.JSONDecodeError):
+    except KeyError, json.JSONDecodeError:
         return []
 
 
@@ -153,7 +153,7 @@ def main() -> None:
     report_path = workspace / "report.json"
     try:
         report = json.loads(report_path.read_text(encoding="utf-8"))
-    except (OSError, json.JSONDecodeError):
+    except OSError, json.JSONDecodeError:
         report = None
     oracle = json.loads(Path(args.oracle).read_text(encoding="utf-8"))
     exact = report == oracle

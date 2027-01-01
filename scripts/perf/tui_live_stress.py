@@ -70,7 +70,7 @@ def proc_sample(pid: int) -> dict | None:
         )
         fds = len(os.listdir(f"/proc/{pid}/fd"))
         return {"ticks": ticks, "rss_kib": rss, "threads": threads, "fds": fds}
-    except (OSError, IndexError, ValueError):
+    except OSError, IndexError, ValueError:
         return None
 
 

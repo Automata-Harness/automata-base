@@ -37,7 +37,10 @@ def binary_problem(rel: str, size: int) -> bool:
     if rel.endswith(".wasm"):
         # Only the checked-in WASM guest fixtures of replen-wasm are data; a
         # built web bundle or any other compiled module is generated output.
-        return not rel.startswith("crates/replen-wasm/tests/fixtures/")
+        return not (
+            rel.startswith("src/replen-wasm/tests/fixtures/")
+            or rel.startswith("crates/replen-wasm/tests/fixtures/")
+        )
     if rel.endswith((".so", ".dylib", ".dll", ".exe", ".a", ".o", ".rlib", ".rmeta")):
         return True
     if not size or size >= BINARY_SCAN_LIMIT:

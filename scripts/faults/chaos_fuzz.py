@@ -27,7 +27,7 @@ def send_line(sock_path: Path, payload: bytes, timeout: float = 2.0) -> bytes:
         conn.sendall(payload)
         try:
             return conn.recv(65536)
-        except (TimeoutError, socket.timeout, ConnectionResetError, BrokenPipeError):
+        except TimeoutError, socket.timeout, ConnectionResetError, BrokenPipeError:
             return b""
 
 

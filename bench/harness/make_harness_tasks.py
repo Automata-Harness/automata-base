@@ -234,7 +234,7 @@ def _parse_oracle_methods(raw: list[str]) -> list[tuple[str, str]]:
     for item in raw or []:
         try:
             value = ast.literal_eval(item)
-        except (ValueError, SyntaxError):
+        except ValueError, SyntaxError:
             continue
         if isinstance(value, (list, tuple)) and len(value) >= 2:
             out.append((str(value[0]), str(value[1])))

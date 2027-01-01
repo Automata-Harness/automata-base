@@ -180,7 +180,12 @@ def check_root_package(root: pathlib.Path) -> list[str]:
     old_crates = root / "crates"
     if old_crates.exists():
         problems.append("old multi-crate crates/ directory must not exist in root")
-    for duplicate in ("components/base", "components/daemon", "components/tui", "components/gui"):
+    for duplicate in (
+        "components/base",
+        "components/daemon",
+        "components/tui",
+        "components/gui",
+    ):
         if (root / duplicate).exists():
             problems.append(f"old component workspace path remains: {duplicate}")
     return problems
@@ -213,7 +218,9 @@ def check_component(root: pathlib.Path, name: str) -> list[str]:
     if name in LIBRARIES:
         if bins:
             problems.append(f"{name}: library package must not declare bin targets")
-        if not any(target == "lib" or name == target for target in []) and "[lib]" not in manifest.read_text(encoding="utf-8"):
+        if not any(
+            target == "lib" or name == target for target in []
+        ) and "[lib]" not in manifest.read_text(encoding="utf-8"):
             # A library crate may rely on src/lib.rs without [lib]; still require it.
             if not (repo / "src/lib.rs").is_file():
                 problems.append(f"{name}: library package has no src/lib.rs")
@@ -244,7 +251,9 @@ def check_component(root: pathlib.Path, name: str) -> list[str]:
                 problems.append(f"{name}: {dep} must not use a git dependency")
             path = spec.get("path")
             if not isinstance(path, str) or not path.startswith("../replen-"):
-                problems.append(f"{name}: {dep} path dependency must be sibling ../replen-*")
+                problems.append(
+                    f"{name}: {dep} path dependency must be sibling ../replen-*"
+                )
             if "version" not in spec:
                 problems.append(f"{name}: {dep} path dependency needs a version")
         elif dep.startswith("replen-") and dep != name:
@@ -261,11 +270,15 @@ def check_component(root: pathlib.Path, name: str) -> list[str]:
 def check_root(root: pathlib.Path) -> list[str]:
     """Check the 14-repository layout, submodules and dependency boundaries."""
     problems = check_submodules(root) + check_root_package(root)
-    cargo_dirs = {path.name for path in (root / "components").glob("replen-*") if path.is_dir()}
+    cargo_dirs = {
+        path.name for path in (root / "components").glob("replen-*") if path.is_dir()
+    }
     expected_dirs = set(CARGO_REPOS) | {"replen-base"}
     # components/replen-base may be a symlink to the root package for sibling path deps.
     if cargo_dirs - expected_dirs:
-        problems.append(f"unexpected component repositories: {sorted(cargo_dirs - expected_dirs)}")
+        problems.append(
+            f"unexpected component repositories: {sorted(cargo_dirs - expected_dirs)}"
+        )
     for name in CARGO_REPOS:
         problems.extend(check_component(root, name))
     link = root / "components" / "replen-base"

@@ -105,7 +105,7 @@ def main() -> None:
     result = tail_json(trace) or {}
     try:
         answer = json.loads((root / "answer.json").read_text(encoding="utf-8"))
-    except (OSError, json.JSONDecodeError):
+    except OSError, json.JSONDecodeError:
         answer = None
     text = (
         json.dumps(answer, sort_keys=True) if isinstance(answer, dict) else str(answer)

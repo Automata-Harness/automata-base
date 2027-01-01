@@ -160,7 +160,7 @@ def main() -> None:
     result = tail_json(trace) or {}
     try:
         answer = json.loads((root / "answer.json").read_text(encoding="utf-8"))
-    except (OSError, json.JSONDecodeError):
+    except OSError, json.JSONDecodeError:
         answer = None
     events = (
         export_events(root, args.session, out / "session.json")
