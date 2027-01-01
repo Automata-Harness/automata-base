@@ -14,7 +14,7 @@
 //!    failure, not a trap the guest caused;
 //! 6. the checked-in fixtures match their recorded SHA-256.
 //!
-//! Every fixture is read from `tests/fixtures/` and every workspace is a
+//! Every fixture is read from `fixtures/wasm/` and every workspace is a
 //! [`TempDir`] under `/tmp/opencode`, so nothing here depends on the working
 //! directory, on a clock, or on the machine's `/tmp` quota.
 
@@ -709,13 +709,11 @@ fn is_component(name: &str) -> bool {
 /// `cargo test -p replen-wasm` must not need a wasm target or `wasm-tools`, so the
 /// rebuild cannot be the check. The recorded SHA-256 is: a binary edited by
 /// hand, or a guest source changed without the rebuild that should follow it,
-/// no longer matches `tests/fixtures/SHA256SUMS`, and the failure names the
+/// no longer matches `fixtures/wasm/SHA256SUMS`, and the failure names the
 /// file.
 #[test]
 fn the_fixtures_match_their_recorded_sha256() -> Result<(), Box<dyn std::error::Error>> {
-    let directory = PathBuf::from(concat!(env!("CARGO_MANIFEST_DIR"), "/src/replen-wasm"))
-        .join("tests")
-        .join("fixtures");
+    let directory = PathBuf::from(concat!(env!("CARGO_MANIFEST_DIR"), "/fixtures/wasm"));
     let recorded = fs::read_to_string(directory.join("SHA256SUMS"))?;
     let mut names = BTreeSet::new();
     for line in recorded.lines() {
@@ -755,7 +753,7 @@ fn the_fixtures_match_their_recorded_sha256() -> Result<(), Box<dyn std::error::
         assert_eq!(
             measured, digest,
             "`{name}` does not match its recorded SHA-256; rebuild the fixtures and refresh \
-             tests/fixtures/SHA256SUMS"
+             fixtures/wasm/SHA256SUMS"
         );
     }
 

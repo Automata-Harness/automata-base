@@ -2,8 +2,8 @@
 //!
 //! One module per fixture, selected by a feature, because a wasm build has one
 //! exported world and nine tiny crates would be nine copies of the same
-//! `Cargo.toml`. The built components are checked in under `tests/fixtures/`;
-//! this crate is their source and the recipe is in `tests/fixtures/README.md`.
+//! `Cargo.toml`. The built components are checked in under `fixtures/wasm/`;
+//! this crate is their source and the recipe is in `fixtures/wasm/README.md`.
 //!
 //! Each module calls the host through the generated bindings, so the fixture
 //! exercises the real WIT interface rather than a hand-written core module.

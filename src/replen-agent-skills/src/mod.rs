@@ -542,7 +542,7 @@ impl Discovery {
                         scope: Scope::User,
                         origin: Origin::Native,
                         path: layer.directory.join("skills"),
-                    })
+                    });
                 }
             }
         }

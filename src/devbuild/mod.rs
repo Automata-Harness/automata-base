@@ -447,7 +447,7 @@ mod tests {
         fs::write(daemon.join("Cargo.toml"), "[package]\n").unwrap_or_else(|e| panic!("{e}"));
         assert_eq!(
             find_sibling_repo(&component, &["replen-daemon"], "Cargo.toml"),
-            Some(daemon.clone())
+            Some(daemon)
         );
         let standalone = temp_dir("standalone");
         let component = standalone.join("replen-tui-lib");

@@ -700,6 +700,76 @@ fn the_only_wait_is_a_predicate_with_a_deadline() -> Result<(), Box<dyn std::err
     Ok(())
 }
 
+struct Slow(Arc<AtomicU64>);
+impl replen_base::replen_app::adapter::Adapter for Slow {
+    fn hello(&self) -> replen_base::replen_proto::app::AppHello {
+        replen_base::replen_proto::app::AppHello {
+            name: String::from("slow"),
+            version: String::from("0.1.0"),
+            kind: String::from("fixture"),
+            capabilities: vec![String::from("wait_for")],
+            step_mode: StepMode::Pause,
+            profile: None,
+        }
+    }
+    fn targets(&self) -> Result<Vec<replen_base::replen_proto::app::AppTarget>, AppError> {
+        Ok(vec![replen_base::replen_proto::app::AppTarget {
+            target: String::from("slow"),
+            kind: String::from("fixture"),
+            step_mode: StepMode::Pause,
+            capabilities: vec![String::from("wait_for")],
+        }])
+    }
+    fn describe(
+        &self,
+        target: &str,
+    ) -> Result<replen_base::replen_proto::app::AppDescribed, AppError> {
+        Ok(replen_base::replen_proto::app::AppDescribed {
+            target: target.to_owned(),
+            hello: self.hello(),
+            actions: vec![String::from("press")],
+            observations: Vec::new(),
+            permissions: vec![String::from(replen_base::replen_app::CONTROL_ACTION)],
+        })
+    }
+    fn inspect(&self, params: &AppInspect) -> Result<AppTree, AppError> {
+        Ok(AppTree::absent(&params.target, "no tree"))
+    }
+    fn act(&self, params: &AppAct) -> Result<replen_base::replen_proto::app::AppActed, AppError> {
+        Err(AppError::failed(&params.target, "no action"))
+    }
+    fn observe(
+        &self,
+        params: &AppObserve,
+    ) -> Result<replen_base::replen_proto::app::AppObserved, AppError> {
+        Err(AppError::failed(&params.target, "no observation"))
+    }
+    fn step(
+        &self,
+        params: &AppStep,
+    ) -> Result<replen_base::replen_proto::app::AppStepped, AppError> {
+        Err(AppError::failed(&params.target, "no step"))
+    }
+    fn snapshot(
+        &self,
+        params: &AppSnapshot,
+    ) -> Result<replen_base::replen_proto::app::AppSnapshotTaken, AppError> {
+        Err(AppError::failed(&params.target, "no snapshot"))
+    }
+    fn wait_for(
+        &self,
+        params: &replen_base::replen_proto::app::AppWaitFor,
+    ) -> Result<replen_base::replen_proto::app::AppWaited, AppError> {
+        self.0.fetch_add(400, Ordering::Relaxed);
+        Ok(replen_base::replen_proto::app::AppWaited {
+            target: params.target.clone(),
+            satisfied: false,
+            waited_ms: 400,
+            level: Coupling::Tree,
+        })
+    }
+}
+
 #[test]
 fn a_clock_that_moves_past_the_deadline_makes_the_wait_a_refusal()
 -> Result<(), Box<dyn std::error::Error>> {
@@ -710,78 +780,6 @@ fn a_clock_that_moves_past_the_deadline_makes_the_wait_a_refusal()
     impl Clock for Frozen {
         fn now_ms(&self) -> u64 {
             self.0.load(Ordering::Relaxed)
-        }
-    }
-    struct Slow(Arc<AtomicU64>);
-    impl replen_base::replen_app::adapter::Adapter for Slow {
-        fn hello(&self) -> replen_base::replen_proto::app::AppHello {
-            replen_base::replen_proto::app::AppHello {
-                name: String::from("slow"),
-                version: String::from("0.1.0"),
-                kind: String::from("fixture"),
-                capabilities: vec![String::from("wait_for")],
-                step_mode: StepMode::Pause,
-                profile: None,
-            }
-        }
-        fn targets(&self) -> Result<Vec<replen_base::replen_proto::app::AppTarget>, AppError> {
-            Ok(vec![replen_base::replen_proto::app::AppTarget {
-                target: String::from("slow"),
-                kind: String::from("fixture"),
-                step_mode: StepMode::Pause,
-                capabilities: vec![String::from("wait_for")],
-            }])
-        }
-        fn describe(
-            &self,
-            target: &str,
-        ) -> Result<replen_base::replen_proto::app::AppDescribed, AppError> {
-            Ok(replen_base::replen_proto::app::AppDescribed {
-                target: target.to_owned(),
-                hello: self.hello(),
-                actions: vec![String::from("press")],
-                observations: Vec::new(),
-                permissions: vec![String::from(replen_base::replen_app::CONTROL_ACTION)],
-            })
-        }
-        fn inspect(&self, params: &AppInspect) -> Result<AppTree, AppError> {
-            Ok(AppTree::absent(&params.target, "no tree"))
-        }
-        fn act(
-            &self,
-            params: &AppAct,
-        ) -> Result<replen_base::replen_proto::app::AppActed, AppError> {
-            Err(AppError::failed(&params.target, "no action"))
-        }
-        fn observe(
-            &self,
-            params: &AppObserve,
-        ) -> Result<replen_base::replen_proto::app::AppObserved, AppError> {
-            Err(AppError::failed(&params.target, "no observation"))
-        }
-        fn step(
-            &self,
-            params: &AppStep,
-        ) -> Result<replen_base::replen_proto::app::AppStepped, AppError> {
-            Err(AppError::failed(&params.target, "no step"))
-        }
-        fn snapshot(
-            &self,
-            params: &AppSnapshot,
-        ) -> Result<replen_base::replen_proto::app::AppSnapshotTaken, AppError> {
-            Err(AppError::failed(&params.target, "no snapshot"))
-        }
-        fn wait_for(
-            &self,
-            params: &replen_base::replen_proto::app::AppWaitFor,
-        ) -> Result<replen_base::replen_proto::app::AppWaited, AppError> {
-            self.0.fetch_add(400, Ordering::Relaxed);
-            Ok(replen_base::replen_proto::app::AppWaited {
-                target: params.target.clone(),
-                satisfied: false,
-                waited_ms: 400,
-                level: Coupling::Tree,
-            })
         }
     }
 

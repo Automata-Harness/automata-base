@@ -381,13 +381,36 @@ fn every_toml_block_in_the_skill_document_parses() -> Result<(), Box<dyn Error>>
     Ok(())
 }
 
+fn assert_pure(skill: &replen_base::replen_skills::Skill, message: &str) {
+    assert_eq!(
+        skill.python().map(replen_base::replen_skills::Python::pure),
+        Some(true),
+        "{message}"
+    );
+}
+
+fn assert_not_pure(skill: &replen_base::replen_skills::Skill, message: &str) {
+    assert_eq!(
+        skill.python().map(replen_base::replen_skills::Python::pure),
+        Some(false),
+        "{message}"
+    );
+}
+
+fn parsed_role(
+    documents: &[Document],
+    role: &str,
+) -> Result<replen_base::replen_skills::Skill, Box<dyn Error>> {
+    let document = named(documents, role)?;
+    Ok(parse_block(&document.body)?)
+}
+
 #[test]
 fn the_named_variants_parse_as_separate_documents() -> Result<(), Box<dyn Error>> {
     let document = include_str!("fixtures/skills.md");
     let documents = documents(document)?;
 
-    // The reference block: pure, so it declares no capability at all. Both
-    // assertions are about the block as written, not about the parse.
+    // The reference block declares no capability at all.
     let reference = &named(&documents, "reference")?.body;
     assert!(
         !uncommented(reference).contains("[permissions]"),
@@ -399,29 +422,13 @@ fn the_named_variants_parse_as_separate_documents() -> Result<(), Box<dyn Error>
         "a pure skill has no host access, so the reference declares no MCP server"
     );
     let parsed = parse_block(reference)?;
-    assert_eq!(
-        parsed
-            .python()
-            .map(replen_base::replen_skills::Python::pure),
-        Some(true),
-        "the reference block is the pure example"
-    );
+    assert_pure(&parsed, "the reference block is the pure example");
     assert!(parsed.permissions().is_empty());
     assert_eq!(parsed.mcp().len(), 0);
 
-    // The host variant: not pure, so it declares what it reaches. Rule 8 needs
-    // `subprocess = true` for the `stdio` server it also declares, and this is
-    // the assertion that holds the two together: flip either one and the parse
-    // fails here.
-    let host = &named(&documents, "host")?.body;
-    let parsed = parse_block(host)?;
-    assert_eq!(
-        parsed
-            .python()
-            .map(replen_base::replen_skills::Python::pure),
-        Some(false),
-        "the host variant is the non-pure example"
-    );
+    // The host variant declares what it reaches; rule 8 binds the keys.
+    let parsed = parsed_role(&documents, "host")?;
+    assert_not_pure(&parsed, "the host variant is the non-pure example");
     assert!(
         parsed.permissions().subprocess(),
         "a `stdio` server is a process the harness spawns, so the host variant declares \
@@ -437,10 +444,7 @@ fn the_named_variants_parse_as_separate_documents() -> Result<(), Box<dyn Error>
         2,
         "the host variant shows both a read and a write grant"
     );
-    // Two tables, because one `[[mcp]]` cannot carry both shapes: `stdio` has a
-    // `command` and an `http` server has a `url`, and rule 8 refuses the mix.
-    // Both are live keys rather than comments, so an author copying the block
-    // can discover `url`, `credential` and `args` from it.
+    // Two tables: `stdio` has a command and `http` has a url (rule 8).
     assert_eq!(parsed.mcp().len(), 2);
     assert_eq!(
         parsed.mcp()[0].transport(),
@@ -458,17 +462,11 @@ fn the_named_variants_parse_as_separate_documents() -> Result<(), Box<dyn Error>
         "the `http` table names its broker key, and never the token"
     );
 
-    // The interactive variant is the one that injects input, so it declares the
-    // application set and the cassette that proves it. Both are live keys, so
-    // an author copying the block discovers them.
-    let interactive = &named(&documents, "interactive")?.body;
-    let parsed = parse_block(interactive)?;
-    assert_eq!(
-        parsed
-            .python()
-            .map(replen_base::replen_skills::Python::pure),
-        Some(false),
-        "an adapter reaches the host, so it is not a pure skill"
+    // The interactive variant declares the app set and its cassette.
+    let parsed = parsed_role(&documents, "interactive")?;
+    assert_not_pure(
+        &parsed,
+        "an adapter reaches the host, so it is not a pure skill",
     );
     assert_eq!(parsed.permissions().ui().len(), 1);
     assert_eq!(parsed.permissions().ui()[0].app(), "fixture");
@@ -479,14 +477,10 @@ fn the_named_variants_parse_as_separate_documents() -> Result<(), Box<dyn Error>
 
     // The browser variant is the one that reaches the network, so it declares
     // `network = true` and the cassette its clean-room pass replays.
-    let browser = &named(&documents, "browser")?.body;
-    let parsed = parse_block(browser)?;
-    assert_eq!(
-        parsed
-            .python()
-            .map(replen_base::replen_skills::Python::pure),
-        Some(false),
-        "a browser skill reaches the host, so it is not a pure skill"
+    let parsed = parsed_role(&documents, "browser")?;
+    assert_not_pure(
+        &parsed,
+        "a browser skill reaches the host, so it is not a pure skill",
     );
     assert!(
         parsed.permissions().network(),
@@ -497,19 +491,12 @@ fn the_named_variants_parse_as_separate_documents() -> Result<(), Box<dyn Error>
         "the browser variant carries the cassette its clean-room pass replays"
     );
 
-    // The worked example is the block the document calls "what an author
-    // copies", so it is a document too - and it is the one that used to be
-    // reachable only by a `contains("pure = true")` search that this very block
-    // also matched.
-    let example = &named(&documents, "worked-example")?.body;
-    let parsed = parse_block(example)?;
+    // The worked example is the copyable document called out by the guide.
+    let parsed = parsed_role(&documents, "worked-example")?;
     assert_eq!(parsed.name().as_str(), "changelog-guard");
-    assert_eq!(
-        parsed
-            .python()
-            .map(replen_base::replen_skills::Python::pure),
-        Some(true),
-        "the worked example is a pure skill with no permissions"
+    assert_pure(
+        &parsed,
+        "the worked example is a pure skill with no permissions",
     );
     assert!(parsed.permissions().is_empty());
 

@@ -460,8 +460,8 @@ fn bundled_roots() -> Vec<PathBuf> {
     dev.is_dir().then_some(dev).into_iter().collect()
 }
 
-fn stage_dev_bundled_plugins() -> Option<PathBuf> {
-    let checkout = crate::replen_core::devbuild::checkout_context()?;
+fn dev_plugin_sources(root: &Path) -> Vec<PathBuf> {
+    let checkout_root = root;
     let mut sources = Vec::new();
     for names in [
         &["replen-plugin-goal", "goal"][..],
@@ -469,7 +469,7 @@ fn stage_dev_bundled_plugins() -> Option<PathBuf> {
         &["replen-plugin-ui-panels", "ui-panels"][..],
     ] {
         if let Some(repo) =
-            crate::replen_core::devbuild::find_sibling_repo(&checkout.root, names, "plugin.toml")
+            crate::replen_core::devbuild::find_sibling_repo(checkout_root, names, "plugin.toml")
             && !sources.contains(&repo)
         {
             sources.push(repo);
@@ -490,6 +490,12 @@ fn stage_dev_bundled_plugins() -> Option<PathBuf> {
             }
         }
     }
+    sources
+}
+
+fn stage_dev_bundled_plugins() -> Option<PathBuf> {
+    let checkout = crate::replen_core::devbuild::checkout_context()?;
+    let sources = dev_plugin_sources(&checkout.root);
     if sources.is_empty() {
         return None;
     }
@@ -528,8 +534,7 @@ fn stage_dev_bundled_plugins() -> Option<PathBuf> {
         let fresh =
             binary.is_file() && crate::replen_core::devbuild::binary_is_fresh(&binary, &source);
         if !fresh {
-            let mut built = false;
-            if go_available && source.join("go.mod").is_file() {
+            let mut built = if go_available && source.join("go.mod").is_file() {
                 let result = std::process::Command::new("go")
                     .arg("build")
                     .arg("-o")
@@ -537,8 +542,10 @@ fn stage_dev_bundled_plugins() -> Option<PathBuf> {
                     .arg(".")
                     .current_dir(&source)
                     .output();
-                built = result.is_ok_and(|output| output.status.success());
-            }
+                result.is_ok_and(|output| output.status.success())
+            } else {
+                false
+            };
             if !built {
                 let source_binary = source.join(entry);
                 if source_binary.is_file() && fs::copy(&source_binary, &binary).is_ok() {

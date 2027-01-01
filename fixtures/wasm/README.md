@@ -33,7 +33,7 @@ capability, and that none of them disables the addon.
 ## Integrity
 
 `SHA256SUMS` records the SHA-256 of every binary here and of the guest source
-that produced it (`../guests/src/lib.rs`, `Cargo.toml` and `Cargo.lock`).
+that produced it (`guests/src/lib.rs`, `guests/guest.Cargo.toml.txt` and `guests/guest.Cargo.lock.txt`).
 `the_fixtures_match_their_recorded_sha256` in `tests/host.rs` recomputes them
 with `sha256sum`, so a binary edited by hand and a guest source changed without
 the rebuild that should follow it both fail the suite. The digests are one
@@ -44,7 +44,7 @@ refreshed.
 
 `cargo test -p replen-wasm` must not need a wasm target, a `wasm-tools` binary or a
 network. The components are 16-50 KiB each and are inputs, like a golden file.
-The source that produced them is in `tests/guests/` and is not a workspace
+The source that produced them is in `fixtures/wasm/guests/` and is not a workspace
 member.
 
 ## Rebuilding them
@@ -53,20 +53,27 @@ The guest source uses `wit-bindgen` 0.57.1, and the components were encoded by
 `wasm-tools` 1.263.0. Both were present when the fixtures were made; neither is
 a prerequisite of the gate.
 
+To rebuild, copy `guests/guest.Cargo.toml.txt` and `guests/guest.Cargo.lock.txt`
+to `guests/Cargo.toml` and `guests/Cargo.lock` for the duration of the build,
+then remove the copied files before committing so the repository keeps one
+Cargo manifest at its root.
+
 ```sh
 rustup target add wasm32-unknown-unknown
 cargo install wasm-tools --version 1.263.0 --locked
+cp guests/guest.Cargo.toml.txt guests/Cargo.toml
+cp guests/guest.Cargo.lock.txt guests/Cargo.lock
 
 build() {
     feature=$1
     world=$2
-    cargo build --manifest-path crates/replen-wasm/tests/guests/Cargo.toml \
+    cargo build --manifest-path fixtures/wasm/guests/Cargo.toml \
         --target wasm32-unknown-unknown --release \
         --no-default-features --features "$feature"
-    module=crates/replen-wasm/tests/guests/target/wasm32-unknown-unknown/release/replen_wasm_guests.wasm
-    wasm-tools component embed crates/replen-wasm/wit --world "$world" "$module" -o /tmp/opencode/embed.wasm
+    module=fixtures/wasm/guests/target/wasm32-unknown-unknown/release/replen_wasm_guests.wasm
+    wasm-tools component embed src/replen-wasm/wit --world "$world" "$module" -o /tmp/opencode/embed.wasm
     wasm-tools component new /tmp/opencode/embed.wasm \
-        -o "crates/replen-wasm/tests/fixtures/$feature.wasm"
+        -o "fixtures/wasm/$feature.wasm"
 }
 
 build granted-tool tool-addon
@@ -81,11 +88,12 @@ build event-record event-addon
 
 # The negative fixture: a `wasm32-wasip2` build of the same guest imports WASI
 # by default, so the host's import check can refuse it before instantiation.
-cargo build --manifest-path crates/replen-wasm/tests/guests/Cargo.toml \
+cargo build --manifest-path fixtures/wasm/guests/Cargo.toml \
     --target wasm32-wasip2 --release \
     --no-default-features --features granted-tool
-cp crates/replen-wasm/tests/guests/target/wasm32-wasip2/release/replen_wasm_guests.wasm \
-    crates/replen-wasm/tests/fixtures/wasi-import.wasm
+cp fixtures/wasm/guests/target/wasm32-wasip2/release/replen_wasm_guests.wasm \
+    fixtures/wasm/wasi-import.wasm
+rm -f guests/Cargo.toml guests/Cargo.lock
 ```
 
 The built component carries no adapter. `wit-bindgen` generates the canonical

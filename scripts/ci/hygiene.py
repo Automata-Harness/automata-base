@@ -38,7 +38,7 @@ def binary_problem(rel: str, size: int) -> bool:
         # Only the checked-in WASM guest fixtures of replen-wasm are data; a
         # built web bundle or any other compiled module is generated output.
         return not (
-            rel.startswith("src/replen-wasm/tests/fixtures/")
+            rel.startswith("fixtures/wasm/")
             or rel.startswith("crates/replen-wasm/tests/fixtures/")
         )
     if rel.endswith((".so", ".dylib", ".dll", ".exe", ".a", ".o", ".rlib", ".rmeta")):

@@ -73,6 +73,7 @@ fixtures/security/run.py
 fixtures/security/run_test.py
 fixtures/skills/example/.replen/skills/build-log-triage/build_log_triage.py
 fixtures/skills/example/.replen/skills/changelog-guard/changelog_guard.py
+fixtures/wasm/guests/src/lib.rs
 install.sh
 integration/ai-manager/conformance.py
 packaging/install_smoke_test.sh
@@ -1138,7 +1139,6 @@ src/replen-wasm/src/limits.rs
 src/replen-wasm/src/mod.rs
 src/replen-wasm/src/run.rs
 src/replen-wasm/src/tool.rs
-src/replen-wasm/tests/guests/src/lib.rs
 src/replen-wasm/tests/host.rs
 src/replen-workflow-host/src/host.rs
 src/replen-workflow-host/src/lib.rs

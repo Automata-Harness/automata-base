@@ -228,7 +228,7 @@ pub fn migrate_to_keyring(
         }
         match keyring.set(service, provider, secret) {
             crate::replen_secrets::keyring::KeyringWriteOutcome::Stored => {
-                migrated.push(provider.to_owned())
+                migrated.push(provider.to_owned());
             }
             crate::replen_secrets::keyring::KeyringWriteOutcome::Unavailable { reason } => {
                 return Err(SecretError::KeyringUnavailable { reason });
