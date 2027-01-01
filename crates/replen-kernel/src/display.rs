@@ -192,6 +192,7 @@ pub fn facts_for_call(capability: &str, result: &Value) -> (Vec<DisplayFact>, u6
             facts.extend(diagnostics_facts(result));
             facts
         }
+        "fs.remove" => remove_facts(result),
         _ => Vec::new(),
     } {
         match fact {
@@ -385,6 +386,24 @@ fn multi_edit_facts(result: &Value) -> Vec<Result<DisplayFact, ProtocolError>> {
         .collect()
 }
 
+/// The fact for a removed file or directory tree.
+fn remove_facts(result: &Value) -> Vec<Result<DisplayFact, ProtocolError>> {
+    let Some(path) = result.get("path").and_then(Value::as_str) else {
+        return Vec::new();
+    };
+    if result.get("removed").and_then(Value::as_bool) == Some(false) {
+        return Vec::new();
+    }
+    let mut data = Map::new();
+    data.insert("path".to_owned(), Value::String(path.to_owned()));
+    data.insert("hunks".to_owned(), Value::Array(Vec::new()));
+    data.insert("deleted".to_owned(), Value::Bool(true));
+    if let Some(bytes) = result.get("bytes").and_then(Value::as_u64) {
+        data.insert("bytes".to_owned(), Value::from(bytes));
+    }
+    vec![DisplayFact::new("diff", Value::Object(data))]
+}
+
 /// One `diff` fact for one file, with the hunks it changed.
 fn diff_fact(path: &str, hunks: Vec<Value>, source: &Value) -> Result<DisplayFact, ProtocolError> {
     let mut data = Map::new();
@@ -467,6 +486,26 @@ mod tests {
         let (facts, refused) = facts_for_call("fs.edit", &result);
         assert_eq!(refused, 0);
         assert_eq!(facts[0].data["clipped"], true);
+        Ok(())
+    }
+
+    #[test]
+    fn a_remove_is_a_deleted_diff_with_no_hunks()
+    -> Result<(), Box<dyn std::error::Error>> {
+        let result = json!({
+            "path": "src/gone.rs",
+            "removed": true,
+            "unlinked": false,
+            "bytes": 12,
+        });
+        let (facts, refused) = facts_for_call("fs.remove", &result);
+        assert_eq!(refused, 0);
+        assert_eq!(facts.len(), 1);
+        assert_eq!(facts[0].kind, "diff");
+        assert_eq!(facts[0].data["path"], "src/gone.rs");
+        assert_eq!(facts[0].data["deleted"], true);
+        assert_eq!(facts[0].data["bytes"], 12);
+        assert_eq!(facts[0].data["hunks"], json!([]));
         Ok(())
     }
 

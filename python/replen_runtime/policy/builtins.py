@@ -235,7 +235,7 @@ DENIED: dict[str, Denied] = {
     "print": Denied(
         "a cell's output is a typed display fact the client renders, not bytes on "
         "stdout",
-        "`show(text)` or `show(Diff(path, hunks))`; raw `ui.` methods remain",
+        "`show(text)`, `show(Diff(path, hunks))` or `show(result, kind='tests')`; raw `ui.` methods remain",
     ),
     "breakpoint": Denied(
         "there is no debugger to enter",

@@ -41,7 +41,19 @@ __all__ = [
 
 #: Inert presentation kinds a cell may show. Active kinds (WGSL, HTML, live
 #: streams/canvas) are deliberately absent until a consent-gated view protocol.
-_KINDS = ("plain", "markdown", "latex", "code", "log", "json", "diff", "table", "tree")
+_KINDS = (
+    "plain",
+    "markdown",
+    "latex",
+    "code",
+    "log",
+    "json",
+    "diff",
+    "table",
+    "tree",
+    "tests",
+    "github",
+)
 
 
 class Target(IntFlag):
@@ -190,18 +202,27 @@ def _kind_of(value: object, kind: str | None) -> str:
 def _value_for(kind: str, value: object) -> tuple[object, str]:
     if kind in ("plain", "markdown", "latex", "code"):
         text = _text(name="value", value=value)
-        return text, text
-    if kind == "log":
+        data: object = text
+        fallback = text
+    elif kind == "log":
         lines = _lines(name="value", value=value)
-        return {"lines": lines}, "\n".join(lines)
-    if kind == "json":
+        data = {"lines": lines}
+        fallback = "\n".join(lines)
+    elif kind == "json":
         obj = _json_object(name="value", value=value)
-        return obj, json.dumps(obj, ensure_ascii=False, sort_keys=True)
-    if kind == "diff":
-        return _diff_value(value)
-    if kind == "table":
-        return _table_value(value)
-    return _tree_value(value)
+        data = obj
+        fallback = json.dumps(obj, ensure_ascii=False, sort_keys=True)
+    elif kind == "diff":
+        data, fallback = _diff_value(value)
+    elif kind == "table":
+        data, fallback = _table_value(value)
+    elif kind == "tests":
+        data, fallback = _tests_value(value)
+    elif kind == "github":
+        data, fallback = _github_value(value)
+    else:
+        data, fallback = _tree_value(value)
+    return data, fallback
 
 
 def _diff_value(value: object) -> tuple[dict[str, object], str]:
@@ -282,6 +303,174 @@ def _tree_value(value: object) -> tuple[dict[str, object], str]:
     return {"root": root, "nodes": nodes}, "\n".join(lines)
 
 
+def _known_members(
+    name: str, value: dict[str, object], allowed: tuple[str, ...]
+) -> None:
+    unknown = sorted(key for key in value if key not in allowed)
+    if unknown:
+        raise _argument(
+            name,
+            f"unknown member `{unknown[0]}`; expected one of {', '.join(allowed)}",
+        )
+
+
+def _tests_case(index: int, raw: object) -> dict[str, object]:
+    prefix = f"value.cases[{index}]"
+    if not wire.is_instance(raw, dict):
+        raise _argument(name=prefix, problem="it must be a dict")
+    case = cast("dict[str, object]", raw)
+    _known_members(prefix, case, ("name", "state", "duration_ms", "message"))
+    name = _text(f"{prefix}.name", case.get("name", ""))
+    state = _string(f"{prefix}.state", case.get("state", ""))
+    if state not in ("passed", "failed", "skipped"):
+        raise _argument(
+            name=f"{prefix}.state",
+            problem="it must be passed, failed or skipped",
+        )
+    item: dict[str, object] = {"name": name, "state": state}
+    if "duration_ms" in case:
+        item["duration_ms"] = _count(f"{prefix}.duration_ms", case["duration_ms"])
+    if "message" in case:
+        item["message"] = _text(f"{prefix}.message", case["message"])
+    return item
+
+
+def _tests_value(value: object) -> tuple[dict[str, object], str]:
+    if not wire.is_instance(value, dict):
+        raise _argument(name="value", problem="kind tests takes a dict")
+    mapping = cast("dict[str, object]", value)
+    _known_members(
+        "value",
+        mapping,
+        ("passed", "failed", "skipped", "total", "duration_ms", "cases"),
+    )
+    if "passed" not in mapping or "failed" not in mapping:
+        raise _argument(name="value", problem="tests requires passed and failed")
+    passed = _count("value.passed", mapping["passed"])
+    failed = _count("value.failed", mapping["failed"])
+    skipped = _count("value.skipped", mapping.get("skipped", 0))
+    total = _count("value.total", mapping.get("total", passed + failed + skipped))
+    data: dict[str, object] = {
+        "passed": passed,
+        "failed": failed,
+        "skipped": skipped,
+        "total": total,
+    }
+    if "duration_ms" in mapping:
+        data["duration_ms"] = _count("value.duration_ms", mapping["duration_ms"])
+    cases_out = [
+        _tests_case(index, raw)
+        for index, raw in enumerate(
+            _sequence(name="value.cases", value=mapping.get("cases", []))
+        )
+    ]
+    if cases_out:
+        data["cases"] = cases_out
+    summary = f"{passed} passed, {failed} failed"
+    if skipped:
+        summary += f", {skipped} skipped"
+    lines = [summary]
+    lines.extend(
+        f"{case['state']}: {case['name']}"
+        for case in cases_out
+        if case["state"] == "failed"
+    )
+    return data, "\n".join(lines)
+
+
+def _github_labels(raw: object) -> list[str]:
+    return [
+        _text(f"value.labels[{index}]", label)
+        for index, label in enumerate(_sequence(name="value.labels", value=raw))
+    ]
+
+
+def _github_checks(raw: object) -> dict[str, int]:
+    if not wire.is_instance(raw, dict):
+        raise _argument(name="value.checks", problem="it must be a dict")
+    checks = cast("dict[str, object]", raw)
+    _known_members("value.checks", checks, ("passed", "failed", "pending"))
+    if not all(key in checks for key in ("passed", "failed", "pending")):
+        raise _argument(
+            name="value.checks",
+            problem="checks requires passed, failed and pending",
+        )
+    return {
+        "passed": _count("value.checks.passed", checks["passed"]),
+        "failed": _count("value.checks.failed", checks["failed"]),
+        "pending": _count("value.checks.pending", checks["pending"]),
+    }
+
+
+def _github_optional(mapping: dict[str, object], data: dict[str, object]) -> None:
+    if "author" in mapping:
+        data["author"] = _text("value.author", mapping["author"])
+    if "draft" in mapping:
+        draft = mapping["draft"]
+        if not wire.is_instance(draft, bool):
+            raise _argument(name="value.draft", problem="it must be true or false")
+        data["draft"] = bool(draft)
+    if "labels" in mapping:
+        data["labels"] = _github_labels(mapping["labels"])
+    if "checks" in mapping:
+        data["checks"] = _github_checks(mapping["checks"])
+    if "url" in mapping:
+        data["url"] = _text("value.url", mapping["url"])
+    if "summary" in mapping:
+        data["summary"] = _text("value.summary", mapping["summary"])
+
+
+def _github_fallback(data: dict[str, object]) -> str:
+    prefix = "PR" if data["kind"] == "pull_request" else "Issue"
+    fallback = f"{prefix} #{data['number']} [{data['state']}] {data['title']}"
+    if data.get("draft") is True:
+        fallback += " (draft)"
+    checks = data.get("checks")
+    if wire.is_instance(checks, dict):
+        counts = cast("dict[str, int]", checks)
+        fallback += (
+            f" - checks {counts['passed']} passed, {counts['failed']} failed,"
+            f" {counts['pending']} pending"
+        )
+    return fallback
+
+
+def _github_value(value: object) -> tuple[dict[str, object], str]:
+    if not wire.is_instance(value, dict):
+        raise _argument(name="value", problem="kind github takes a dict")
+    mapping = cast("dict[str, object]", value)
+    _known_members(
+        "value",
+        mapping,
+        (
+            "kind",
+            "number",
+            "title",
+            "state",
+            "author",
+            "draft",
+            "labels",
+            "checks",
+            "url",
+            "summary",
+        ),
+    )
+    kind = _string("value.kind", mapping.get("kind", ""))
+    if kind not in ("pull_request", "issue"):
+        raise _argument(name="value.kind", problem="it must be pull_request or issue")
+    number = _count("value.number", mapping.get("number", 0))
+    if number == 0:
+        raise _argument(name="value.number", problem="it must be positive")
+    data: dict[str, object] = {
+        "kind": kind,
+        "number": number,
+        "title": _text("value.title", mapping.get("title", "")),
+        "state": _text("value.state", mapping.get("state", "")),
+    }
+    _github_optional(mapping, data)
+    return data, _github_fallback(data)
+
+
 def show(
     value: object,
     *,
@@ -294,9 +483,10 @@ def show(
     Signature: `show(value, *, kind=None, to=Target.USER, context=None)`.
 
     `value` must be a `str` for the text kinds (`plain`, `markdown`, `latex`,
-    `code`), a `dict` for `json`, a `list[str]` for `log`, or a `Diff`, `Table`
-    or `Tree` for its own kind. Other Python values (int, float, bool, None) are
-    refused; wrap mappings in a dict and lines in a list of strings.
+    `code`), a `dict` for `json`, `tests` or `github`, a `list[str]` for
+    `log`, or a `Diff`, `Table` or `Tree` for its own kind. Other Python
+    values (int, float, bool, None) are refused; wrap mappings in a dict and
+    lines in a list of strings.
 
     `kind` selects the renderer; without it a `str` defaults to markdown and a
     structure uses its own kind. `to` is `Target.USER`, `Target.CONTEXT` or
