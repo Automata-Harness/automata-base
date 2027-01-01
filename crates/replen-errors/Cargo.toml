@@ -20,7 +20,7 @@ thiserror.workspace = true
 replen-core = { version = "0.1.0", path = "../replen-core" }
 
 [dev-dependencies]
-replen-testkit = { version = "0.1.0", path = "../replen-testkit" }
+replen-testkit = { path = "../replen-testkit" }
 
 [lints]
 workspace = true

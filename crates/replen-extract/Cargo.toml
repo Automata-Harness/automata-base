@@ -28,7 +28,7 @@ replen-graph = { version = "0.1.0", path = "../replen-graph" }
 replen-errors = { version = "0.1.0", path = "../replen-errors" }
 
 [dev-dependencies]
-replen-scip = { version = "0.1.0", path = "../replen-scip" }
+replen-scip = { path = "../replen-scip" }
 replen-testkit = { version = "0.1.0", path = "../replen-testkit" }
 
 [lints]
