@@ -168,13 +168,17 @@ BINARIES=(replen replend replen-web replen-tui replen-tui-mcp replen-gui replen-
 # Each binary lives in its own single-package repository: the root replen-base
 # checkout or a pinned component repository under components/replen-*.
 component_repo() {
-    local name=$1
-    if [ -f "$REPO/components/replen-$name/Cargo.toml" ]; then
+    local name=$1 dir
+    case "$name" in
+    replend) dir=replend ;;
+    *) dir="replen-$name" ;;
+    esac
+    if [ -f "$REPO/components/$dir/Cargo.toml" ]; then
         printf '%s
-' "$REPO/components/replen-$name"
-    elif [ -f "$REPO/../replen-$name/Cargo.toml" ]; then
+' "$REPO/components/$dir"
+    elif [ -f "$REPO/../$dir/Cargo.toml" ]; then
         printf '%s
-' "$REPO/../replen-$name"
+' "$REPO/../$dir"
     else
         die 2 "missing component repository $name; run scripts/ci/checkout-submodules.sh"
     fi
