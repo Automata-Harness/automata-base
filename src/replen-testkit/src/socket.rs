@@ -78,10 +78,10 @@ static COUNTER: AtomicU64 = AtomicU64::new(0);
 /// The longest socket path Linux accepts: `sun_path` is 108 bytes including
 /// the terminating NUL.
 ///
-/// Re-exported from [`crate::replen_config::socket::PATH_LIMIT`], the one definition:
+/// Re-exported from [`crate::replen_core::SOCKET_PATH_LIMIT`], the one definition:
 /// the daemon's check, the client's start and this fixture must not answer a
 /// kernel fact three different ways.
-pub use crate::replen_config::socket::PATH_LIMIT;
+pub use crate::replen_core::SOCKET_PATH_LIMIT as PATH_LIMIT;
 
 /// The most bytes a socket fixture's label may occupy.
 ///

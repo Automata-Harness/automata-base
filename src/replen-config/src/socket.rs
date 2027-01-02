@@ -21,9 +21,10 @@
 //! is bound in a `0700` directory, and the client writes the daemon's log in
 //! that same directory. [`ensure_run_directory`] is that rule, shared so the
 //! client cannot create a directory the daemon then refuses, or the other way
-//! round. The kernel's socket-path limit lives here too: [`PATH_LIMIT`] and
-//! [`check_socket_path`] are one answer that both processes measure a path
-//! against before either touches the filesystem.
+//! round. The kernel's socket-path limit lives in `replen_core` and is
+//! re-exported here: [`PATH_LIMIT`] and [`check_socket_path`] are one answer
+//! that both processes measure a path against before either touches the
+//! filesystem.
 
 use std::error::Error;
 use std::fmt;
@@ -38,12 +39,10 @@ use crate::replen_config::resolve::{Layers, Resolved, resolve};
 
 /// The longest socket path the kernel accepts, in bytes.
 ///
-/// Linux's `sockaddr_un.sun_path` is 108 bytes **including** the terminating
-/// NUL, so a path of 107 bytes binds and a path of 108 is refused at the
-/// syscall. This is the one definition: the daemon's bind, the client that
-/// starts it, and the socket fixture all measure against this value, because
-/// three copies of a kernel fact are three chances to drift from it.
-pub const PATH_LIMIT: usize = 107;
+/// This is the one definition: the daemon's bind, the client that starts it,
+/// and the socket fixture all measure against this value, because three copies
+/// of a kernel fact are three chances to drift from it.
+pub use crate::replen_core::SOCKET_PATH_LIMIT as PATH_LIMIT;
 
 /// The file name of the socket inside the run directory.
 pub const SOCKET_FILE: &str = "replen.sock";

@@ -27,6 +27,15 @@ use serde::{Deserialize, Serialize};
 /// The executable name the command-line client presents.
 pub const CLI_NAME: &str = "replen";
 
+/// The longest Unix socket path the kernel accepts, in bytes.
+///
+/// Linux's `sockaddr_un.sun_path` is 108 bytes including the terminating NUL,
+/// so a path of 107 bytes binds and a path of 108 is refused at the syscall.
+/// The daemon's bind, the client that starts it, and the socket fixture all
+/// measure against this one value, because three copies of a kernel fact are
+/// three chances to drift from it.
+pub const SOCKET_PATH_LIMIT: usize = 107;
+
 /// User shell and toolchain environment names safe to pass into sessions.
 ///
 /// This is an allowlist by name, never a wildcard: provider keys, tokens and

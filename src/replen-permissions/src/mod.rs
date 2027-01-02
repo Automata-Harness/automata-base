@@ -54,10 +54,13 @@
 //!
 //! # fn main() -> Result<(), Box<dyn std::error::Error>> {
 //! // The root must exist: a broker resolves it once, at construction, and
-//! // compares against that value for the rest of its life. The guard puts it
-//! // under `/tmp/opencode` and removes it at the end of the example, raising
-//! // rather than leaving it behind.
-//! let root = replen_base::replen_testkit::TempDir::new("permissions-doc")?;
+//! // compares against that value for the rest of its life. The example makes
+//! // a fresh directory and removes it before returning.
+//! let root = std::env::temp_dir().join(format!(
+//!     "replen-permissions-doc-{}",
+//!     std::process::id()
+//! ));
+//! std::fs::create_dir_all(&root)?;
 //!
 //! let policy = Policy::build(
 //!     Scope::Workspace,
@@ -68,10 +71,11 @@
 //!         Scope::Workspace,
 //!     )],
 //! )?;
-//! let broker = Broker::new(root.path())?.with_policy(policy);
+//! let broker = Broker::new(&root)?.with_policy(policy);
 //! let explanation = broker.check("fs.write", ".git/config");
 //! assert_eq!(explanation.decision(), Decision::Deny);
 //! assert_eq!(explanation.code(), Some("permission.denied"));
+//! std::fs::remove_dir_all(&root)?;
 //! # Ok(())
 //! # }
 //! ```

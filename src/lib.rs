@@ -167,7 +167,7 @@ pub mod replen_store;
 #[cfg(feature = "full")]
 #[path = "replen-telemetry/src/mod.rs"]
 pub mod replen_telemetry;
-#[cfg(feature = "full")]
+#[cfg(any(feature = "full", test))]
 #[path = "replen-testkit/src/mod.rs"]
 pub mod replen_testkit;
 #[cfg(feature = "full")]
@@ -301,7 +301,7 @@ pub use replen_skills as skills;
 pub use replen_store as store;
 #[cfg(feature = "full")]
 pub use replen_telemetry as telemetry;
-#[cfg(feature = "full")]
+#[cfg(any(feature = "full", test))]
 pub use replen_testkit as testkit;
 #[cfg(feature = "full")]
 pub use replen_tools as tools;
