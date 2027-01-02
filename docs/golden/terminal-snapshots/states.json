@@ -46,7 +46,9 @@
       "read_only": false,
       "schema": "replen.terminal.v1",
       "state": "idle",
-      "tools_executed": ["replen.terminal.create"],
+      "tools_executed": [
+        "replen.terminal.create"
+      ],
       "unread": 0
     },
     {
@@ -59,7 +61,11 @@
       "kind": "program",
       "owner_chat_session_id": "chat",
       "program": {
-        "argv": ["python3", "-c", "print('ok')"],
+        "argv": [
+          "python3",
+          "-c",
+          "print('ok')"
+        ],
         "cgroup": "pgroup:chat:prog",
         "environment": null
       },
@@ -67,7 +73,9 @@
       "read_only": false,
       "schema": "replen.terminal.v1",
       "state": "exited",
-      "tools_executed": ["replen.terminal.start"],
+      "tools_executed": [
+        "replen.terminal.start"
+      ],
       "unread": 1
     },
     {

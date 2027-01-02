@@ -3,7 +3,7 @@
 #
 # The script is deliberately a script and not a packaging system. It:
 #
-#   * builds the five binaries from this checkout with `cargo build --release`;
+#   * builds the nine binaries from this checkout with `cargo build --release`;
 #   * copies them to <prefix>/bin;
 #   * copies python/replen_runtime and python/replen to <prefix>/lib/replen/python, excluding caches;
 #   * copies bundled Python REPL-Tools to <prefix>/lib/replen/repl-tools;

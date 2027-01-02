@@ -180,6 +180,16 @@ def check_root_package(root: pathlib.Path) -> list[str]:
     old_crates = root / "crates"
     if old_crates.exists():
         problems.append("old multi-crate crates/ directory must not exist in root")
+    nested = [
+        path.relative_to(root).as_posix()
+        for path in root.rglob("Cargo.toml")
+        if path != manifest
+        and "target" not in path.parts
+        and ".git" not in path.parts
+        and "components" not in path.relative_to(root).parts
+    ]
+    if nested:
+        problems.append(f"nested Cargo manifests forbidden in root: {nested}")
     for duplicate in (
         "components/base",
         "components/daemon",

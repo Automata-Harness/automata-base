@@ -46,7 +46,9 @@
       "read_only": false,
       "schema": "replen.terminal.v1",
       "state": "idle",
-      "tools_executed": ["replen.terminal.create"],
+      "tools_executed": [
+        "replen.terminal.create"
+      ],
       "unread": 0
     }
   ],
