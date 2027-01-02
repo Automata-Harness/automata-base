@@ -44,8 +44,8 @@ Each repository resolved as exactly one Cargo package with one root Cargo.toml.
 
 ## Publication order and version policy
 
-- Order: replen-base 0.1.0 first, then replen-daemon 0.1.0, which depends on replen-base = "0.1.0".
-- A read-only crates.io API query on 2027-01-02 returned 404 for replen-base (crate does not exist), and replen-daemon was not previously published per the publication inventory, so 0.1.0 is not taken for either package at audit time. No version bump is required before P2; publish remains blocked until owner-approved credentials and publication action (see verification/crates-publish.md).
+- Order: replen-base 0.2.0 first, then replen-daemon 0.1.0, which depends on replen-base = "0.2.0".
+- The original audit saw a 404 for replen-base, but by publication time replen-base 0.1.0 already existed on crates.io as an older facade package. Per the version policy, replen-base was bumped to 0.2.0 and all local dependency constraints were updated. Both packages were published on 2027-01-02 (see verification/crates-publish.md).
 
 ## Evidence
 

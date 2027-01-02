@@ -1,38 +1,42 @@
-# crates.io publication (P2) - BLOCKED
+# crates.io publication (P2) - DONE
 
-Status: blocked (exit 2), not attempted.
+Status: published and verified via crates.io API.
 Date: 2027-01-02.
 
-## Why blocked
+## Version decision
 
-Publication of replen-base and replen-daemon requires the owner's crates.io
-credentials and explicit approval to publish from this session. The plan marks
-P2 as an external publication action; no token was read, printed or used and no
-cargo publish command was started for this plan.
+The crates.io API showed that replen-base 0.1.0 already existed (an older
+facade package created 2027-01-02T01:02:47Z). Per the plan version policy,
+replen-base was bumped to the new breaking version 0.2.0. All 13 component
+manifests and lockfiles now depend on replen-base 0.2.0, with updated
+submodule gitlinks and versions.toml pins. replen-daemon 0.1.0 is new and
+depends on replen-base ^0.2.0.
 
-## Preconditions verified by P1
+## Published packages
 
-- replen-base 0.1.0: cargo package --list and --no-verify exit 0; 1077 files,
-  no submodules/docs/artifacts.
-- replen-daemon 0.1.0: cargo package --list and --no-verify exit 0 (with the
-  local sibling replen-base patch for offline dry-run); 98 files, depends on
-  replen-base = "0.1.0".
-- Publish flags: only replen-base and replen-daemon have publish enabled; the
-  other 12 packages are publish = false.
-- Expected order: replen-base first, then replen-daemon.
-- Read-only crates.io API check: replen-base returned 404 (no existing 0.1.0
-  version conflict).
+| Package | Version | Published at (UTC) | Checksum (sha256) |
+| --- | --- | --- | --- |
+| replen-base | 0.2.0 | 2027-01-02T10:07:45Z | e017de106de9fe417649719de7a3dfdd7aa7d7676667809021ec0e78ec78f30d |
+| replen-daemon | 0.1.0 | 2027-01-02T10:11:04Z | b491db2ddb43d513247dcdb81df23dc4317fc4ac8f5afd97516ef33d4123bdb2 |
 
-## What remains
+API confirmation (2027-01-02):
 
-1. Owner approves publication and provides crates.io credentials out of band.
-2. cargo publish --locked for replen-base 0.1.0.
-3. cargo publish --locked for replen-daemon 0.1.0.
-4. Confirm both versions visible in the crates.io API and append the publish
-   log here.
+- replen-base 0.2.0: has_lib true, bin_names [], yanked false, license
+  MIT OR Apache-2.0, rust_version 1.100, crate_size 5256054.
+- replen-daemon 0.1.0: has_lib true, bin_names [], yanked false, license
+  MIT OR Apache-2.0, rust_version 1.100, crate_size 1098138; normal
+  dependency replen-base ^0.2.0.
+
+## Commands
+
+1. In replen-base: cargo package --list --locked (1077 files), then
+   cargo publish --locked -> Published replen-base v0.2.0.
+2. In replen-daemon: cargo package --list --locked (98 files), then
+   cargo publish --locked -> Published replen-daemon v0.1.0.
 
 ## Evidence
 
-- /tmp/opencode/package-audit.log
-- /tmp/opencode/package-base-list.txt
-- /tmp/opencode/package-daemon-list.txt
+- verification/publish-base-0.2.0.log
+- verification/publish-daemon-0.1.0.log
+- /tmp/opencode/package-base-0.2.0-list.txt
+- /tmp/opencode/package-daemon-0.1.0-list.txt

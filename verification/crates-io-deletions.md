@@ -1,14 +1,15 @@
 # crates.io deletions (P4) - BLOCKED
 
-Status: blocked (exit 2), not attempted.
+Status: blocked (exit 2), awaiting owner confirmation.
 Date: 2027-01-02.
 
 ## Why blocked
 
-P4 is an irreversible external action on 67 superseded crates.io names. The plan
-requires P2 publication to complete first, then explicit owner confirmation of
-permanent deletion. The session must stop for owner confirmation; no deletion
-request was sent and no crates.io state was changed.
+P4 is an irreversible external action on 67 superseded crates.io names. P2
+publication is now complete (replen-base 0.2.0 and replen-daemon 0.1.0), but P4
+still requires explicit owner confirmation of permanent deletion. The session
+must stop for owner confirmation; no deletion request was sent and no
+crates.io state was changed.
 
 ## Deletion inventory (67 names, unverified externally until owner confirms)
 
