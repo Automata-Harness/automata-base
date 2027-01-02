@@ -2,7 +2,7 @@
 # Update only through a reviewed PR on dev; CI/release use gitlinks.
 
 [components]
-"components/replen-daemon" = { repo = "replen-daemon", kind = "rust", url = "../replen-daemon.git", commit = "73c62f2db762bc0450223c71c3575780ea0b90a5", branch = "dev" }
+"components/replen-daemon" = { repo = "replen-daemon", kind = "rust", url = "../replen-daemon.git", commit = "293603f0d6e02723c616269893abfe641c9ffdfe", branch = "dev" }
 "components/replen-ui-web" = { repo = "replen-ui-web", kind = "rust", url = "../replen-ui-web.git", commit = "b4663dda080944b57c43c032661607e40febd803", branch = "dev" }
 "components/replen-tui-lib" = { repo = "replen-tui-lib", kind = "rust", url = "../replen-tui-lib.git", commit = "e116b4e9606af7c710938402de93431a84065d8b", branch = "dev" }
 "components/replen-gui-lib" = { repo = "replen-gui-lib", kind = "rust", url = "../replen-gui-lib.git", commit = "8f392366e690de44f477f4c6cc111dddf326f7c8", branch = "dev" }
