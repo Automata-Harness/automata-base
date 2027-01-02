@@ -19,7 +19,7 @@
 "plugins/goal" = { repo = "replen-plugin-goal", kind = "go", url = "../replen-plugin-goal.git", commit = "1999ef1c1a3fc6e17f6a9f871b033d190d2ba0ec", branch = "dev" }
 "plugins/todo" = { repo = "replen-plugin-todo", kind = "go", url = "../replen-plugin-todo.git", commit = "a85963732d38799145451dabe288ab1fab662a87", branch = "dev" }
 "plugins/ui-panels" = { repo = "replen-plugin-ui-panels", kind = "go", url = "../replen-plugin-ui-panels.git", commit = "b48697de56fe51c9173c74ab2a690898e1e41bdc", branch = "dev" }
-"repl-tools/git" = { repo = "replen-tool-git", kind = "python", url = "../replen-tool-git.git", commit = "1357692107a232ae0a2fb9d6dd7d33774638340b", branch = "dev" }
-"repl-tools/knowledge" = { repo = "replen-tool-knowledge", kind = "python", url = "../replen-tool-knowledge.git", commit = "107c89778533525fd92a2c8f2ef6ae7861003749", branch = "dev" }
-"repl-tools/todo" = { repo = "replen-tool-todo", kind = "python", url = "../replen-tool-todo.git", commit = "b827521180ebc5f0fe172a28969b7a842fb0e72b", branch = "dev" }
-"repl-tools/workspace" = { repo = "replen-tool-workspace", kind = "python", url = "../replen-tool-workspace.git", commit = "c7b32804dd8619a886553d7fb43b769f24c5cfef", branch = "dev" }
+"repl-tools/git" = { repo = "replen-tool-git", kind = "python", url = "../replen-tool-git.git", commit = "b8b2b3ac052a4375a363df78b6e51d313356c576", branch = "dev" }
+"repl-tools/knowledge" = { repo = "replen-tool-knowledge", kind = "python", url = "../replen-tool-knowledge.git", commit = "de059ab6a27ad0680dc48229f9406934a25bdff8", branch = "dev" }
+"repl-tools/todo" = { repo = "replen-tool-todo", kind = "python", url = "../replen-tool-todo.git", commit = "1775dd5ceea37068ff0d582c9692513f90c6051e", branch = "dev" }
+"repl-tools/workspace" = { repo = "replen-tool-workspace", kind = "python", url = "../replen-tool-workspace.git", commit = "80c3bbf9f0f7f0012440e602b2a6fbae556c3add", branch = "dev" }
