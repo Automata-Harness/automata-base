@@ -89,10 +89,10 @@
 //! # Example
 //!
 //! ```
-//! use crate::replen_agent::{Agent, FakeClock};
-//! use crate::replen_budget::{Attribution, Ledger, PoolConfig};
-//! use crate::replen_core::SessionId;
-//! use crate::replen_provider::{
+//! use replen_base::replen_agent::{Agent, FakeClock};
+//! use replen_base::replen_budget::{Attribution, Ledger, PoolConfig};
+//! use replen_base::replen_core::SessionId;
+//! use replen_base::replen_provider::{
 //!     Capability, CapabilityTable, CompatibleProvider, Conversation, ScriptedTransport,
 //! };
 //!

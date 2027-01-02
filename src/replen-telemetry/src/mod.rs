@@ -93,9 +93,9 @@
 //! # Example
 //!
 //! ```
-//! use crate::replen_core::RunId;
-//! use crate::replen_events::{Actor, EventDraft, Payload, Timestamp};
-//! use crate::replen_telemetry::{CommandKind, Elapsed, SessionTelemetry};
+//! use replen_base::replen_core::RunId;
+//! use replen_base::replen_events::{Actor, EventDraft, Payload, Timestamp};
+//! use replen_base::replen_telemetry::{CommandKind, Elapsed, SessionTelemetry};
 //!
 //! let run = RunId::parse("run_0000000000000000000000000a")?;
 //! let repl = || Actor::Tool {
@@ -110,7 +110,7 @@
 //!         arguments: String::from("{\"code\":\"1 + 1\"}"),
 //!     },
 //! )
-//! .at(crate::replen_events::Seq::FIRST);
+//! .at(replen_base::replen_events::Seq::FIRST);
 //! let finished = EventDraft::new(
 //!     Timestamp::from_millis(1_250),
 //!     repl(),
@@ -121,7 +121,7 @@
 //!         summary: String::from("2"),
 //!     },
 //! )
-//! .at(crate::replen_events::Seq::new(2)?);
+//! .at(replen_base::replen_events::Seq::new(2)?);
 //!
 //! let telemetry = SessionTelemetry::project(&[started, finished]);
 //! let cell = telemetry.command(CommandKind::CellStatement);

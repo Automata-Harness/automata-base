@@ -51,13 +51,13 @@
 //! A symbol string is the identity, and it is read rather than sliced:
 //!
 //! ```
-//! use crate::replen_scip::ScipSymbol;
+//! use replen_base::replen_scip::ScipSymbol;
 //!
 //! let symbol = ScipSymbol::parse("rust-analyzer cargo replen-graph 0.1.0 Store#open().")?;
 //! assert_eq!(symbol.name(), "open");
 //! assert_eq!(symbol.qualified("::"), "Store::open");
 //! assert!(!symbol.is_local());
-//! # Ok::<(), crate::replen_scip::ScipError>(())
+//! # Ok::<(), replen_base::replen_scip::ScipError>(())
 //! ```
 
 #![deny(missing_docs)]

@@ -49,13 +49,13 @@
 //! # Example
 //!
 //! ```
-//! use crate::replen_extract::{Language, extract};
+//! use replen_base::replen_extract::{Language, extract};
 //!
 //! let outline = extract(Language::Rust, "src/a.rs", "pub fn open() {}\n")?;
 //! assert_eq!(outline.symbols.len(), 1);
 //! assert_eq!(outline.symbols[0].qualified, "open");
 //! assert_eq!(outline.errors, 0);
-//! # Ok::<(), crate::replen_extract::ExtractError>(())
+//! # Ok::<(), replen_base::replen_extract::ExtractError>(())
 //! ```
 
 pub mod error;

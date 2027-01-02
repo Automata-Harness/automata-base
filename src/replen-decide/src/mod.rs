@@ -47,8 +47,8 @@
 //! # Example
 //!
 //! ```
-//! use crate::replen_decide::{Engine, Recorded, RetryBudget, Validator};
-//! use crate::replen_policy::{
+//! use replen_base::replen_decide::{Engine, Recorded, RetryBudget, Validator};
+//! use replen_base::replen_policy::{
 //!     ActionName, ActionSpec, Context, Event, PolicySet, Rule, RuleThen, Tag, Target, When,
 //! };
 //!
@@ -70,7 +70,7 @@
 //! // request, no proposal, and no model.
 //! assert_eq!(decision.events().len(), 2);
 //! assert!(!decision.asked_model());
-//! assert_eq!(engine.mode(), crate::replen_decide::Mode::Replay);
+//! assert_eq!(engine.mode(), replen_base::replen_decide::Mode::Replay);
 //! # Ok::<(), Box<dyn std::error::Error>>(())
 //! ```
 

@@ -85,9 +85,9 @@
 //! # Example
 //!
 //! ```
-//! use crate::replen_events::{Actor, EventDraft, Json, Payload, Timestamp};
-//! use crate::replen_skills::session::{Definitions, Policy};
-//! use crate::replen_core::RunId;
+//! use replen_base::replen_events::{Actor, EventDraft, Json, Payload, Timestamp};
+//! use replen_base::replen_skills::session::{Definitions, Policy};
+//! use replen_base::replen_core::RunId;
 //!
 //! let run = RunId::parse("run_0000000000000000000000000a")?;
 //! let code = "def twice(value):\n    return value * 2\n";
@@ -97,7 +97,7 @@
 //!     Actor::Tool { tool: String::from("repl") },
 //!     Payload::ToolCallStarted { run, tool: String::from("repl"), arguments },
 //! )
-//! .at(crate::replen_events::Seq::FIRST);
+//! .at(replen_base::replen_events::Seq::FIRST);
 //! let finished = EventDraft::new(
 //!     Timestamp::from_millis(1_700_000_000_001),
 //!     Actor::Tool { tool: String::from("repl") },
@@ -108,12 +108,12 @@
 //!         summary: String::from("cell-1 ok <no value>"),
 //!     },
 //! )
-//! .at(crate::replen_events::Seq::new(2)?);
+//! .at(replen_base::replen_events::Seq::new(2)?);
 //!
 //! let definitions = Definitions::fold(&[started, finished]);
 //! assert_eq!(definitions.callables().len(), 1);
 //! assert_eq!(definitions.callables()[0].signature, "(value)");
-//! assert_eq!(definitions.callables()[0].effect, crate::replen_skills::session::Effect::Pure);
+//! assert_eq!(definitions.callables()[0].effect, replen_base::replen_skills::session::Effect::Pure);
 //!
 //! let candidates = definitions.candidates(&Policy::default());
 //! assert_eq!(candidates[0].subject.name(), "twice");

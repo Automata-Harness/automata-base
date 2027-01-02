@@ -9,13 +9,13 @@
 //! directory changes nothing.
 //!
 //! ```no_run
-//! use crate::replen_workspace::Registry;
+//! use replen_base::replen_workspace::Registry;
 //!
 //! let registry = Registry::load(std::path::Path::new("."))?;
 //! for project in registry.projects() {
 //!     println!("{} at {}", project.id(), project.root().display());
 //! }
-//! # Ok::<(), crate::replen_workspace::WorkspaceError>(())
+//! # Ok::<(), replen_base::replen_workspace::WorkspaceError>(())
 //! ```
 //!
 //! # The registry

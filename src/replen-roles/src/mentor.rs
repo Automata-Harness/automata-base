@@ -561,7 +561,7 @@ impl<'de> Deserialize<'de> for Claim {
 /// The old public variant is not a second door:
 ///
 /// ```ignore
-/// use crate::replen_roles::Explanation;
+/// use replen_base::replen_roles::Explanation;
 ///
 /// // There is no public `Claims` variant, so an empty answer cannot be built
 /// // around the constructor's refusal.

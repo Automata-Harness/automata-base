@@ -68,7 +68,7 @@ impl std::error::Error for GuardError {}
 ///
 /// ```no_run
 /// # fn main() -> Result<(), Box<dyn std::error::Error>> {
-/// use crate::replen_testkit::NoNetwork;
+/// use replen_base::replen_testkit::NoNetwork;
 ///
 /// let guard = NoNetwork::arm();
 /// // ... run the code under test with `guard.net()` as its network handle ...

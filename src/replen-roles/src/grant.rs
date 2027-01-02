@@ -7,7 +7,7 @@
 //! [`WriteCapability`], so there is no expression that puts a write into one:
 //!
 //! ```compile_fail,E0271
-//! use crate::replen_roles::{ReadOnlyGrant, WriteCapability};
+//! use replen_base::replen_roles::{ReadOnlyGrant, WriteCapability};
 //!
 //! // `new` takes reads and runs. A write is neither, so this does not compile -
 //! // which is why a reviewer's grant cannot be widened by a later edit.

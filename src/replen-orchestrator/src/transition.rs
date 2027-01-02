@@ -1096,9 +1096,9 @@ pub mod sealed {
     /// expression that produces one of these.
     ///
     /// ```compile_fail,E0624
-    /// use crate::replen_orchestrator::transition::sealed::{Seal, Sealed};
-    /// use crate::replen_orchestrator::{Effect, Guard, Row};
-    /// use crate::replen_plan::{ItemState, Trigger};
+    /// use replen_base::replen_orchestrator::transition::sealed::{Seal, Sealed};
+    /// use replen_base::replen_orchestrator::{Effect, Guard, Row};
+    /// use replen_base::replen_plan::{ItemState, Trigger};
     ///
     /// // The door that is not there. A `Row` is public data and anyone may build
     /// // one, but a `Sealed` wrapping it cannot be minted outside this crate, so
@@ -1148,8 +1148,8 @@ pub mod sealed {
     /// are [`OpenState`]s, which have no `closed`.
     ///
     /// ```compile_fail,E0599
-    /// use crate::replen_orchestrator::transition::sealed::{Open, OpenState, OpenTrigger};
-    /// use crate::replen_orchestrator::{Effect, Guard};
+    /// use replen_base::replen_orchestrator::transition::sealed::{Open, OpenState, OpenTrigger};
+    /// use replen_base::replen_orchestrator::{Effect, Guard};
     ///
     /// // The bypass this item exists to make unwritable: a new event that moves
     /// // an `in-review` item straight to `closed`, with no merge and therefore no
@@ -1166,9 +1166,9 @@ pub mod sealed {
     /// ```
     ///
     /// ```compile_fail,E0308
-    /// use crate::replen_orchestrator::transition::sealed::{Open, OpenState, OpenTrigger};
-    /// use crate::replen_orchestrator::{Effect, Guard};
-    /// use crate::replen_plan::Trigger;
+    /// use replen_base::replen_orchestrator::transition::sealed::{Open, OpenState, OpenTrigger};
+    /// use replen_base::replen_orchestrator::{Effect, Guard};
+    /// use replen_base::replen_plan::Trigger;
     ///
     /// // The other half: the merge event has no name on this surface either, so
     /// // a second merge row cannot be added next to the sealed one.

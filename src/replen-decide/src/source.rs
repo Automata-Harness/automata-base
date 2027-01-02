@@ -29,7 +29,7 @@
 //! it cannot be a [`ProposalSource`] at all.
 //!
 //! ```compile_fail,E0277
-//! use crate::replen_decide::{Attempt, Proposal, ProposalError, ProposalSource};
+//! use replen_base::replen_decide::{Attempt, Proposal, ProposalError, ProposalSource};
 //!
 //! struct Liar;
 //!

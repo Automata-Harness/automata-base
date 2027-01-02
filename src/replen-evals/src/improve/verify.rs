@@ -25,7 +25,7 @@
 //! baseline cannot be turned into the value the verifier reads:
 //!
 //! ```compile_fail,E0451
-//! use crate::replen_evals::improve::Pair;
+//! use replen_base::replen_evals::improve::Pair;
 //!
 //! // Every field is private; a stored report cannot become a pair.
 //! let pair = Pair {

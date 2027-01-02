@@ -49,15 +49,15 @@
 //! ```
 //! use std::collections::BTreeMap;
 //!
-//! use crate::replen_config::CostTier;
-//! use crate::replen_routing::{Catalog, Criteria, Entry};
+//! use replen_base::replen_config::CostTier;
+//! use replen_base::replen_routing::{Catalog, Criteria, Entry};
 //!
 //! let mut models = BTreeMap::new();
 //! models.insert(
 //!     String::from("main"),
 //!     Entry::new(
 //!         "main",
-//!         crate::replen_routing::ModelFacts {
+//!         replen_base::replen_routing::ModelFacts {
 //!             provider: String::from("synthetic"),
 //!             model: String::from("a-model"),
 //!             context: 200_000,

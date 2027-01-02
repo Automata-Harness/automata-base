@@ -112,7 +112,7 @@ use crate::replen_permissions::error::PermissionError;
 /// type to buy the same guarantee.
 ///
 /// ```compile_fail,E0639
-/// use crate::replen_permissions::Containment;
+/// use replen_base::replen_permissions::Containment;
 ///
 /// // A disproof cannot be fabricated from outside the crate. This is the line
 /// // the fifth review found: `No`'s field is public, so without the attribute
@@ -124,7 +124,7 @@ use crate::replen_permissions::error::PermissionError;
 /// ```
 ///
 /// ```
-/// use crate::replen_permissions::{Containment, Pattern};
+/// use replen_base::replen_permissions::{Containment, Pattern};
 ///
 /// // What a caller can do: read a real disproof.
 /// let verdict = Pattern::prefix("src").contains(&Pattern::exact("srcfoo"));

@@ -96,18 +96,18 @@
 //! # Example
 //!
 //! ```no_run
-//! use crate::replen_vault::Vault;
+//! use replen_base::replen_vault::Vault;
 //!
 //! let vault = Vault::discover(std::path::Path::new("."))?;
 //! let report = vault.report()?;
 //! print!("{}", report.render());
-//! # Ok::<(), crate::replen_vault::VaultError>(())
+//! # Ok::<(), replen_base::replen_vault::VaultError>(())
 //! ```
 //!
 //! # Example: the round trip
 //!
 //! ```
-//! use crate::replen_vault::{Note, NotePath, parse::Document};
+//! use replen_base::replen_vault::{Note, NotePath, parse::Document};
 //!
 //! let source = "---\ntitle: A\n---\n\nSee [[B#A heading]].\n";
 //! let document = Document::parse(source)?;

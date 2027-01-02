@@ -83,8 +83,8 @@
 //! # Example
 //!
 //! ```
-//! use crate::replen_graph::{EdgeKind, ProjectKey, Range, SymbolKind};
-//! use crate::replen_resolve::{Declared, Definition, Imports, Reference, Resolver, Scope, Table};
+//! use replen_base::replen_graph::{EdgeKind, ProjectKey, Range, SymbolKind};
+//! use replen_base::replen_resolve::{Declared, Definition, Imports, Reference, Resolver, Scope, Table};
 //!
 //! let core = ProjectKey::parse("core")?;
 //! let caller = Definition::new(

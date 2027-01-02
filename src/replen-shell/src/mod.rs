@@ -98,7 +98,7 @@
 //! are separate.
 //!
 //! ```no_run
-//! use crate::replen_shell::Script;
+//! use replen_base::replen_shell::Script;
 //!
 //! let script = Script::parse("cargo build 2>&1 | tail -20");
 //! assert!(script.is_determined());

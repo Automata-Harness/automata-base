@@ -104,7 +104,7 @@
 //! # Example
 //!
 //! ```
-//! use crate::replen_coverage::hash::{Language, canonical, Rename};
+//! use replen_base::replen_coverage::hash::{Language, canonical, Rename};
 //!
 //! let one = canonical(Language::Rust, "fn f() { let x = 1; x }", Rename::Bindings)?;
 //! let two = canonical(
@@ -113,7 +113,7 @@
 //!     Rename::Bindings,
 //! )?;
 //! assert_eq!(one, two);
-//! # Ok::<(), crate::replen_coverage::hash::HashDefect>(())
+//! # Ok::<(), replen_base::replen_coverage::hash::HashDefect>(())
 //! ```
 
 use std::collections::{BTreeMap, HashMap};

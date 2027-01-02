@@ -142,7 +142,7 @@
 //! # Example
 //!
 //! ```
-//! use crate::replen_context::{Compactor, DataBlock, Input, Limits, Tokens};
+//! use replen_base::replen_context::{Compactor, DataBlock, Input, Limits, Tokens};
 //!
 //! let compactor = Compactor::new(Limits::with_total(Tokens::new(4_000)))?;
 //! let input = Input::new()

@@ -17,7 +17,7 @@
 //!   is a type that does not satisfy its own bound.
 //!
 //! ```compile_fail,E0277
-//! use crate::replen_questions::{AskAuthority, ImplementerAsker};
+//! use replen_base::replen_questions::{AskAuthority, ImplementerAsker};
 //!
 //! // `ImplementerAsker` does not implement `Askable`, and the trait is sealed,
 //! // so there is no expression anywhere that builds this authority. A worker

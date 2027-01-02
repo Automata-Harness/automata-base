@@ -97,14 +97,14 @@
 //! # Example
 //!
 //! ```no_run
-//! use crate::replen_graph::NodeRef;
-//! use crate::replen_labels::{
+//! use replen_base::replen_graph::NodeRef;
+//! use replen_base::replen_labels::{
 //!     AssignmentProposal, Confidence, HumanGate, LabelValidator, ModelChoice, ModelScope, Name,
 //!     Offered, Palette, Registry, Strength, Timestamp,
 //! };
 //!
-//! let manifest = std::path::Path::new(crate::replen_labels::WORKSPACE_MARKER).join("labels.toml");
-//! let mut registry = crate::replen_labels::format::load(&std::fs::read_to_string(manifest)?)?;
+//! let manifest = std::path::Path::new(replen_base::replen_labels::WORKSPACE_MARKER).join("labels.toml");
+//! let mut registry = replen_base::replen_labels::format::load(&std::fs::read_to_string(manifest)?)?;
 //! let choice = ModelChoice::parse("category/retrieval", ModelScope::Project)?;
 //! let palette = Palette::new(
 //!     1,

@@ -550,7 +550,7 @@ pub trait Worker {
 ///
 /// ```compile_fail,E0432
 /// // The implementer's commit has exactly one name, and it is not `Commit`.
-/// use crate::replen_roles::implementer::Commit;
+/// use replen_base::replen_roles::implementer::Commit;
 /// ```
 #[derive(Clone, PartialEq, Eq, Debug)]
 pub struct RunCommit {

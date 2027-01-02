@@ -25,9 +25,9 @@
 //! # Example
 //!
 //! ```
-//! use crate::replen_core::SessionId;
-//! use crate::replen_events::{Actor, EventDraft, Payload, Timestamp};
-//! use crate::replen_store::Store;
+//! use replen_base::replen_core::SessionId;
+//! use replen_base::replen_events::{Actor, EventDraft, Payload, Timestamp};
+//! use replen_base::replen_store::Store;
 //!
 //! let mut store = Store::open_in_memory()?;
 //! let session = SessionId::parse("sess_0000000000000000000000000a")?;

@@ -16,14 +16,14 @@
 //! makes one typed source possible.
 //!
 //! ```no_run
-//! use crate::replen_skills::{Catalog, Layers};
+//! use replen_base::replen_skills::{Catalog, Layers};
 //!
 //! let layers = Layers::for_workspace(std::path::Path::new("."));
 //! let catalog = Catalog::load(&layers)?;
 //! for skill in catalog.list() {
 //!     println!("{}", skill.catalog_line());
 //! }
-//! # Ok::<(), crate::replen_skills::SkillError>(())
+//! # Ok::<(), replen_base::replen_skills::SkillError>(())
 //! ```
 //!
 //! # The three layers

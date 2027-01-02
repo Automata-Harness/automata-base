@@ -50,7 +50,7 @@
 //! poll and no sleep in the test.
 //!
 //! ```
-//! use crate::replen_delegates::{Brief, BRIEF_MAX_BYTES};
+//! use replen_base::replen_delegates::{Brief, BRIEF_MAX_BYTES};
 //!
 //! let brief = Brief::new("run the acceptance commands")
 //!     .expect("a non-empty task")

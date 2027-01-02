@@ -18,7 +18,7 @@
 //!   cannot be called by anything that does not hold one.
 //!
 //! ```compile_fail,E0277
-//! use crate::replen_questions::{AskAuthority, ImplementerAsker};
+//! use replen_base::replen_questions::{AskAuthority, ImplementerAsker};
 //!
 //! // A worker has no ask authority: the marker does not implement `Askable`,
 //! // and the trait is sealed, so no expression anywhere builds this.

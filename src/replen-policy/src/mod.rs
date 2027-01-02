@@ -34,7 +34,7 @@
 //! # Example
 //!
 //! ```
-//! use crate::replen_policy::{
+//! use replen_base::replen_policy::{
 //!     ActionName, ActionSpec, Context, Event, PolicySet, Rule, RuleThen, Tag, Target, When,
 //! };
 //!

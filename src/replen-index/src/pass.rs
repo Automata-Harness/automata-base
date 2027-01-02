@@ -373,8 +373,8 @@ impl GraphSink for Graph {
 /// rather than a hidden door:
 ///
 /// ```compile_fail,E0599
-/// use crate::replen_index::{Extractor, GraphSink, IndexSettings, Indexer};
-/// use crate::replen_workspace::Registry;
+/// use replen_base::replen_index::{Extractor, GraphSink, IndexSettings, Indexer};
+/// use replen_base::replen_workspace::Registry;
 ///
 /// fn without_a_projector<'a, S: GraphSink>(
 ///     registry: &'a Registry,

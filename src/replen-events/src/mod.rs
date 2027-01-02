@@ -33,8 +33,8 @@
 //! # Example
 //!
 //! ```
-//! use crate::replen_core::SessionId;
-//! use crate::replen_events::{Actor, EventDraft, Payload, Timestamp};
+//! use replen_base::replen_core::SessionId;
+//! use replen_base::replen_events::{Actor, EventDraft, Payload, Timestamp};
 //!
 //! let session = SessionId::parse("sess_0000000000000000000000000a")?;
 //! let draft = EventDraft::new(

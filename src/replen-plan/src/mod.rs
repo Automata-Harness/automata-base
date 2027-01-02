@@ -75,8 +75,8 @@
 //! # Example
 //!
 //! ```
-//! use crate::replen_core::{ItemId, PlanId};
-//! use crate::replen_plan::{
+//! use replen_base::replen_core::{ItemId, PlanId};
+//! use replen_base::replen_plan::{
 //!     Command, Creator, Effort, Glob, KnownSkills, ModelCriterion, Plan, PlanName, Role, Size,
 //!     WorkItem,
 //! };

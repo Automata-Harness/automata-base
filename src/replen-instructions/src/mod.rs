@@ -33,7 +33,7 @@
 //! file and its sections, and reports whether there was one.
 //!
 //! ```no_run
-//! use crate::replen_instructions::{Imported, Origin, Scope, assemble};
+//! use replen_base::replen_instructions::{Imported, Origin, Scope, assemble};
 //!
 //! let mut imported = Imported::new();
 //! imported.index(

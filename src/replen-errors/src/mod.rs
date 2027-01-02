@@ -55,7 +55,7 @@
 //! a read rather than a truncated fact.
 //!
 //! ```
-//! use crate::replen_errors::{ArtifactSink, ErrorCode, ErrorReport, Fact};
+//! use replen_base::replen_errors::{ArtifactSink, ErrorCode, ErrorReport, Fact};
 //! use std::io;
 //! use std::path::PathBuf;
 //!
@@ -76,7 +76,7 @@
 //! assert!(rendered.inline.contains("next: "));
 //! assert!(!report.retryable());
 //! assert_eq!(report.docs_link(), "docs/errors.md#path");
-//! # Ok::<(), crate::replen_errors::TaxonomyError>(())
+//! # Ok::<(), replen_base::replen_errors::TaxonomyError>(())
 //! ```
 
 #![deny(missing_docs)]

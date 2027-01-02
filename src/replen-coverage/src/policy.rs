@@ -68,10 +68,10 @@
 //! # Example
 //!
 //! ```
-//! use crate::replen_coverage::policy::{
+//! use replen_base::replen_coverage::policy::{
 //!     Policy, Provenance, PublicApi, Target, TargetShape, Tier,
 //! };
-//! use crate::replen_graph::{ProjectKey, SymbolRef};
+//! use replen_base::replen_graph::{ProjectKey, SymbolRef};
 //!
 //! let policy = Policy::parse(
 //!     r#"
@@ -96,7 +96,7 @@
 //! uncovered = true
 //! review_latency = true
 //! "#,
-//!     crate::replen_coverage::policy_path(),
+//!     replen_base::replen_coverage::policy_path(),
 //! )?;
 //! let project = ProjectKey::parse("kernel")?;
 //! let symbol = SymbolRef::new(&project, "src/lib.rs#spawn")?;

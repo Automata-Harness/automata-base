@@ -37,7 +37,7 @@
 //! attached from a bare [`ModelChoice`]:
 //!
 //! ```compile_fail,E0308
-//! use crate::replen_labels::{ModelChoice, ModelScope, Registry, Timestamp};
+//! use replen_base::replen_labels::{ModelChoice, ModelScope, Registry, Timestamp};
 //!
 //! // `assign_confirmed` takes a `Confirmed`, not a bare choice: the validator
 //! // and the named human are the argument's type, not a step a caller may skip.

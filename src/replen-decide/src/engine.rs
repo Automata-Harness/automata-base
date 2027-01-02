@@ -41,10 +41,10 @@
 //! [`Engine::mode`] answers it, nothing takes it as an argument.
 //!
 //! ```compile_fail,E0308
-//! use crate::replen_decide::{
+//! use replen_base::replen_decide::{
 //!     Attempt, Engine, LiveSource, Proposal, ProposalError, ProposalModel, RetryBudget, Validator,
 //! };
-//! use crate::replen_policy::PolicySet;
+//! use replen_base::replen_policy::PolicySet;
 //!
 //! struct Model;
 //!
@@ -67,8 +67,8 @@
 //! it cannot be wrapped in the `LiveSource` that `Engine::live` takes.
 //!
 //! ```compile_fail,E0277
-//! use crate::replen_decide::{Engine, LiveSource, Recorded, RetryBudget, Validator};
-//! use crate::replen_policy::PolicySet;
+//! use replen_base::replen_decide::{Engine, LiveSource, Recorded, RetryBudget, Validator};
+//! use replen_base::replen_policy::PolicySet;
 //!
 //! let policies = PolicySet::new();
 //! let validator = Validator::new();

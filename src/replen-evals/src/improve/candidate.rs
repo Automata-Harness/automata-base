@@ -16,7 +16,7 @@
 //! compile:
 //!
 //! ```compile_fail,E0599
-//! use crate::replen_evals::improve::TextTarget;
+//! use replen_base::replen_evals::improve::TextTarget;
 //!
 //! // There is no `Gate` variant to write down.
 //! let target = TextTarget::Gate(String::from("scripts/gates/offline.sh"));
@@ -24,7 +24,7 @@
 //! ```
 //!
 //! ```compile_fail,E0599
-//! use crate::replen_evals::improve::{PromptEdit, TextTarget};
+//! use replen_base::replen_evals::improve::{PromptEdit, TextTarget};
 //!
 //! // And no constructor takes a path: a target is a family, never a path.
 //! let edit = PromptEdit::at("prompts/implementer.md", "old", "new");

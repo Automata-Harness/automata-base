@@ -48,7 +48,7 @@
 //! value the model door can carry.
 //!
 //! ```compile_fail,E0308
-//! use crate::replen_labels::{Facet, Key, ModelChoice, ModelScope};
+//! use replen_base::replen_labels::{Facet, Key, ModelChoice, ModelScope};
 //!
 //! // `curated` takes a `CuratedKey`. A `Key` is not one, and a `Key::Facet`
 //! // is not one either: the model type has no facet in it.
@@ -57,7 +57,7 @@
 //! ```
 //!
 //! ```compile_fail,E0308
-//! use crate::replen_labels::{Facet, ModelChoice, ModelScope};
+//! use replen_base::replen_labels::{Facet, ModelChoice, ModelScope};
 //!
 //! // No conversion exists from a facet to a model choice, and the fields are
 //! // private, so there is nothing to convert and nothing to fill in.
@@ -66,7 +66,7 @@
 //! ```
 //!
 //! ```compile_fail,E0599
-//! use crate::replen_labels::{ModelChoice, ModelScope};
+//! use replen_base::replen_labels::{ModelChoice, ModelScope};
 //!
 //! // A model may not create a workspace-wide term.
 //! let choice = ModelChoice::tag("retrieval-budget", ModelScope::Workspace);
@@ -74,8 +74,8 @@
 //! ```
 //!
 //! ```compile_fail,E0624
-//! use crate::replen_graph::NodeRef;
-//! use crate::replen_labels::{Confidence, Evidence, ModelChoice, ModelScope, Registry, Timestamp};
+//! use replen_base::replen_graph::NodeRef;
+//! use replen_base::replen_labels::{Confidence, Evidence, ModelChoice, ModelScope, Registry, Timestamp};
 //!
 //! // The raw model door is crate-private. Outside this crate a model's answer
 //! // reaches a node only through `assign_confirmed`, which needs a reviewed

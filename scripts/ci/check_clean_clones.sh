@@ -12,14 +12,18 @@ trap 'rm -rf "$WORK"' EXIT
 clone_repo() {
     local repo="$1"
     local dest="$2"
-    git clone --depth 1 --branch "$BRANCH" "git@github.com:replen-harness/${repo}.git" "$WORK/$dest"
+    if [ -n "${REPLEN_CLEAN_CLONE_ROOT:-}" ]; then
+        git clone --depth 1 --branch "$BRANCH" "${REPLEN_CLEAN_CLONE_ROOT%/}/${repo}" "$WORK/$dest"
+    else
+        git clone --depth 1 --branch "$BRANCH" "git@github.com:replen-harness/${repo}.git" "$WORK/$dest"
+    fi
 }
 
 run_clean() {
     local repo
     for repo in replen-base replen-daemon replen-ui-web replen-tui-lib replen-gui-lib replen-cli replend replen-web replen-tui replen-tui-mcp replen-gui replen-coord replen-bench replen-sandbox-exec; do
         clone_repo "$repo" "$repo"
-        (cd "$WORK/$repo" && CARGO_TARGET_DIR="$WORK/target-$repo" cargo check --locked --all-targets --offline)
+        (cd "$WORK/$repo" && CARGO_TARGET_DIR="$WORK/target" cargo check --locked --all-targets --offline)
     done
 }
 

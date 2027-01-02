@@ -61,8 +61,8 @@
 //! # Example
 //!
 //! ```
-//! use crate::replen_budget::{Attribution, Ledger, Usage};
-//! use crate::replen_core::SessionId;
+//! use replen_base::replen_budget::{Attribution, Ledger, Usage};
+//! use replen_base::replen_core::SessionId;
 //!
 //! let ledger = Ledger::with_defaults();
 //! let whole_pool = ledger.snapshot().capacity;

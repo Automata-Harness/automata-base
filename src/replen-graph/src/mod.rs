@@ -52,14 +52,14 @@
 //! # Example
 //!
 //! ```no_run
-//! use crate::replen_graph::{Graph, ProjectKey, Snapshot, ProjectSpec};
+//! use replen_base::replen_graph::{Graph, ProjectKey, Snapshot, ProjectSpec};
 //!
 //! let project = ProjectKey::parse("core")?;
 //! let mut batch = Snapshot::new();
 //! batch.project(ProjectSpec::new(project, "Core", "crates/core")?);
 //! let mut graph = Graph::open_in(".")?;
 //! graph.write(&batch)?;
-//! # Ok::<(), crate::replen_graph::GraphError>(())
+//! # Ok::<(), replen_base::replen_graph::GraphError>(())
 //! ```
 
 pub mod api;

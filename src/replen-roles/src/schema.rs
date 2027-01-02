@@ -17,7 +17,7 @@
 //!    a [`Validated`] is [`OutputSchema::validate`], and its fields are private:
 //!
 //!    ```compile_fail,E0451
-//!    use crate::replen_roles::{RoleId, Validated};
+//!    use replen_base::replen_roles::{RoleId, Validated};
 //!
 //!    // The fields are private and the type has no public constructor, so a
 //!    // report cannot be handed to a consumer without having been checked.

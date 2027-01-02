@@ -7,7 +7,7 @@
 //! adapter that joins them ([`BrokerGate`]).
 //!
 //! ```text
-//! crate::replen_permissions::Explanation   ->   crate::replen_mcp::Verdict
+//! replen_base::replen_permissions::Explanation   ->   replen_base::replen_mcp::Verdict
 //!   decision()                     decision
 //!   winner().is_some()             basis = Rule
 //!   winner().is_some()             basis = Rule

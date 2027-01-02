@@ -172,7 +172,7 @@ const STABLE: [SectionKind; 5] = [
 /// # Example
 ///
 /// ```
-/// use crate::replen_context::{Compiler, DataBlock, Input, Limits, SectionKind};
+/// use replen_base::replen_context::{Compiler, DataBlock, Input, Limits, SectionKind};
 ///
 /// let compiler = Compiler::new(Limits::default())?;
 /// let input = Input::new()
@@ -184,7 +184,7 @@ const STABLE: [SectionKind; 5] = [
 /// assert!(compiled.text().starts_with("replen-context/2"));
 /// assert!(compiled.report().fits());
 /// assert!(compiled.report().section(SectionKind::Retrieval).used.get() > 0);
-/// # Ok::<(), crate::replen_context::ContextError>(())
+/// # Ok::<(), replen_base::replen_context::ContextError>(())
 /// ```
 #[derive(Clone, Debug)]
 pub struct Compiler<M: Meter = ByteMeter> {

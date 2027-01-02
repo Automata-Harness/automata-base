@@ -41,7 +41,7 @@
 //! approval that lets it become one:
 //!
 //! ```text
-//! GapDraft --approve(Plan | Human)--> ApprovedDraft --into_plan_draft--> crate::replen_plan::Draft
+//! GapDraft --approve(Plan | Human)--> ApprovedDraft --into_plan_draft--> replen_base::replen_plan::Draft
 //! ```
 //!
 //! There is no other route. [`GapDraft::approve`] refuses an actor that does not
@@ -87,16 +87,16 @@
 //! # Example
 //!
 //! ```
-//! use crate::replen_coverage::gaps::{GapReport, Manifests};
-//! use crate::replen_coverage::gaps_draft::{Boundary, DraftPlan};
-//! use crate::replen_coverage::hash::Language;
-//! use crate::replen_coverage::lock::Lockfile;
-//! use crate::replen_coverage::manifest::Manifest;
-//! use crate::replen_coverage::policy::Policy;
-//! use crate::replen_coverage::resolve::{Compiler, MemorySources};
-//! use crate::replen_graph::{ProjectKey, Range, SymbolRef};
-//! use crate::replen_plan::Role;
-//! use crate::replen_vault::{CodeSymbol, Vocabulary};
+//! use replen_base::replen_coverage::gaps::{GapReport, Manifests};
+//! use replen_base::replen_coverage::gaps_draft::{Boundary, DraftPlan};
+//! use replen_base::replen_coverage::hash::Language;
+//! use replen_base::replen_coverage::lock::Lockfile;
+//! use replen_base::replen_coverage::manifest::Manifest;
+//! use replen_base::replen_coverage::policy::Policy;
+//! use replen_base::replen_coverage::resolve::{Compiler, MemorySources};
+//! use replen_base::replen_graph::{ProjectKey, Range, SymbolRef};
+//! use replen_base::replen_plan::Role;
+//! use replen_base::replen_vault::{CodeSymbol, Vocabulary};
 //!
 //! let project = ProjectKey::parse("kernel")?;
 //! let id = SymbolRef::new(&project, "crates/kernel/src/lib.rs#open")?;
@@ -127,7 +127,7 @@
 //! uncovered = true
 //! review_latency = true
 //! "#,
-//!     crate::replen_coverage::policy_path(),
+//!     replen_base::replen_coverage::policy_path(),
 //! )?;
 //! let mut manifests = Manifests::new();
 //! manifests.insert(Manifest::parse(

@@ -11,13 +11,13 @@
 //! dropped beside them is neither copied nor refused.
 //!
 //! ```no_run
-//! use crate::replen_addons::Registry;
+//! use replen_base::replen_addons::Registry;
 //!
 //! let registry = Registry::load(std::path::Path::new("."))?;
 //! for addon in registry.activation_order() {
 //!     println!("{} {} {}", addon.order().unwrap_or(0), addon.id(), addon.version());
 //! }
-//! # Ok::<(), crate::replen_addons::AddonError>(())
+//! # Ok::<(), replen_base::replen_addons::AddonError>(())
 //! ```
 //!
 //! # The four properties this crate is built around

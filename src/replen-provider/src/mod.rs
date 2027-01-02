@@ -70,7 +70,7 @@
 //! reachable.
 //!
 //! ```
-//! use crate::replen_provider::{
+//! use replen_base::replen_provider::{
 //!     Capability, CapabilityTable, CompatibleProvider, CompletionRequest, Provider,
 //!     ScriptedTransport, TurnEnd,
 //! };
@@ -88,7 +88,7 @@
 //! let completion = provider.complete(&CompletionRequest::new("model"))?;
 //! assert_eq!(completion.text, "hello");
 //! assert_eq!(completion.end, TurnEnd::Answer);
-//! # Ok::<(), crate::replen_provider::Error>(())
+//! # Ok::<(), replen_base::replen_provider::Error>(())
 //! ```
 
 #![deny(missing_docs)]

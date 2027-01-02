@@ -33,7 +33,7 @@
 //! ```text
 //! ai.fs.read(path="a.txt")            a cell
 //!   -> python/replen_runtime/ai/_bridge.py   one `call` frame
-//!   -> crate::replen_kernel::supervisor             the cell is blocked
+//!   -> replen_base::replen_kernel::supervisor             the cell is blocked
 //!   -> Bridge::call                       argument check, deadline, one door
 //!   -> CapabilityRegistry::invoke         run twice, compare, memoize
 //!   -> the handler                        Rust

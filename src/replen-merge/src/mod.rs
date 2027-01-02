@@ -60,7 +60,7 @@
 //! # Example
 //!
 //! ```
-//! use crate::replen_merge::{
+//! use replen_base::replen_merge::{
 //!     Candidate, ConflictPolicy, Gate, LaneName, Queue, QueueError,
 //! };
 //!
@@ -86,7 +86,7 @@
 //! no method rather than a refusal:
 //!
 //! ```compile_fail,E0599
-//! use crate::replen_merge::Lander;
+//! use replen_base::replen_merge::Lander;
 //!
 //! fn rewrite<L: Lander>(lander: &mut L) {
 //!     lander.push();

@@ -40,14 +40,14 @@
 //! # Example
 //!
 //! ```
-//! use crate::replen_vault::parse::Document;
+//! use replen_base::replen_vault::parse::Document;
 //!
 //! let source = "# A note\n\nSee [[Other|the other one]].\n";
 //! let document = Document::parse(source)?;
 //! assert_eq!(document.render(), source);
 //! assert_eq!(document.headings().len(), 1);
 //! assert_eq!(document.links().len(), 1);
-//! # Ok::<(), crate::replen_vault::NoteDefect>(())
+//! # Ok::<(), replen_base::replen_vault::NoteDefect>(())
 //! ```
 
 pub mod block;

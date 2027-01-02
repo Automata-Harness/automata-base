@@ -16,12 +16,12 @@
 //!   is a typed refusal, never a silently ignored default.
 //!
 //! ```no_run
-//! use crate::replen_config::{Layers, resolve};
+//! use replen_base::replen_config::{Layers, resolve};
 //!
 //! let resolved = resolve(&Layers::new())?;
 //! let explanation = resolved.explain("git.history")?;
 //! println!("{explanation:?}");
-//! # Ok::<(), crate::replen_config::ConfigError>(())
+//! # Ok::<(), replen_base::replen_config::ConfigError>(())
 //! ```
 
 #![deny(missing_docs)]

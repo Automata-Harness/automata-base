@@ -40,7 +40,7 @@
 //! # Example
 //!
 //! ```
-//! use crate::replen_scheduler::{Limits, Priority, Scheduler};
+//! use replen_base::replen_scheduler::{Limits, Priority, Scheduler};
 //!
 //! let scheduler = Scheduler::with_default_budget(Limits::default())?;
 //! assert_eq!(scheduler.limits().lanes(), 4);

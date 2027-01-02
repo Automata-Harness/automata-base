@@ -42,7 +42,7 @@
 //!   path, a line or a source, and never a value.
 //!
 //! ```no_run
-//! use crate::replen_secrets::{Broker, ProviderEntry};
+//! use replen_base::replen_secrets::{Broker, ProviderEntry};
 //!
 //! let broker = Broker::new();
 //! let entry = ProviderEntry::new("openai").with_env("OPENAI_API_KEY");
@@ -50,7 +50,7 @@
 //! // `expose` is the only way to the value, and it is one call to grep for.
 //! println!("{} from {}", resolved.provider(), resolved.source());
 //! # let _ = resolved.expose();
-//! # Ok::<(), crate::replen_secrets::SecretError>(())
+//! # Ok::<(), replen_base::replen_secrets::SecretError>(())
 //! ```
 
 #![deny(missing_docs)]

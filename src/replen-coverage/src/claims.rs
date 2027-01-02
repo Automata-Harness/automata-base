@@ -146,8 +146,8 @@
 //! # Example
 //!
 //! ```
-//! use crate::replen_coverage::claims::AiDeclarations;
-//! use crate::replen_vault::NotePath;
+//! use replen_base::replen_coverage::claims::AiDeclarations;
+//! use replen_base::replen_vault::NotePath;
 //!
 //! let note = NotePath::parse("public/spawn.md")?;
 //! let source = "# Spawn\n\n> [!ai-coverage]- Covers\n> `kernel::Kernel::spawn`\n";

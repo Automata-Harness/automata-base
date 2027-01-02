@@ -50,14 +50,14 @@
 //! was less specific": the second one teaches.
 //!
 //! ```
-//! use crate::replen_permissions::{Action, Broker, Decision, Pattern, Policy, Rule, Scope};
+//! use replen_base::replen_permissions::{Action, Broker, Decision, Pattern, Policy, Rule, Scope};
 //!
 //! # fn main() -> Result<(), Box<dyn std::error::Error>> {
 //! // The root must exist: a broker resolves it once, at construction, and
 //! // compares against that value for the rest of its life. The guard puts it
 //! // under `/tmp/opencode` and removes it at the end of the example, raising
 //! // rather than leaving it behind.
-//! let root = crate::replen_testkit::TempDir::new("permissions-doc")?;
+//! let root = replen_base::replen_testkit::TempDir::new("permissions-doc")?;
 //!
 //! let policy = Policy::build(
 //!     Scope::Workspace,

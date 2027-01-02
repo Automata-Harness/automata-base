@@ -60,10 +60,10 @@
 //! # Example
 //!
 //! ```
-//! use crate::replen_coverage::hash::Language;
-//! use crate::replen_coverage::manifest::Manifest;
-//! use crate::replen_coverage::policy::PublicApi;
-//! use crate::replen_graph::{ProjectKey, SymbolRef};
+//! use replen_base::replen_coverage::hash::Language;
+//! use replen_base::replen_coverage::manifest::Manifest;
+//! use replen_base::replen_coverage::policy::PublicApi;
+//! use replen_base::replen_graph::{ProjectKey, SymbolRef};
 //!
 //! let project = ProjectKey::parse("kernel")?;
 //! let manifest = Manifest::parse(Language::Python, &project, "__all__ = [\"open\"]\n")?;

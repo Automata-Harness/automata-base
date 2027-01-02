@@ -141,10 +141,10 @@
 //! # Example
 //!
 //! ```
-//! use crate::replen_coverage::lock::Lockfile;
-//! use crate::replen_coverage::resolve::{Compiler, MemorySources, NoteDocument};
-//! use crate::replen_graph::{ProjectKey, Range, SymbolRef};
-//! use crate::replen_vault::{CodeSymbol, NotePath, Vocabulary};
+//! use replen_base::replen_coverage::lock::Lockfile;
+//! use replen_base::replen_coverage::resolve::{Compiler, MemorySources, NoteDocument};
+//! use replen_base::replen_graph::{ProjectKey, Range, SymbolRef};
+//! use replen_base::replen_vault::{CodeSymbol, NotePath, Vocabulary};
 //!
 //! let project = ProjectKey::parse("kernel")?;
 //! let id = SymbolRef::new(&project, "src/lib.rs#spawn")?;

@@ -76,11 +76,11 @@
 //! # Example
 //!
 //! ```
-//! use crate::replen_coverage::gaps::{Categories, Manifests};
-//! use crate::replen_coverage::lock::Lockfile;
-//! use crate::replen_coverage::metrics::{MetricReport, MetricUnknown, MetricValue};
-//! use crate::replen_coverage::policy::{Metric, Policy};
-//! use crate::replen_coverage::resolve::{Compiler, MemorySources};
+//! use replen_base::replen_coverage::gaps::{Categories, Manifests};
+//! use replen_base::replen_coverage::lock::Lockfile;
+//! use replen_base::replen_coverage::metrics::{MetricReport, MetricUnknown, MetricValue};
+//! use replen_base::replen_coverage::policy::{Metric, Policy};
+//! use replen_base::replen_coverage::resolve::{Compiler, MemorySources};
 //!
 //! let policy = Policy::parse(
 //!     r#"
@@ -105,7 +105,7 @@
 //! uncovered = true
 //! review_latency = true
 //! "#,
-//!     crate::replen_coverage::policy_path(),
+//!     replen_base::replen_coverage::policy_path(),
 //! )?;
 //! let compiler = Compiler::new(Vec::new(), Box::new(MemorySources::new()));
 //! let report = compiler.compile(&[], &Lockfile::new());

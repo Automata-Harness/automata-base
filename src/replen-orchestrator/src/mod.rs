@@ -82,17 +82,17 @@
 //! # Example
 //!
 //! ```
-//! use crate::replen_core::ItemId;
-//! use crate::replen_plan::{BranchName, ItemState, Readiness, WorkItem, WorktreePath};
-//! use crate::replen_orchestrator::{Event, Situation, step};
+//! use replen_base::replen_core::ItemId;
+//! use replen_base::replen_plan::{BranchName, ItemState, Readiness, WorkItem, WorktreePath};
+//! use replen_base::replen_orchestrator::{Event, Situation, step};
 //!
 //! let id = ItemId::parse("item_0000000000000000000000000a")?;
-//! let plan = crate::replen_core::PlanId::parse("plan_0000000000000000000000000a")?;
+//! let plan = replen_base::replen_core::PlanId::parse("plan_0000000000000000000000000a")?;
 //! let item = WorkItem::new(id, plan, "the first item");
 //! let event = Event::Start {
 //!     worktree: WorktreePath::parse(format!(
 //!         "{}/worktrees/A6.4",
-//!         crate::replen_core::WORKSPACE_MARKER
+//!         replen_base::replen_core::WORKSPACE_MARKER
 //!     ))?,
 //!     branch: BranchName::parse("ai/dev-A6.4")?,
 //! };
@@ -100,8 +100,8 @@
 //! let situation = Situation::open(Readiness::Ready);
 //! let command = step(&item, &event, &situation)?;
 //! // The row's next state, and the command that gets there, are the same fact.
-//! assert_eq!(crate::replen_orchestrator::row(event.trigger(), item.state)?.to, ItemState::InProgress);
-//! assert!(matches!(command, crate::replen_plan::Command::Start { .. }));
+//! assert_eq!(replen_base::replen_orchestrator::row(event.trigger(), item.state)?.to, ItemState::InProgress);
+//! assert!(matches!(command, replen_base::replen_plan::Command::Start { .. }));
 //! # Ok::<(), Box<dyn std::error::Error>>(())
 //! ```
 

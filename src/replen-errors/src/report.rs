@@ -339,11 +339,11 @@ fn one_line(text: &str, limit: usize) -> String {
 /// other unfiltered door.
 ///
 /// ```compile_fail,E0277
-/// use crate::replen_errors::Fact;
+/// use replen_base::replen_errors::Fact;
 ///
 /// let fact = Fact::text("key=canary-9f3c2b7d4e51a608")?;
 /// let leaked = format!("{fact}");
-/// # Ok::<(), crate::replen_errors::TaxonomyError>(())
+/// # Ok::<(), replen_base::replen_errors::TaxonomyError>(())
 /// ```
 #[derive(Clone, PartialEq, Eq, Deserialize)]
 #[serde(try_from = "WireFact")]
@@ -512,7 +512,7 @@ impl fmt::Debug for Fact {
 /// it compiled before the `Display` was removed, and it must not compile now:
 ///
 /// ```compile_fail,E0277
-/// use crate::replen_errors::{Detail, Fact};
+/// use replen_base::replen_errors::{Detail, Fact};
 ///
 /// let mut detail = Detail::new();
 /// detail.insert(
@@ -522,7 +522,7 @@ impl fmt::Debug for Fact {
 /// // No `Display` on a detail: there is no `format!` through which the canary
 /// // above reaches a surface without a filter in reach.
 /// let leaked = format!("{detail}");
-/// # Ok::<(), crate::replen_errors::TaxonomyError>(())
+/// # Ok::<(), replen_base::replen_errors::TaxonomyError>(())
 /// ```
 #[derive(Clone, Default, PartialEq, Eq, Deserialize)]
 #[serde(try_from = "BTreeMap<String, Fact>")]
@@ -984,7 +984,7 @@ impl ErrorReport {
     /// a `&Detail`, so a caller cannot format the unfiltered facts by accident.
     ///
     /// ```
-    /// use crate::replen_errors::{ErrorCode, ErrorReport, Fact};
+    /// use replen_base::replen_errors::{ErrorCode, ErrorReport, Fact};
     ///
     /// let report = ErrorReport::new(ErrorCode::ProviderAuthFailed, "the key was refused")?
     ///     .with_detail(
@@ -993,7 +993,7 @@ impl ErrorReport {
     ///     )?;
     /// let detail = report.detail(&|text: &str| text.replace("canary-9f3c2b7d4e51a608", "[REDACTED]"));
     /// assert_eq!(detail, "source=key=[REDACTED]");
-    /// # Ok::<(), crate::replen_errors::TaxonomyError>(())
+    /// # Ok::<(), replen_base::replen_errors::TaxonomyError>(())
     /// ```
     #[must_use]
     pub fn detail(&self, redact: &dyn Redact) -> String {

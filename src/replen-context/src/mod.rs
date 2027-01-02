@@ -89,7 +89,7 @@
 //! # Example
 //!
 //! ```
-//! use crate::replen_context::{Compiler, DataBlock, Input, Limits};
+//! use replen_base::replen_context::{Compiler, DataBlock, Input, Limits};
 //!
 //! let compiler = Compiler::new(Limits::default())?;
 //! let input = Input::new()
@@ -103,7 +103,7 @@
 //! let compiled = compiler.compile(&input)?;
 //! assert!(compiled.report().fits());
 //! assert!(compiled.text().starts_with("replen-context/2\n--- system ---"));
-//! # Ok::<(), crate::replen_context::ContextError>(())
+//! # Ok::<(), replen_base::replen_context::ContextError>(())
 //! ```
 
 #![deny(missing_docs)]

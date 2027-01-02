@@ -107,7 +107,7 @@
 //! summary and is checked by [`Role::validate_output`] directly.
 //!
 //! ```ignore
-//! use crate::replen_roles::reviewer::{Checkout, Contract};
+//! use replen_base::replen_roles::reviewer::{Checkout, Contract};
 //!
 //! // A checkout is the reviewer's own observations. There is no way to hand
 //! // the loop an implementer's report and have it count as evidence.

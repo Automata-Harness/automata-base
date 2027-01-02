@@ -34,7 +34,7 @@
 //! write; deleting the type would leave the refusal holding a wall on its own.
 //!
 //! ```compile_fail,E0271
-//! use crate::replen_roles::{ReadOnlyGrant, WriteCapability};
+//! use replen_base::replen_roles::{ReadOnlyGrant, WriteCapability};
 //!
 //! // The reviewer's grant type cannot hold a write, so a later edit cannot add
 //! // one to it.
@@ -43,7 +43,7 @@
 //! ```
 //!
 //! ```compile_fail,E0599
-//! use crate::replen_roles::{Grant, ReadOnlyGrant, WriteScope};
+//! use replen_base::replen_roles::{Grant, ReadOnlyGrant, WriteScope};
 //!
 //! // There is no conversion from a read-only grant to a writing one.
 //! let read_only = ReadOnlyGrant::new(vec![], vec![]);
