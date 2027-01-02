@@ -38,10 +38,7 @@ fn addon() -> Result<AddonName, Box<dyn std::error::Error>> {
 
 /// One checked-in component fixture.
 fn fixture(name: &str) -> Result<Vec<u8>, Box<dyn std::error::Error>> {
-    let path = PathBuf::from(concat!(env!("CARGO_MANIFEST_DIR"), "/src/replen-wasm"))
-        .join("tests")
-        .join("fixtures")
-        .join(name);
+    let path = PathBuf::from(concat!(env!("CARGO_MANIFEST_DIR"), "/fixtures/wasm")).join(name);
     Ok(fs::read(path)?)
 }
 

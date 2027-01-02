@@ -9,7 +9,7 @@ command -v cargo >/dev/null || {
     exit 2
 }
 bash scripts/ci/gates.sh
-for component in components/replen-daemon components/replen-ui-web components/replen-tui-lib components/replen-gui-lib components/replen-cli replend components/replen-web components/replen-tui components/replen-tui-mcp components/replen-gui components/replen-coord components/replen-bench components/replen-sandbox-exec; do
+for component in components/replen-daemon components/replen-ui-web components/replen-tui-lib components/replen-gui-lib components/replen-cli components/replend components/replen-web components/replen-tui components/replen-tui-mcp components/replen-gui components/replen-coord components/replen-bench components/replen-sandbox-exec; do
     if [ -f "$component/scripts/ci/gates.sh" ]; then
         (cd "$component" && bash scripts/ci/gates.sh)
     fi

@@ -14,7 +14,7 @@
 "components/replen-gui" = { repo = "replen-gui", kind = "rust", url = "../replen-gui.git", commit = "c48351f72634e9a0a55620fbaa06d88cdca0f835", branch = "feat/package-restructure" }
 "components/replen-coord" = { repo = "replen-coord", kind = "rust", url = "../replen-coord.git", commit = "d2c2c4271f7128f5f484962560f8158a4886064d", branch = "feat/package-restructure" }
 "components/replen-bench" = { repo = "replen-bench", kind = "rust", url = "../replen-bench.git", commit = "6e361b0036bee6da9469fe4d2b962dfca38f1089", branch = "feat/package-restructure" }
-"components/replen-sandbox-exec" = { repo = "replen-sandbox-exec", kind = "rust", url = "../replen-sandbox-exec.git", commit = "1ff21a57a408bd0a16be2952a544f5fd077fd7b9", branch = "feat/package-restructure" }
+"components/replen-sandbox-exec" = { repo = "replen-sandbox-exec", kind = "rust", url = "../replen-sandbox-exec.git", commit = "c572cab741ab56c76d6f58c1bd66fc71c2f7e79c", branch = "feat/package-restructure" }
 "plugins/sdk" = { repo = "replen-plugin-sdk", kind = "go", url = "../replen-plugin-sdk.git", commit = "4f3051ca92aaf9d49f6c4820124a5b2967cd2b35", branch = "dev" }
 "plugins/goal" = { repo = "replen-plugin-goal", kind = "go", url = "../replen-plugin-goal.git", commit = "1999ef1c1a3fc6e17f6a9f871b033d190d2ba0ec", branch = "dev" }
 "plugins/todo" = { repo = "replen-plugin-todo", kind = "go", url = "../replen-plugin-todo.git", commit = "a85963732d38799145451dabe288ab1fab662a87", branch = "dev" }
