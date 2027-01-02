@@ -88,7 +88,7 @@ script_dir() {
     while [ -L "$source" ]; do
         local directory
         directory=$(cd -P -- "$(dirname -- "$source")" && pwd)
-        source=$(readlink -- "$source")
+        source=$(readlink "$source")
         case $source in
         /*) ;;
         *) source=$directory/$source ;;
@@ -222,10 +222,16 @@ fi
 if command -v sha256sum >/dev/null 2>&1; then
     hash_file() { sha256sum -- "$1" | awk '{print $1}'; }
 elif command -v shasum >/dev/null 2>&1; then
-    hash_file() { shasum -a 256 -- "$1" | awk '{print $1}'; }
+    hash_file() { shasum -a 256 "$1" | awk '{print $1}'; }
 else
     die 2 "no sha256sum or shasum on PATH"
 fi
+
+install_file() {
+    local mode=$1 source=$2 target=$3
+    mkdir -p "$(dirname "$target")"
+    install -m "$mode" "$source" "$target"
+}
 
 # The interpreter the kernel will start. The kernel spawns `python3` by name,
 # so the program that matters is `python3` on the effective PATH, not a
@@ -340,22 +346,25 @@ verify_manifest() {
     # A file under the installed roots that the manifest does not name is a
     # second source of truth about what is installed. It is reported, not
     # silently ignored.
-    local -A listed=()
-    while IFS='  ' read -r hash relative; do
-        [ -n "$hash" ] || continue
-        case $hash in \#*) continue ;; esac
-        [ -n "$relative" ] && listed["$relative"]=1
-    done <"$manifest"
-    local file
-    while IFS= read -r -d '' file; do
+    local file relative
+    is_listed() {
+        local wanted=$1 hash listed_relative
+        while IFS='  ' read -r hash listed_relative; do
+            [ -n "$hash" ] || continue
+            case $hash in \#*) continue ;; esac
+            [ "$listed_relative" = "$wanted" ] && return 0
+        done <"$manifest"
+        return 1
+    }
+    while IFS= read -r file; do
         relative=${file#"$PREFIX/"}
-        [ -n "${listed[$relative]:-}" ] || {
+        if ! is_listed "$relative"; then
             warn "unlisted: $file"
             failed=1
-        }
+        fi
     done < <(
-        find "$LIB" -type f ! -name install.sha256 -print0 2>/dev/null
-        for name in "${BINARIES[@]}" replen-update; do [ -f "$BIN/$name" ] && printf '%s\0' "$BIN/$name"; done
+        find "$LIB" -type f ! -name install.sha256 -print 2>/dev/null
+        for name in "${BINARIES[@]}" replen-update; do [ -f "$BIN/$name" ] && printf '%s\n' "$BIN/$name"; done
     )
 
     [ "$failed" -eq 0 ] || return 1
@@ -412,9 +421,9 @@ build_binaries() {
 copy_runtime() {
     rm -rf -- "$RUNTIME"
     mkdir -p -- "$RUNTIME"
-    (cd "$REPO/python" && find replen_runtime replen -type f ! -name '*.pyc' ! -path '*/__pycache__/*' -print0) |
-        while IFS= read -r -d '' relative; do
-            install -D -m 0644 -- "$REPO/python/$relative" "$RUNTIME/$relative"
+    (cd "$REPO/python" && find replen_runtime replen -type f ! -name '*.pyc' ! -path '*/__pycache__/*' -print) |
+        while IFS= read -r relative; do
+            install_file 0644 "$REPO/python/$relative" "$RUNTIME/$relative"
         done
 }
 
@@ -433,9 +442,9 @@ install_dill() {
 copy_repl_tools() {
     rm -rf -- "$TOOLS"
     mkdir -p -- "$TOOLS"
-    (cd "$REPO/repl-tools" && find . -type f ! -name '*.pyc' ! -name '.git' ! -path '*/__pycache__/*' ! -path '*/.git/*' -print0) |
-        while IFS= read -r -d '' relative; do
-            install -D -m 0644 -- "$REPO/repl-tools/$relative" "$TOOLS/$relative"
+    (cd "$REPO/repl-tools" && find . -type f ! -name '*.pyc' ! -name '.git' ! -path '*/__pycache__/*' ! -path '*/.git/*' -print) |
+        while IFS= read -r relative; do
+            install_file 0644 "$REPO/repl-tools/$relative" "$TOOLS/$relative"
         done
 }
 
@@ -492,8 +501,8 @@ write_manifest() {
             [ -f "$BIN/$name" ] || continue
             printf '%s  %s\n' "$(hash_file "$BIN/$name")" "bin/$name"
         done
-        find "$LIB" -type f ! -name install.sha256 ! -name '*.tmp' -print0 | sort -z |
-            while IFS= read -r -d '' file; do
+        find "$LIB" -type f ! -name install.sha256 ! -name '*.tmp' -print | sort |
+            while IFS= read -r file; do
                 printf '%s  %s\n' "$(hash_file "$file")" "${file#"$PREFIX/"}"
             done
     } >"$temporary"
