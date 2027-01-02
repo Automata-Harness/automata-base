@@ -53,6 +53,15 @@ jobs:
         with:
           go-version: '1.22'
       - uses: astral-sh/setup-uv@38f3f104447c67c051c4a08e39b64a148898af3a
+      - name: Install Python 3.14
+        run: |
+          uv python install 3.14
+          python_bin="$(uv python find --no-project --managed-python 3.14)"
+          bindir="$RUNNER_TEMP/python-bin"
+          mkdir -p "$bindir"
+          ln -sf "$python_bin" "$bindir/python3"
+          ln -sf "$python_bin" "$bindir/python3.14"
+          echo "$bindir" >> "$GITHUB_PATH"
       - name: Install pinned release build tools
         run: |
           cargo install --locked wasm-bindgen-cli --version 0.2.130
@@ -67,6 +76,13 @@ jobs:
         env:
           REPLEN_SUBMODULE_TOKEN: ${{ steps.app.outputs.token }}
         run: bash scripts/ci/checkout-submodules.sh "$GITHUB_WORKSPACE"
+      - name: Warm locked dependency cache
+        run: |
+          cargo fetch --locked
+          for manifest in components/replen-*/Cargo.toml; do
+            cargo fetch --locked --manifest-path "$manifest"
+          done
+          cargo fetch --locked --manifest-path components/replen-ui-web/Cargo.toml --target wasm32-unknown-unknown
       - name: Verify tag and build reproducible target fragment
         env:
           TAG: ${{ github.event_name == 'push' && github.ref_name || inputs.tag }}
