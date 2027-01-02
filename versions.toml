@@ -3,7 +3,7 @@
 
 [components]
 "components/replen-daemon" = { repo = "replen-daemon", kind = "rust", url = "../replen-daemon.git", commit = "d5892e1a1697e60cc8515952a0fae68b63f9ecb6", branch = "feat/package-restructure" }
-"components/replen-ui-web" = { repo = "replen-ui-web", kind = "rust", url = "../replen-ui-web.git", commit = "2ad3f7bb925ff6c8016378d708cdc149862b241c", branch = "feat/package-restructure" }
+"components/replen-ui-web" = { repo = "replen-ui-web", kind = "rust", url = "../replen-ui-web.git", commit = "dff19be17bbaa56b4328b1e506fafde05866c9f5", branch = "feat/package-restructure" }
 "components/replen-tui-lib" = { repo = "replen-tui-lib", kind = "rust", url = "../replen-tui-lib.git", commit = "2e20a95fdc00ae4603aa6aba33a854c0ab444570", branch = "feat/package-restructure" }
 "components/replen-gui-lib" = { repo = "replen-gui-lib", kind = "rust", url = "../replen-gui-lib.git", commit = "3fb59bba19cc59958cbc4a36440900c2ad1b2c87", branch = "feat/package-restructure" }
 "components/replen-cli" = { repo = "replen-cli", kind = "rust", url = "../replen-cli.git", commit = "5f8287d9ab648d1732b941ca4fef09170b4c84a0", branch = "feat/package-restructure" }
