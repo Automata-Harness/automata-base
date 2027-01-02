@@ -487,7 +487,7 @@ copy_extras() {
 here=$(CDPATH='' cd -- "$(dirname -- "$0")" && pwd)
 exec python3 "$here/../lib/replen/updater.py" "$@"
 WRAPPER
-    chmod 0755 -- "$BIN/replen-update"
+    chmod 0755 "$BIN/replen-update"
 }
 
 write_manifest() {
