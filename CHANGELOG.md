@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.2.0
+
+- Restructure into 14 single-package repositories with `replen-base` as the
+  root library/umbrella and an embeddable `replen-daemon` library.
+- Publish `replen-base` 0.2.0 and `replen-daemon` 0.1.0 on crates.io; retire
+  the superseded crates.io package names.
+- Add signed release builds, the one-line signed installer, and update and
+  rollback verification.
+
 ## 0.1.0
 
 - Renamed the project, GitHub organization, repositories, crates, binaries,
