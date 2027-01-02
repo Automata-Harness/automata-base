@@ -1,0 +1,21 @@
+# SPDX-License-Identifier: MIT OR Apache-2.0
+# GitLab CI template: pass a webhook or pipeline event payload file to the same
+# runner. Protect REPLEN_FORGE_TOKEN as a masked project variable.
+stages:
+  - replen
+
+replen-handle:
+  stage: replen
+  image: python:3.14
+  rules:
+    - if: '$REPLEN_EVENT_FILE'
+  script:
+    - >-
+      python3 scripts/integrations/replen_ci.py handle
+      --provider gitlab
+      --event "$REPLEN_EVENT_FILE"
+      --api-base "$CI_API_V4_URL"
+      --repository "$CI_PROJECT_PATH"
+      --root "$CI_PROJECT_DIR"
+      --llm-provider mock
+      --policy "$REPLEN_POLICY_FILE"

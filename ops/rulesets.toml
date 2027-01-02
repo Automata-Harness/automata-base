@@ -1,0 +1,44 @@
+# Ruleset policy (rulesets-as-code). Evaluate on replen-staging, then apply
+# with --org replen-harness --apply after the public flip.
+# dev is linear and requires ci-required plus security checks; main accepts the
+# release merge commit from dev and requires ci-required, security checks and
+# source-is-release. Every PR requires one owner/maintainer approval through
+# CODEOWNERS. No bypass actors.
+[policy]
+required_check = "ci-required"
+owner = "flouffy0"
+dev_checks = ["ci-required", "secret-scan", "dependency-review"]
+main_extra_checks = ["source-is-release"]
+
+[ruleset.dev]
+target = "branch"
+include = ["refs/heads/dev"]
+enforcement = "active"
+required_approving_review_count = 1
+require_code_owner_review = true
+require_latest_push = true
+dismiss_stale = true
+require_conversation_resolution = true
+require_linear_history = true
+block_force_push = true
+block_deletion = true
+
+[ruleset.main]
+target = "branch"
+include = ["refs/heads/main"]
+enforcement = "active"
+required_approving_review_count = 1
+require_code_owner_review = true
+require_latest_push = true
+dismiss_stale = true
+require_conversation_resolution = true
+require_linear_history = false
+block_force_push = true
+block_deletion = true
+
+[ruleset.tags]
+target = "tag"
+include = ["refs/tags/v*"]
+enforcement = "active"
+block_update = true
+block_deletion = true

@@ -1,0 +1,19 @@
+{
+  "action": "completed",
+  "repository": {
+    "full_name": "owner/repo"
+  },
+  "workflow_run": {
+    "conclusion": "failure",
+    "head_branch": "feature/parser",
+    "head_sha": "feedface1234",
+    "html_url": "https://github.test/owner/repo/actions/runs/9001",
+    "id": 9001,
+    "name": "ci",
+    "pull_requests": [
+      {
+        "number": 11
+      }
+    ]
+  }
+}

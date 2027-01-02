@@ -1,0 +1,36 @@
+{
+  "id": "ci-failure-prompt",
+  "name": "CI failure prompt",
+  "enabled": true,
+  "trigger": {
+    "type": "event",
+    "topic": "tool.completed",
+    "filters": {
+      "status": "failed"
+    }
+  },
+  "conditions": [
+    {
+      "type": "field_equals",
+      "field": "tool.name",
+      "value": "cargo"
+    }
+  ],
+  "action": {
+    "type": "prompt",
+    "text": "Investigate the failing CI check and propose the smallest fix.",
+    "mode": "queue"
+  },
+  "policy": {
+    "requires_approval": false,
+    "max_concurrency": 1,
+    "timeout_ms": 60000,
+    "max_retries": 2,
+    "max_runs_per_hour": 6,
+    "max_tokens_per_run": 20000,
+    "on_failure": "disable"
+  },
+  "catch_up": "run_once",
+  "created_ms": 0,
+  "updated_ms": 0
+}

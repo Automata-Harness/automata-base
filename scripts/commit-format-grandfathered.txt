@@ -1,2 +1,3 @@
-# No grandfathered commits: pre-production history is one clean root commit.
+# Existing commits that cannot be reworded without rewriting shared history.
 # Format: <sha> <reason>. Entries are an admission, never an exemption.
+cd9f12d0e666d4e8786ff322b1fcd94d073dc49f imported base commit body line exceeded 80 columns; shared history is not rewritten

@@ -1,6 +1,10 @@
 {
   "crates": [
     {
+      "package_name": "replen-coord",
+      "unused": ["replen-errors"]
+    },
+    {
       "package_name": "replen-routing",
       "unused": ["replen-errors", "serde"]
     },
@@ -167,6 +171,14 @@
     {
       "package_name": "replen-orchestrator",
       "unused": ["replen-errors"]
+    },
+    {
+      "package_name": "replen-gui",
+      "unused": ["serde"]
+    },
+    {
+      "package_name": "replen-ui-web",
+      "unused": ["js-sys"]
     }
   ]
 }

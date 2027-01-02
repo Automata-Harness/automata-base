@@ -1,0 +1,8 @@
+go 1.22
+
+use (
+    ./plugins/sdk
+    ./plugins/goal
+    ./plugins/todo
+    ./plugins/ui-panels
+)

@@ -1,0 +1,84 @@
+[submodule "components/replen-daemon"]
+	path = components/replen-daemon
+	url = ../replen-daemon.git
+	branch = dev
+[submodule "components/replen-ui-web"]
+	path = components/replen-ui-web
+	url = ../replen-ui-web.git
+	branch = dev
+[submodule "components/replen-tui-lib"]
+	path = components/replen-tui-lib
+	url = ../replen-tui-lib.git
+	branch = dev
+[submodule "components/replen-gui-lib"]
+	path = components/replen-gui-lib
+	url = ../replen-gui-lib.git
+	branch = dev
+[submodule "components/replen-cli"]
+	path = components/replen-cli
+	url = ../replen-cli.git
+	branch = dev
+[submodule "components/replend"]
+	path = components/replend
+	url = ../replend.git
+	branch = dev
+[submodule "components/replen-web"]
+	path = components/replen-web
+	url = ../replen-web.git
+	branch = dev
+[submodule "components/replen-tui"]
+	path = components/replen-tui
+	url = ../replen-tui.git
+	branch = dev
+[submodule "components/replen-tui-mcp"]
+	path = components/replen-tui-mcp
+	url = ../replen-tui-mcp.git
+	branch = dev
+[submodule "components/replen-gui"]
+	path = components/replen-gui
+	url = ../replen-gui.git
+	branch = dev
+[submodule "components/replen-coord"]
+	path = components/replen-coord
+	url = ../replen-coord.git
+	branch = dev
+[submodule "components/replen-bench"]
+	path = components/replen-bench
+	url = ../replen-bench.git
+	branch = dev
+[submodule "components/replen-sandbox-exec"]
+	path = components/replen-sandbox-exec
+	url = ../replen-sandbox-exec.git
+	branch = dev
+[submodule "plugins/sdk"]
+	path = plugins/sdk
+	url = ../replen-plugin-sdk.git
+	branch = dev
+[submodule "plugins/goal"]
+	path = plugins/goal
+	url = ../replen-plugin-goal.git
+	branch = dev
+[submodule "plugins/todo"]
+	path = plugins/todo
+	url = ../replen-plugin-todo.git
+	branch = dev
+[submodule "plugins/ui-panels"]
+	path = plugins/ui-panels
+	url = ../replen-plugin-ui-panels.git
+	branch = dev
+[submodule "repl-tools/git"]
+	path = repl-tools/git
+	url = ../replen-tool-git.git
+	branch = dev
+[submodule "repl-tools/knowledge"]
+	path = repl-tools/knowledge
+	url = ../replen-tool-knowledge.git
+	branch = dev
+[submodule "repl-tools/todo"]
+	path = repl-tools/todo
+	url = ../replen-tool-todo.git
+	branch = dev
+[submodule "repl-tools/workspace"]
+	path = repl-tools/workspace
+	url = ../replen-tool-workspace.git
+	branch = dev

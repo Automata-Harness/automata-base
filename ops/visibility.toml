@@ -1,0 +1,18 @@
+# Expected repository visibility for the public release.
+# The 13 component/umbrella repositories are public after the ADR-0001 flip;
+# replen-staging stays private and is excluded from public rulesets.
+[repositories]
+replen = "public"
+replen-base = "public"
+replen-daemon = "public"
+replen-tui = "public"
+replen-gui = "public"
+replen-plugin-sdk = "public"
+replen-plugin-goal = "public"
+replen-plugin-todo = "public"
+replen-plugin-ui-panels = "public"
+replen-tool-git = "public"
+replen-tool-knowledge = "public"
+replen-tool-todo = "public"
+replen-tool-workspace = "public"
+replen-staging = "private"

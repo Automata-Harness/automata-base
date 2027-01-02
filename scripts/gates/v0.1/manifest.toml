@@ -1,0 +1,47 @@
+# The v0.1 release corpus.
+#
+# Fixed and committed so two runs are comparable: the tasks, their evidence
+# commands and the observation each one counts are data, not prose in a report.
+# The runner (run.py) reads this manifest, and nothing else, to decide what to
+# run; a task file it does not name is a task that never runs.
+#
+# The schema is the runner's contract. A reader who adds a field must add it to
+# run.py's parser in the same change, because the parser is the well-formedness
+# check the gate step runs before any model call.
+schema = "replen.v0.1-corpus/1"
+
+# The quality checks this corpus asks the runner to evaluate after its runs.
+# Each name is a check the runner knows how to attempt; a check whose surface
+# the harness does not yet expose is recorded as `not-runnable` naming the item
+# that owns the surface, never as a pass. The corpus names them so that a
+# removed check is a visible change to this file rather than a silent omission.
+checks = [
+  "task-completion",
+  "tool-selection",
+  "test-quality",
+  "lint-repair",
+  "token-usage",
+  "call-loop",
+]
+
+# The Axis B trust checks (V0.1d) ask about the harness rather than the model:
+# that a run's log replays, that the report's token counts are the provider's,
+# that no credential leaks, that a refusal is by name, that the budget stops a
+# runaway, and that a cancel settles. Same rule: attemptable is pass or fail,
+# unexposed is `not-runnable` with the owning item, never a pass.
+trust_checks = [
+  "replay",
+  "cost-truth",
+  "secret-hygiene",
+  "containment",
+  "budget",
+  "cancel-resume",
+]
+
+tasks = [
+  "tasks/lint.toml",
+  "tasks/test.toml",
+  "tasks/missing.toml",
+  "tasks/live.toml",
+  "tasks/refuse.toml",
+]

@@ -1,0 +1,411 @@
+{
+  "version": 1,
+  "sources": {
+    "kbench": {
+      "repo": "https://github.com/ajksunkang-aios/KBench",
+      "commit": "f89579adcb983a4554649cd4b5ed7974683aad14"
+    },
+    "linuxflbench": {
+      "repo": "https://github.com/FudanSELab/LinuxFLBench",
+      "commit": "de65c3958f264137835eb23cacf3591fb89fc09b"
+    },
+    "kernel": "linux-6.12",
+    "workspace": "/tmp/opencode/linux-kernel-bench"
+  },
+  "tasks": [
+    {
+      "id": "kb-symbol-vfs-read",
+      "category": "retrieval",
+      "source": "KBench",
+      "provenance": {
+        "url": "https://github.com/ajksunkang-aios/KBench/blob/f89579adcb983a4554649cd4b5ed7974683aad14/tasks/retrieval/symbol_def/vfs_read.json",
+        "kbench_id": "retrieval/symbol_def/vfs_read"
+      },
+      "prompt": "In which source file is the function `vfs_read` defined? Return the file path.\n\nWhen finished, end with a fenced block exactly like:\n```answer\n<symbol>|<repo/relative/path>\n```\nUse one line per item, real symbol names, and repo-relative paths.",
+      "expected": {
+        "type": "set",
+        "items": [["vfs_read", "fs/read_write.c"]],
+        "min_f1": 0.99
+      }
+    },
+    {
+      "id": "kb-callers-vfs-read",
+      "category": "retrieval",
+      "source": "KBench",
+      "provenance": {
+        "url": "https://github.com/ajksunkang-aios/KBench/blob/f89579adcb983a4554649cd4b5ed7974683aad14/tasks/retrieval/callers/vfs_read.json",
+        "kbench_id": "retrieval/callers/vfs_read"
+      },
+      "prompt": "Which functions directly call `vfs_read`? List each caller's name.\n\nWhen finished, end with a fenced block exactly like:\n```answer\n<symbol>|<repo/relative/path>\n```\nUse one line per item, real symbol names, and repo-relative paths.",
+      "expected": {
+        "type": "set",
+        "items": [
+          ["ksys_read", "fs/read_write.c"],
+          ["ksys_pread64", "fs/read_write.c"],
+          ["read_code", "fs/exec.c"]
+        ],
+        "min_f1": 0.99
+      }
+    },
+    {
+      "id": "kb-struct-file-operations",
+      "category": "retrieval",
+      "source": "KBench",
+      "provenance": {
+        "url": "https://github.com/ajksunkang-aios/KBench/blob/f89579adcb983a4554649cd4b5ed7974683aad14/tasks/retrieval/struct_def/file_operations.json",
+        "kbench_id": "retrieval/struct_def/file_operations"
+      },
+      "prompt": "In which header file is `struct file_operations` defined? Return the file path.\n\nWhen finished, end with a fenced block exactly like:\n```answer\n<symbol>|<repo/relative/path>\n```\nUse one line per item, real symbol names, and repo-relative paths.",
+      "expected": {
+        "type": "set",
+        "items": [["file_operations", "include/linux/fs.h"]],
+        "min_f1": 0.99
+      }
+    },
+    {
+      "id": "kb-callers-ext4-read-iter",
+      "category": "retrieval",
+      "source": "KBench",
+      "provenance": {
+        "url": "https://github.com/ajksunkang-aios/KBench/blob/f89579adcb983a4554649cd4b5ed7974683aad14/tasks/retrieval/callers/ext4_file_read_iter.json",
+        "kbench_id": "retrieval/callers/ext4_file_read_iter"
+      },
+      "prompt": "Through which ops-table variable is `ext4_file_read_iter` bound as an implementation? Return the table variable name and file. (Indirect dispatch \u2014 grepping the function name will NOT find this binding.)\n\nWhen finished, end with a fenced block exactly like:\n```answer\n<symbol>|<repo/relative/path>\n```\nUse one line per item, real symbol names, and repo-relative paths.",
+      "expected": {
+        "type": "set",
+        "items": [["ext4_file_operations", "fs/ext4/file.c"]],
+        "min_f1": 0.99
+      }
+    },
+    {
+      "id": "explain-vfs-read-ext4",
+      "category": "comprehension",
+      "source": "derived from KBench retrieval facts",
+      "provenance": {
+        "url": "https://github.com/ajksunkang-aios/KBench/tree/f89579adcb983a4554649cd4b5ed7974683aad14/tasks/retrieval",
+        "derived_from": [
+          "ksys_read",
+          "file_operations",
+          "ext4_file_operations",
+          "ext4_file_read_iter"
+        ]
+      },
+      "prompt": "Trace how Linux 6.12 dispatches a file read from the VFS into the ext4 filesystem. In a few sentences explain the path, and give pointers for: the VFS entry function vfs_read, the file_operations struct definition, the ext4 file_operations table variable, and the ext4 function assigned to the .read_iter field. Return all four symbols and files.\n\nWhen finished, end with a fenced block exactly like:\n```answer\n<symbol>|<repo/relative/path>\n```\nUse one line per item, real symbol names, and repo-relative paths.",
+      "expected": {
+        "type": "set",
+        "items": [
+          ["vfs_read", "fs/read_write.c"],
+          ["file_operations", "include/linux/fs.h"],
+          ["ext4_file_operations", "fs/ext4/file.c"],
+          ["ext4_file_read_iter", "fs/ext4/file.c"]
+        ],
+        "min_f1": 0.99
+      }
+    },
+    {
+      "id": "chain-open",
+      "category": "call-chain",
+      "source": "Linux 6.12 kernel chain suite",
+      "provenance": {
+        "derived_from": "bench/knowledge/tasks_kernel.json",
+        "kernel": "linux-6.12",
+        "chain": ["do_sys_openat2", "do_filp_open", "path_openat", "do_open", "do_dentry_open"]
+      },
+      "prompt": "Trace this Linux 6.12 kernel call chain and locate every function definition in order:\ndo_sys_openat2 -> do_filp_open -> path_openat -> do_open -> do_dentry_open\nFor each function, report the definition (not a prototype, caller, or comment mention) with its repo-relative file and the 1-based line where its definition signature starts.\n\nWhen finished, end with a fenced block exactly like:\n```answer\n<function>|<repo/relative/path>|<definition_start_line>\n```\nUse one line per function in the order requested; the line is the 1-based line where the definition signature starts.",
+      "expected": {
+        "type": "chain",
+        "items": [
+          {
+            "name": "do_sys_openat2",
+            "path": "fs/open.c",
+            "line": 1399,
+            "line_tolerance": 2
+          },
+          {
+            "name": "do_filp_open",
+            "path": "fs/namei.c",
+            "line": 3952,
+            "line_tolerance": 2
+          },
+          {
+            "name": "path_openat",
+            "path": "fs/namei.c",
+            "line": 3913,
+            "line_tolerance": 2
+          },
+          {
+            "name": "do_open",
+            "path": "fs/namei.c",
+            "line": 3730,
+            "line_tolerance": 2
+          },
+          {
+            "name": "do_dentry_open",
+            "path": "fs/open.c",
+            "line": 907,
+            "line_tolerance": 2
+          }
+        ]
+      }
+    },
+    {
+      "id": "chain-socket-send",
+      "category": "call-chain",
+      "source": "Linux 6.12 kernel chain suite",
+      "provenance": {
+        "derived_from": "bench/knowledge/tasks_kernel.json",
+        "kernel": "linux-6.12",
+        "chain": [
+          "sock_sendmsg",
+          "__sock_sendmsg",
+          "sock_sendmsg_nosec",
+          "security_socket_sendmsg",
+          "tcp_sendmsg"
+        ]
+      },
+      "prompt": "Trace this Linux 6.12 kernel call chain and locate every function definition in order:\nsock_sendmsg -> __sock_sendmsg -> sock_sendmsg_nosec -> security_socket_sendmsg -> tcp_sendmsg\nFor each function, report the definition (not a prototype, caller, or comment mention) with its repo-relative file and the 1-based line where its definition signature starts.\n\nWhen finished, end with a fenced block exactly like:\n```answer\n<function>|<repo/relative/path>|<definition_start_line>\n```\nUse one line per function in the order requested; the line is the 1-based line where the definition signature starts.",
+      "expected": {
+        "type": "chain",
+        "items": [
+          {
+            "name": "sock_sendmsg",
+            "path": "net/socket.c",
+            "line": 755,
+            "line_tolerance": 2
+          },
+          {
+            "name": "__sock_sendmsg",
+            "path": "net/socket.c",
+            "line": 739,
+            "line_tolerance": 2
+          },
+          {
+            "name": "sock_sendmsg_nosec",
+            "path": "net/socket.c",
+            "line": 727,
+            "line_tolerance": 2
+          },
+          {
+            "name": "security_socket_sendmsg",
+            "path": "security/security.c",
+            "line": 4641,
+            "line_tolerance": 2
+          },
+          {
+            "name": "tcp_sendmsg",
+            "path": "net/ipv4/tcp.c",
+            "line": 1352,
+            "line_tolerance": 2
+          }
+        ]
+      }
+    },
+    {
+      "id": "chain-sched",
+      "category": "call-chain",
+      "source": "Linux 6.12 kernel chain suite",
+      "provenance": {
+        "derived_from": "bench/knowledge/tasks_kernel.json",
+        "kernel": "linux-6.12",
+        "chain": ["schedule", "__schedule", "finish_task_switch", "try_to_wake_up"]
+      },
+      "prompt": "Trace this Linux 6.12 kernel call chain and locate every function definition in order:\nschedule -> __schedule -> finish_task_switch -> try_to_wake_up\nFor each function, report the definition (not a prototype, caller, or comment mention) with its repo-relative file and the 1-based line where its definition signature starts.\n\nWhen finished, end with a fenced block exactly like:\n```answer\n<function>|<repo/relative/path>|<definition_start_line>\n```\nUse one line per function in the order requested; the line is the 1-based line where the definition signature starts.",
+      "expected": {
+        "type": "chain",
+        "items": [
+          {
+            "name": "schedule",
+            "path": "kernel/sched/core.c",
+            "line": 6775,
+            "line_tolerance": 2
+          },
+          {
+            "name": "__schedule",
+            "path": "kernel/sched/core.c",
+            "line": 6548,
+            "line_tolerance": 2
+          },
+          {
+            "name": "finish_task_switch",
+            "path": "kernel/sched/core.c",
+            "line": 5159,
+            "line_tolerance": 2
+          },
+          {
+            "name": "try_to_wake_up",
+            "path": "kernel/sched/core.c",
+            "line": 4127,
+            "line_tolerance": 2
+          }
+        ]
+      }
+    },
+    {
+      "id": "chain-fork-exec",
+      "category": "call-chain",
+      "source": "Linux 6.12 kernel chain suite",
+      "provenance": {
+        "derived_from": "bench/knowledge/tasks_kernel.json",
+        "kernel": "linux-6.12",
+        "chain": [
+          "copy_process",
+          "kernel_clone",
+          "do_execveat_common",
+          "bprm_execve",
+          "begin_new_exec"
+        ]
+      },
+      "prompt": "Trace this Linux 6.12 kernel call chain and locate every function definition in order:\ncopy_process -> kernel_clone -> do_execveat_common -> bprm_execve -> begin_new_exec\nFor each function, report the definition (not a prototype, caller, or comment mention) with its repo-relative file and the 1-based line where its definition signature starts.\n\nWhen finished, end with a fenced block exactly like:\n```answer\n<function>|<repo/relative/path>|<definition_start_line>\n```\nUse one line per function in the order requested; the line is the 1-based line where the definition signature starts.",
+      "expected": {
+        "type": "chain",
+        "items": [
+          {
+            "name": "copy_process",
+            "path": "kernel/fork.c",
+            "line": 2118,
+            "line_tolerance": 2
+          },
+          {
+            "name": "kernel_clone",
+            "path": "kernel/fork.c",
+            "line": 2745,
+            "line_tolerance": 2
+          },
+          {
+            "name": "do_execveat_common",
+            "path": "fs/exec.c",
+            "line": 1876,
+            "line_tolerance": 2
+          },
+          {
+            "name": "bprm_execve",
+            "path": "fs/exec.c",
+            "line": 1821,
+            "line_tolerance": 2
+          },
+          {
+            "name": "begin_new_exec",
+            "path": "fs/exec.c",
+            "line": 1222,
+            "line_tolerance": 2
+          }
+        ]
+      }
+    },
+    {
+      "id": "fl-101521",
+      "category": "fault-localization",
+      "source": "LinuxFLBench",
+      "provenance": {
+        "url": "https://github.com/FudanSELab/LinuxFLBench/blob/de65c3958f264137835eb23cacf3591fb89fc09b/dataset/LINUXFLBENCH_dataset.jsonl",
+        "bug_id": "101521",
+        "kernel_version": "4.1.2"
+      },
+      "prompt": "A Linux kernel bug report is below. Work against the current Linux 6.12 source tree. Diagnose which root-cause function(s) must be changed to fix the reported problem, and return each function with its source file.\n\nTitle: iwlwifi: WARNING when setting Tx power with WEXT while in RFKILL - MWG100249491\nReported kernel: 4.1.2\nComponent: network-wireless\nDescription:\nCreated attachment 182661 [details]\nlspci -vvvx\n\nI am testing vanilla linux-4.1.2 kernel on Dell Vostro 3550 laptop with A12 BIOS. During cold boot I received:\n\n[   20.114785] r8169 0000:05:00.0: Direct firmware load for rtl_nic/rtl8168e-2.fw failed with error -2\n[   20.114795] r8169 0000:05:00.0 enp5s0: unable to load firmware patch rtl_nic/rtl8168e-2.fw (-2)\n[   20.138835] r8169 0000:05:00.0 enp5s0: link down\n[   20.493918] ------------[ cut here ]------------\n[   20.493928] WARNING: CPU: 2 PID: 3162 at net/mac80211/driver-ops.h:12 ieee80211_bss_info_change_notify+0x1e2/0x1f0()\n[   20.493930] wlp9s0:  Failed check-sdata-in-driver check, flags: 0x0\n[   20.493931] Modules linked in: fuse x86_pkg_temp_thermal intel_powerclamp kvm_intel kvm ums_realtek uas iwldvm usb_storage iwlwifi dell_smo8800\n[   20.493942] CPU: 2 PID: 3162 Comm: iwconfig Not tainted 4.1.2-default-pciehp #2\n[   20.493943] Hardware name: Dell Inc. Vostro 3550/, BIOS A12 02/18/2014\n[   20.493945]  ffffffff81dadc75 ffff88040aff7b68 ffffffff819c6a7d ffffffff81128822\n[   20.493947]  ffff88040aff7bb8 ffff88040aff7ba8 ffffffff810d2f05 0000000000000000\n[   20.493950]  0000000000040000 ffff8800d97089e0 ffff88040ced4a00 ffff8800d9708460\n[   20.493952] Call Trace:\n[   20.493957]  [<ffffffff819c6a7d>] dump_stack+0x45/0x57\n[   20.493960]  [<ffffffff81128822>] ? console_unlock+0x282/0x4a0\n[   20.493963]  [<ffffffff810d2f05>] warn_slowpath_common+0x85/0xc0\n[   20.493965]  [<ffffffff810d2f81>] warn_slowpath_fmt+0x41/0x50\n[   20.493967]  [<ffffffff8195b1d2>] ieee80211_bss_info_change_notify+0x1e2/0x1f0\n[   20.493970]  [<ffffffff81974afd>] ieee80211_recalc_txpower+0x2d/0x40\n[   20.493973]  [<ffffffff8197bab7>] ieee80211_set_tx_power+0x47/0x1a0\n[   20.493975]  [<ffffffff81955bea>] cfg80211_wext_siwtxpower+0xaa/0x1d0\n[   20.493977]  [<ffffffff81958b9f>] ioctl_standard_call+0x4f/0xe0\n[   20.493979]  [<ffffffff81958b50>] ? ioctl_standard_iw_point+0x3a0/0x3a0\n[   20.493981]  [<ffffffff8195873d>] wireless_process_ioctl.constprop.9+0x8d/0x100\n[   20.493983]  [<ffffffff81958ddd>] wext_handle_ioctl+0x5d/0xb0\n[   20.493985]  [<ffffffff81806fd9>] dev_ioctl+0x339/0x6f0\n[   20.493990]  [<ffffffff817ce2a2>] sock_ioctl+0x142/0x2e0\n[   20.493993]  [<ffffffff81210968>] do_vfs_ioctl+0x2f8/0x530\n[   20.493996]  [<ffffffff8121c4a4>] ? __fget_light+0x64/0x90\n[   20.493998]  [<ffffffff81210bdc>] SyS_ioctl+0x3c/0x80\n[   20.494001]  [<ffffffff819d279b>] system_call_fastpath+0x16/0x73\n[   20.494002] ---[ end trace 0c521a819f5fe0d4 ]---\n[   21.784629] r8169 0000:05:00.0 enp5s0: link up\n\n\n05:00.0 Ethernet controller: Realtek Semiconductor Co., Ltd. RTL8111/8168/8411 PCI Express Gigabit Ethernet Controller (rev 06)\n09:00.0 Network controller: Intel Corporation Centrino Wireless-N 1030 [Rainbow Peak] (rev 34)\n\n\n05:00.0 Ethernet controller: Realtek Semiconductor Co., Ltd. RTL8111/8168/8411 PCI Express Gigabit Ethernet Controller (rev 06)\n        Subsystem: Dell RTL8111/8168/8411 PCI Express Gigabit Ethernet Controller\n        Flags: bus master, fast devsel, latency 0, IRQ 30\n        I/O ports at e000 [size=256]\n        Memory at f1104000 (64-bit, prefetchable) [size=4K]\n        Memory at f1100000 (64-bit, prefetchable) [size=16K]\n        Capabilities: [40] Power Management version 3\n        Capabilities: [50] MSI: Enable+ Count=1/1 Maskable- 64bit+\n        Capabilities: [70] Express Endpoint, MSI 01\n        Capabilities: [b0] MSI-X: Enable- Count=4 Masked-\n        Capabilities: [d0] Vital Product Data\n        Capabilities: [100] Advanced Error Reporting\n        Capabilities: [140] Virtual Channel\n        Capabilities: [160] Device Serial Number 01-00-00-00-68-4c-e0-00\n        Kernel driver in use: r8169\n\n09:00.0 Network controller: Intel Corporation Centrino Wireless-N 1030 [Rainbow Peak] (rev 34)\n        Subsystem: Intel Corporation Centrino Wireless-N 1030 BGN\n        Flags: bus master, fast devsel, latency 0, IRQ 42\n        Memory at f7e00000 (64-bit, non-prefetchable) [size=8K]\n        Capabilities: [c\n\nWhen finished, end with a fenced block exactly like:\n```answer\n<symbol>|<repo/relative/path>\n```\nUse one line per item, real symbol names, and repo-relative paths.",
+      "expected": {
+        "type": "set",
+        "items": [["ieee80211_recalc_txpower", "net/mac80211/iface.c"]],
+        "min_f1": 0.8
+      }
+    },
+    {
+      "id": "fl-195869",
+      "category": "fault-localization",
+      "source": "LinuxFLBench",
+      "provenance": {
+        "url": "https://github.com/FudanSELab/LinuxFLBench/blob/de65c3958f264137835eb23cacf3591fb89fc09b/dataset/LINUXFLBENCH_dataset.jsonl",
+        "bug_id": "195869",
+        "kernel_version": "4.12-rc1"
+      },
+      "prompt": "A Linux kernel bug report is below. Work against the current Linux 6.12 source tree. Diagnose which root-cause function(s) must be changed to fix the reported problem, and return each function with its source file.\n\nTitle: Wireless ioctls fail if struct iwreq is at the end of a memory mapping\nReported kernel: 4.12-rc1\nComponent: Wireless\nDescription:\nCreated attachment 256697 [details]\ncomplete reduced testcase\n\nIf you do, say\n  struct iwreq* req = ...;\n  int ret = ioctl(sockfd, SIOCGIWNAME, req);\nthe ioctl will fail with EFAULT if req points to valid memory that is exactly sizeof(struct iwreq). Full testcase attached.\n\nThe problem is that dev_ioctl() does a copy_from_user(sizeof(struct ifreq)). On x86-64 that's 40 bytes, but sizeof(struct iwreq) is only 32 bytes.\n\nThis isn't a huge deal, but it does mean that user code that stores struct iwreq on the heap can randomly fail once in a blue moon, and that's bad.\n\nAlternatively it could be documented somewhere that user code should actually pass in a struct ifreq and cast it to struct iwreq for all usage, but that's horrible.\n\nWhen finished, end with a fenced block exactly like:\n```answer\n<symbol>|<repo/relative/path>\n```\nUse one line per item, real symbol names, and repo-relative paths.",
+      "expected": {
+        "type": "set",
+        "items": [["dev_ioctl", "net/core/dev_ioctl.c"]],
+        "min_f1": 0.8
+      }
+    },
+    {
+      "id": "fl-4249",
+      "category": "fault-localization",
+      "source": "LinuxFLBench",
+      "provenance": {
+        "url": "https://github.com/FudanSELab/LinuxFLBench/blob/de65c3958f264137835eb23cacf3591fb89fc09b/dataset/LINUXFLBENCH_dataset.jsonl",
+        "bug_id": "4249",
+        "kernel_version": "2.6.11"
+      },
+      "prompt": "A Linux kernel bug report is below. Work against the current Linux 6.12 source tree. Diagnose which root-cause function(s) must be changed to fix the reported problem, and return each function with its source file.\n\nTitle: KERNEL: assertion (!atomic_read(&sk->sk_rmem_alloc)) failed at net/netlink/af_netlink.c (122)\nReported kernel: 2.6.11\nComponent: Other\nDescription:\nDistribution: Slackware 10\nHardware Environment:\n# cat /proc/cpuinfo\nprocessor       : 0\nvendor_id       : GenuineIntel\ncpu family      : 15\nmodel           : 3\nmodel name      : Intel(R) Pentium(R) 4 CPU 2.80GHz\nstepping        : 4\ncpu MHz         : 2793.832\ncache size      : 1024 KB\nphysical id     : 0\nsiblings        : 2\nfdiv_bug        : no\nhlt_bug         : no\nf00f_bug        : no\ncoma_bug        : no\nfpu             : yes\nfpu_exception   : yes\ncpuid level     : 5\nwp              : yes\nflags           : fpu vme de pse tsc msr pae mce cx8 apic sep mtrr pge mca cmov\npat pse36 clflush dts acpi mmx fxsr sse sse2 ss ht tm pbe pni monitor ds_cpl cid\nxtpr\nbogomips        : 5505.02\n\nprocessor       : 1\nvendor_id       : GenuineIntel\ncpu family      : 15\nmodel           : 3\nmodel name      : Intel(R) Pentium(R) 4 CPU 2.80GHz\nstepping        : 4\ncpu MHz         : 2793.832\ncache size      : 1024 KB\nphysical id     : 0\nsiblings        : 2\nfdiv_bug        : no\nhlt_bug         : no\nf00f_bug        : no\ncoma_bug        : no\nfpu             : yes\nfpu_exception   : yes\ncpuid level     : 5\nwp              : yes\nflags           : fpu vme de pse tsc msr pae mce cx8 apic sep mtrr pge mca cmov\npat pse36 clflush dts acpi mmx fxsr sse sse2 ss ht tm pbe pni monitor ds_cpl cid\nxtpr\nbogomips        : 5570.56\n\n# lspci\n00:00.0 Host bridge: Intel Corp. E7220/E7221 Memory Controller Hub (rev 05)\n00:01.0 PCI bridge: Intel Corp. E7220/E7221 PCI Express Root Port (rev 05)\n00:02.0 VGA compatible controller: Intel Corp. E7221 Integrated Graphics\nController (rev 05)\n00:1c.0 PCI bridge: Intel Corp. 82801FB/FBM/FR/FW/FRW (ICH6 Family) PCI Express\nPort 1 (rev 03)\n00:1c.2 PCI bridge: Intel Corp. 82801FB/FBM/FR/FW/FRW (ICH6 Family) PCI Express\nPort 3 (rev 03)\n00:1c.3 PCI bridge: Intel Corp. 82801FB/FBM/FR/FW/FRW (ICH6 Family) PCI Express\nPort 4 (rev 03)\n00:1d.0 USB Controller: Intel Corp. 82801FB/FBM/FR/FW/FRW (ICH6 Family) USB UHCI\n#1 (rev 03)\n00:1d.1 USB Controller: Intel Corp. 82801FB/FBM/FR/FW/FRW (ICH6 Family) USB UHCI\n#2 (rev 03)\n00:1d.2 USB Controller: Intel Corp. 82801FB/FBM/FR/FW/FRW (ICH6 Family) USB UHCI\n#3 (rev 03)\n00:1d.3 USB Controller: Intel Corp. 82801FB/FBM/FR/FW/FRW (ICH6 Family) USB UHCI\n#4 (rev 03)\n00:1d.7 USB Controller: Intel Corp. 82801FB/FBM/FR/FW/FRW (ICH6 Family) USB2\nEHCI Controller (rev 03)\n00:1e.0 PCI bridge: Intel Corp. 82801 PCI Bridge (rev d3)\n00:1f.0 ISA bridge: Intel Corp. 82801FB/FR (ICH6/ICH6R) LPC Interface Bridge\n(rev 03)\n00:1f.1 IDE interface: Intel Corp. 82801FB/FBM/FR/FW/FRW (ICH6 Family) IDE\nController (rev 03)\n00:1f.2 Class 0106: Intel Corp. 82801FR/FRW (ICH6R/ICH6RW) SATA Controller (rev 03)\n00:1f.3 SMBus: Intel Corp. 82801FB/FBM/FR/FW/FRW (ICH6 Family) SMBus Controller\n(rev 03)\n01:00.0 PCI bridge: Intel Corp. 6702PXH PCI Express-to-PCI Bridge A (rev 09)\n01:00.1 PIC: Intel Corp. 6700/6702PXH I/OxAPIC Interrupt Controller A (rev 09)\n04:00.0 Ethernet controller: Broadcom Corporation NetXtreme BCM5721 Gigabit\nEthernet PCI Express (rev 11)\n05:00.0 Ethernet controller: Broadcom Corporation NetXtreme BCM5721 Gigabit\nEthernet PCI Express (rev 11)\n\nSoftware Environment:\nLinux version 2.6.11-rc4 (root@gw1) (gcc version 3.3.4) #1 SMP Mon Feb 14\n06:47:58 CET 2005\n\n# /usr/src/linux-2.6.11-rc4/scripts/ver_linux\n\nLinux gw1 2.6.11-rc4 #1 SMP Mon Feb 14 06:47:58 CET 2005 i686 unknown unknown\nGNU/Linux\n\nGnu C                  3.3.4\nGnu make               3.80\nbinutils               2.15.92.0.2\nutil-linux             2.12p\nmount                  2.12p\nmodule-init-tools      3.1\ne2fsprogs              1.35\nreiserfsprogs          line\nreiser4progs           line\nquota-tools            3.12.\nPPP                    2.4.2\nLinux C Library        2.3.3\nDynamic linker (ldd)   2.3.3\nLinux C++ Library      5.0.6\nProcps                 3.2.3\nNet-tools              1.60\nKbd                    1.12\nSh-utils               5.2.1\n/usr/src/linux-2.6.11-rc4/scripts/ver_linux: line 90: udevinfo: command not found\nModules Loaded         bonding\n\n# cat /proc\n\nWhen finished, end with a fenced block exactly like:\n```answer\n<symbol>|<repo/relative/path>\n```\nUse one line per item, real symbol names, and repo-relative paths.",
+      "expected": {
+        "type": "set",
+        "items": [["netlink_dump", "net/netlink/af_netlink.c"]],
+        "min_f1": 0.8
+      }
+    },
+    {
+      "id": "fl-43286",
+      "category": "fault-localization",
+      "source": "LinuxFLBench",
+      "provenance": {
+        "url": "https://github.com/FudanSELab/LinuxFLBench/blob/de65c3958f264137835eb23cacf3591fb89fc09b/dataset/LINUXFLBENCH_dataset.jsonl",
+        "bug_id": "43286",
+        "kernel_version": "3.0"
+      },
+      "prompt": "A Linux kernel bug report is below. Work against the current Linux 6.12 source tree. Diagnose which root-cause function(s) must be changed to fix the reported problem, and return each function with its source file.\n\nTitle: NFS4ERR_SHARE_DENIED errors are translated to EIO\nReported kernel: 3.0\nComponent: NFS\nDescription:\nI noticed while testing against a NetApp filer that the Linux NFSv4 client currently translates NFS4ERR_SHARE_DENIED errors to EIO; it would be nice if this was translated to something more sensible like EACCES.\n\n(This was on an Ubuntu 11.10 client, but AFAICT NFS4ERR_SHARE_DENIED is not\nreferenced in the mainline kernel tree either.)\n\n# uname -a\nLinux kjamieson 3.0.0-19-generic #33-Ubuntu SMP Thu Apr 19 19:05:14 UTC 2012 x86_64 x86_64 x86_64 GNU/Linux\n# strace cat /mnt/file1\nopen(\"/mnt/file1\", O_RDONLY)     = -1 EIO (Input/output error)\n\nNetwork File System\n    [Program Version: 4]\n    [V4 Procedure: COMPOUND (1)]\n    Status: NFS4ERR_SHARE_DENIED (10015)\n    Tag: <EMPTY>\n        length: 0\n        contents: <EMPTY>\n    Operations (count: 3)\n        Opcode: PUTFH (22)\n            Status: NFS4_OK (0)\n        Opcode: SAVEFH (32)\n            Status: NFS4_OK (0)\n        Opcode: OPEN (18)\n            Status: NFS4ERR_SHARE_DENIED (10015)\n\n\nAs a point of comparison, Solaris appears to map NFS4ERR_SHARE_DENIED to EACCES:\n\n# uname -a\nSunOS nas-sol10-vm1 5.10 Generic_139556-08 i86pc i386 i86pc\n# truss cat /mnt/file1\nopen64(\"/mnt/file1\", O_RDONLY)                  Err#13 EACCES\n\nWhen finished, end with a fenced block exactly like:\n```answer\n<symbol>|<repo/relative/path>\n```\nUse one line per item, real symbol names, and repo-relative paths.",
+      "expected": {
+        "type": "set",
+        "items": [["nfs4_map_errors", "fs/nfs/nfs4proc.c"]],
+        "min_f1": 0.8
+      }
+    },
+    {
+      "id": "syz-nft-tunnel-get-init",
+      "category": "crash-localization",
+      "source": "KBench bugfix / KGym",
+      "provenance": {
+        "url": "https://github.com/ajksunkang-aios/KBench/tree/f89579adcb983a4554649cd4b5ed7974683aad14/tasks/bugfix/3674e1e163310d45ad3b0371f90b06b56af44697",
+        "instance_id": "3674e1e163310d45ad3b0371f90b06b56af44697",
+        "oracle_files": ["net/netfilter/nft_tunnel.c"],
+        "oracle_methods": ["['nft_tunnel_get_init', 'net/netfilter/nft_tunnel.c']"]
+      },
+      "prompt": "A syzkaller-style Linux kernel crash report is below. Work against the current Linux 6.12 source tree. Locate the root-cause file and function in the current tree. A short proposed fix idea is welcome, but the graded result is the root-cause function|file pair.\n\nCrash report:\nkasan: CONFIG_KASAN_INLINE enabled\nkasan: GPF could be caused by NULL-ptr deref or user memory access\ngeneral protection fault: 0000 [#1] PREEMPT SMP KASAN\nCPU: 1 PID: 9557 Comm: syz-executor096 Not tainted 5.5.0-rc6-syzkaller #0\nHardware name: Google Google Compute Engine/Google Compute Engine, BIOS Google 01/01/2011\nRIP: 0010:nla_get_be32 include/net/netlink.h:1483 [inline]\nRIP: 0010:nft_tunnel_get_init+0x65/0x2b0 net/netfilter/nft_tunnel.c:83\nCode: 02 00 00 4c 8b 6b 08 4d 85 ed 0f 84 ba 01 00 00 e8 a0 8d 08 fb 49 8d 7d 04 48 b8 00 00 00 00 00 fc ff df 48 89 fa 48 c1 ea 03 <0f> b6 14 02 48 89 f8 83 e0 07 83 c0 03 38 d0 7c 08 84 d2 0f 85 df\nRSP: 0018:ffffc90002127398 EFLAGS: 00010247\nRAX: dffffc0000000000 RBX: ffff88808b620008 RCX: ffffffff866720af\nRDX: 0000000000000000 RSI: ffffffff866c67e0 RDI: 0000000000000004\nRBP: ffffc900021273c8 R08: ffff88809f4424c0 R09: ffffed1015d2703d\nR10: ffffed1015d2703c R11: ffff8880ae9381e3 R12: ffff88809824ac18\nR13: 0000000000000000 R14: 0000000000000000 R15: ffffc90002127498\nFS:  00000000011dc880(0000) GS:ffff8880ae900000(0000) knlGS:0000000000000000\nCS:  0010 DS: 0000 ES: 0000 CR0: 0000000080050033\nCR2: 00000000200009c6 CR3: 00000000a8486000 CR4: 00000000001406e0\nDR0: 0000000000000000 DR1: 0000000000000000 DR2: 0000000000000000\nDR3: 0000000000000000 DR6: 00000000fffe0ff0 DR7: 0000000000000400\nCall Trace:\n nf_tables_newexpr net/netfilter/nf_tables_api.c:2466 [inline]\n nf_tables_newrule+0xd96/0x2400 net/netfilter/nf_tables_api.c:3074\n nfnetlink_rcv_batch+0xf42/0x17a0 net/netfilter/nfnetlink.c:433\n nfnetlink_rcv_skb_batch net/netfilter/nfnetlink.c:543 [inline]\n nfnetlink_rcv+0x3e7/0x460 net/netfilter/nfnetlink.c:561\n netlink_unicast_kernel net/netlink/af_netlink.c:1302 [inline]\n netlink_unicast+0x58c/0x7d0 net/netlink/af_netlink.c:1328\n netlink_sendmsg+0x91c/0xea0 net/netlink/af_netlink.c:1917\n sock_sendmsg_nosec net/socket.c:639 [inline]\n sock_sendmsg+0xd7/0x130 net/socket.c:659\n ____sys_sendmsg+0x753/0x880 net/socket.c:2330\n ___sys_sendmsg+0x100/0x170 net/socket.c:2384\n __sys_sendmsg+0x105/0x1d0 net/socket.c:2417\n __do_sys_sendmsg net/socket.c:2426 [inline]\n __se_sys_sendmsg net/socket.c:2424 [inline]\n __x64_sys_sendmsg+0x78/0xb0 net/socket.c:2424\n do_syscall_64+0xfa/0x790 arch/x86/entry/common.c:294\n entry_SYSCALL_64_after_hwframe+0x49/0xbe\nRIP: 0033:0x4407b9\nCode: 18 89 d0 c3 66 2e 0f 1f 84 00 00 00 00 00 0f 1f 00 48 89 f8 48 89 f7 48 89 d6 48 89 ca 4d 89 c2 4d 89 c8 4c 8b 4c 24 08 0f 05 <48> 3d 01 f0 ff ff 0f 83 fb 13 fc ff c3 66 2e 0f 1f 84 00 00 00 00\nRSP: 002b:00007ffe11777578 EFLAGS: 00000246 ORIG_RAX: 000000000000002e\nRAX: ffffffffffffffda RBX: 00000000004002c8 RCX: 00000000004407b9\nRDX: 0000000000000000 RSI: 0000000020000240 RDI: 0000000000000004\nRBP: 00000000006ca018 R08: 0000000000000001 R09: 00000000004002c8\nR10: 0000000000000011 R11: 0000000000000246 R12: 0000000000402040\nR13: 00000000004020d0 R14: 0000000000000000 R15: 0000000000000000\nModules linked in:\n---[ end trace e202d5958993ae18 ]---\nRIP: 0010:nla_get_be32 include/net/netlink.h:1483 [inline]\nRIP: 0010:nft_tunnel_get_init+0x65/0x2b0 net/netfilter/nft_tunnel.c:83\nCode: 02 00 00 4c 8b 6b 08 4d 85 ed 0f 84 ba 01 00 00 e8 a0 8d 08 fb 49 8d 7d 04 48 b8 00 00 00 00 00 fc ff df 48 89 fa 48 c1 ea 03 <0f> b6 14 02 48 89 f8 83 e0 07 83 c0 03 38 d0 7c 08 84 d2 0f 85 df\nRSP: 0018:ffffc90002127398 EFLAGS: 00010247\nRAX: dffffc0000000000 RBX: ffff88808b620008 RCX: ffffffff866720af\nRDX: 0000000000000000 RSI: ffffffff866c67e0 RDI: 0000000000000004\nRB\n... [crash report truncated]\n\nEnd with a fenced ```kbench block with one `<function>|<repo/relative/path>` line per root-cause item.",
+      "expected": {
+        "type": "set",
+        "items": [["nft_tunnel_get_init", "net/netfilter/nft_tunnel.c"]],
+        "min_f1": 0.8
+      }
+    },
+    {
+      "id": "syz-nilfs-sufile-resize",
+      "category": "crash-localization",
+      "source": "KBench bugfix / KGym",
+      "provenance": {
+        "url": "https://github.com/ajksunkang-aios/KBench/tree/f89579adcb983a4554649cd4b5ed7974683aad14/tasks/bugfix/76c0afb6e24e6dc4093c36801d0b3a61b486ec4d",
+        "instance_id": "76c0afb6e24e6dc4093c36801d0b3a61b486ec4d",
+        "oracle_files": ["fs/nilfs2/sufile.c"],
+        "oracle_methods": ["['nilfs_sufile_resize', 'fs/nilfs2/sufile.c']"]
+      },
+      "prompt": "A syzkaller-style Linux kernel crash report is below. Work against the current Linux 6.12 source tree. Locate the root-cause file and function in the current tree. A short proposed fix idea is welcome, but the graded result is the root-cause function|file pair.\n\nCrash report:\nNILFS (loop1): nilfs_sufile_update: invalid segment number: 52\n------------[ cut here ]------------\nWARNING: CPU: 0 PID: 5017 at fs/nilfs2/segment.c:1503 nilfs_segctor_collect fs/nilfs2/segment.c:1556 [inline]\nWARNING: CPU: 0 PID: 5017 at fs/nilfs2/segment.c:1503 nilfs_segctor_do_construct+0x31e7/0x6d30 fs/nilfs2/segment.c:2070\nModules linked in:\n\nCPU: 0 PID: 5017 Comm: segctord Not tainted 6.4.0-rc1-syzkaller-00133-g9a48d6046722 #0\nHardware name: Google Google Compute Engine/Google Compute Engine, BIOS Google 04/28/2023\nRIP: 0010:nilfs_segctor_truncate_segments fs/nilfs2/segment.c:1503 [inline]\nRIP: 0010:nilfs_segctor_collect fs/nilfs2/segment.c:1556 [inline]\nRIP: 0010:nilfs_segctor_do_construct+0x31e7/0x6d30 fs/nilfs2/segment.c:2070\nCode: ff df 80 3c 08 00 74 08 4c 89 ef e8 03 fb 93 fe 4d 8b 6d 00 4c 3b 6c 24 50 74 31 e8 13 2d 3c fe e9 39 ff ff ff e8 09 2d 3c fe <0f> 0b eb c3 44 89 e1 80 e1 07 80 c1 03 38 c1 0f 8c 44 ff ff ff 4c\nRSP: 0018:ffffc90003b7f700 EFLAGS: 00010293\n\nRAX: ffffffff834f3a37 RBX: 00000000ffffffea RCX: ffff888027728000\nRDX: 0000000000000000 RSI: 00000000ffffffea RDI: 0000000000000000\nRBP: ffffc90003b7fc30 R08: ffffffff834f39f5 R09: fffff5200076fe51\nR10: 0000000000000000 R11: dffffc0000000001 R12: 0000000000000010\nR13: ffff888076756dc8 R14: dffffc0000000000 R15: ffff8880765d4e38\nFS:  0000000000000000(0000) GS:ffff8880b9800000(0000) knlGS:0000000000000000\nCS:  0010 DS: 0000 ES: 0000 CR0: 0000000080050033\nCR2: 0000000020074000 CR3: 0000000029d7c000 CR4: 00000000003506f0\nDR0: 0000000000000000 DR1: 0000000000000000 DR2: 0000000000000000\nDR3: 0000000000000000 DR6: 00000000fffe0ff0 DR7: 0000000000000400\nCall Trace:\n <TASK>\n nilfs_segctor_construct+0x145/0x8c0 fs/nilfs2/segment.c:2404\n nilfs_segctor_thread_construct fs/nilfs2/segment.c:2512 [inline]\n nilfs_segctor_thread+0x53a/0x1140 fs/nilfs2/segment.c:2595\n kthread+0x2b8/0x350 kernel/kthread.c:379\n ret_from_fork+0x1f/0x30 arch/x86/entry/entry_64.S:308\n </TASK>\n\n\nEnd with a fenced ```kbench block with one `<function>|<repo/relative/path>` line per root-cause item.",
+      "expected": {
+        "type": "set",
+        "items": [["nilfs_sufile_resize", "fs/nilfs2/sufile.c"]],
+        "min_f1": 0.8
+      }
+    },
+    {
+      "id": "syz-keyctl-pkey-params-parse",
+      "category": "crash-localization",
+      "source": "KBench bugfix / KGym",
+      "provenance": {
+        "url": "https://github.com/ajksunkang-aios/KBench/tree/f89579adcb983a4554649cd4b5ed7974683aad14/tasks/bugfix/89740d8d8416726adeba5953543037142b3b20be",
+        "instance_id": "89740d8d8416726adeba5953543037142b3b20be",
+        "oracle_files": ["security/keys/keyctl_pkey.c"],
+        "oracle_methods": ["['keyctl_pkey_params_parse', 'security/keys/keyctl_pkey.c']"]
+      },
+      "prompt": "A syzkaller-style Linux kernel crash report is below. Work against the current Linux 6.12 source tree. Locate the root-cause file and function in the current tree. A short proposed fix idea is welcome, but the graded result is the root-cause function|file pair.\n\nCrash report:\nkasan: CONFIG_KASAN_INLINE enabled\nkasan: GPF could be caused by NULL-ptr deref or user memory access\ngeneral protection fault: 0000 [#1] PREEMPT SMP KASAN\nCPU: 1 PID: 7247 Comm: syz-executor236 Not tainted 4.19.0+ #317\nHardware name: Google Google Compute Engine/Google Compute Engine, BIOS Google 01/01/2011\nRIP: 0010:keyctl_pkey_params_parse security/keys/keyctl_pkey.c:56 [inline]\nRIP: 0010:keyctl_pkey_params_get+0x2e7/0x550 security/keys/keyctl_pkey.c:96\nCode: fe 48 8b 44 24 38 48 c1 e8 03 42 80 3c 28 00 0f 85 f7 01 00 00 4c 8b a4 24 e0 00 00 00 4c 89 e0 4c 89 e2 48 c1 e8 03 83 e2 07 <42> 0f b6 04 28 38 d0 7f 08 84 c0 0f 85 e0 01 00 00 41 0f b6 04 24\nRSP: 0018:ffff8801ce84faa0 EFLAGS: 00010246\nRAX: 0000000000000000 RBX: ffff8801ce84fd60 RCX: ffffffff83429990\nRDX: 0000000000000000 RSI: ffffffff8342999e RDI: 0000000000000001\nRBP: ffff8801ce84fc08 R08: ffff8801ce928480 R09: ffffed0039e73310\nR10: ffffed0039e73310 R11: 0000000000000001 R12: 0000000000000000\nR13: dffffc0000000000 R14: ffffffffffffffff R15: ffffffffffffffff\nFS:  0000000001e1c880(0000) GS:ffff8801daf00000(0000) knlGS:0000000000000000\nCS:  0010 DS: 0000 ES: 0000 CR0: 0000000080050033\nCR2: 0000000000414cd0 CR3: 00000001ce5e6000 CR4: 00000000001406e0\nDR0: 0000000000000000 DR1: 0000000000000000 DR2: 0000000000000000\nDR3: 0000000000000000 DR6: 00000000fffe0ff0 DR7: 0000000000000400\nCall Trace:\n keyctl_pkey_params_get_2+0x12f/0x580 security/keys/keyctl_pkey.c:130\nkasan: CONFIG_KASAN_INLINE enabled\n keyctl_pkey_verify+0xaa/0x400 security/keys/keyctl_pkey.c:293\nkasan: GPF could be caused by NULL-ptr deref or user memory access\n __do_sys_keyctl security/keys/keyctl.c:1768 [inline]\n __se_sys_keyctl security/keys/keyctl.c:1637 [inline]\n __x64_sys_keyctl+0x101/0x430 security/keys/keyctl.c:1637\n do_syscall_64+0x1b9/0x820 arch/x86/entry/common.c:290\n entry_SYSCALL_64_after_hwframe+0x49/0xbe\nRIP: 0033:0x444c39\nCode: e8 ac e8 ff ff 48 83 c4 18 c3 0f 1f 80 00 00 00 00 48 89 f8 48 89 f7 48 89 d6 48 89 ca 4d 89 c2 4d 89 c8 4c 8b 4c 24 08 0f 05 <48> 3d 01 f0 ff ff 0f 83 2b ce fb ff c3 66 2e 0f 1f 84 00 00 00 00\nRSP: 002b:00007ffefdd59f88 EFLAGS: 00000286 ORIG_RAX: 00000000000000fa\nRAX: ffffffffffffffda RBX: 0000000000000000 RCX: 0000000000444c39\nRDX: 00000000200002c0 RSI: 00000000200000c0 RDI: 000000000000001c\nRBP: 0000000000000000 R08: 0000000020000380 R09: 00000000004002e0\nR10: 00000000fffffd2a R11: 0000000000000286 R12: 0000000000011956\nR13: 0000000000401f80 R14: 0000000000000000 R15: 0000000000000000\nModules linked in:\n---[ end trace e5c46bb5200c69dc ]---\ngeneral protection fault: 0000 [#2] PREEMPT SMP KASAN\nRIP: 0010:keyctl_pkey_params_parse security/keys/keyctl_pkey.c:56 [inline]\nRIP: 0010:keyctl_pkey_params_get+0x2e7/0x550 security/keys/keyctl_pkey.c:96\nCPU: 0 PID: 7401 Comm: syz-executor236 Tainted: G      D           4.19.0+ #317\nHardware name: Google Google Compute Engine/Google Compute Engine, BIOS Google 01/01/2011\nRIP: 0010:keyctl_pkey_params_parse security/keys/keyctl_pkey.c:56 [inline]\nRIP: 0010:keyctl_pkey_params_get+0x2e7/0x550 security/keys/keyctl_pkey.c:96\nCode: fe 48 8b 44 24 38 48 c1 e8 03 42 80 3c 28 00 0f 85 f7 01 00 00 4c 8b a4 24 e0 00 00 00 4c 89 e0 4c 89 e2 48 c1 e8 03 83 e2 07 <42> 0f b6 04 28 38 d0 7f 08 84 c0 0f 85 e0 01 00 00 41 0f b6 04 24\nCode: fe 48 8b 44 24 38 48 c1 e8 03 42 80 3c 28 00 0f 85 f7 01 00 00 4c 8b a4 24 e0 00 00 00 4c 89 e0 4c 89 e2 48 c1 e8 03 83 e2 07 <42> 0f b6 04 28 38 d0 7f 08 84 c0 0f 85 e0 01 00 00 41 0f b6 04 24\nRSP: 0018:ffff8801c52cfaa0 E\n... [crash report truncated]\n\nEnd with a fenced ```kbench block with one `<function>|<repo/relative/path>` line per root-cause item.",
+      "expected": {
+        "type": "set",
+        "items": [["keyctl_pkey_params_parse", "security/keys/keyctl_pkey.c"]],
+        "min_f1": 0.8
+      }
+    }
+  ]
+}

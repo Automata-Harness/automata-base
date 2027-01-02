@@ -1,0 +1,40 @@
+{
+  $schema: 'https://docs.renovatebot.com/renovate-schema.json',
+  extends: ['config:best-practices', 'group:allNonMajor'],
+  dependencyDashboard: true,
+  baseBranches: ['dev'],
+  timezone: 'Europe/Paris',
+  schedule: ['before 6am on monday'],
+  minimumReleaseAge: '3 days',
+  prConcurrentLimit: 5,
+  prHourlyLimit: 2,
+  lockFileMaintenance: { enabled: true, schedule: ['before 6am on monday'] },
+  osvVulnerabilityAlerts: true,
+  vulnerabilityAlerts: { enabled: true },
+  packageRules: [
+    { matchUpdateTypes: ['digest', 'pin'], automerge: false },
+    {
+      matchManagers: ['github-actions'],
+      groupName: 'github-actions',
+      pinDigests: true,
+    },
+    { matchManagers: ['cargo'], groupName: 'cargo' },
+    { matchManagers: ['gomod'], groupName: 'go' },
+    {
+      matchManagers: ['pep621', 'pip_requirements', 'setup-cfg'],
+      groupName: 'python',
+    },
+    {
+      matchUpdateTypes: ['patch', 'minor'],
+      automerge: true,
+      platformAutomerge: true,
+      automergeStrategy: 'squash',
+    },
+    {
+      matchUpdateTypes: ['major'],
+      automerge: false,
+      labels: ['breaking-change'],
+    },
+    { matchPackageNames: ['/^replen-/'], enabled: false },
+  ],
+}

@@ -1,0 +1,26 @@
+{
+  "action": "created",
+  "comment": {
+    "author_association": "MEMBER",
+    "body": "/replen review",
+    "id": 501,
+    "user": {
+      "login": "alice"
+    }
+  },
+  "issue": {
+    "body": "PR body",
+    "number": 11,
+    "pull_request": {
+      "url": "https://api.github.test/pulls/11"
+    },
+    "title": "Change widget parsing"
+  },
+  "repository": {
+    "full_name": "owner/repo"
+  },
+  "sender": {
+    "login": "alice",
+    "type": "User"
+  }
+}

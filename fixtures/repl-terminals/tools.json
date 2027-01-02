@@ -1,0 +1,181 @@
+{
+  "schema": "replen.repl-terminal-tools.v1",
+  "tools": [
+    {
+      "json_tool": "terminal_create",
+      "python_tool": "replen.terminal.create",
+      "access": [
+        "owner"
+      ],
+      "state_change": true,
+      "errors": [
+        "terminal.invalid_id",
+        "terminal.id_exists",
+        "terminal.limit_reached",
+        "terminal.invalid_argument",
+        "terminal.unavailable"
+      ],
+      "implicit": "id required; chat owner derived from caller; validates kind/caps; writes registry+journal"
+    },
+    {
+      "json_tool": "terminal_start",
+      "python_tool": "replen.terminal.start",
+      "access": [
+        "owner"
+      ],
+      "state_change": true,
+      "errors": [
+        "terminal.not_found",
+        "terminal.terminated",
+        "terminal.invalid_state",
+        "terminal.busy",
+        "replen.policy.shell_forbidden",
+        "terminal.invalid_argument",
+        "terminal.unavailable"
+      ],
+      "implicit": "direct argv only; shell interpreters/scripts refused; no interactive stdin; cgroup; journaled"
+    },
+    {
+      "json_tool": "terminal_run",
+      "python_tool": "replen.terminal.run",
+      "access": [
+        "owner"
+      ],
+      "state_change": true,
+      "errors": [
+        "terminal.not_found",
+        "terminal.terminated",
+        "terminal.busy",
+        "terminal.invalid_state",
+        "terminal.invalid_argument",
+        "terminal.unavailable",
+        "replen.policy.shell_forbidden"
+      ],
+      "implicit": "id omitted defaults main; one active run; host call id idempotency; timeout is result status; journaled"
+    },
+    {
+      "json_tool": "terminal_read",
+      "python_tool": "replen.terminal.read",
+      "access": [
+        "owner",
+        "observer_read_only"
+      ],
+      "state_change": false,
+      "errors": [
+        "terminal.not_found",
+        "terminal.terminated",
+        "terminal.invalid_argument"
+      ],
+      "implicit": "id omitted defaults main; opaque cursor; bounded snippet; full output stays daemon-side"
+    },
+    {
+      "json_tool": "terminal_wait",
+      "python_tool": "replen.terminal.wait",
+      "access": [
+        "owner",
+        "observer_read_only"
+      ],
+      "state_change": false,
+      "errors": [
+        "terminal.not_found",
+        "terminal.terminated",
+        "terminal.invalid_argument",
+        "terminal.invalid_state"
+      ],
+      "implicit": "id omitted defaults main; default bounded wait; timeout is normal status; observer sees read-only state"
+    },
+    {
+      "json_tool": "terminal_notify",
+      "python_tool": "replen.terminal.notify",
+      "access": [
+        "owner",
+        "observer_read_only"
+      ],
+      "state_change": true,
+      "errors": [
+        "terminal.not_found",
+        "terminal.terminated",
+        "terminal.invalid_argument",
+        "terminal.invalid_state",
+        "terminal.no_active_run"
+      ],
+      "implicit": "id required; run_id targets known run or running program; idle Python refuses terminal.no_active_run; one-shot read-only; payload status/cursor only; delivery at safe model boundary; journaled"
+    },
+    {
+      "json_tool": "terminal_interrupt",
+      "python_tool": "replen.terminal.interrupt",
+      "access": [
+        "owner"
+      ],
+      "state_change": true,
+      "errors": [
+        "terminal.not_found",
+        "terminal.terminated",
+        "terminal.invalid_state",
+        "terminal.read_only",
+        "terminal.forbidden"
+      ],
+      "implicit": "id required; no queue; idempotent only by original host call id; journaled"
+    },
+    {
+      "json_tool": "terminal_terminate",
+      "python_tool": "replen.terminal.terminate",
+      "access": [
+        "owner"
+      ],
+      "state_change": true,
+      "errors": [
+        "terminal.not_found",
+        "terminal.terminated",
+        "terminal.invalid_state",
+        "terminal.read_only",
+        "terminal.forbidden"
+      ],
+      "implicit": "id required; tombstones id/reason/time/transcript ref; journaled"
+    },
+    {
+      "json_tool": "terminal_list",
+      "python_tool": "replen.terminal.list",
+      "access": [
+        "owner",
+        "observer_read_only"
+      ],
+      "state_change": false,
+      "errors": [
+        "terminal.invalid_argument"
+      ],
+      "implicit": "lists caller's own and readable observer terminals with owner/read-only flags; bounded pagination"
+    },
+    {
+      "json_tool": "terminal_status",
+      "python_tool": "replen.terminal.status",
+      "access": [
+        "owner",
+        "observer_read_only"
+      ],
+      "state_change": false,
+      "errors": [
+        "terminal.not_found",
+        "terminal.terminated",
+        "terminal.invalid_argument"
+      ],
+      "implicit": "id required; returns state, runs, cursor, unread, purpose and ownership projection"
+    },
+    {
+      "json_tool": "terminal_update",
+      "python_tool": "replen.terminal.update",
+      "access": [
+        "owner"
+      ],
+      "state_change": true,
+      "errors": [
+        "terminal.not_found",
+        "terminal.terminated",
+        "terminal.invalid_argument",
+        "terminal.read_only",
+        "terminal.forbidden"
+      ],
+      "implicit": "id required; owner only; visible in status/snapshot/journal"
+    }
+  ]
+}

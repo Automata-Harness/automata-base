@@ -1,0 +1,7 @@
+{
+  "kind": "mock-baseline",
+  "suite": "replen-evals full",
+  "pass": 22,
+  "fail": 0,
+  "note": "Offline recorded-transcript baseline; live cells compare their pass/fail vector against this baseline without claiming model quality parity."
+}

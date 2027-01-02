@@ -1,0 +1,27 @@
+{
+  "id": "idle-session-summary",
+  "name": "Idle session summary",
+  "enabled": true,
+  "trigger": {
+    "type": "event",
+    "topic": "session.finished",
+    "filters": {
+      "status": "complete"
+    }
+  },
+  "action": {
+    "type": "prompt",
+    "text": "Summarize the completed session and list open follow-ups.",
+    "mode": "queue"
+  },
+  "policy": {
+    "requires_approval": false,
+    "max_concurrency": 1,
+    "timeout_ms": 30000,
+    "max_retries": 1,
+    "on_failure": "keep"
+  },
+  "catch_up": "skip",
+  "created_ms": 0,
+  "updated_ms": 0
+}

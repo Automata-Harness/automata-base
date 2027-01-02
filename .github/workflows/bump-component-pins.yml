@@ -1,0 +1,62 @@
+name: Bump component pins
+
+on:
+  schedule:
+    - cron: '29 5 * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: bump-component-pins
+  cancel-in-progress: false
+
+jobs:
+  bump:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          ref: dev
+          fetch-depth: 0
+          persist-credentials: false
+          submodules: false
+      - uses: actions/create-github-app-token@fee1f7d63c2ff003460e3d139729b119787bc349 # v2.2.2
+        id: app
+        with:
+          app-id: ${{ secrets.REPLEN_APP_ID }}
+          private-key: ${{ secrets.REPLEN_APP_PRIVATE_KEY }}
+          owner: replen-harness
+      - name: Configure authenticated git access
+        env:
+          APP_TOKEN: ${{ steps.app.outputs.token }}
+        run: |
+          git config --global url."https://x-access-token:${APP_TOKEN}@github.com/".insteadOf "https://github.com/"
+      - name: Bump component pins from component dev heads
+        run: python3 scripts/ops/bump-component-pins.py
+      - name: Commit, push branch and open pull request
+        env:
+          GH_TOKEN: ${{ steps.app.outputs.token }}
+          GH_REPO: replen-harness/replen
+        run: |
+          set -euo pipefail
+          git add -- versions.toml .gitmodules Cargo.lock Cargo.toml crates/*/Cargo.toml
+          if git diff --cached --quiet; then
+            echo "bump-component-pins: all pins are current"
+            echo "no pin changes" >> "$GITHUB_STEP_SUMMARY"
+            exit 0
+          fi
+          git switch -c bump-component-pins
+          git -c user.name="github-actions[bot]" -c user.email="41898282+github-actions[bot]@users.noreply.github.com" commit -s -m "chore(pins): bump component pins" -m "Refresh umbrella gitlinks, versions.toml and Cargo pins from component dev heads."
+          git fetch --no-tags origin +refs/heads/bump-component-pins:refs/remotes/origin/bump-component-pins || true
+          git push --force-with-lease origin HEAD:refs/heads/bump-component-pins
+          existing="$(gh pr list --head bump-component-pins --base dev --state open --json number --jq '.[0].number // empty')"
+          if [ -z "$existing" ]; then
+            gh pr create \
+              --base dev \
+              --head bump-component-pins \
+              --title "chore(pins): bump component pins" \
+              --body "Automated refresh of component pins from each component dev HEAD. Updates versions.toml, .gitmodules branch fields, umbrella gitlinks, Cargo.toml git revs and Cargo.lock git sources. Never auto-merged."
+          fi

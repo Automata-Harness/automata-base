@@ -1,0 +1,67 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://replen.local/schemas/repl-terminals/event.v1.json",
+  "title": "Replen terminal event v1",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schema",
+    "seq",
+    "ts_ms",
+    "chat_session_id",
+    "terminal_id",
+    "run_id",
+    "kind",
+    "cursor",
+    "read_only",
+    "payload"
+  ],
+  "properties": {
+    "schema": {
+      "const": "replen.terminal-event.v1"
+    },
+    "seq": {
+      "type": "integer",
+      "minimum": 1
+    },
+    "ts_ms": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "chat_session_id": {
+      "type": "string",
+      "minLength": 1
+    },
+    "terminal_id": {
+      "type": "string",
+      "pattern": "^[a-z][a-z0-9_-]{0,31}$"
+    },
+    "run_id": {
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "kind": {
+      "enum": [
+        "terminal_state",
+        "run_started",
+        "run_finished",
+        "output_delta",
+        "semantic_cell",
+        "notification",
+        "wait_timeout"
+      ]
+    },
+    "cursor": {
+      "type": "string",
+      "pattern": "^[A-Za-z0-9._:-]{1,128}$"
+    },
+    "read_only": {
+      "type": "boolean"
+    },
+    "payload": {
+      "type": "object"
+    }
+  }
+}

@@ -1,0 +1,19 @@
+# A function the crate needs and does not have.
+#
+# It lives behind the `missing` feature so the default build stays clean and
+# the lint and test checks are independent of this one. The evidence command
+# enables the feature; the crate must compile with it on.
+id = "missing"
+title = "Implement the missing function"
+instruction = "The crate's `missing` feature does not compile; implement the function it needs."
+provider = "mock"
+network = "on"
+
+[acceptance]
+stop = "stop.answer"
+cost = true
+
+[[evidence]]
+name = "build"
+cmd = "cargo build --quiet --features missing"
+observation = "exit 0: the missing feature compiles"

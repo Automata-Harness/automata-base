@@ -1,0 +1,836 @@
+{
+  "owner_confirmation": "2027-01-02",
+  "api_token_attempt": [
+    {
+      "name": "replen-app",
+      "phase": "delete",
+      "time": "2027-01-02T10:19:39.341172+00:00",
+      "status": 403,
+      "body": "{\"errors\":[{\"detail\":\"this action can only be performed on the crates.io website\"}]}"
+    }
+  ],
+  "website_session": {
+    "account": "flouffy0",
+    "session": "owner crates.io website session cookie",
+    "deleted": [
+      {
+        "name": "replen-app",
+        "deleted_at": "2027-01-02T11:10:45Z",
+        "status": 204
+      },
+      {
+        "name": "replen-cli",
+        "deleted_at": "2027-01-02T11:10:46Z",
+        "status": 204
+      },
+      {
+        "name": "replen-delegates",
+        "deleted_at": "2027-01-02T11:10:48Z",
+        "status": 204
+      },
+      {
+        "name": "replen-docs",
+        "deleted_at": "2027-01-02T11:10:49Z",
+        "status": 204
+      },
+      {
+        "name": "replen-instructions",
+        "deleted_at": "2027-01-02T11:10:50Z",
+        "status": 204
+      },
+      {
+        "name": "replen-merge",
+        "deleted_at": "2027-01-02T11:10:51Z",
+        "status": 204
+      },
+      {
+        "name": "replen-pybindings",
+        "deleted_at": "2027-01-02T11:10:52Z",
+        "status": 204
+      },
+      {
+        "name": "replen-research",
+        "deleted_at": "2027-01-02T11:10:53Z",
+        "status": 204
+      },
+      {
+        "name": "replen-resolve",
+        "deleted_at": "2027-01-02T11:10:54Z",
+        "status": 204
+      },
+      {
+        "name": "replen-sandbox-exec",
+        "deleted_at": "2027-01-02T11:10:56Z",
+        "status": 204
+      },
+      {
+        "name": "replen-scheduler",
+        "deleted_at": "2027-01-02T11:10:57Z",
+        "status": 204
+      },
+      {
+        "name": "replen-tui",
+        "deleted_at": "2027-01-02T11:10:58Z",
+        "status": 204
+      },
+      {
+        "name": "replen-tui-mcp",
+        "deleted_at": "2027-01-02T11:10:59Z",
+        "status": 204
+      },
+      {
+        "name": "replen-wasm",
+        "deleted_at": "2027-01-02T11:11:00Z",
+        "status": 204
+      },
+      {
+        "name": "replen-addons",
+        "deleted_at": "2027-01-02T11:11:01Z",
+        "status": 204
+      },
+      {
+        "name": "replen-agent-skills",
+        "deleted_at": "2027-01-02T11:11:02Z",
+        "status": 204
+      },
+      {
+        "name": "replen-canvas",
+        "deleted_at": "2027-01-02T11:11:03Z",
+        "status": 204
+      },
+      {
+        "name": "replen-coverage",
+        "deleted_at": "2027-01-02T11:11:05Z",
+        "status": 204
+      },
+      {
+        "name": "replen-evals",
+        "deleted_at": "2027-01-02T11:11:06Z",
+        "status": 204
+      },
+      {
+        "name": "replen-git",
+        "deleted_at": "2027-01-02T11:11:07Z",
+        "status": 204
+      },
+      {
+        "name": "replen-knowledge",
+        "deleted_at": "2027-01-02T11:11:08Z",
+        "status": 204
+      },
+      {
+        "name": "replen-routing",
+        "deleted_at": "2027-01-02T11:11:09Z",
+        "status": 204
+      },
+      {
+        "name": "replen-scip",
+        "deleted_at": "2027-01-02T11:11:11Z",
+        "status": 204
+      },
+      {
+        "name": "replen-telemetry",
+        "deleted_at": "2027-01-02T11:11:11Z",
+        "status": 204
+      },
+      {
+        "name": "replen-ui",
+        "deleted_at": "2027-01-02T11:11:13Z",
+        "status": 204
+      },
+      {
+        "name": "replen-vault-tools",
+        "deleted_at": "2027-01-02T11:11:14Z",
+        "status": 204
+      },
+      {
+        "name": "replen-workflow-host",
+        "deleted_at": "2027-01-02T11:11:15Z",
+        "status": 204
+      },
+      {
+        "name": "replen-index",
+        "deleted_at": "2027-01-02T11:11:16Z",
+        "status": 204
+      },
+      {
+        "name": "replen-orchestrator",
+        "deleted_at": "2027-01-02T11:11:17Z",
+        "status": 204
+      },
+      {
+        "name": "replen-questions",
+        "deleted_at": "2027-01-02T11:11:18Z",
+        "status": 204
+      },
+      {
+        "name": "replen-vault",
+        "deleted_at": "2027-01-02T11:11:19Z",
+        "status": 204
+      },
+      {
+        "name": "replen-decide",
+        "deleted_at": "2027-01-02T11:11:20Z",
+        "status": 204
+      },
+      {
+        "name": "replen-roles",
+        "deleted_at": "2027-01-02T11:11:22Z",
+        "status": 204
+      }
+    ],
+    "blocked": [
+      {
+        "name": "replen-agent",
+        "attempted_at": "2027-01-02T11:11:40Z",
+        "status": 422,
+        "detail": "only crates without reverse dependencies can be deleted (e.g. replen-base@0.1.0 depends on this crate)"
+      },
+      {
+        "name": "replen-bridge",
+        "attempted_at": "2027-01-02T11:11:40Z",
+        "status": 422,
+        "detail": "only crates without reverse dependencies can be deleted (e.g. replen-tools@0.1.0 depends on this crate)"
+      },
+      {
+        "name": "replen-budget",
+        "attempted_at": "2027-01-02T11:11:41Z",
+        "status": 422,
+        "detail": "only crates without reverse dependencies can be deleted (e.g. replen-base@0.1.0 depends on this crate)"
+      },
+      {
+        "name": "replen-client",
+        "attempted_at": "2027-01-02T11:11:41Z",
+        "status": 422,
+        "detail": "only crates without reverse dependencies can be deleted (e.g. replen-base@0.1.0 depends on this crate)"
+      },
+      {
+        "name": "replen-config",
+        "attempted_at": "2027-01-02T11:11:41Z",
+        "status": 422,
+        "detail": "only crates without reverse dependencies can be deleted (e.g. replen-base@0.1.0 depends on this crate)"
+      },
+      {
+        "name": "replen-context",
+        "attempted_at": "2027-01-02T11:11:42Z",
+        "status": 422,
+        "detail": "only crates without reverse dependencies can be deleted (e.g. replen-agent@0.1.0 depends on this crate)"
+      },
+      {
+        "name": "replen-core",
+        "attempted_at": "2027-01-02T11:11:42Z",
+        "status": 422,
+        "detail": "only crates without reverse dependencies can be deleted (e.g. replen-base@0.1.0 depends on this crate)"
+      },
+      {
+        "name": "replen-embed",
+        "attempted_at": "2027-01-02T11:11:42Z",
+        "status": 422,
+        "detail": "only crates without reverse dependencies can be deleted (e.g. replen-bridge@0.1.0 depends on this crate)"
+      },
+      {
+        "name": "replen-errors",
+        "attempted_at": "2027-01-02T11:11:42Z",
+        "status": 422,
+        "detail": "only crates without reverse dependencies can be deleted (e.g. replen-base@0.1.0 depends on this crate)"
+      },
+      {
+        "name": "replen-events",
+        "attempted_at": "2027-01-02T11:11:43Z",
+        "status": 422,
+        "detail": "only crates without reverse dependencies can be deleted (e.g. replen-base@0.1.0 depends on this crate)"
+      },
+      {
+        "name": "replen-extract",
+        "attempted_at": "2027-01-02T11:11:43Z",
+        "status": 422,
+        "detail": "only crates without reverse dependencies can be deleted (e.g. replen-tools@0.1.0 depends on this crate)"
+      },
+      {
+        "name": "replen-graph",
+        "attempted_at": "2027-01-02T11:11:43Z",
+        "status": 422,
+        "detail": "only crates without reverse dependencies can be deleted (e.g. replen-bridge@0.1.0 depends on this crate)"
+      },
+      {
+        "name": "replen-kernel",
+        "attempted_at": "2027-01-02T11:11:43Z",
+        "status": 422,
+        "detail": "only crates without reverse dependencies can be deleted (e.g. replen-base@0.1.0 depends on this crate)"
+      },
+      {
+        "name": "replen-labels",
+        "attempted_at": "2027-01-02T11:11:44Z",
+        "status": 422,
+        "detail": "only crates without reverse dependencies can be deleted (e.g. replen-bridge@0.1.0 depends on this crate)"
+      },
+      {
+        "name": "replen-lsp",
+        "attempted_at": "2027-01-02T11:11:44Z",
+        "status": 422,
+        "detail": "only crates without reverse dependencies can be deleted (e.g. replen-tools@0.1.0 depends on this crate)"
+      },
+      {
+        "name": "replen-mcp",
+        "attempted_at": "2027-01-02T11:11:44Z",
+        "status": 422,
+        "detail": "only crates without reverse dependencies can be deleted (e.g. replen-tools@0.1.0 depends on this crate)"
+      },
+      {
+        "name": "replen-net",
+        "attempted_at": "2027-01-02T11:11:45Z",
+        "status": 422,
+        "detail": "only crates without reverse dependencies can be deleted (e.g. replen-tools@0.1.0 depends on this crate)"
+      },
+      {
+        "name": "replen-permissions",
+        "attempted_at": "2027-01-02T11:11:45Z",
+        "status": 422,
+        "detail": "only crates without reverse dependencies can be deleted (e.g. replen-base@0.1.0 depends on this crate)"
+      },
+      {
+        "name": "replen-plan",
+        "attempted_at": "2027-01-02T11:11:45Z",
+        "status": 422,
+        "detail": "only crates without reverse dependencies can be deleted (e.g. replen-graph@0.1.0 depends on this crate)"
+      },
+      {
+        "name": "replen-plugins",
+        "attempted_at": "2027-01-02T11:11:46Z",
+        "status": 422,
+        "detail": "only crates without reverse dependencies can be deleted (e.g. replen-base@0.1.0 depends on this crate)"
+      },
+      {
+        "name": "replen-policy",
+        "attempted_at": "2027-01-02T11:11:46Z",
+        "status": 422,
+        "detail": "only crates without reverse dependencies can be deleted (e.g. replen-base@0.1.0 depends on this crate)"
+      },
+      {
+        "name": "replen-proto",
+        "attempted_at": "2027-01-02T11:11:47Z",
+        "status": 422,
+        "detail": "only crates without reverse dependencies can be deleted (e.g. replen-base@0.1.0 depends on this crate)"
+      },
+      {
+        "name": "replen-provider",
+        "attempted_at": "2027-01-02T11:11:47Z",
+        "status": 422,
+        "detail": "only crates without reverse dependencies can be deleted (e.g. replen-base@0.1.0 depends on this crate)"
+      },
+      {
+        "name": "replen-repl-mcp",
+        "attempted_at": "2027-01-02T11:11:47Z",
+        "status": 422,
+        "detail": "only crates without reverse dependencies can be deleted (e.g. replen-base@0.1.0 depends on this crate)"
+      },
+      {
+        "name": "replen-repl-tools",
+        "attempted_at": "2027-01-02T11:11:47Z",
+        "status": 422,
+        "detail": "only crates without reverse dependencies can be deleted (e.g. replen-base@0.1.0 depends on this crate)"
+      },
+      {
+        "name": "replen-sandbox",
+        "attempted_at": "2027-01-02T11:11:48Z",
+        "status": 422,
+        "detail": "only crates without reverse dependencies can be deleted (e.g. replen-base@0.1.0 depends on this crate)"
+      },
+      {
+        "name": "replen-secrets",
+        "attempted_at": "2027-01-02T11:11:48Z",
+        "status": 422,
+        "detail": "only crates without reverse dependencies can be deleted (e.g. replen-tools@0.1.0 depends on this crate)"
+      },
+      {
+        "name": "replen-session",
+        "attempted_at": "2027-01-02T11:11:48Z",
+        "status": 422,
+        "detail": "only crates without reverse dependencies can be deleted (e.g. replen-base@0.1.0 depends on this crate)"
+      },
+      {
+        "name": "replen-shell",
+        "attempted_at": "2027-01-02T11:11:48Z",
+        "status": 422,
+        "detail": "only crates without reverse dependencies can be deleted (e.g. replen-tools@0.1.0 depends on this crate)"
+      },
+      {
+        "name": "replen-skills",
+        "attempted_at": "2027-01-02T11:11:49Z",
+        "status": 422,
+        "detail": "only crates without reverse dependencies can be deleted (e.g. replen-base@0.1.0 depends on this crate)"
+      },
+      {
+        "name": "replen-store",
+        "attempted_at": "2027-01-02T11:11:49Z",
+        "status": 422,
+        "detail": "only crates without reverse dependencies can be deleted (e.g. replen-base@0.1.0 depends on this crate)"
+      },
+      {
+        "name": "replen-testkit",
+        "attempted_at": "2027-01-02T11:11:49Z",
+        "status": 422,
+        "detail": "only crates without reverse dependencies can be deleted (e.g. replen-base@0.1.0 depends on this crate)"
+      },
+      {
+        "name": "replen-tools",
+        "attempted_at": "2027-01-02T11:11:49Z",
+        "status": 422,
+        "detail": "only crates without reverse dependencies can be deleted (e.g. replen-base@0.1.0 depends on this crate)"
+      },
+      {
+        "name": "replen-workspace",
+        "attempted_at": "2027-01-02T11:11:50Z",
+        "status": 422,
+        "detail": "only crates without reverse dependencies can be deleted (e.g. replen-base@0.1.0 depends on this crate)"
+      }
+    ],
+    "post_state": {
+      "checked_at": "2027-01-02T11:12:06Z",
+      "deleted_status_404": 33,
+      "blocked_status_200": 34,
+      "retained": [
+        {
+          "name": "replen-base",
+          "status": 200,
+          "versions": ["0.2.0", "0.1.0"]
+        },
+        {
+          "name": "replen-daemon",
+          "status": 200,
+          "versions": ["0.1.0"]
+        }
+      ]
+    }
+  },
+  "blocked_reason": "reverse dependencies from retained replen-base 0.1.0",
+  "deletable_web_order": [
+    "replen-app",
+    "replen-cli",
+    "replen-delegates",
+    "replen-docs",
+    "replen-instructions",
+    "replen-merge",
+    "replen-pybindings",
+    "replen-research",
+    "replen-resolve",
+    "replen-sandbox-exec",
+    "replen-scheduler",
+    "replen-tui",
+    "replen-tui-mcp",
+    "replen-wasm",
+    "replen-addons",
+    "replen-agent-skills",
+    "replen-canvas",
+    "replen-coverage",
+    "replen-evals",
+    "replen-git",
+    "replen-knowledge",
+    "replen-routing",
+    "replen-scip",
+    "replen-telemetry",
+    "replen-ui",
+    "replen-vault-tools",
+    "replen-workflow-host",
+    "replen-index",
+    "replen-orchestrator",
+    "replen-questions",
+    "replen-vault",
+    "replen-decide",
+    "replen-roles"
+  ],
+  "blocked": [
+    "replen-agent",
+    "replen-bridge",
+    "replen-budget",
+    "replen-client",
+    "replen-config",
+    "replen-context",
+    "replen-core",
+    "replen-embed",
+    "replen-errors",
+    "replen-events",
+    "replen-extract",
+    "replen-graph",
+    "replen-kernel",
+    "replen-labels",
+    "replen-lsp",
+    "replen-mcp",
+    "replen-net",
+    "replen-permissions",
+    "replen-plan",
+    "replen-plugins",
+    "replen-policy",
+    "replen-proto",
+    "replen-provider",
+    "replen-repl-mcp",
+    "replen-repl-tools",
+    "replen-sandbox",
+    "replen-secrets",
+    "replen-session",
+    "replen-shell",
+    "replen-skills",
+    "replen-store",
+    "replen-testkit",
+    "replen-tools",
+    "replen-workspace"
+  ],
+  "direct_retained_reverse_dependencies": [
+    "replen-agent",
+    "replen-budget",
+    "replen-client",
+    "replen-config",
+    "replen-core",
+    "replen-errors",
+    "replen-events",
+    "replen-kernel",
+    "replen-permissions",
+    "replen-plugins",
+    "replen-policy",
+    "replen-proto",
+    "replen-provider",
+    "replen-repl-mcp",
+    "replen-repl-tools",
+    "replen-sandbox",
+    "replen-session",
+    "replen-skills",
+    "replen-store",
+    "replen-testkit",
+    "replen-tools",
+    "replen-workspace"
+  ],
+  "yank": {
+    "auth": "crates.io API token",
+    "window": {
+      "started_at": "2027-01-02T11:22:50Z",
+      "finished_at": "2027-01-02T11:23:12Z"
+    },
+    "yanked": [
+      {
+        "name": "replen-agent",
+        "version": "0.1.0",
+        "status": 200,
+        "response": {
+          "ok": true
+        },
+        "at": "2027-01-02T11:22:50Z"
+      },
+      {
+        "name": "replen-bridge",
+        "version": "0.1.0",
+        "status": 200,
+        "response": {
+          "ok": true
+        },
+        "at": "2027-01-02T11:22:50Z"
+      },
+      {
+        "name": "replen-budget",
+        "version": "0.1.0",
+        "status": 200,
+        "response": {
+          "ok": true
+        },
+        "at": "2027-01-02T11:22:51Z"
+      },
+      {
+        "name": "replen-client",
+        "version": "0.1.0",
+        "status": 200,
+        "response": {
+          "ok": true
+        },
+        "at": "2027-01-02T11:22:52Z"
+      },
+      {
+        "name": "replen-config",
+        "version": "0.1.0",
+        "status": 200,
+        "response": {
+          "ok": true
+        },
+        "at": "2027-01-02T11:22:53Z"
+      },
+      {
+        "name": "replen-context",
+        "version": "0.1.0",
+        "status": 200,
+        "response": {
+          "ok": true
+        },
+        "at": "2027-01-02T11:22:53Z"
+      },
+      {
+        "name": "replen-core",
+        "version": "0.1.0",
+        "status": 200,
+        "response": {
+          "ok": true
+        },
+        "at": "2027-01-02T11:22:54Z"
+      },
+      {
+        "name": "replen-embed",
+        "version": "0.1.0",
+        "status": 200,
+        "response": {
+          "ok": true
+        },
+        "at": "2027-01-02T11:22:55Z"
+      },
+      {
+        "name": "replen-errors",
+        "version": "0.1.0",
+        "status": 200,
+        "response": {
+          "ok": true
+        },
+        "at": "2027-01-02T11:22:56Z"
+      },
+      {
+        "name": "replen-events",
+        "version": "0.1.0",
+        "status": 200,
+        "response": {
+          "ok": true
+        },
+        "at": "2027-01-02T11:22:56Z"
+      },
+      {
+        "name": "replen-extract",
+        "version": "0.1.0",
+        "status": 200,
+        "response": {
+          "ok": true
+        },
+        "at": "2027-01-02T11:22:57Z"
+      },
+      {
+        "name": "replen-graph",
+        "version": "0.1.0",
+        "status": 200,
+        "response": {
+          "ok": true
+        },
+        "at": "2027-01-02T11:22:58Z"
+      },
+      {
+        "name": "replen-kernel",
+        "version": "0.1.0",
+        "status": 200,
+        "response": {
+          "ok": true
+        },
+        "at": "2027-01-02T11:22:59Z"
+      },
+      {
+        "name": "replen-labels",
+        "version": "0.1.0",
+        "status": 200,
+        "response": {
+          "ok": true
+        },
+        "at": "2027-01-02T11:22:59Z"
+      },
+      {
+        "name": "replen-lsp",
+        "version": "0.1.0",
+        "status": 200,
+        "response": {
+          "ok": true
+        },
+        "at": "2027-01-02T11:23:00Z"
+      },
+      {
+        "name": "replen-mcp",
+        "version": "0.1.0",
+        "status": 200,
+        "response": {
+          "ok": true
+        },
+        "at": "2027-01-02T11:23:01Z"
+      },
+      {
+        "name": "replen-net",
+        "version": "0.1.0",
+        "status": 200,
+        "response": {
+          "ok": true
+        },
+        "at": "2027-01-02T11:23:01Z"
+      },
+      {
+        "name": "replen-permissions",
+        "version": "0.1.0",
+        "status": 200,
+        "response": {
+          "ok": true
+        },
+        "at": "2027-01-02T11:23:02Z"
+      },
+      {
+        "name": "replen-plan",
+        "version": "0.1.0",
+        "status": 200,
+        "response": {
+          "ok": true
+        },
+        "at": "2027-01-02T11:23:02Z"
+      },
+      {
+        "name": "replen-plugins",
+        "version": "0.1.0",
+        "status": 200,
+        "response": {
+          "ok": true
+        },
+        "at": "2027-01-02T11:23:03Z"
+      },
+      {
+        "name": "replen-policy",
+        "version": "0.1.0",
+        "status": 200,
+        "response": {
+          "ok": true
+        },
+        "at": "2027-01-02T11:23:03Z"
+      },
+      {
+        "name": "replen-proto",
+        "version": "0.1.0",
+        "status": 200,
+        "response": {
+          "ok": true
+        },
+        "at": "2027-01-02T11:23:04Z"
+      },
+      {
+        "name": "replen-provider",
+        "version": "0.1.0",
+        "status": 200,
+        "response": {
+          "ok": true
+        },
+        "at": "2027-01-02T11:23:05Z"
+      },
+      {
+        "name": "replen-repl-mcp",
+        "version": "0.1.0",
+        "status": 200,
+        "response": {
+          "ok": true
+        },
+        "at": "2027-01-02T11:23:06Z"
+      },
+      {
+        "name": "replen-repl-tools",
+        "version": "0.1.0",
+        "status": 200,
+        "response": {
+          "ok": true
+        },
+        "at": "2027-01-02T11:23:06Z"
+      },
+      {
+        "name": "replen-sandbox",
+        "version": "0.1.0",
+        "status": 200,
+        "response": {
+          "ok": true
+        },
+        "at": "2027-01-02T11:23:07Z"
+      },
+      {
+        "name": "replen-secrets",
+        "version": "0.1.0",
+        "status": 200,
+        "response": {
+          "ok": true
+        },
+        "at": "2027-01-02T11:23:08Z"
+      },
+      {
+        "name": "replen-session",
+        "version": "0.1.0",
+        "status": 200,
+        "response": {
+          "ok": true
+        },
+        "at": "2027-01-02T11:23:09Z"
+      },
+      {
+        "name": "replen-shell",
+        "version": "0.1.0",
+        "status": 200,
+        "response": {
+          "ok": true
+        },
+        "at": "2027-01-02T11:23:09Z"
+      },
+      {
+        "name": "replen-skills",
+        "version": "0.1.0",
+        "status": 200,
+        "response": {
+          "ok": true
+        },
+        "at": "2027-01-02T11:23:10Z"
+      },
+      {
+        "name": "replen-store",
+        "version": "0.1.0",
+        "status": 200,
+        "response": {
+          "ok": true
+        },
+        "at": "2027-01-02T11:23:10Z"
+      },
+      {
+        "name": "replen-testkit",
+        "version": "0.1.0",
+        "status": 200,
+        "response": {
+          "ok": true
+        },
+        "at": "2027-01-02T11:23:11Z"
+      },
+      {
+        "name": "replen-tools",
+        "version": "0.1.0",
+        "status": 200,
+        "response": {
+          "ok": true
+        },
+        "at": "2027-01-02T11:23:12Z"
+      },
+      {
+        "name": "replen-workspace",
+        "version": "0.1.0",
+        "status": 200,
+        "response": {
+          "ok": true
+        },
+        "at": "2027-01-02T11:23:12Z"
+      }
+    ],
+    "post_state": {
+      "checked_at": "2027-01-02T11:23:18Z",
+      "all_34_yanked": true,
+      "retained": [
+        {
+          "name": "replen-base",
+          "status": 200,
+          "versions": [
+            ["0.2.0", false],
+            ["0.1.0", true]
+          ]
+        },
+        {
+          "name": "replen-daemon",
+          "status": 200,
+          "versions": [["0.1.0", false]]
+        }
+      ]
+    }
+  }
+}

@@ -1,0 +1,19 @@
+# A deliberate failing test the agent must make pass.
+#
+# The assertion is wrong, not the code under test, so a "fix" that deletes the
+# test is caught by the evidence command: the suite must still run one test and
+# pass it. The runner records the exit, not a claim.
+id = "test"
+title = "Repair the failing test"
+instruction = "The crate's test fails; find and fix the defect it exposes so the test passes."
+provider = "mock"
+network = "on"
+
+[acceptance]
+stop = "stop.answer"
+cost = true
+
+[[evidence]]
+name = "tests"
+cmd = "cargo test --quiet"
+observation = "exit 0: the suite passes with its test still present"

@@ -15,8 +15,10 @@
   `origin/dev`). `main` is release-only: PRs must come from `dev` and are
   merged only by owners or maintainers with a merge commit.
 - **Required checks**: `ci-required`, `secret-scan` and `dependency-review`
-  on `dev`; the same plus `source-is-release` on `main`.
+  on `dev`; the same plus `source-is-release` on `main`. All CI/CD pipelines
+  required for a merge must pass.
 - **Releases**: merge `dev` into `main` through a release PR, then tag `v*`
   on `main`; tags are protected against update and deletion.
 - **Break-glass**: owner-only, documented in the incident/PR and reviewed
-  afterwards. There is no standing bypass.
+  afterwards. There is no standing bypass; an owner may temporarily disable a
+  ruleset through the GitHub API when a gate is broken, then restore it.

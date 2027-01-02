@@ -1,0 +1,198 @@
+#!/usr/bin/env python3
+# installed by scripts/install-hooks.sh
+"""Refuse a commit that would turn a staged merge into a board commit.
+
+`scripts/coord/dispatch.py merge` stages a lane with `git merge --no-ff
+--no-commit`, runs the gate, and only then commits the merge. While that gate
+runs the index holds a staged merge, so a coordinator who edits `.replen/todo` and
+commits in the same worktree commits the *merge* under the board message. It
+happened at 55b6b21 and again at 3f39de6: the tree was right both times and the
+record was not.
+
+This guard refuses a commit in the **coordinator worktree** while `MERGE_HEAD`
+exists unless the proposed subject starts with `feat(merge):`, which is exactly
+what the coordinator's merge writes. A board edit in that worktree is refused
+until the merge finishes. Every other worktree is inert.
+
+Which worktree it guards
+    Only `.replen/worktrees/coord`, the worktree `scripts/coord/dispatch.py merge`
+    requires. A lane's documented sync is
+    `git merge -m "chore(lane): bring replen/dev into <ID>" replen/dev`, which stages a
+    merge too, and it must commit: a lane cannot land an item row, and a
+    `SPEC.md` the item's scope names is the one board document a lane may land,
+    so the hazard the guard exists for is the coordinator's alone. The path is
+    the identity, not the branch, because a lane is cut from `replen/dev` and may
+    name it.
+
+Why this is the `prepare-commit-msg` hook and not `pre-commit`
+    `git commit` runs `pre-commit` before it prepares the commit message. At
+    that moment `$GIT_DIR/COMMIT_EDITMSG` still holds the *previous* commit's
+    message, and the proposed `-m` text exists only inside the git process. A
+    `pre-commit` hook that read `COMMIT_EDITMSG` would therefore judge the
+    wrong commit and pass the incident it exists to stop. `prepare-commit-msg`
+    is the first hook git hands the proposed message to, and it receives the
+    message file as `$1`.
+
+Which file it reads
+    The file git passes as `--file` (the installed hook passes `$1`), never a
+    path guessed from the worktree. `git commit -m` after `git merge
+    --no-commit` passes `COMMIT_EDITMSG` with the proposed message; `git merge
+    -m` passes `MERGE_MSG` with the merge's custom message. Either way the file
+    git names is the message that will be committed, and the scratch test
+    proves the read by quoting a subject only that file contains.
+
+`git merge --continue` in the coordinator worktree is refused on purpose: it
+would commit the staged merge under git's "Merge branch ..." subject, which the
+record cannot read. Finish the merge with the coordinator's `merge` command
+instead. In a lane this checker is inert, and the lane's `commit-msg` hook
+still refuses git's generated subject, so the documented `-m` sync is the form
+that works.
+
+Usage
+    scripts/check-staged-merge --file .git/COMMIT_EDITMSG
+    # `scripts/install-hooks.sh` copies this file into the hooks directory
+    # beside `prepare-commit-msg`, and that hook runs the copy with the message
+    # file git passed. The checker never searches a worktree for itself, so a
+    # lane's install cannot leave the coordinator with a missing-script exit.
+
+Exit codes
+    0  not the coordinator worktree, no merge staged, or `feat(merge): ...`
+    1  the coordinator has a merge staged and the subject is something else
+    2  the checker could not run (no repository, unreadable message)
+"""
+
+from __future__ import annotations
+
+import argparse
+import subprocess
+import sys
+from pathlib import Path
+
+MERGE_SUBJECT = "feat(merge):"
+
+
+def git_path(name: str) -> Path:
+    """Ask git where a per-worktree file lives.
+
+    `--git-path` resolves the worktree's private git directory, so a merge
+    staged in a linked lane worktree is found where git actually put it. A
+    hand-built `.git/MERGE_HEAD` would be the main worktree's file, or a file
+    named `.git` when the committing worktree is a linked one.
+    """
+    proc = subprocess.run(
+        ["git", "rev-parse", "--git-path", name],
+        capture_output=True,
+        text=True,
+        check=False,
+    )
+    if proc.returncode != 0:
+        raise OSError(proc.stderr.strip() or f"git rev-parse --git-path {name} failed")
+    return Path(proc.stdout.strip())
+
+
+def worktree_root() -> Path:
+    """The committing worktree's top level, which is how the guard finds its scope."""
+    proc = subprocess.run(
+        ["git", "rev-parse", "--show-toplevel"],
+        capture_output=True,
+        text=True,
+        check=False,
+    )
+    if proc.returncode != 0:
+        raise OSError(
+            proc.stderr.strip() or "git rev-parse --show-toplevel failed"
+        )
+    return Path(proc.stdout.strip())
+
+
+def is_coordinator(toplevel: Path) -> bool:
+    """Whether this is `.replen/worktrees/coord`, the only worktree with a board.
+
+    The path is the identity, not the branch: a lane is cut from `replen/dev` and
+    may name it, while `dispatch.py merge` requires the coordinator worktree and
+    refuses to merge anywhere else. A scratch repository without that path is
+    inert everywhere, which is what its tests rely on.
+    """
+    return toplevel.parts[-3:] == (".replen", "worktrees", "coord")
+
+
+def subject(message: str) -> str:
+    """The subject git will use: the first line that is not template noise.
+
+    Comment lines are stripped and a scissors line ends the message, exactly
+    as git cleans it. `prepare-commit-msg` runs before the editor, so an
+    interactive message is still a template here; an empty subject does not
+    start with `feat(merge):` and is refused while a merge is staged.
+    """
+    for line in message.splitlines():
+        if line.startswith("# ------------------------ >8 ------------------------"):
+            break
+        if not line.strip() or line.startswith("#"):
+            continue
+        return line.strip()
+    return ""
+
+
+def main(argv: list[str]) -> int:
+    parser = argparse.ArgumentParser(
+        description="Refuse a board commit while a merge is staged."
+    )
+    parser.add_argument(
+        "--file", required=True, help="the message file git passed to the hook"
+    )
+    args = parser.parse_args(argv)
+
+    try:
+        toplevel = worktree_root()
+    except OSError as error:
+        print(f"cannot run: {error}", file=sys.stderr)
+        return 2
+
+    # A lane's documented sync stages a merge too, and it must commit. The
+    # board hazard is the coordinator's alone, so a non-coordinator worktree is
+    # inert and the guard does not even look at its message.
+    if not is_coordinator(toplevel):
+        return 0
+
+    try:
+        merge_head = git_path("MERGE_HEAD")
+    except OSError as error:
+        print(f"cannot run: {error}", file=sys.stderr)
+        return 2
+
+    if not merge_head.exists():
+        return 0
+
+    try:
+        message = open(args.file, encoding="utf-8").read()
+    except OSError as error:
+        print(f"cannot run: {error}", file=sys.stderr)
+        return 2
+
+    proposed = subject(message)
+    if proposed.startswith(MERGE_SUBJECT):
+        return 0
+
+    print(
+        "prepare-commit-msg refused: a merge is staged in the coordinator worktree.\n"
+        f"  worktree:   {toplevel}\n"
+        f"  MERGE_HEAD: {merge_head}\n"
+        f"  message:    {args.file}\n"
+        f"  subject:    {proposed or '(empty)'}\n"
+        "\n"
+        "Only the coordinator's merge may commit while a merge is staged, and\n"
+        "its subject starts with `feat(merge):`. This commit is not that merge,\n"
+        "so it is refused before it lands the staged tree under a board message.\n"
+        "\n"
+        "Finish the merge from the coordinator worktree with\n"
+        "  python3 scripts/coord/dispatch.py merge <ID>\n"
+        "`git merge --continue` is refused on purpose: it would commit the\n"
+        "staged merge under git's \"Merge branch ...\" subject, which the record\n"
+        "cannot read.",
+        file=sys.stderr,
+    )
+    return 1
+
+
+if __name__ == "__main__":
+    sys.exit(main(sys.argv[1:]))

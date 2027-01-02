@@ -1,0 +1,30 @@
+# The corpus's one live cell: the proof that a provider answered, not the mock.
+#
+# Its provider is the registered `refuseless` entry (owner ruling, AGENTS.md
+# "Model order"), so `replen run` resolves the endpoint the owner ruled on and the
+# credential `replen auth set refuseless --from-env REPLEN_REFUSELESS_KEY` stored under
+# the isolated HOME. The name is the credentials file's key, which is why the
+# cell names the provider itself rather than a role: a cell that named a role
+# would resolve no credential and reach no provider.
+#
+# The instruction is answerable from the crate in one step and the acceptance is
+# a real answer, so a live run that answered nothing cannot be recorded as a
+# pass. Offline the cell proves the other half of the rule: with no credential
+# anywhere the run must reach no provider and refuse by name with exit 2.
+# `run.py` records that as this row's `refused` stop and reds the self-test on
+# any other outcome, so a live mode that quietly passed with no key fails here
+# rather than in a release report.
+id = "live"
+title = "Answer a question about the crate"
+instruction = "Read src/lib.rs and write the number `add_one(1)` returns to a file named answer.txt in the project root, with nothing else in it."
+provider = "refuseless"
+network = "on"
+
+[acceptance]
+stop = "stop.answer"
+cost = true
+
+[[evidence]]
+name = "answer"
+cmd = "grep -qx 2 answer.txt"
+observation = "exit 0: the model wrote the answer the crate computes"

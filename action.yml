@@ -1,0 +1,107 @@
+name: Replen
+description: Run the headless Replen automation loop for issues, PR reviews, CI failures and comment triggers.
+inputs:
+  forge:
+    description: Forge provider (github or gitlab).
+    required: false
+    default: github
+  token:
+    description: Forge API token or GitHub App installation token. Passed through env, never argv.
+    required: true
+  replen-bin:
+    description: Path to the replen binary.
+    required: false
+    default: replen
+  llm-provider:
+    description: Model provider configured for replen run.
+    required: false
+    default: mock
+  model:
+    description: Optional model id for replen run.
+    required: false
+    default: ''
+  max-turns:
+    description: Maximum model calls (policy may cap lower).
+    required: false
+    default: ''
+  max-tokens:
+    description: Maximum weighted tokens (policy may cap lower).
+    required: false
+    default: ''
+  max-time-ms:
+    description: Maximum wall-clock milliseconds (policy may cap lower).
+    required: false
+    default: ''
+  max-tool-calls:
+    description: Maximum dispatched tool calls (policy may cap lower).
+    required: false
+    default: ''
+  permission-profile:
+    description: Permission profile for the headless run.
+    required: false
+    default: standard
+  policy:
+    description: Path to the org policy JSON outside untrusted PR content.
+    required: false
+    default: ''
+  target-branch:
+    description: Default target branch for issue and CI-fix PRs.
+    required: false
+    default: main
+  trigger-label:
+    description: Issue label required to trigger issue workflows; empty allows all.
+    required: false
+    default: replen
+  branch-prefix:
+    description: Optional automation branch prefix override.
+    required: false
+    default: ''
+  audit-dir:
+    description: Directory for audit.jsonl (default <workspace>/.replen/integrations).
+    required: false
+    default: ''
+runs:
+  using: composite
+  steps:
+    - name: Handle forge event
+      shell: bash
+      env:
+        REPLEN_FORGE: ${{ inputs.forge }}
+        REPLEN_FORGE_TOKEN: ${{ inputs.token }}
+        REPLEN_BIN_PATH: ${{ inputs.replen-bin }}
+        REPLEN_LLM_PROVIDER: ${{ inputs.llm-provider }}
+        REPLEN_MODEL: ${{ inputs.model }}
+        REPLEN_MAX_TURNS: ${{ inputs.max-turns }}
+        REPLEN_MAX_TOKENS: ${{ inputs.max-tokens }}
+        REPLEN_MAX_TIME_MS: ${{ inputs.max-time-ms }}
+        REPLEN_MAX_TOOL_CALLS: ${{ inputs.max-tool-calls }}
+        REPLEN_PERMISSION_PROFILE: ${{ inputs.permission-profile }}
+        REPLEN_POLICY_PATH: ${{ inputs.policy }}
+        REPLEN_TARGET_BRANCH: ${{ inputs.target-branch }}
+        REPLEN_TRIGGER_LABEL: ${{ inputs.trigger-label }}
+        REPLEN_BRANCH_PREFIX: ${{ inputs.branch-prefix }}
+        REPLEN_AUDIT_DIR: ${{ inputs.audit-dir }}
+      run: |
+        set -euo pipefail
+        args=(
+          handle
+          --provider "$REPLEN_FORGE"
+          --event "$GITHUB_EVENT_PATH"
+          --event-name "$GITHUB_EVENT_NAME"
+          --repository "$GITHUB_REPOSITORY"
+          --root "$GITHUB_WORKSPACE"
+          --replen "$REPLEN_BIN_PATH"
+          --llm-provider "$REPLEN_LLM_PROVIDER"
+          --permission-profile "$REPLEN_PERMISSION_PROFILE"
+          --target-branch "$REPLEN_TARGET_BRANCH"
+          --trigger-label "$REPLEN_TRIGGER_LABEL"
+        )
+        [ -n "$REPLEN_MODEL" ] && args+=(--model "$REPLEN_MODEL")
+        [ -n "$REPLEN_MAX_TURNS" ] && args+=(--max-turns "$REPLEN_MAX_TURNS")
+        [ -n "$REPLEN_MAX_TOKENS" ] && args+=(--max-tokens "$REPLEN_MAX_TOKENS")
+        [ -n "$REPLEN_MAX_TIME_MS" ] && args+=(--max-time-ms "$REPLEN_MAX_TIME_MS")
+        [ -n "$REPLEN_MAX_TOOL_CALLS" ] && args+=(--max-tool-calls "$REPLEN_MAX_TOOL_CALLS")
+        [ -n "$REPLEN_POLICY_PATH" ] && args+=(--policy "$REPLEN_POLICY_PATH")
+        [ -n "$REPLEN_BRANCH_PREFIX" ] && args+=(--branch-prefix "$REPLEN_BRANCH_PREFIX")
+        [ -n "$REPLEN_AUDIT_DIR" ] && args+=(--audit-dir "$REPLEN_AUDIT_DIR")
+        python3 "${{ github.action_path }}/scripts/integrations/replen_ci.py" "${args[@]}"

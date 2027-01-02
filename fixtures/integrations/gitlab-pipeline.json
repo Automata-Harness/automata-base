@@ -1,0 +1,14 @@
+{
+  "object_attributes": {
+    "id": 321,
+    "ref": "main",
+    "sha": "cafebabe1234",
+    "status": "failed",
+    "url": "https://gitlab.test/group/project/-/pipelines/321"
+  },
+  "object_kind": "pipeline",
+  "project": {
+    "id": 42,
+    "path_with_namespace": "group/project"
+  }
+}

@@ -1,0 +1,3473 @@
+{
+  "aggregates": {
+    "arms": {
+      "knowledge": {
+        "calls_per_success": 4.11,
+        "exit_nonzero": 7,
+        "failure_classes": {
+          "cell_python": 1,
+          "timeout": 1
+        },
+        "inner_tool_calls": 35,
+        "inner_tool_failure_rate": 0.0,
+        "inner_tool_failures": 0,
+        "mean_cache_read_tokens": 6520.0,
+        "mean_calls": 2.31,
+        "mean_inner_calls": 8.0,
+        "mean_input_tokens": 9030.0,
+        "mean_model_calls": 2.88,
+        "mean_output_tokens": 606.56,
+        "mean_reasoning_tokens": 332.62,
+        "mean_repl_calls": 2.31,
+        "mean_retrieval_calls": 2.0,
+        "mean_tokens": 23838.75,
+        "mean_tokens_on_success": 42380.0,
+        "mean_turns": 2.88,
+        "repl_calls": 37,
+        "repl_calls_per_success": 4.11,
+        "repl_failure_rate": 0.027,
+        "repl_failures": 1,
+        "step_success_rate": 0.8056,
+        "step_successes": 29,
+        "step_total": 36,
+        "success_rate": 0.5625,
+        "success_with_failure": 1,
+        "successes": 9,
+        "tasks": 16,
+        "tasks_affected_rate": 0.125,
+        "tasks_with_any_failure": 2,
+        "tasks_with_inner_failure": 0,
+        "tasks_with_repl_failure": 1,
+        "timed_out": 1,
+        "tokens_per_success": 42380.0,
+        "total_inner_calls": 128,
+        "total_repl_calls": 37,
+        "total_retrieval_calls": 32,
+        "total_tokens": 381420,
+        "weighted_tokens": 381420
+      },
+      "naive_db": {
+        "calls_per_success": 8.11,
+        "exit_nonzero": 6,
+        "failure_classes": {
+          "policy": 2
+        },
+        "inner_tool_calls": 33,
+        "inner_tool_failure_rate": 0.0,
+        "inner_tool_failures": 0,
+        "mean_cache_read_tokens": 43700.0,
+        "mean_calls": 4.56,
+        "mean_inner_calls": 9.75,
+        "mean_input_tokens": 55258.25,
+        "mean_model_calls": 5.06,
+        "mean_output_tokens": 5790.25,
+        "mean_reasoning_tokens": 5173.44,
+        "mean_repl_calls": 4.56,
+        "mean_retrieval_calls": 1.56,
+        "mean_tokens": 159416.0,
+        "mean_tokens_on_success": 50826.22,
+        "mean_turns": 5.06,
+        "repl_calls": 73,
+        "repl_calls_per_success": 8.11,
+        "repl_failure_rate": 0.0274,
+        "repl_failures": 2,
+        "step_success_rate": 0.8056,
+        "step_successes": 29,
+        "step_total": 36,
+        "success_rate": 0.5625,
+        "success_with_failure": 2,
+        "successes": 9,
+        "tasks": 16,
+        "tasks_affected_rate": 0.125,
+        "tasks_with_any_failure": 2,
+        "tasks_with_inner_failure": 0,
+        "tasks_with_repl_failure": 2,
+        "timed_out": 0,
+        "tokens_per_success": 283406.22,
+        "total_inner_calls": 156,
+        "total_repl_calls": 73,
+        "total_retrieval_calls": 25,
+        "total_tokens": 2550656,
+        "weighted_tokens": 2550656
+      },
+      "naive_grep": {
+        "calls_per_success": 9.56,
+        "exit_nonzero": 6,
+        "failure_classes": {},
+        "inner_tool_calls": 0,
+        "inner_tool_failure_rate": 0.0,
+        "inner_tool_failures": 0,
+        "mean_cache_read_tokens": 58992.0,
+        "mean_calls": 5.38,
+        "mean_inner_calls": 7.5,
+        "mean_input_tokens": 74204.75,
+        "mean_model_calls": 5.94,
+        "mean_output_tokens": 6453.25,
+        "mean_reasoning_tokens": 5772.88,
+        "mean_repl_calls": 5.38,
+        "mean_retrieval_calls": 0.0,
+        "mean_tokens": 197282.0,
+        "mean_tokens_on_success": 117414.22,
+        "mean_turns": 5.94,
+        "repl_calls": 86,
+        "repl_calls_per_success": 9.56,
+        "repl_failure_rate": 0.0,
+        "repl_failures": 0,
+        "step_success_rate": 0.8056,
+        "step_successes": 29,
+        "step_total": 36,
+        "success_rate": 0.5625,
+        "success_with_failure": 0,
+        "successes": 9,
+        "tasks": 16,
+        "tasks_affected_rate": 0.0,
+        "tasks_with_any_failure": 0,
+        "tasks_with_inner_failure": 0,
+        "tasks_with_repl_failure": 0,
+        "timed_out": 0,
+        "tokens_per_success": 350723.56,
+        "total_inner_calls": 120,
+        "total_repl_calls": 86,
+        "total_retrieval_calls": 0,
+        "total_tokens": 3156512,
+        "weighted_tokens": 3156512
+      }
+    },
+    "by_category": {
+      "call-chain": {
+        "knowledge": {
+          "calls_per_success": 3.75,
+          "inner_tool_failures": 0,
+          "mean_calls": 3.75,
+          "mean_tokens": 47575.0,
+          "repl_failures": 0,
+          "success_rate": 1.0,
+          "successes": 4,
+          "tasks": 4,
+          "tasks_with_any_failure": 0,
+          "tokens_per_success": 47575.0
+        },
+        "naive_db": {
+          "calls_per_success": 5.5,
+          "inner_tool_failures": 0,
+          "mean_calls": 5.5,
+          "mean_tokens": 55721.0,
+          "repl_failures": 1,
+          "success_rate": 1.0,
+          "successes": 4,
+          "tasks": 4,
+          "tasks_with_any_failure": 1,
+          "tokens_per_success": 55721.0
+        },
+        "naive_grep": {
+          "calls_per_success": 4.75,
+          "inner_tool_failures": 0,
+          "mean_calls": 4.75,
+          "mean_tokens": 41255.0,
+          "repl_failures": 0,
+          "success_rate": 1.0,
+          "successes": 4,
+          "tasks": 4,
+          "tasks_with_any_failure": 0,
+          "tokens_per_success": 41255.0
+        }
+      },
+      "comprehension": {
+        "knowledge": {
+          "calls_per_success": 3.0,
+          "inner_tool_failures": 0,
+          "mean_calls": 3.0,
+          "mean_tokens": 41428.0,
+          "repl_failures": 0,
+          "success_rate": 1.0,
+          "successes": 1,
+          "tasks": 1,
+          "tasks_with_any_failure": 0,
+          "tokens_per_success": 41428.0
+        },
+        "naive_db": {
+          "calls_per_success": 6.0,
+          "inner_tool_failures": 0,
+          "mean_calls": 6.0,
+          "mean_tokens": 60888.0,
+          "repl_failures": 0,
+          "success_rate": 1.0,
+          "successes": 1,
+          "tasks": 1,
+          "tasks_with_any_failure": 0,
+          "tokens_per_success": 60888.0
+        },
+        "naive_grep": {
+          "calls_per_success": 4.0,
+          "inner_tool_failures": 0,
+          "mean_calls": 4.0,
+          "mean_tokens": 40608.0,
+          "repl_failures": 0,
+          "success_rate": 1.0,
+          "successes": 1,
+          "tasks": 1,
+          "tasks_with_any_failure": 0,
+          "tokens_per_success": 40608.0
+        }
+      },
+      "crash-localization": {
+        "knowledge": {
+          "calls_per_success": null,
+          "inner_tool_failures": 0,
+          "mean_calls": 0.0,
+          "mean_tokens": 0.0,
+          "repl_failures": 0,
+          "success_rate": 0.0,
+          "successes": 0,
+          "tasks": 3,
+          "tasks_with_any_failure": 0,
+          "tokens_per_success": null
+        },
+        "naive_db": {
+          "calls_per_success": null,
+          "inner_tool_failures": 0,
+          "mean_calls": 0.0,
+          "mean_tokens": 0.0,
+          "repl_failures": 0,
+          "success_rate": 0.0,
+          "successes": 0,
+          "tasks": 3,
+          "tasks_with_any_failure": 0,
+          "tokens_per_success": null
+        },
+        "naive_grep": {
+          "calls_per_success": null,
+          "inner_tool_failures": 0,
+          "mean_calls": 0.0,
+          "mean_tokens": 0.0,
+          "repl_failures": 0,
+          "success_rate": 0.0,
+          "successes": 0,
+          "tasks": 3,
+          "tasks_with_any_failure": 0,
+          "tokens_per_success": null
+        }
+      },
+      "fault-localization": {
+        "knowledge": {
+          "calls_per_success": null,
+          "inner_tool_failures": 0,
+          "mean_calls": 0.0,
+          "mean_tokens": 0.0,
+          "repl_failures": 0,
+          "success_rate": 0.0,
+          "successes": 0,
+          "tasks": 4,
+          "tasks_with_any_failure": 1,
+          "tokens_per_success": null
+        },
+        "naive_db": {
+          "calls_per_success": null,
+          "inner_tool_failures": 0,
+          "mean_calls": 7.0,
+          "mean_tokens": 523305.0,
+          "repl_failures": 0,
+          "success_rate": 0.0,
+          "successes": 0,
+          "tasks": 4,
+          "tasks_with_any_failure": 0,
+          "tokens_per_success": null
+        },
+        "naive_grep": {
+          "calls_per_success": null,
+          "inner_tool_failures": 0,
+          "mean_calls": 7.25,
+          "mean_tokens": 524946.0,
+          "repl_failures": 0,
+          "success_rate": 0.0,
+          "successes": 0,
+          "tasks": 4,
+          "tasks_with_any_failure": 0,
+          "tokens_per_success": null
+        }
+      },
+      "retrieval": {
+        "knowledge": {
+          "calls_per_success": 4.75,
+          "inner_tool_failures": 0,
+          "mean_calls": 4.75,
+          "mean_tokens": 37423.0,
+          "repl_failures": 1,
+          "success_rate": 1.0,
+          "successes": 4,
+          "tasks": 4,
+          "tasks_with_any_failure": 1,
+          "tokens_per_success": 37423.0
+        },
+        "naive_db": {
+          "calls_per_success": 4.25,
+          "inner_tool_failures": 0,
+          "mean_calls": 4.25,
+          "mean_tokens": 43416.0,
+          "repl_failures": 1,
+          "success_rate": 1.0,
+          "successes": 4,
+          "tasks": 4,
+          "tasks_with_any_failure": 1,
+          "tokens_per_success": 43416.0
+        },
+        "naive_grep": {
+          "calls_per_success": 8.5,
+          "inner_tool_failures": 0,
+          "mean_calls": 8.5,
+          "mean_tokens": 212775.0,
+          "repl_failures": 0,
+          "success_rate": 1.0,
+          "successes": 4,
+          "tasks": 4,
+          "tasks_with_any_failure": 0,
+          "tokens_per_success": 212775.0
+        }
+      }
+    }
+  },
+  "effort": "max",
+  "elapsed_s": 842.9,
+  "label": "harness-iteration3",
+  "model": "deepseek-v4.1-flash-1214",
+  "provider": "refuseless",
+  "rows": [
+    {
+      "arm": "knowledge",
+      "category": "call-chain",
+      "elapsed_s": 18.87,
+      "exit_code": 0,
+      "label": "harness-iteration3",
+      "metrics": {
+        "answer_chars": 402,
+        "cache_read_tokens": 5504,
+        "failure_classes": {},
+        "inner_calls": {
+          "ai": 0,
+          "bash": 5,
+          "details": {
+            "bash": 5,
+            "tools.knowledge.search": 2
+          },
+          "retrieval": 2,
+          "tools": 2
+        },
+        "inner_tool_by_binding": {
+          "tools.knowledge.search": {
+            "completed": 2,
+            "failed": 0
+          }
+        },
+        "inner_tool_calls": 2,
+        "inner_tool_completed": 2,
+        "inner_tool_failures": 0,
+        "input_tokens": 11825,
+        "model_calls": 4,
+        "output_tokens": 1895,
+        "package_events": [],
+        "reasoning_tokens": 1412,
+        "repl_calls": 3,
+        "repl_failures": 0,
+        "score": {
+          "details": [
+            {
+              "expected": "copy_process",
+              "index": 0,
+              "ok": true,
+              "predicted": ["copy_process", "kernel/fork.c", 2118]
+            },
+            {
+              "expected": "kernel_clone",
+              "index": 1,
+              "ok": true,
+              "predicted": ["kernel_clone", "kernel/fork.c", 2745]
+            },
+            {
+              "expected": "do_execveat_common",
+              "index": 2,
+              "ok": true,
+              "predicted": ["do_execveat_common", "fs/exec.c", 1876]
+            },
+            {
+              "expected": "bprm_execve",
+              "index": 3,
+              "ok": true,
+              "predicted": ["bprm_execve", "fs/exec.c", 1821]
+            },
+            {
+              "expected": "begin_new_exec",
+              "index": 4,
+              "ok": true,
+              "predicted": ["begin_new_exec", "fs/exec.c", 1222]
+            }
+          ],
+          "f1": 1.0,
+          "precision": 1.0,
+          "predicted": [
+            ["copy_process", "kernel/fork.c", 2118],
+            ["kernel_clone", "kernel/fork.c", 2745],
+            ["do_execveat_common", "fs/exec.c", 1876],
+            ["bprm_execve", "fs/exec.c", 1821],
+            ["begin_new_exec", "fs/exec.c", 1222]
+          ],
+          "recall": 1.0,
+          "step_successes": 5,
+          "step_total": 5,
+          "success": true
+        },
+        "stop": "stop.answer",
+        "success": true,
+        "tokens": 53528,
+        "tool_failures": [],
+        "turns": 4,
+        "weighted_tokens": 53528
+      },
+      "replicate": 1,
+      "run_dir": "/tmp/opencode/knowledge-harness-runs/harness-iteration3/chain-fork-exec__knowledge__r1",
+      "task": "chain-fork-exec",
+      "timed_out": false
+    },
+    {
+      "arm": "naive_db",
+      "category": "call-chain",
+      "elapsed_s": 20.7,
+      "exit_code": 1,
+      "label": "harness-iteration3",
+      "metrics": {
+        "answer_chars": 458,
+        "cache_read_tokens": 21632,
+        "failure_classes": {
+          "policy": 1
+        },
+        "inner_calls": {
+          "ai": 0,
+          "bash": 4,
+          "details": {
+            "bash": 4,
+            "tools.naive_db.search": 3
+          },
+          "retrieval": 3,
+          "tools": 3
+        },
+        "inner_tool_by_binding": {
+          "tools.naive_db.search": {
+            "completed": 11,
+            "failed": 0
+          }
+        },
+        "inner_tool_calls": 11,
+        "inner_tool_completed": 11,
+        "inner_tool_failures": 0,
+        "input_tokens": 25728,
+        "model_calls": 8,
+        "output_tokens": 1808,
+        "package_events": [],
+        "reasoning_tokens": 798,
+        "repl_calls": 7,
+        "repl_failures": 1,
+        "score": {
+          "details": [
+            {
+              "expected": "copy_process",
+              "index": 0,
+              "ok": true,
+              "predicted": ["copy_process", "kernel/fork.c", 2118]
+            },
+            {
+              "expected": "kernel_clone",
+              "index": 1,
+              "ok": true,
+              "predicted": ["kernel_clone", "kernel/fork.c", 2745]
+            },
+            {
+              "expected": "do_execveat_common",
+              "index": 2,
+              "ok": true,
+              "predicted": ["do_execveat_common", "fs/exec.c", 1876]
+            },
+            {
+              "expected": "bprm_execve",
+              "index": 3,
+              "ok": true,
+              "predicted": ["bprm_execve", "fs/exec.c", 1821]
+            },
+            {
+              "expected": "begin_new_exec",
+              "index": 4,
+              "ok": true,
+              "predicted": ["begin_new_exec", "fs/exec.c", 1222]
+            }
+          ],
+          "f1": 1.0,
+          "precision": 1.0,
+          "predicted": [
+            ["copy_process", "kernel/fork.c", 2118],
+            ["kernel_clone", "kernel/fork.c", 2745],
+            ["do_execveat_common", "fs/exec.c", 1876],
+            ["bprm_execve", "fs/exec.c", 1821],
+            ["begin_new_exec", "fs/exec.c", 1222]
+          ],
+          "recall": 1.0,
+          "step_successes": 5,
+          "step_total": 5,
+          "success": true
+        },
+        "stop": "stop.answer",
+        "success": true,
+        "tokens": 59712,
+        "tool_failures": [
+          {
+            "binding": "repl",
+            "class": "policy",
+            "detail": "cell-6 error cell_error: PolicyError: permission.denied: `print` is refused in a cell: a cell's output is a typed display fact the client renders, not bytes on stdout; use `show(text)` or `show(Diff(path, hunks))`; raw `ui.` methods remain",
+            "layer": "repl_cell"
+          }
+        ],
+        "turns": 8,
+        "weighted_tokens": 59712
+      },
+      "replicate": 1,
+      "run_dir": "/tmp/opencode/knowledge-harness-runs/harness-iteration3/chain-fork-exec__naive_db__r1",
+      "task": "chain-fork-exec",
+      "timed_out": false
+    },
+    {
+      "arm": "naive_grep",
+      "category": "call-chain",
+      "elapsed_s": 13.12,
+      "exit_code": 0,
+      "label": "harness-iteration3",
+      "metrics": {
+        "answer_chars": 359,
+        "cache_read_tokens": 15616,
+        "failure_classes": {},
+        "inner_calls": {
+          "ai": 0,
+          "bash": 6,
+          "details": {
+            "bash": 6
+          },
+          "retrieval": 0,
+          "tools": 0
+        },
+        "inner_tool_by_binding": {},
+        "inner_tool_calls": 0,
+        "inner_tool_completed": 0,
+        "inner_tool_failures": 0,
+        "input_tokens": 19660,
+        "model_calls": 7,
+        "output_tokens": 1180,
+        "package_events": [],
+        "reasoning_tokens": 393,
+        "repl_calls": 6,
+        "repl_failures": 0,
+        "score": {
+          "details": [
+            {
+              "expected": "copy_process",
+              "index": 0,
+              "ok": true,
+              "predicted": ["copy_process", "kernel/fork.c", 2118]
+            },
+            {
+              "expected": "kernel_clone",
+              "index": 1,
+              "ok": true,
+              "predicted": ["kernel_clone", "kernel/fork.c", 2745]
+            },
+            {
+              "expected": "do_execveat_common",
+              "index": 2,
+              "ok": true,
+              "predicted": ["do_execveat_common", "fs/exec.c", 1876]
+            },
+            {
+              "expected": "bprm_execve",
+              "index": 3,
+              "ok": true,
+              "predicted": ["bprm_execve", "fs/exec.c", 1821]
+            },
+            {
+              "expected": "begin_new_exec",
+              "index": 4,
+              "ok": true,
+              "predicted": ["begin_new_exec", "fs/exec.c", 1222]
+            }
+          ],
+          "f1": 1.0,
+          "precision": 1.0,
+          "predicted": [
+            ["copy_process", "kernel/fork.c", 2118],
+            ["kernel_clone", "kernel/fork.c", 2745],
+            ["do_execveat_common", "fs/exec.c", 1876],
+            ["bprm_execve", "fs/exec.c", 1821],
+            ["begin_new_exec", "fs/exec.c", 1222]
+          ],
+          "recall": 1.0,
+          "step_successes": 5,
+          "step_total": 5,
+          "success": true
+        },
+        "stop": "stop.answer",
+        "success": true,
+        "tokens": 45952,
+        "tool_failures": [],
+        "turns": 7,
+        "weighted_tokens": 45952
+      },
+      "replicate": 1,
+      "run_dir": "/tmp/opencode/knowledge-harness-runs/harness-iteration3/chain-fork-exec__naive_grep__r1",
+      "task": "chain-fork-exec",
+      "timed_out": false
+    },
+    {
+      "arm": "knowledge",
+      "category": "call-chain",
+      "elapsed_s": 28.95,
+      "exit_code": 0,
+      "label": "harness-iteration3",
+      "metrics": {
+        "answer_chars": 547,
+        "cache_read_tokens": 10368,
+        "failure_classes": {},
+        "inner_calls": {
+          "ai": 0,
+          "bash": 2,
+          "details": {
+            "bash": 2,
+            "tools.knowledge.search": 2
+          },
+          "retrieval": 2,
+          "tools": 2
+        },
+        "inner_tool_by_binding": {
+          "tools.knowledge.search": {
+            "completed": 5,
+            "failed": 0
+          }
+        },
+        "inner_tool_calls": 5,
+        "inner_tool_completed": 5,
+        "inner_tool_failures": 0,
+        "input_tokens": 13914,
+        "model_calls": 5,
+        "output_tokens": 1358,
+        "package_events": [],
+        "reasoning_tokens": 682,
+        "repl_calls": 4,
+        "repl_failures": 0,
+        "score": {
+          "details": [
+            {
+              "expected": "do_sys_openat2",
+              "index": 0,
+              "ok": true,
+              "predicted": ["do_sys_openat2", "fs/open.c", 1399]
+            },
+            {
+              "expected": "do_filp_open",
+              "index": 1,
+              "ok": true,
+              "predicted": ["do_filp_open", "fs/namei.c", 3952]
+            },
+            {
+              "expected": "path_openat",
+              "index": 2,
+              "ok": true,
+              "predicted": ["path_openat", "fs/namei.c", 3913]
+            },
+            {
+              "expected": "do_open",
+              "index": 3,
+              "ok": true,
+              "predicted": ["do_open", "fs/namei.c", 3730]
+            },
+            {
+              "expected": "do_dentry_open",
+              "index": 4,
+              "ok": true,
+              "predicted": ["do_dentry_open", "fs/open.c", 907]
+            }
+          ],
+          "f1": 1.0,
+          "precision": 1.0,
+          "predicted": [
+            ["do_sys_openat2", "fs/open.c", 1399],
+            ["do_filp_open", "fs/namei.c", 3952],
+            ["path_openat", "fs/namei.c", 3913],
+            ["do_open", "fs/namei.c", 3730],
+            ["do_dentry_open", "fs/open.c", 907]
+          ],
+          "recall": 1.0,
+          "step_successes": 5,
+          "step_total": 5,
+          "success": true
+        },
+        "stop": "stop.answer",
+        "success": true,
+        "tokens": 40848,
+        "tool_failures": [],
+        "turns": 5,
+        "weighted_tokens": 40848
+      },
+      "replicate": 1,
+      "run_dir": "/tmp/opencode/knowledge-harness-runs/harness-iteration3/chain-open__knowledge__r1",
+      "task": "chain-open",
+      "timed_out": false
+    },
+    {
+      "arm": "naive_db",
+      "category": "call-chain",
+      "elapsed_s": 14.92,
+      "exit_code": 0,
+      "label": "harness-iteration3",
+      "metrics": {
+        "answer_chars": 587,
+        "cache_read_tokens": 5760,
+        "failure_classes": {},
+        "inner_calls": {
+          "ai": 0,
+          "bash": 2,
+          "details": {
+            "bash": 2,
+            "tools.naive_db.search": 2
+          },
+          "retrieval": 2,
+          "tools": 2
+        },
+        "inner_tool_by_binding": {
+          "tools.naive_db.search": {
+            "completed": 2,
+            "failed": 0
+          }
+        },
+        "inner_tool_calls": 2,
+        "inner_tool_completed": 2,
+        "inner_tool_failures": 0,
+        "input_tokens": 13863,
+        "model_calls": 5,
+        "output_tokens": 862,
+        "package_events": [],
+        "reasoning_tokens": 240,
+        "repl_calls": 4,
+        "repl_failures": 0,
+        "score": {
+          "details": [
+            {
+              "expected": "do_sys_openat2",
+              "index": 0,
+              "ok": true,
+              "predicted": ["do_sys_openat2", "fs/open.c", 1399]
+            },
+            {
+              "expected": "do_filp_open",
+              "index": 1,
+              "ok": true,
+              "predicted": ["do_filp_open", "fs/namei.c", 3952]
+            },
+            {
+              "expected": "path_openat",
+              "index": 2,
+              "ok": true,
+              "predicted": ["path_openat", "fs/namei.c", 3913]
+            },
+            {
+              "expected": "do_open",
+              "index": 3,
+              "ok": true,
+              "predicted": ["do_open", "fs/namei.c", 3730]
+            },
+            {
+              "expected": "do_dentry_open",
+              "index": 4,
+              "ok": true,
+              "predicted": ["do_dentry_open", "fs/open.c", 907]
+            }
+          ],
+          "f1": 1.0,
+          "precision": 1.0,
+          "predicted": [
+            ["do_sys_openat2", "fs/open.c", 1399],
+            ["do_filp_open", "fs/namei.c", 3952],
+            ["path_openat", "fs/namei.c", 3913],
+            ["do_open", "fs/namei.c", 3730],
+            ["do_dentry_open", "fs/open.c", 907]
+          ],
+          "recall": 1.0,
+          "step_successes": 5,
+          "step_total": 5,
+          "success": true
+        },
+        "stop": "stop.answer",
+        "success": true,
+        "tokens": 48516,
+        "tool_failures": [],
+        "turns": 5,
+        "weighted_tokens": 48516
+      },
+      "replicate": 1,
+      "run_dir": "/tmp/opencode/knowledge-harness-runs/harness-iteration3/chain-open__naive_db__r1",
+      "task": "chain-open",
+      "timed_out": false
+    },
+    {
+      "arm": "naive_grep",
+      "category": "call-chain",
+      "elapsed_s": 11.99,
+      "exit_code": 0,
+      "label": "harness-iteration3",
+      "metrics": {
+        "answer_chars": 736,
+        "cache_read_tokens": 13184,
+        "failure_classes": {},
+        "inner_calls": {
+          "ai": 0,
+          "bash": 6,
+          "details": {
+            "bash": 6
+          },
+          "retrieval": 0,
+          "tools": 0
+        },
+        "inner_tool_by_binding": {},
+        "inner_tool_calls": 0,
+        "inner_tool_completed": 0,
+        "inner_tool_failures": 0,
+        "input_tokens": 15999,
+        "model_calls": 7,
+        "output_tokens": 1327,
+        "package_events": [],
+        "reasoning_tokens": 419,
+        "repl_calls": 6,
+        "repl_failures": 0,
+        "score": {
+          "details": [
+            {
+              "expected": "do_sys_openat2",
+              "index": 0,
+              "ok": true,
+              "predicted": ["do_sys_openat2", "fs/open.c", 1399]
+            },
+            {
+              "expected": "do_filp_open",
+              "index": 1,
+              "ok": true,
+              "predicted": ["do_filp_open", "fs/namei.c", 3952]
+            },
+            {
+              "expected": "path_openat",
+              "index": 2,
+              "ok": true,
+              "predicted": ["path_openat", "fs/namei.c", 3913]
+            },
+            {
+              "expected": "do_open",
+              "index": 3,
+              "ok": true,
+              "predicted": ["do_open", "fs/namei.c", 3730]
+            },
+            {
+              "expected": "do_dentry_open",
+              "index": 4,
+              "ok": true,
+              "predicted": ["do_dentry_open", "fs/open.c", 907]
+            }
+          ],
+          "f1": 1.0,
+          "precision": 1.0,
+          "predicted": [
+            ["do_sys_openat2", "fs/open.c", 1399],
+            ["do_filp_open", "fs/namei.c", 3952],
+            ["path_openat", "fs/namei.c", 3913],
+            ["do_open", "fs/namei.c", 3730],
+            ["do_dentry_open", "fs/open.c", 907]
+          ],
+          "recall": 1.0,
+          "step_successes": 5,
+          "step_total": 5,
+          "success": true
+        },
+        "stop": "stop.answer",
+        "success": true,
+        "tokens": 40368,
+        "tool_failures": [],
+        "turns": 7,
+        "weighted_tokens": 40368
+      },
+      "replicate": 1,
+      "run_dir": "/tmp/opencode/knowledge-harness-runs/harness-iteration3/chain-open__naive_grep__r1",
+      "task": "chain-open",
+      "timed_out": false
+    },
+    {
+      "arm": "knowledge",
+      "category": "call-chain",
+      "elapsed_s": 23.94,
+      "exit_code": 0,
+      "label": "harness-iteration3",
+      "metrics": {
+        "answer_chars": 599,
+        "cache_read_tokens": 17920,
+        "failure_classes": {},
+        "inner_calls": {
+          "ai": 0,
+          "bash": 5,
+          "details": {
+            "bash": 5,
+            "tools.knowledge.search": 3
+          },
+          "retrieval": 3,
+          "tools": 3
+        },
+        "inner_tool_by_binding": {
+          "tools.knowledge.search": {
+            "completed": 3,
+            "failed": 0
+          }
+        },
+        "inner_tool_calls": 3,
+        "inner_tool_completed": 3,
+        "inner_tool_failures": 0,
+        "input_tokens": 22662,
+        "model_calls": 6,
+        "output_tokens": 1942,
+        "package_events": [],
+        "reasoning_tokens": 1232,
+        "repl_calls": 5,
+        "repl_failures": 0,
+        "score": {
+          "details": [
+            {
+              "expected": "schedule",
+              "index": 0,
+              "ok": true,
+              "predicted": ["schedule", "kernel/sched/core.c", 6775]
+            },
+            {
+              "expected": "__schedule",
+              "index": 1,
+              "ok": true,
+              "predicted": ["__schedule", "kernel/sched/core.c", 6548]
+            },
+            {
+              "expected": "finish_task_switch",
+              "index": 2,
+              "ok": true,
+              "predicted": ["finish_task_switch", "kernel/sched/core.c", 5159]
+            },
+            {
+              "expected": "try_to_wake_up",
+              "index": 3,
+              "ok": true,
+              "predicted": ["try_to_wake_up", "kernel/sched/core.c", 4127]
+            }
+          ],
+          "f1": 1.0,
+          "precision": 1.0,
+          "predicted": [
+            ["schedule", "kernel/sched/core.c", 6775],
+            ["__schedule", "kernel/sched/core.c", 6548],
+            ["finish_task_switch", "kernel/sched/core.c", 5159],
+            ["try_to_wake_up", "kernel/sched/core.c", 4127]
+          ],
+          "recall": 1.0,
+          "step_successes": 4,
+          "step_total": 4,
+          "success": true
+        },
+        "stop": "stop.answer",
+        "success": true,
+        "tokens": 60192,
+        "tool_failures": [],
+        "turns": 6,
+        "weighted_tokens": 60192
+      },
+      "replicate": 1,
+      "run_dir": "/tmp/opencode/knowledge-harness-runs/harness-iteration3/chain-sched__knowledge__r1",
+      "task": "chain-sched",
+      "timed_out": false
+    },
+    {
+      "arm": "naive_db",
+      "category": "call-chain",
+      "elapsed_s": 11.33,
+      "exit_code": 0,
+      "label": "harness-iteration3",
+      "metrics": {
+        "answer_chars": 167,
+        "cache_read_tokens": 13056,
+        "failure_classes": {},
+        "inner_calls": {
+          "ai": 0,
+          "bash": 3,
+          "details": {
+            "bash": 3,
+            "tools.naive_db.search": 2
+          },
+          "retrieval": 2,
+          "tools": 2
+        },
+        "inner_tool_by_binding": {
+          "tools.naive_db.search": {
+            "completed": 2,
+            "failed": 0
+          }
+        },
+        "inner_tool_calls": 2,
+        "inner_tool_completed": 2,
+        "inner_tool_failures": 0,
+        "input_tokens": 16192,
+        "model_calls": 6,
+        "output_tokens": 733,
+        "package_events": [],
+        "reasoning_tokens": 234,
+        "repl_calls": 5,
+        "repl_failures": 0,
+        "score": {
+          "details": [
+            {
+              "expected": "schedule",
+              "index": 0,
+              "ok": true,
+              "predicted": ["schedule", "kernel/sched/core.c", 6775]
+            },
+            {
+              "expected": "__schedule",
+              "index": 1,
+              "ok": true,
+              "predicted": ["__schedule", "kernel/sched/core.c", 6548]
+            },
+            {
+              "expected": "finish_task_switch",
+              "index": 2,
+              "ok": true,
+              "predicted": ["finish_task_switch", "kernel/sched/core.c", 5159]
+            },
+            {
+              "expected": "try_to_wake_up",
+              "index": 3,
+              "ok": true,
+              "predicted": ["try_to_wake_up", "kernel/sched/core.c", 4127]
+            }
+          ],
+          "f1": 1.0,
+          "precision": 1.0,
+          "predicted": [
+            ["schedule", "kernel/sched/core.c", 6775],
+            ["__schedule", "kernel/sched/core.c", 6548],
+            ["finish_task_switch", "kernel/sched/core.c", 5159],
+            ["try_to_wake_up", "kernel/sched/core.c", 4127]
+          ],
+          "recall": 1.0,
+          "step_successes": 4,
+          "step_total": 4,
+          "success": true
+        },
+        "stop": "stop.answer",
+        "success": true,
+        "tokens": 34396,
+        "tool_failures": [],
+        "turns": 6,
+        "weighted_tokens": 34396
+      },
+      "replicate": 1,
+      "run_dir": "/tmp/opencode/knowledge-harness-runs/harness-iteration3/chain-sched__naive_db__r1",
+      "task": "chain-sched",
+      "timed_out": false
+    },
+    {
+      "arm": "naive_grep",
+      "category": "call-chain",
+      "elapsed_s": 7.4,
+      "exit_code": 0,
+      "label": "harness-iteration3",
+      "metrics": {
+        "answer_chars": 266,
+        "cache_read_tokens": 5120,
+        "failure_classes": {},
+        "inner_calls": {
+          "ai": 0,
+          "bash": 3,
+          "details": {
+            "bash": 3
+          },
+          "retrieval": 0,
+          "tools": 0
+        },
+        "inner_tool_by_binding": {},
+        "inner_tool_calls": 0,
+        "inner_tool_completed": 0,
+        "inner_tool_failures": 0,
+        "input_tokens": 10706,
+        "model_calls": 4,
+        "output_tokens": 936,
+        "package_events": [],
+        "reasoning_tokens": 499,
+        "repl_calls": 3,
+        "repl_failures": 0,
+        "score": {
+          "details": [
+            {
+              "expected": "schedule",
+              "index": 0,
+              "ok": true,
+              "predicted": ["schedule", "kernel/sched/core.c", 6775]
+            },
+            {
+              "expected": "__schedule",
+              "index": 1,
+              "ok": true,
+              "predicted": ["__schedule", "kernel/sched/core.c", 6548]
+            },
+            {
+              "expected": "finish_task_switch",
+              "index": 2,
+              "ok": true,
+              "predicted": ["finish_task_switch", "kernel/sched/core.c", 5159]
+            },
+            {
+              "expected": "try_to_wake_up",
+              "index": 3,
+              "ok": true,
+              "predicted": ["try_to_wake_up", "kernel/sched/core.c", 4127]
+            }
+          ],
+          "f1": 1.0,
+          "precision": 1.0,
+          "predicted": [
+            ["schedule", "kernel/sched/core.c", 6775],
+            ["__schedule", "kernel/sched/core.c", 6548],
+            ["finish_task_switch", "kernel/sched/core.c", 5159],
+            ["try_to_wake_up", "kernel/sched/core.c", 4127]
+          ],
+          "recall": 1.0,
+          "step_successes": 4,
+          "step_total": 4,
+          "success": true
+        },
+        "stop": "stop.answer",
+        "success": true,
+        "tokens": 38696,
+        "tool_failures": [],
+        "turns": 4,
+        "weighted_tokens": 38696
+      },
+      "replicate": 1,
+      "run_dir": "/tmp/opencode/knowledge-harness-runs/harness-iteration3/chain-sched__naive_grep__r1",
+      "task": "chain-sched",
+      "timed_out": false
+    },
+    {
+      "arm": "knowledge",
+      "category": "call-chain",
+      "elapsed_s": 14.19,
+      "exit_code": 0,
+      "label": "harness-iteration3",
+      "metrics": {
+        "answer_chars": 192,
+        "cache_read_tokens": 5504,
+        "failure_classes": {},
+        "inner_calls": {
+          "ai": 0,
+          "bash": 3,
+          "details": {
+            "bash": 3,
+            "tools.knowledge.search": 2
+          },
+          "retrieval": 2,
+          "tools": 2
+        },
+        "inner_tool_by_binding": {
+          "tools.knowledge.search": {
+            "completed": 2,
+            "failed": 0
+          }
+        },
+        "inner_tool_calls": 2,
+        "inner_tool_completed": 2,
+        "inner_tool_failures": 0,
+        "input_tokens": 11015,
+        "model_calls": 4,
+        "output_tokens": 682,
+        "package_events": [],
+        "reasoning_tokens": 339,
+        "repl_calls": 3,
+        "repl_failures": 0,
+        "score": {
+          "details": [
+            {
+              "expected": "sock_sendmsg",
+              "index": 0,
+              "ok": true,
+              "predicted": ["sock_sendmsg", "net/socket.c", 755]
+            },
+            {
+              "expected": "__sock_sendmsg",
+              "index": 1,
+              "ok": true,
+              "predicted": ["__sock_sendmsg", "net/socket.c", 739]
+            },
+            {
+              "expected": "sock_sendmsg_nosec",
+              "index": 2,
+              "ok": true,
+              "predicted": ["sock_sendmsg_nosec", "net/socket.c", 727]
+            },
+            {
+              "expected": "security_socket_sendmsg",
+              "index": 3,
+              "ok": true,
+              "predicted": ["security_socket_sendmsg", "security/security.c", 4641]
+            },
+            {
+              "expected": "tcp_sendmsg",
+              "index": 4,
+              "ok": true,
+              "predicted": ["tcp_sendmsg", "net/ipv4/tcp.c", 1352]
+            }
+          ],
+          "f1": 1.0,
+          "precision": 1.0,
+          "predicted": [
+            ["sock_sendmsg", "net/socket.c", 755],
+            ["__sock_sendmsg", "net/socket.c", 739],
+            ["sock_sendmsg_nosec", "net/socket.c", 727],
+            ["security_socket_sendmsg", "security/security.c", 4641],
+            ["tcp_sendmsg", "net/ipv4/tcp.c", 1352]
+          ],
+          "recall": 1.0,
+          "step_successes": 5,
+          "step_total": 5,
+          "success": true
+        },
+        "stop": "stop.answer",
+        "success": true,
+        "tokens": 35732,
+        "tool_failures": [],
+        "turns": 4,
+        "weighted_tokens": 35732
+      },
+      "replicate": 1,
+      "run_dir": "/tmp/opencode/knowledge-harness-runs/harness-iteration3/chain-socket-send__knowledge__r1",
+      "task": "chain-socket-send",
+      "timed_out": false
+    },
+    {
+      "arm": "naive_db",
+      "category": "call-chain",
+      "elapsed_s": 15.69,
+      "exit_code": 0,
+      "label": "harness-iteration3",
+      "metrics": {
+        "answer_chars": 786,
+        "cache_read_tokens": 14592,
+        "failure_classes": {},
+        "inner_calls": {
+          "ai": 0,
+          "bash": 4,
+          "details": {
+            "bash": 4,
+            "tools.naive_db.search": 3
+          },
+          "retrieval": 3,
+          "tools": 3
+        },
+        "inner_tool_by_binding": {
+          "tools.naive_db.search": {
+            "completed": 3,
+            "failed": 0
+          }
+        },
+        "inner_tool_calls": 3,
+        "inner_tool_completed": 3,
+        "inner_tool_failures": 0,
+        "input_tokens": 25762,
+        "model_calls": 7,
+        "output_tokens": 1749,
+        "package_events": [],
+        "reasoning_tokens": 775,
+        "repl_calls": 6,
+        "repl_failures": 0,
+        "score": {
+          "details": [
+            {
+              "expected": "sock_sendmsg",
+              "index": 0,
+              "ok": true,
+              "predicted": ["sock_sendmsg", "net/socket.c", 755]
+            },
+            {
+              "expected": "__sock_sendmsg",
+              "index": 1,
+              "ok": true,
+              "predicted": ["__sock_sendmsg", "net/socket.c", 739]
+            },
+            {
+              "expected": "sock_sendmsg_nosec",
+              "index": 2,
+              "ok": true,
+              "predicted": ["sock_sendmsg_nosec", "net/socket.c", 727]
+            },
+            {
+              "expected": "security_socket_sendmsg",
+              "index": 3,
+              "ok": true,
+              "predicted": ["security_socket_sendmsg", "security/security.c", 4641]
+            },
+            {
+              "expected": "tcp_sendmsg",
+              "index": 4,
+              "ok": true,
+              "predicted": ["tcp_sendmsg", "net/ipv4/tcp.c", 1352]
+            }
+          ],
+          "f1": 1.0,
+          "precision": 1.0,
+          "predicted": [
+            ["sock_sendmsg", "net/socket.c", 755],
+            ["__sock_sendmsg", "net/socket.c", 739],
+            ["sock_sendmsg_nosec", "net/socket.c", 727],
+            ["security_socket_sendmsg", "security/security.c", 4641],
+            ["tcp_sendmsg", "net/ipv4/tcp.c", 1352]
+          ],
+          "recall": 1.0,
+          "step_successes": 5,
+          "step_total": 5,
+          "success": true
+        },
+        "stop": "stop.answer",
+        "success": true,
+        "tokens": 80260,
+        "tool_failures": [],
+        "turns": 7,
+        "weighted_tokens": 80260
+      },
+      "replicate": 1,
+      "run_dir": "/tmp/opencode/knowledge-harness-runs/harness-iteration3/chain-socket-send__naive_db__r1",
+      "task": "chain-socket-send",
+      "timed_out": false
+    },
+    {
+      "arm": "naive_grep",
+      "category": "call-chain",
+      "elapsed_s": 6.92,
+      "exit_code": 0,
+      "label": "harness-iteration3",
+      "metrics": {
+        "answer_chars": 232,
+        "cache_read_tokens": 13056,
+        "failure_classes": {},
+        "inner_calls": {
+          "ai": 0,
+          "bash": 4,
+          "details": {
+            "bash": 4
+          },
+          "retrieval": 0,
+          "tools": 0
+        },
+        "inner_tool_by_binding": {},
+        "inner_tool_calls": 0,
+        "inner_tool_completed": 0,
+        "inner_tool_failures": 0,
+        "input_tokens": 17708,
+        "model_calls": 5,
+        "output_tokens": 695,
+        "package_events": [],
+        "reasoning_tokens": 180,
+        "repl_calls": 4,
+        "repl_failures": 0,
+        "score": {
+          "details": [
+            {
+              "expected": "sock_sendmsg",
+              "index": 0,
+              "ok": true,
+              "predicted": ["sock_sendmsg", "net/socket.c", 755]
+            },
+            {
+              "expected": "__sock_sendmsg",
+              "index": 1,
+              "ok": true,
+              "predicted": ["__sock_sendmsg", "net/socket.c", 739]
+            },
+            {
+              "expected": "sock_sendmsg_nosec",
+              "index": 2,
+              "ok": true,
+              "predicted": ["sock_sendmsg_nosec", "net/socket.c", 727]
+            },
+            {
+              "expected": "security_socket_sendmsg",
+              "index": 3,
+              "ok": true,
+              "predicted": ["security_socket_sendmsg", "security/security.c", 4641]
+            },
+            {
+              "expected": "tcp_sendmsg",
+              "index": 4,
+              "ok": true,
+              "predicted": ["tcp_sendmsg", "net/ipv4/tcp.c", 1352]
+            }
+          ],
+          "f1": 1.0,
+          "precision": 1.0,
+          "predicted": [
+            ["sock_sendmsg", "net/socket.c", 755],
+            ["__sock_sendmsg", "net/socket.c", 739],
+            ["sock_sendmsg_nosec", "net/socket.c", 727],
+            ["security_socket_sendmsg", "security/security.c", 4641],
+            ["tcp_sendmsg", "net/ipv4/tcp.c", 1352]
+          ],
+          "recall": 1.0,
+          "step_successes": 5,
+          "step_total": 5,
+          "success": true
+        },
+        "stop": "stop.answer",
+        "success": true,
+        "tokens": 40004,
+        "tool_failures": [],
+        "turns": 5,
+        "weighted_tokens": 40004
+      },
+      "replicate": 1,
+      "run_dir": "/tmp/opencode/knowledge-harness-runs/harness-iteration3/chain-socket-send__naive_grep__r1",
+      "task": "chain-socket-send",
+      "timed_out": false
+    },
+    {
+      "arm": "knowledge",
+      "category": "comprehension",
+      "elapsed_s": 25.24,
+      "exit_code": 0,
+      "label": "harness-iteration3",
+      "metrics": {
+        "answer_chars": 792,
+        "cache_read_tokens": 9216,
+        "failure_classes": {},
+        "inner_calls": {
+          "ai": 0,
+          "bash": 1,
+          "details": {
+            "bash": 1,
+            "tools.knowledge.search": 4
+          },
+          "retrieval": 4,
+          "tools": 4
+        },
+        "inner_tool_by_binding": {
+          "tools.knowledge.search": {
+            "completed": 4,
+            "failed": 0
+          }
+        },
+        "inner_tool_calls": 4,
+        "inner_tool_completed": 4,
+        "inner_tool_failures": 0,
+        "input_tokens": 15112,
+        "model_calls": 4,
+        "output_tokens": 719,
+        "package_events": [],
+        "reasoning_tokens": 117,
+        "repl_calls": 3,
+        "repl_failures": 0,
+        "score": {
+          "expected": [
+            ["ext4_file_operations", "fs/ext4/file.c"],
+            ["ext4_file_read_iter", "fs/ext4/file.c"],
+            ["file_operations", "include/linux/fs.h"],
+            ["vfs_read", "fs/read_write.c"]
+          ],
+          "f1": 1.0,
+          "precision": 1.0,
+          "predicted": [
+            ["ext4_file_operations", "fs/ext4/file.c"],
+            ["ext4_file_read_iter", "fs/ext4/file.c"],
+            ["file_operations", "include/linux/fs.h"],
+            ["vfs_read", "fs/read_write.c"]
+          ],
+          "recall": 1.0,
+          "step_successes": 4,
+          "step_total": 4,
+          "success": true
+        },
+        "stop": "stop.answer",
+        "success": true,
+        "tokens": 41428,
+        "tool_failures": [],
+        "turns": 4,
+        "weighted_tokens": 41428
+      },
+      "replicate": 1,
+      "run_dir": "/tmp/opencode/knowledge-harness-runs/harness-iteration3/explain-vfs-read-ext4__knowledge__r1",
+      "task": "explain-vfs-read-ext4",
+      "timed_out": false
+    },
+    {
+      "arm": "naive_db",
+      "category": "comprehension",
+      "elapsed_s": 25.31,
+      "exit_code": 0,
+      "label": "harness-iteration3",
+      "metrics": {
+        "answer_chars": 971,
+        "cache_read_tokens": 19584,
+        "failure_classes": {},
+        "inner_calls": {
+          "ai": 0,
+          "bash": 9,
+          "details": {
+            "bash": 9,
+            "tools.naive_db.search": 2
+          },
+          "retrieval": 2,
+          "tools": 2
+        },
+        "inner_tool_by_binding": {
+          "tools.naive_db.search": {
+            "completed": 2,
+            "failed": 0
+          }
+        },
+        "inner_tool_calls": 2,
+        "inner_tool_completed": 2,
+        "inner_tool_failures": 0,
+        "input_tokens": 25752,
+        "model_calls": 7,
+        "output_tokens": 1386,
+        "package_events": [],
+        "reasoning_tokens": 426,
+        "repl_calls": 6,
+        "repl_failures": 0,
+        "score": {
+          "expected": [
+            ["ext4_file_operations", "fs/ext4/file.c"],
+            ["ext4_file_read_iter", "fs/ext4/file.c"],
+            ["file_operations", "include/linux/fs.h"],
+            ["vfs_read", "fs/read_write.c"]
+          ],
+          "f1": 1.0,
+          "precision": 1.0,
+          "predicted": [
+            ["ext4_file_operations", "fs/ext4/file.c"],
+            ["ext4_file_read_iter", "fs/ext4/file.c"],
+            ["file_operations", "include/linux/fs.h"],
+            ["vfs_read", "fs/read_write.c"]
+          ],
+          "recall": 1.0,
+          "step_successes": 4,
+          "step_total": 4,
+          "success": true
+        },
+        "stop": "stop.answer",
+        "success": true,
+        "tokens": 60888,
+        "tool_failures": [],
+        "turns": 7,
+        "weighted_tokens": 60888
+      },
+      "replicate": 1,
+      "run_dir": "/tmp/opencode/knowledge-harness-runs/harness-iteration3/explain-vfs-read-ext4__naive_db__r1",
+      "task": "explain-vfs-read-ext4",
+      "timed_out": false
+    },
+    {
+      "arm": "naive_grep",
+      "category": "comprehension",
+      "elapsed_s": 13.47,
+      "exit_code": 0,
+      "label": "harness-iteration3",
+      "metrics": {
+        "answer_chars": 1492,
+        "cache_read_tokens": 9472,
+        "failure_classes": {},
+        "inner_calls": {
+          "ai": 0,
+          "bash": 8,
+          "details": {
+            "bash": 8
+          },
+          "retrieval": 0,
+          "tools": 0
+        },
+        "inner_tool_by_binding": {},
+        "inner_tool_calls": 0,
+        "inner_tool_completed": 0,
+        "inner_tool_failures": 0,
+        "input_tokens": 13173,
+        "model_calls": 5,
+        "output_tokens": 1361,
+        "package_events": [],
+        "reasoning_tokens": 435,
+        "repl_calls": 4,
+        "repl_failures": 0,
+        "score": {
+          "expected": [
+            ["ext4_file_operations", "fs/ext4/file.c"],
+            ["ext4_file_read_iter", "fs/ext4/file.c"],
+            ["file_operations", "include/linux/fs.h"],
+            ["vfs_read", "fs/read_write.c"]
+          ],
+          "f1": 1.0,
+          "precision": 1.0,
+          "predicted": [
+            ["ext4_file_operations", "fs/ext4/file.c"],
+            ["ext4_file_read_iter", "fs/ext4/file.c"],
+            ["file_operations", "include/linux/fs.h"],
+            ["vfs_read", "fs/read_write.c"]
+          ],
+          "recall": 1.0,
+          "step_successes": 4,
+          "step_total": 4,
+          "success": true
+        },
+        "stop": "stop.answer",
+        "success": true,
+        "tokens": 40608,
+        "tool_failures": [],
+        "turns": 5,
+        "weighted_tokens": 40608
+      },
+      "replicate": 1,
+      "run_dir": "/tmp/opencode/knowledge-harness-runs/harness-iteration3/explain-vfs-read-ext4__naive_grep__r1",
+      "task": "explain-vfs-read-ext4",
+      "timed_out": false
+    },
+    {
+      "arm": "knowledge",
+      "category": "fault-localization",
+      "elapsed_s": 420.1,
+      "exit_code": -1,
+      "label": "harness-iteration3",
+      "metrics": {
+        "answer_chars": 0,
+        "cache_read_tokens": 0,
+        "failure_classes": {
+          "timeout": 1
+        },
+        "inner_calls": {
+          "ai": 0,
+          "bash": 37,
+          "details": {
+            "bash": 37,
+            "tools.knowledge.search": 8
+          },
+          "retrieval": 8,
+          "tools": 8
+        },
+        "inner_tool_by_binding": {
+          "tools.knowledge.search": {
+            "completed": 8,
+            "failed": 0
+          }
+        },
+        "inner_tool_calls": 8,
+        "inner_tool_completed": 8,
+        "inner_tool_failures": 0,
+        "input_tokens": 0,
+        "model_calls": 0,
+        "output_tokens": 0,
+        "package_events": [],
+        "reasoning_tokens": 0,
+        "repl_calls": 0,
+        "repl_failures": 0,
+        "score": {
+          "expected": [["ieee80211_recalc_txpower", "net/mac80211/iface.c"]],
+          "f1": 0.0,
+          "precision": 0.0,
+          "predicted": [],
+          "recall": 0.0,
+          "step_successes": 0,
+          "step_total": 1,
+          "success": false
+        },
+        "stop": "",
+        "success": false,
+        "tokens": 0,
+        "tool_failures": [
+          {
+            "binding": "replen run",
+            "class": "timeout",
+            "detail": "exceeded 420s timeout",
+            "layer": "runner"
+          }
+        ],
+        "turns": 0,
+        "weighted_tokens": 0
+      },
+      "replicate": 1,
+      "run_dir": "/tmp/opencode/knowledge-harness-runs/harness-iteration3/fl-101521__knowledge__r1",
+      "task": "fl-101521",
+      "timed_out": true
+    },
+    {
+      "arm": "naive_db",
+      "category": "fault-localization",
+      "elapsed_s": 376.47,
+      "exit_code": 1,
+      "label": "harness-iteration3",
+      "metrics": {
+        "answer_chars": 0,
+        "cache_read_tokens": 572736,
+        "failure_classes": {},
+        "inner_calls": {
+          "ai": 0,
+          "bash": 63,
+          "details": {
+            "bash": 63,
+            "tools.naive_db.search": 3
+          },
+          "retrieval": 3,
+          "tools": 3
+        },
+        "inner_tool_by_binding": {
+          "tools.naive_db.search": {
+            "completed": 3,
+            "failed": 0
+          }
+        },
+        "inner_tool_calls": 3,
+        "inner_tool_completed": 3,
+        "inner_tool_failures": 0,
+        "input_tokens": 703146,
+        "model_calls": 28,
+        "output_tokens": 83237,
+        "package_events": [],
+        "reasoning_tokens": 78950,
+        "repl_calls": 28,
+        "repl_failures": 0,
+        "score": {
+          "expected": [["ieee80211_recalc_txpower", "net/mac80211/iface.c"]],
+          "f1": 0.0,
+          "precision": 0.0,
+          "predicted": [],
+          "recall": 0.0,
+          "step_successes": 0,
+          "step_total": 1,
+          "success": false
+        },
+        "stop": "stop.limit.tokens",
+        "success": false,
+        "tokens": 2093220,
+        "tool_failures": [],
+        "turns": 28,
+        "weighted_tokens": 2093220
+      },
+      "replicate": 1,
+      "run_dir": "/tmp/opencode/knowledge-harness-runs/harness-iteration3/fl-101521__naive_db__r1",
+      "task": "fl-101521",
+      "timed_out": false
+    },
+    {
+      "arm": "naive_grep",
+      "category": "fault-localization",
+      "elapsed_s": 262.67,
+      "exit_code": 1,
+      "label": "harness-iteration3",
+      "metrics": {
+        "answer_chars": 0,
+        "cache_read_tokens": 674560,
+        "failure_classes": {},
+        "inner_calls": {
+          "ai": 0,
+          "bash": 29,
+          "details": {
+            "bash": 29
+          },
+          "retrieval": 0,
+          "tools": 0
+        },
+        "inner_tool_by_binding": {},
+        "inner_tool_calls": 0,
+        "inner_tool_completed": 0,
+        "inner_tool_failures": 0,
+        "input_tokens": 840219,
+        "model_calls": 29,
+        "output_tokens": 63549,
+        "package_events": [],
+        "reasoning_tokens": 60229,
+        "repl_calls": 29,
+        "repl_failures": 0,
+        "score": {
+          "expected": [["ieee80211_recalc_txpower", "net/mac80211/iface.c"]],
+          "f1": 0.0,
+          "precision": 0.0,
+          "predicted": [],
+          "recall": 0.0,
+          "step_successes": 0,
+          "step_total": 1,
+          "success": false
+        },
+        "stop": "stop.limit.tokens",
+        "success": false,
+        "tokens": 2099784,
+        "tool_failures": [],
+        "turns": 29,
+        "weighted_tokens": 2099784
+      },
+      "replicate": 1,
+      "run_dir": "/tmp/opencode/knowledge-harness-runs/harness-iteration3/fl-101521__naive_grep__r1",
+      "task": "fl-101521",
+      "timed_out": false
+    },
+    {
+      "arm": "knowledge",
+      "category": "fault-localization",
+      "elapsed_s": 143.88,
+      "exit_code": 2,
+      "label": "harness-iteration3",
+      "metrics": {
+        "answer_chars": 0,
+        "cache_read_tokens": 0,
+        "failure_classes": {},
+        "inner_calls": {
+          "ai": 0,
+          "bash": 31,
+          "details": {
+            "bash": 31,
+            "tools.knowledge.search": 4
+          },
+          "retrieval": 4,
+          "tools": 4
+        },
+        "inner_tool_by_binding": {
+          "tools.knowledge.search": {
+            "completed": 4,
+            "failed": 0
+          }
+        },
+        "inner_tool_calls": 4,
+        "inner_tool_completed": 4,
+        "inner_tool_failures": 0,
+        "input_tokens": 0,
+        "model_calls": 0,
+        "output_tokens": 0,
+        "package_events": [],
+        "reasoning_tokens": 0,
+        "repl_calls": 0,
+        "repl_failures": 0,
+        "score": {
+          "expected": [["dev_ioctl", "net/core/dev_ioctl.c"]],
+          "f1": 0.0,
+          "precision": 0.0,
+          "predicted": [],
+          "recall": 0.0,
+          "step_successes": 0,
+          "step_total": 1,
+          "success": false
+        },
+        "stop": "",
+        "success": false,
+        "tokens": 0,
+        "tool_failures": [],
+        "turns": 0,
+        "weighted_tokens": 0
+      },
+      "replicate": 1,
+      "run_dir": "/tmp/opencode/knowledge-harness-runs/harness-iteration3/fl-195869__knowledge__r1",
+      "task": "fl-195869",
+      "timed_out": false
+    },
+    {
+      "arm": "naive_db",
+      "category": "fault-localization",
+      "elapsed_s": 317.67,
+      "exit_code": 2,
+      "label": "harness-iteration3",
+      "metrics": {
+        "answer_chars": 0,
+        "cache_read_tokens": 0,
+        "failure_classes": {},
+        "inner_calls": {
+          "ai": 0,
+          "bash": 33,
+          "details": {
+            "bash": 33,
+            "tools.naive_db.search": 2
+          },
+          "retrieval": 2,
+          "tools": 2
+        },
+        "inner_tool_by_binding": {
+          "tools.naive_db.search": {
+            "completed": 2,
+            "failed": 0
+          }
+        },
+        "inner_tool_calls": 2,
+        "inner_tool_completed": 2,
+        "inner_tool_failures": 0,
+        "input_tokens": 0,
+        "model_calls": 0,
+        "output_tokens": 0,
+        "package_events": [],
+        "reasoning_tokens": 0,
+        "repl_calls": 0,
+        "repl_failures": 0,
+        "score": {
+          "expected": [["dev_ioctl", "net/core/dev_ioctl.c"]],
+          "f1": 0.0,
+          "precision": 0.0,
+          "predicted": [],
+          "recall": 0.0,
+          "step_successes": 0,
+          "step_total": 1,
+          "success": false
+        },
+        "stop": "",
+        "success": false,
+        "tokens": 0,
+        "tool_failures": [],
+        "turns": 0,
+        "weighted_tokens": 0
+      },
+      "replicate": 1,
+      "run_dir": "/tmp/opencode/knowledge-harness-runs/harness-iteration3/fl-195869__naive_db__r1",
+      "task": "fl-195869",
+      "timed_out": false
+    },
+    {
+      "arm": "naive_grep",
+      "category": "fault-localization",
+      "elapsed_s": 106.1,
+      "exit_code": 2,
+      "label": "harness-iteration3",
+      "metrics": {
+        "answer_chars": 0,
+        "cache_read_tokens": 0,
+        "failure_classes": {},
+        "inner_calls": {
+          "ai": 0,
+          "bash": 30,
+          "details": {
+            "bash": 30
+          },
+          "retrieval": 0,
+          "tools": 0
+        },
+        "inner_tool_by_binding": {},
+        "inner_tool_calls": 0,
+        "inner_tool_completed": 0,
+        "inner_tool_failures": 0,
+        "input_tokens": 0,
+        "model_calls": 0,
+        "output_tokens": 0,
+        "package_events": [],
+        "reasoning_tokens": 0,
+        "repl_calls": 0,
+        "repl_failures": 0,
+        "score": {
+          "expected": [["dev_ioctl", "net/core/dev_ioctl.c"]],
+          "f1": 0.0,
+          "precision": 0.0,
+          "predicted": [],
+          "recall": 0.0,
+          "step_successes": 0,
+          "step_total": 1,
+          "success": false
+        },
+        "stop": "",
+        "success": false,
+        "tokens": 0,
+        "tool_failures": [],
+        "turns": 0,
+        "weighted_tokens": 0
+      },
+      "replicate": 1,
+      "run_dir": "/tmp/opencode/knowledge-harness-runs/harness-iteration3/fl-195869__naive_grep__r1",
+      "task": "fl-195869",
+      "timed_out": false
+    },
+    {
+      "arm": "knowledge",
+      "category": "fault-localization",
+      "elapsed_s": 0.33,
+      "exit_code": 2,
+      "label": "harness-iteration3",
+      "metrics": {
+        "answer_chars": 0,
+        "cache_read_tokens": 0,
+        "failure_classes": {},
+        "inner_calls": {
+          "ai": 0,
+          "bash": 0,
+          "details": {},
+          "retrieval": 0,
+          "tools": 0
+        },
+        "inner_tool_by_binding": {},
+        "inner_tool_calls": 0,
+        "inner_tool_completed": 0,
+        "inner_tool_failures": 0,
+        "input_tokens": 0,
+        "model_calls": 0,
+        "output_tokens": 0,
+        "package_events": [],
+        "reasoning_tokens": 0,
+        "repl_calls": 0,
+        "repl_failures": 0,
+        "score": {
+          "expected": [["netlink_dump", "net/netlink/af_netlink.c"]],
+          "f1": 0.0,
+          "precision": 0.0,
+          "predicted": [],
+          "recall": 0.0,
+          "step_successes": 0,
+          "step_total": 1,
+          "success": false
+        },
+        "stop": "",
+        "success": false,
+        "tokens": 0,
+        "tool_failures": [],
+        "turns": 0,
+        "weighted_tokens": 0
+      },
+      "replicate": 1,
+      "run_dir": "/tmp/opencode/knowledge-harness-runs/harness-iteration3/fl-4249__knowledge__r1",
+      "task": "fl-4249",
+      "timed_out": false
+    },
+    {
+      "arm": "naive_db",
+      "category": "fault-localization",
+      "elapsed_s": 0.26,
+      "exit_code": 2,
+      "label": "harness-iteration3",
+      "metrics": {
+        "answer_chars": 0,
+        "cache_read_tokens": 0,
+        "failure_classes": {},
+        "inner_calls": {
+          "ai": 0,
+          "bash": 0,
+          "details": {},
+          "retrieval": 0,
+          "tools": 0
+        },
+        "inner_tool_by_binding": {},
+        "inner_tool_calls": 0,
+        "inner_tool_completed": 0,
+        "inner_tool_failures": 0,
+        "input_tokens": 0,
+        "model_calls": 0,
+        "output_tokens": 0,
+        "package_events": [],
+        "reasoning_tokens": 0,
+        "repl_calls": 0,
+        "repl_failures": 0,
+        "score": {
+          "expected": [["netlink_dump", "net/netlink/af_netlink.c"]],
+          "f1": 0.0,
+          "precision": 0.0,
+          "predicted": [],
+          "recall": 0.0,
+          "step_successes": 0,
+          "step_total": 1,
+          "success": false
+        },
+        "stop": "",
+        "success": false,
+        "tokens": 0,
+        "tool_failures": [],
+        "turns": 0,
+        "weighted_tokens": 0
+      },
+      "replicate": 1,
+      "run_dir": "/tmp/opencode/knowledge-harness-runs/harness-iteration3/fl-4249__naive_db__r1",
+      "task": "fl-4249",
+      "timed_out": false
+    },
+    {
+      "arm": "naive_grep",
+      "category": "fault-localization",
+      "elapsed_s": 0.26,
+      "exit_code": 2,
+      "label": "harness-iteration3",
+      "metrics": {
+        "answer_chars": 0,
+        "cache_read_tokens": 0,
+        "failure_classes": {},
+        "inner_calls": {
+          "ai": 0,
+          "bash": 0,
+          "details": {},
+          "retrieval": 0,
+          "tools": 0
+        },
+        "inner_tool_by_binding": {},
+        "inner_tool_calls": 0,
+        "inner_tool_completed": 0,
+        "inner_tool_failures": 0,
+        "input_tokens": 0,
+        "model_calls": 0,
+        "output_tokens": 0,
+        "package_events": [],
+        "reasoning_tokens": 0,
+        "repl_calls": 0,
+        "repl_failures": 0,
+        "score": {
+          "expected": [["netlink_dump", "net/netlink/af_netlink.c"]],
+          "f1": 0.0,
+          "precision": 0.0,
+          "predicted": [],
+          "recall": 0.0,
+          "step_successes": 0,
+          "step_total": 1,
+          "success": false
+        },
+        "stop": "",
+        "success": false,
+        "tokens": 0,
+        "tool_failures": [],
+        "turns": 0,
+        "weighted_tokens": 0
+      },
+      "replicate": 1,
+      "run_dir": "/tmp/opencode/knowledge-harness-runs/harness-iteration3/fl-4249__naive_grep__r1",
+      "task": "fl-4249",
+      "timed_out": false
+    },
+    {
+      "arm": "knowledge",
+      "category": "fault-localization",
+      "elapsed_s": 0.29,
+      "exit_code": 2,
+      "label": "harness-iteration3",
+      "metrics": {
+        "answer_chars": 0,
+        "cache_read_tokens": 0,
+        "failure_classes": {},
+        "inner_calls": {
+          "ai": 0,
+          "bash": 0,
+          "details": {},
+          "retrieval": 0,
+          "tools": 0
+        },
+        "inner_tool_by_binding": {},
+        "inner_tool_calls": 0,
+        "inner_tool_completed": 0,
+        "inner_tool_failures": 0,
+        "input_tokens": 0,
+        "model_calls": 0,
+        "output_tokens": 0,
+        "package_events": [],
+        "reasoning_tokens": 0,
+        "repl_calls": 0,
+        "repl_failures": 0,
+        "score": {
+          "expected": [["nfs4_map_errors", "fs/nfs/nfs4proc.c"]],
+          "f1": 0.0,
+          "precision": 0.0,
+          "predicted": [],
+          "recall": 0.0,
+          "step_successes": 0,
+          "step_total": 1,
+          "success": false
+        },
+        "stop": "",
+        "success": false,
+        "tokens": 0,
+        "tool_failures": [],
+        "turns": 0,
+        "weighted_tokens": 0
+      },
+      "replicate": 1,
+      "run_dir": "/tmp/opencode/knowledge-harness-runs/harness-iteration3/fl-43286__knowledge__r1",
+      "task": "fl-43286",
+      "timed_out": false
+    },
+    {
+      "arm": "naive_db",
+      "category": "fault-localization",
+      "elapsed_s": 0.28,
+      "exit_code": 2,
+      "label": "harness-iteration3",
+      "metrics": {
+        "answer_chars": 0,
+        "cache_read_tokens": 0,
+        "failure_classes": {},
+        "inner_calls": {
+          "ai": 0,
+          "bash": 0,
+          "details": {},
+          "retrieval": 0,
+          "tools": 0
+        },
+        "inner_tool_by_binding": {},
+        "inner_tool_calls": 0,
+        "inner_tool_completed": 0,
+        "inner_tool_failures": 0,
+        "input_tokens": 0,
+        "model_calls": 0,
+        "output_tokens": 0,
+        "package_events": [],
+        "reasoning_tokens": 0,
+        "repl_calls": 0,
+        "repl_failures": 0,
+        "score": {
+          "expected": [["nfs4_map_errors", "fs/nfs/nfs4proc.c"]],
+          "f1": 0.0,
+          "precision": 0.0,
+          "predicted": [],
+          "recall": 0.0,
+          "step_successes": 0,
+          "step_total": 1,
+          "success": false
+        },
+        "stop": "",
+        "success": false,
+        "tokens": 0,
+        "tool_failures": [],
+        "turns": 0,
+        "weighted_tokens": 0
+      },
+      "replicate": 1,
+      "run_dir": "/tmp/opencode/knowledge-harness-runs/harness-iteration3/fl-43286__naive_db__r1",
+      "task": "fl-43286",
+      "timed_out": false
+    },
+    {
+      "arm": "naive_grep",
+      "category": "fault-localization",
+      "elapsed_s": 0.35,
+      "exit_code": 2,
+      "label": "harness-iteration3",
+      "metrics": {
+        "answer_chars": 0,
+        "cache_read_tokens": 0,
+        "failure_classes": {},
+        "inner_calls": {
+          "ai": 0,
+          "bash": 0,
+          "details": {},
+          "retrieval": 0,
+          "tools": 0
+        },
+        "inner_tool_by_binding": {},
+        "inner_tool_calls": 0,
+        "inner_tool_completed": 0,
+        "inner_tool_failures": 0,
+        "input_tokens": 0,
+        "model_calls": 0,
+        "output_tokens": 0,
+        "package_events": [],
+        "reasoning_tokens": 0,
+        "repl_calls": 0,
+        "repl_failures": 0,
+        "score": {
+          "expected": [["nfs4_map_errors", "fs/nfs/nfs4proc.c"]],
+          "f1": 0.0,
+          "precision": 0.0,
+          "predicted": [],
+          "recall": 0.0,
+          "step_successes": 0,
+          "step_total": 1,
+          "success": false
+        },
+        "stop": "",
+        "success": false,
+        "tokens": 0,
+        "tool_failures": [],
+        "turns": 0,
+        "weighted_tokens": 0
+      },
+      "replicate": 1,
+      "run_dir": "/tmp/opencode/knowledge-harness-runs/harness-iteration3/fl-43286__naive_grep__r1",
+      "task": "fl-43286",
+      "timed_out": false
+    },
+    {
+      "arm": "knowledge",
+      "category": "retrieval",
+      "elapsed_s": 29.25,
+      "exit_code": 0,
+      "label": "harness-iteration3",
+      "metrics": {
+        "answer_chars": 49,
+        "cache_read_tokens": 20096,
+        "failure_classes": {},
+        "inner_calls": {
+          "ai": 0,
+          "bash": 4,
+          "details": {
+            "bash": 4,
+            "tools.knowledge.search": 2
+          },
+          "retrieval": 2,
+          "tools": 2
+        },
+        "inner_tool_by_binding": {
+          "tools.knowledge.search": {
+            "completed": 2,
+            "failed": 0
+          }
+        },
+        "inner_tool_calls": 2,
+        "inner_tool_completed": 2,
+        "inner_tool_failures": 0,
+        "input_tokens": 26104,
+        "model_calls": 7,
+        "output_tokens": 1565,
+        "package_events": [],
+        "reasoning_tokens": 1080,
+        "repl_calls": 6,
+        "repl_failures": 0,
+        "score": {
+          "expected": [["ext4_file_operations", "fs/ext4/file.c"]],
+          "f1": 1.0,
+          "precision": 1.0,
+          "predicted": [["ext4_file_operations", "fs/ext4/file.c"]],
+          "recall": 1.0,
+          "step_successes": 1,
+          "step_total": 1,
+          "success": true
+        },
+        "stop": "stop.answer",
+        "success": true,
+        "tokens": 62908,
+        "tool_failures": [],
+        "turns": 7,
+        "weighted_tokens": 62908
+      },
+      "replicate": 1,
+      "run_dir": "/tmp/opencode/knowledge-harness-runs/harness-iteration3/kb-callers-ext4-read-iter__knowledge__r1",
+      "task": "kb-callers-ext4-read-iter",
+      "timed_out": false
+    },
+    {
+      "arm": "naive_db",
+      "category": "retrieval",
+      "elapsed_s": 8.72,
+      "exit_code": 0,
+      "label": "harness-iteration3",
+      "metrics": {
+        "answer_chars": 49,
+        "cache_read_tokens": 3328,
+        "failure_classes": {},
+        "inner_calls": {
+          "ai": 0,
+          "bash": 1,
+          "details": {
+            "bash": 1,
+            "tools.naive_db.search": 2
+          },
+          "retrieval": 2,
+          "tools": 2
+        },
+        "inner_tool_by_binding": {
+          "tools.naive_db.search": {
+            "completed": 2,
+            "failed": 0
+          }
+        },
+        "inner_tool_calls": 2,
+        "inner_tool_completed": 2,
+        "inner_tool_failures": 0,
+        "input_tokens": 6874,
+        "model_calls": 3,
+        "output_tokens": 710,
+        "package_events": [],
+        "reasoning_tokens": 528,
+        "repl_calls": 3,
+        "repl_failures": 0,
+        "score": {
+          "expected": [["ext4_file_operations", "fs/ext4/file.c"]],
+          "f1": 1.0,
+          "precision": 1.0,
+          "predicted": [["ext4_file_operations", "fs/ext4/file.c"]],
+          "recall": 1.0,
+          "step_successes": 1,
+          "step_total": 1,
+          "success": true
+        },
+        "stop": "stop.answer",
+        "success": true,
+        "tokens": 26032,
+        "tool_failures": [],
+        "turns": 3,
+        "weighted_tokens": 26032
+      },
+      "replicate": 1,
+      "run_dir": "/tmp/opencode/knowledge-harness-runs/harness-iteration3/kb-callers-ext4-read-iter__naive_db__r1",
+      "task": "kb-callers-ext4-read-iter",
+      "timed_out": false
+    },
+    {
+      "arm": "naive_grep",
+      "category": "retrieval",
+      "elapsed_s": 142.08,
+      "exit_code": 0,
+      "label": "harness-iteration3",
+      "metrics": {
+        "answer_chars": 367,
+        "cache_read_tokens": 158848,
+        "failure_classes": {},
+        "inner_calls": {
+          "ai": 0,
+          "bash": 19,
+          "details": {
+            "bash": 19
+          },
+          "retrieval": 0,
+          "tools": 0
+        },
+        "inner_tool_by_binding": {},
+        "inner_tool_calls": 0,
+        "inner_tool_completed": 0,
+        "inner_tool_failures": 0,
+        "input_tokens": 188077,
+        "model_calls": 20,
+        "output_tokens": 30483,
+        "package_events": [],
+        "reasoning_tokens": 28058,
+        "repl_calls": 19,
+        "repl_failures": 0,
+        "score": {
+          "expected": [["ext4_file_operations", "fs/ext4/file.c"]],
+          "f1": 1.0,
+          "precision": 1.0,
+          "predicted": [["ext4_file_operations", "fs/ext4/file.c"]],
+          "recall": 1.0,
+          "step_successes": 1,
+          "step_total": 1,
+          "success": true
+        },
+        "stop": "stop.answer",
+        "success": true,
+        "tokens": 641560,
+        "tool_failures": [],
+        "turns": 20,
+        "weighted_tokens": 641560
+      },
+      "replicate": 1,
+      "run_dir": "/tmp/opencode/knowledge-harness-runs/harness-iteration3/kb-callers-ext4-read-iter__naive_grep__r1",
+      "task": "kb-callers-ext4-read-iter",
+      "timed_out": false
+    },
+    {
+      "arm": "knowledge",
+      "category": "retrieval",
+      "elapsed_s": 28.93,
+      "exit_code": 0,
+      "label": "harness-iteration3",
+      "metrics": {
+        "answer_chars": 88,
+        "cache_read_tokens": 22528,
+        "failure_classes": {},
+        "inner_calls": {
+          "ai": 0,
+          "bash": 4,
+          "details": {
+            "bash": 4,
+            "tools.knowledge.search": 3
+          },
+          "retrieval": 3,
+          "tools": 3
+        },
+        "inner_tool_by_binding": {
+          "tools.knowledge.search": {
+            "completed": 3,
+            "failed": 0
+          }
+        },
+        "inner_tool_calls": 3,
+        "inner_tool_completed": 3,
+        "inner_tool_failures": 0,
+        "input_tokens": 27447,
+        "model_calls": 8,
+        "output_tokens": 1021,
+        "package_events": [],
+        "reasoning_tokens": 396,
+        "repl_calls": 7,
+        "repl_failures": 0,
+        "score": {
+          "expected": [
+            ["ksys_pread64", "fs/read_write.c"],
+            ["ksys_read", "fs/read_write.c"],
+            ["read_code", "fs/exec.c"]
+          ],
+          "f1": 1.0,
+          "precision": 1.0,
+          "predicted": [
+            ["ksys_pread64", "fs/read_write.c"],
+            ["ksys_read", "fs/read_write.c"],
+            ["read_code", "fs/exec.c"]
+          ],
+          "recall": 1.0,
+          "step_successes": 3,
+          "step_total": 3,
+          "success": true
+        },
+        "stop": "stop.answer",
+        "success": true,
+        "tokens": 54456,
+        "tool_failures": [],
+        "turns": 8,
+        "weighted_tokens": 54456
+      },
+      "replicate": 1,
+      "run_dir": "/tmp/opencode/knowledge-harness-runs/harness-iteration3/kb-callers-vfs-read__knowledge__r1",
+      "task": "kb-callers-vfs-read",
+      "timed_out": false
+    },
+    {
+      "arm": "naive_db",
+      "category": "retrieval",
+      "elapsed_s": 17.75,
+      "exit_code": 1,
+      "label": "harness-iteration3",
+      "metrics": {
+        "answer_chars": 650,
+        "cache_read_tokens": 33408,
+        "failure_classes": {
+          "policy": 1
+        },
+        "inner_calls": {
+          "ai": 0,
+          "bash": 5,
+          "details": {
+            "bash": 5,
+            "tools.naive_db.search": 2
+          },
+          "retrieval": 2,
+          "tools": 2
+        },
+        "inner_tool_by_binding": {
+          "tools.naive_db.search": {
+            "completed": 2,
+            "failed": 0
+          }
+        },
+        "inner_tool_calls": 2,
+        "inner_tool_completed": 2,
+        "inner_tool_failures": 0,
+        "input_tokens": 44215,
+        "model_calls": 8,
+        "output_tokens": 1456,
+        "package_events": [],
+        "reasoning_tokens": 648,
+        "repl_calls": 7,
+        "repl_failures": 1,
+        "score": {
+          "expected": [
+            ["ksys_pread64", "fs/read_write.c"],
+            ["ksys_read", "fs/read_write.c"],
+            ["read_code", "fs/exec.c"]
+          ],
+          "f1": 1.0,
+          "precision": 1.0,
+          "predicted": [
+            ["ksys_pread64", "fs/read_write.c"],
+            ["ksys_read", "fs/read_write.c"],
+            ["read_code", "fs/exec.c"]
+          ],
+          "recall": 1.0,
+          "step_successes": 3,
+          "step_total": 3,
+          "success": true
+        },
+        "stop": "stop.answer",
+        "success": true,
+        "tokens": 94108,
+        "tool_failures": [
+          {
+            "binding": "repl",
+            "class": "policy",
+            "detail": "cell-3 error cell_error: PolicyError: permission.denied: `print` is refused in a cell: a cell's output is a typed display fact the client renders, not bytes on stdout; use `show(text)` or `show(Diff(path, hunks))`; raw `ui.` methods remain",
+            "layer": "repl_cell"
+          }
+        ],
+        "turns": 8,
+        "weighted_tokens": 94108
+      },
+      "replicate": 1,
+      "run_dir": "/tmp/opencode/knowledge-harness-runs/harness-iteration3/kb-callers-vfs-read__naive_db__r1",
+      "task": "kb-callers-vfs-read",
+      "timed_out": false
+    },
+    {
+      "arm": "naive_grep",
+      "category": "retrieval",
+      "elapsed_s": 31.13,
+      "exit_code": 0,
+      "label": "harness-iteration3",
+      "metrics": {
+        "answer_chars": 464,
+        "cache_read_tokens": 52864,
+        "failure_classes": {},
+        "inner_calls": {
+          "ai": 0,
+          "bash": 11,
+          "details": {
+            "bash": 11
+          },
+          "retrieval": 0,
+          "tools": 0
+        },
+        "inner_tool_by_binding": {},
+        "inner_tool_calls": 0,
+        "inner_tool_completed": 0,
+        "inner_tool_failures": 0,
+        "input_tokens": 69317,
+        "model_calls": 12,
+        "output_tokens": 3148,
+        "package_events": [],
+        "reasoning_tokens": 2006,
+        "repl_calls": 11,
+        "repl_failures": 0,
+        "score": {
+          "expected": [
+            ["ksys_pread64", "fs/read_write.c"],
+            ["ksys_read", "fs/read_write.c"],
+            ["read_code", "fs/exec.c"]
+          ],
+          "f1": 1.0,
+          "precision": 1.0,
+          "predicted": [
+            ["ksys_pread64", "fs/read_write.c"],
+            ["ksys_read", "fs/read_write.c"],
+            ["read_code", "fs/exec.c"]
+          ],
+          "recall": 1.0,
+          "step_successes": 3,
+          "step_total": 3,
+          "success": true
+        },
+        "stop": "stop.answer",
+        "success": true,
+        "tokens": 156452,
+        "tool_failures": [],
+        "turns": 12,
+        "weighted_tokens": 156452
+      },
+      "replicate": 1,
+      "run_dir": "/tmp/opencode/knowledge-harness-runs/harness-iteration3/kb-callers-vfs-read__naive_grep__r1",
+      "task": "kb-callers-vfs-read",
+      "timed_out": false
+    },
+    {
+      "arm": "knowledge",
+      "category": "retrieval",
+      "elapsed_s": 9.07,
+      "exit_code": 0,
+      "label": "harness-iteration3",
+      "metrics": {
+        "answer_chars": 138,
+        "cache_read_tokens": 4288,
+        "failure_classes": {},
+        "inner_calls": {
+          "ai": 0,
+          "bash": 1,
+          "details": {
+            "bash": 1,
+            "tools.knowledge.search": 1
+          },
+          "retrieval": 1,
+          "tools": 1
+        },
+        "inner_tool_by_binding": {
+          "tools.knowledge.search": {
+            "completed": 1,
+            "failed": 0
+          }
+        },
+        "inner_tool_calls": 1,
+        "inner_tool_completed": 1,
+        "inner_tool_failures": 0,
+        "input_tokens": 5643,
+        "model_calls": 3,
+        "output_tokens": 187,
+        "package_events": [],
+        "reasoning_tokens": 12,
+        "repl_calls": 2,
+        "repl_failures": 0,
+        "score": {
+          "expected": [["file_operations", "include/linux/fs.h"]],
+          "f1": 1.0,
+          "precision": 1.0,
+          "predicted": [["file_operations", "include/linux/fs.h"]],
+          "recall": 1.0,
+          "step_successes": 1,
+          "step_total": 1,
+          "success": true
+        },
+        "stop": "stop.answer",
+        "success": true,
+        "tokens": 11952,
+        "tool_failures": [],
+        "turns": 3,
+        "weighted_tokens": 11952
+      },
+      "replicate": 1,
+      "run_dir": "/tmp/opencode/knowledge-harness-runs/harness-iteration3/kb-struct-file-operations__knowledge__r1",
+      "task": "kb-struct-file-operations",
+      "timed_out": false
+    },
+    {
+      "arm": "naive_db",
+      "category": "retrieval",
+      "elapsed_s": 6.87,
+      "exit_code": 0,
+      "label": "harness-iteration3",
+      "metrics": {
+        "answer_chars": 141,
+        "cache_read_tokens": 5376,
+        "failure_classes": {},
+        "inner_calls": {
+          "ai": 0,
+          "bash": 2,
+          "details": {
+            "bash": 2,
+            "tools.naive_db.search": 1
+          },
+          "retrieval": 1,
+          "tools": 1
+        },
+        "inner_tool_by_binding": {
+          "tools.naive_db.search": {
+            "completed": 1,
+            "failed": 0
+          }
+        },
+        "inner_tool_calls": 1,
+        "inner_tool_completed": 1,
+        "inner_tool_failures": 0,
+        "input_tokens": 7830,
+        "model_calls": 4,
+        "output_tokens": 290,
+        "package_events": [],
+        "reasoning_tokens": 58,
+        "repl_calls": 3,
+        "repl_failures": 0,
+        "score": {
+          "expected": [["file_operations", "include/linux/fs.h"]],
+          "f1": 1.0,
+          "precision": 1.0,
+          "predicted": [["file_operations", "include/linux/fs.h"]],
+          "recall": 1.0,
+          "step_successes": 1,
+          "step_total": 1,
+          "success": true
+        },
+        "stop": "stop.answer",
+        "success": true,
+        "tokens": 18672,
+        "tool_failures": [],
+        "turns": 4,
+        "weighted_tokens": 18672
+      },
+      "replicate": 1,
+      "run_dir": "/tmp/opencode/knowledge-harness-runs/harness-iteration3/kb-struct-file-operations__naive_db__r1",
+      "task": "kb-struct-file-operations",
+      "timed_out": false
+    },
+    {
+      "arm": "naive_grep",
+      "category": "retrieval",
+      "elapsed_s": 5.04,
+      "exit_code": 0,
+      "label": "harness-iteration3",
+      "metrics": {
+        "answer_chars": 48,
+        "cache_read_tokens": 0,
+        "failure_classes": {},
+        "inner_calls": {
+          "ai": 0,
+          "bash": 2,
+          "details": {
+            "bash": 2
+          },
+          "retrieval": 0,
+          "tools": 0
+        },
+        "inner_tool_by_binding": {},
+        "inner_tool_calls": 0,
+        "inner_tool_completed": 0,
+        "inner_tool_failures": 0,
+        "input_tokens": 6338,
+        "model_calls": 3,
+        "output_tokens": 217,
+        "package_events": [],
+        "reasoning_tokens": 46,
+        "repl_calls": 2,
+        "repl_failures": 0,
+        "score": {
+          "expected": [["file_operations", "include/linux/fs.h"]],
+          "f1": 1.0,
+          "precision": 1.0,
+          "predicted": [["file_operations", "include/linux/fs.h"]],
+          "recall": 1.0,
+          "step_successes": 1,
+          "step_total": 1,
+          "success": true
+        },
+        "stop": "stop.answer",
+        "success": true,
+        "tokens": 27956,
+        "tool_failures": [],
+        "turns": 3,
+        "weighted_tokens": 27956
+      },
+      "replicate": 1,
+      "run_dir": "/tmp/opencode/knowledge-harness-runs/harness-iteration3/kb-struct-file-operations__naive_grep__r1",
+      "task": "kb-struct-file-operations",
+      "timed_out": false
+    },
+    {
+      "arm": "knowledge",
+      "category": "retrieval",
+      "elapsed_s": 11.95,
+      "exit_code": 1,
+      "label": "harness-iteration3",
+      "metrics": {
+        "answer_chars": 111,
+        "cache_read_tokens": 8896,
+        "failure_classes": {
+          "cell_python": 1
+        },
+        "inner_calls": {
+          "ai": 0,
+          "bash": 3,
+          "details": {
+            "bash": 3,
+            "tools.knowledge.search": 1
+          },
+          "retrieval": 1,
+          "tools": 1
+        },
+        "inner_tool_by_binding": {
+          "tools.knowledge.search": {
+            "completed": 1,
+            "failed": 0
+          }
+        },
+        "inner_tool_calls": 1,
+        "inner_tool_completed": 1,
+        "inner_tool_failures": 0,
+        "input_tokens": 10758,
+        "model_calls": 5,
+        "output_tokens": 336,
+        "package_events": [],
+        "reasoning_tokens": 52,
+        "repl_calls": 4,
+        "repl_failures": 1,
+        "score": {
+          "expected": [["vfs_read", "fs/read_write.c"]],
+          "f1": 1.0,
+          "precision": 1.0,
+          "predicted": [["vfs_read", "fs/read_write.c"]],
+          "recall": 1.0,
+          "step_successes": 1,
+          "step_total": 1,
+          "success": true
+        },
+        "stop": "stop.answer",
+        "success": true,
+        "tokens": 20376,
+        "tool_failures": [
+          {
+            "binding": "repl",
+            "class": "cell_python",
+            "detail": "cell-2 error cell_error: SyntaxError: 'return' outside function (<cell>, line 1)",
+            "layer": "repl_cell"
+          }
+        ],
+        "turns": 5,
+        "weighted_tokens": 20376
+      },
+      "replicate": 1,
+      "run_dir": "/tmp/opencode/knowledge-harness-runs/harness-iteration3/kb-symbol-vfs-read__knowledge__r1",
+      "task": "kb-symbol-vfs-read",
+      "timed_out": false
+    },
+    {
+      "arm": "naive_db",
+      "category": "retrieval",
+      "elapsed_s": 16.38,
+      "exit_code": 0,
+      "label": "harness-iteration3",
+      "metrics": {
+        "answer_chars": 75,
+        "cache_read_tokens": 9728,
+        "failure_classes": {},
+        "inner_calls": {
+          "ai": 0,
+          "bash": 2,
+          "details": {
+            "bash": 2,
+            "tools.naive_db.search": 2
+          },
+          "retrieval": 2,
+          "tools": 2
+        },
+        "inner_tool_by_binding": {
+          "tools.naive_db.search": {
+            "completed": 2,
+            "failed": 0
+          }
+        },
+        "inner_tool_calls": 2,
+        "inner_tool_completed": 2,
+        "inner_tool_failures": 0,
+        "input_tokens": 14770,
+        "model_calls": 5,
+        "output_tokens": 413,
+        "package_events": [],
+        "reasoning_tokens": 118,
+        "repl_calls": 4,
+        "repl_failures": 0,
+        "score": {
+          "expected": [["vfs_read", "fs/read_write.c"]],
+          "f1": 1.0,
+          "precision": 1.0,
+          "predicted": [["vfs_read", "fs/read_write.c"]],
+          "recall": 1.0,
+          "step_successes": 1,
+          "step_total": 1,
+          "success": true
+        },
+        "stop": "stop.answer",
+        "success": true,
+        "tokens": 34852,
+        "tool_failures": [],
+        "turns": 5,
+        "weighted_tokens": 34852
+      },
+      "replicate": 1,
+      "run_dir": "/tmp/opencode/knowledge-harness-runs/harness-iteration3/kb-symbol-vfs-read__naive_db__r1",
+      "task": "kb-symbol-vfs-read",
+      "timed_out": false
+    },
+    {
+      "arm": "naive_grep",
+      "category": "retrieval",
+      "elapsed_s": 4.76,
+      "exit_code": 0,
+      "label": "harness-iteration3",
+      "metrics": {
+        "answer_chars": 251,
+        "cache_read_tokens": 1152,
+        "failure_classes": {},
+        "inner_calls": {
+          "ai": 0,
+          "bash": 2,
+          "details": {
+            "bash": 2
+          },
+          "retrieval": 0,
+          "tools": 0
+        },
+        "inner_tool_by_binding": {},
+        "inner_tool_calls": 0,
+        "inner_tool_completed": 0,
+        "inner_tool_failures": 0,
+        "input_tokens": 6079,
+        "model_calls": 3,
+        "output_tokens": 356,
+        "package_events": [],
+        "reasoning_tokens": 101,
+        "repl_calls": 2,
+        "repl_failures": 0,
+        "score": {
+          "expected": [["vfs_read", "fs/read_write.c"]],
+          "f1": 1.0,
+          "precision": 1.0,
+          "predicted": [["vfs_read", "fs/read_write.c"]],
+          "recall": 1.0,
+          "step_successes": 1,
+          "step_total": 1,
+          "success": true
+        },
+        "stop": "stop.answer",
+        "success": true,
+        "tokens": 25132,
+        "tool_failures": [],
+        "turns": 3,
+        "weighted_tokens": 25132
+      },
+      "replicate": 1,
+      "run_dir": "/tmp/opencode/knowledge-harness-runs/harness-iteration3/kb-symbol-vfs-read__naive_grep__r1",
+      "task": "kb-symbol-vfs-read",
+      "timed_out": false
+    },
+    {
+      "arm": "knowledge",
+      "category": "crash-localization",
+      "elapsed_s": 0.43,
+      "exit_code": 2,
+      "label": "harness-iteration3",
+      "metrics": {
+        "answer_chars": 0,
+        "cache_read_tokens": 0,
+        "failure_classes": {},
+        "inner_calls": {
+          "ai": 0,
+          "bash": 0,
+          "details": {},
+          "retrieval": 0,
+          "tools": 0
+        },
+        "inner_tool_by_binding": {},
+        "inner_tool_calls": 0,
+        "inner_tool_completed": 0,
+        "inner_tool_failures": 0,
+        "input_tokens": 0,
+        "model_calls": 0,
+        "output_tokens": 0,
+        "package_events": [],
+        "reasoning_tokens": 0,
+        "repl_calls": 0,
+        "repl_failures": 0,
+        "score": {
+          "expected": [["keyctl_pkey_params_parse", "security/keys/keyctl_pkey.c"]],
+          "f1": 0.0,
+          "precision": 0.0,
+          "predicted": [],
+          "recall": 0.0,
+          "step_successes": 0,
+          "step_total": 1,
+          "success": false
+        },
+        "stop": "",
+        "success": false,
+        "tokens": 0,
+        "tool_failures": [],
+        "turns": 0,
+        "weighted_tokens": 0
+      },
+      "replicate": 1,
+      "run_dir": "/tmp/opencode/knowledge-harness-runs/harness-iteration3/syz-keyctl-pkey-params-parse__knowledge__r1",
+      "task": "syz-keyctl-pkey-params-parse",
+      "timed_out": false
+    },
+    {
+      "arm": "naive_db",
+      "category": "crash-localization",
+      "elapsed_s": 0.31,
+      "exit_code": 2,
+      "label": "harness-iteration3",
+      "metrics": {
+        "answer_chars": 0,
+        "cache_read_tokens": 0,
+        "failure_classes": {},
+        "inner_calls": {
+          "ai": 0,
+          "bash": 0,
+          "details": {},
+          "retrieval": 0,
+          "tools": 0
+        },
+        "inner_tool_by_binding": {},
+        "inner_tool_calls": 0,
+        "inner_tool_completed": 0,
+        "inner_tool_failures": 0,
+        "input_tokens": 0,
+        "model_calls": 0,
+        "output_tokens": 0,
+        "package_events": [],
+        "reasoning_tokens": 0,
+        "repl_calls": 0,
+        "repl_failures": 0,
+        "score": {
+          "expected": [["keyctl_pkey_params_parse", "security/keys/keyctl_pkey.c"]],
+          "f1": 0.0,
+          "precision": 0.0,
+          "predicted": [],
+          "recall": 0.0,
+          "step_successes": 0,
+          "step_total": 1,
+          "success": false
+        },
+        "stop": "",
+        "success": false,
+        "tokens": 0,
+        "tool_failures": [],
+        "turns": 0,
+        "weighted_tokens": 0
+      },
+      "replicate": 1,
+      "run_dir": "/tmp/opencode/knowledge-harness-runs/harness-iteration3/syz-keyctl-pkey-params-parse__naive_db__r1",
+      "task": "syz-keyctl-pkey-params-parse",
+      "timed_out": false
+    },
+    {
+      "arm": "naive_grep",
+      "category": "crash-localization",
+      "elapsed_s": 0.25,
+      "exit_code": 2,
+      "label": "harness-iteration3",
+      "metrics": {
+        "answer_chars": 0,
+        "cache_read_tokens": 0,
+        "failure_classes": {},
+        "inner_calls": {
+          "ai": 0,
+          "bash": 0,
+          "details": {},
+          "retrieval": 0,
+          "tools": 0
+        },
+        "inner_tool_by_binding": {},
+        "inner_tool_calls": 0,
+        "inner_tool_completed": 0,
+        "inner_tool_failures": 0,
+        "input_tokens": 0,
+        "model_calls": 0,
+        "output_tokens": 0,
+        "package_events": [],
+        "reasoning_tokens": 0,
+        "repl_calls": 0,
+        "repl_failures": 0,
+        "score": {
+          "expected": [["keyctl_pkey_params_parse", "security/keys/keyctl_pkey.c"]],
+          "f1": 0.0,
+          "precision": 0.0,
+          "predicted": [],
+          "recall": 0.0,
+          "step_successes": 0,
+          "step_total": 1,
+          "success": false
+        },
+        "stop": "",
+        "success": false,
+        "tokens": 0,
+        "tool_failures": [],
+        "turns": 0,
+        "weighted_tokens": 0
+      },
+      "replicate": 1,
+      "run_dir": "/tmp/opencode/knowledge-harness-runs/harness-iteration3/syz-keyctl-pkey-params-parse__naive_grep__r1",
+      "task": "syz-keyctl-pkey-params-parse",
+      "timed_out": false
+    },
+    {
+      "arm": "knowledge",
+      "category": "crash-localization",
+      "elapsed_s": 0.29,
+      "exit_code": 2,
+      "label": "harness-iteration3",
+      "metrics": {
+        "answer_chars": 0,
+        "cache_read_tokens": 0,
+        "failure_classes": {},
+        "inner_calls": {
+          "ai": 0,
+          "bash": 0,
+          "details": {},
+          "retrieval": 0,
+          "tools": 0
+        },
+        "inner_tool_by_binding": {},
+        "inner_tool_calls": 0,
+        "inner_tool_completed": 0,
+        "inner_tool_failures": 0,
+        "input_tokens": 0,
+        "model_calls": 0,
+        "output_tokens": 0,
+        "package_events": [],
+        "reasoning_tokens": 0,
+        "repl_calls": 0,
+        "repl_failures": 0,
+        "score": {
+          "expected": [["nft_tunnel_get_init", "net/netfilter/nft_tunnel.c"]],
+          "f1": 0.0,
+          "precision": 0.0,
+          "predicted": [],
+          "recall": 0.0,
+          "step_successes": 0,
+          "step_total": 1,
+          "success": false
+        },
+        "stop": "",
+        "success": false,
+        "tokens": 0,
+        "tool_failures": [],
+        "turns": 0,
+        "weighted_tokens": 0
+      },
+      "replicate": 1,
+      "run_dir": "/tmp/opencode/knowledge-harness-runs/harness-iteration3/syz-nft-tunnel-get-init__knowledge__r1",
+      "task": "syz-nft-tunnel-get-init",
+      "timed_out": false
+    },
+    {
+      "arm": "naive_db",
+      "category": "crash-localization",
+      "elapsed_s": 9.1,
+      "exit_code": 2,
+      "label": "harness-iteration3",
+      "metrics": {
+        "answer_chars": 0,
+        "cache_read_tokens": 0,
+        "failure_classes": {},
+        "inner_calls": {
+          "ai": 0,
+          "bash": 3,
+          "details": {
+            "bash": 3,
+            "tools.naive_db.search": 1
+          },
+          "retrieval": 1,
+          "tools": 1
+        },
+        "inner_tool_by_binding": {
+          "tools.naive_db.search": {
+            "completed": 1,
+            "failed": 0
+          }
+        },
+        "inner_tool_calls": 1,
+        "inner_tool_completed": 1,
+        "inner_tool_failures": 0,
+        "input_tokens": 0,
+        "model_calls": 0,
+        "output_tokens": 0,
+        "package_events": [],
+        "reasoning_tokens": 0,
+        "repl_calls": 0,
+        "repl_failures": 0,
+        "score": {
+          "expected": [["nft_tunnel_get_init", "net/netfilter/nft_tunnel.c"]],
+          "f1": 0.0,
+          "precision": 0.0,
+          "predicted": [],
+          "recall": 0.0,
+          "step_successes": 0,
+          "step_total": 1,
+          "success": false
+        },
+        "stop": "",
+        "success": false,
+        "tokens": 0,
+        "tool_failures": [],
+        "turns": 0,
+        "weighted_tokens": 0
+      },
+      "replicate": 1,
+      "run_dir": "/tmp/opencode/knowledge-harness-runs/harness-iteration3/syz-nft-tunnel-get-init__naive_db__r1",
+      "task": "syz-nft-tunnel-get-init",
+      "timed_out": false
+    },
+    {
+      "arm": "naive_grep",
+      "category": "crash-localization",
+      "elapsed_s": 0.29,
+      "exit_code": 2,
+      "label": "harness-iteration3",
+      "metrics": {
+        "answer_chars": 0,
+        "cache_read_tokens": 0,
+        "failure_classes": {},
+        "inner_calls": {
+          "ai": 0,
+          "bash": 0,
+          "details": {},
+          "retrieval": 0,
+          "tools": 0
+        },
+        "inner_tool_by_binding": {},
+        "inner_tool_calls": 0,
+        "inner_tool_completed": 0,
+        "inner_tool_failures": 0,
+        "input_tokens": 0,
+        "model_calls": 0,
+        "output_tokens": 0,
+        "package_events": [],
+        "reasoning_tokens": 0,
+        "repl_calls": 0,
+        "repl_failures": 0,
+        "score": {
+          "expected": [["nft_tunnel_get_init", "net/netfilter/nft_tunnel.c"]],
+          "f1": 0.0,
+          "precision": 0.0,
+          "predicted": [],
+          "recall": 0.0,
+          "step_successes": 0,
+          "step_total": 1,
+          "success": false
+        },
+        "stop": "",
+        "success": false,
+        "tokens": 0,
+        "tool_failures": [],
+        "turns": 0,
+        "weighted_tokens": 0
+      },
+      "replicate": 1,
+      "run_dir": "/tmp/opencode/knowledge-harness-runs/harness-iteration3/syz-nft-tunnel-get-init__naive_grep__r1",
+      "task": "syz-nft-tunnel-get-init",
+      "timed_out": false
+    },
+    {
+      "arm": "knowledge",
+      "category": "crash-localization",
+      "elapsed_s": 0.31,
+      "exit_code": 2,
+      "label": "harness-iteration3",
+      "metrics": {
+        "answer_chars": 0,
+        "cache_read_tokens": 0,
+        "failure_classes": {},
+        "inner_calls": {
+          "ai": 0,
+          "bash": 0,
+          "details": {},
+          "retrieval": 0,
+          "tools": 0
+        },
+        "inner_tool_by_binding": {},
+        "inner_tool_calls": 0,
+        "inner_tool_completed": 0,
+        "inner_tool_failures": 0,
+        "input_tokens": 0,
+        "model_calls": 0,
+        "output_tokens": 0,
+        "package_events": [],
+        "reasoning_tokens": 0,
+        "repl_calls": 0,
+        "repl_failures": 0,
+        "score": {
+          "expected": [["nilfs_sufile_resize", "fs/nilfs2/sufile.c"]],
+          "f1": 0.0,
+          "precision": 0.0,
+          "predicted": [],
+          "recall": 0.0,
+          "step_successes": 0,
+          "step_total": 1,
+          "success": false
+        },
+        "stop": "",
+        "success": false,
+        "tokens": 0,
+        "tool_failures": [],
+        "turns": 0,
+        "weighted_tokens": 0
+      },
+      "replicate": 1,
+      "run_dir": "/tmp/opencode/knowledge-harness-runs/harness-iteration3/syz-nilfs-sufile-resize__knowledge__r1",
+      "task": "syz-nilfs-sufile-resize",
+      "timed_out": false
+    },
+    {
+      "arm": "naive_db",
+      "category": "crash-localization",
+      "elapsed_s": 0.28,
+      "exit_code": 2,
+      "label": "harness-iteration3",
+      "metrics": {
+        "answer_chars": 0,
+        "cache_read_tokens": 0,
+        "failure_classes": {},
+        "inner_calls": {
+          "ai": 0,
+          "bash": 0,
+          "details": {},
+          "retrieval": 0,
+          "tools": 0
+        },
+        "inner_tool_by_binding": {},
+        "inner_tool_calls": 0,
+        "inner_tool_completed": 0,
+        "inner_tool_failures": 0,
+        "input_tokens": 0,
+        "model_calls": 0,
+        "output_tokens": 0,
+        "package_events": [],
+        "reasoning_tokens": 0,
+        "repl_calls": 0,
+        "repl_failures": 0,
+        "score": {
+          "expected": [["nilfs_sufile_resize", "fs/nilfs2/sufile.c"]],
+          "f1": 0.0,
+          "precision": 0.0,
+          "predicted": [],
+          "recall": 0.0,
+          "step_successes": 0,
+          "step_total": 1,
+          "success": false
+        },
+        "stop": "",
+        "success": false,
+        "tokens": 0,
+        "tool_failures": [],
+        "turns": 0,
+        "weighted_tokens": 0
+      },
+      "replicate": 1,
+      "run_dir": "/tmp/opencode/knowledge-harness-runs/harness-iteration3/syz-nilfs-sufile-resize__naive_db__r1",
+      "task": "syz-nilfs-sufile-resize",
+      "timed_out": false
+    },
+    {
+      "arm": "naive_grep",
+      "category": "crash-localization",
+      "elapsed_s": 0.31,
+      "exit_code": 2,
+      "label": "harness-iteration3",
+      "metrics": {
+        "answer_chars": 0,
+        "cache_read_tokens": 0,
+        "failure_classes": {},
+        "inner_calls": {
+          "ai": 0,
+          "bash": 0,
+          "details": {},
+          "retrieval": 0,
+          "tools": 0
+        },
+        "inner_tool_by_binding": {},
+        "inner_tool_calls": 0,
+        "inner_tool_completed": 0,
+        "inner_tool_failures": 0,
+        "input_tokens": 0,
+        "model_calls": 0,
+        "output_tokens": 0,
+        "package_events": [],
+        "reasoning_tokens": 0,
+        "repl_calls": 0,
+        "repl_failures": 0,
+        "score": {
+          "expected": [["nilfs_sufile_resize", "fs/nilfs2/sufile.c"]],
+          "f1": 0.0,
+          "precision": 0.0,
+          "predicted": [],
+          "recall": 0.0,
+          "step_successes": 0,
+          "step_total": 1,
+          "success": false
+        },
+        "stop": "",
+        "success": false,
+        "tokens": 0,
+        "tool_failures": [],
+        "turns": 0,
+        "weighted_tokens": 0
+      },
+      "replicate": 1,
+      "run_dir": "/tmp/opencode/knowledge-harness-runs/harness-iteration3/syz-nilfs-sufile-resize__naive_grep__r1",
+      "task": "syz-nilfs-sufile-resize",
+      "timed_out": false
+    }
+  ],
+  "sources": {
+    "kbench": {
+      "commit": "f89579adcb983a4554649cd4b5ed7974683aad14",
+      "repo": "https://github.com/ajksunkang-aios/KBench"
+    },
+    "kernel": "linux-6.12",
+    "linuxflbench": {
+      "commit": "de65c3958f264137835eb23cacf3591fb89fc09b",
+      "repo": "https://github.com/FudanSELab/LinuxFLBench"
+    },
+    "workspace": "/tmp/opencode/linux-kernel-bench"
+  },
+  "turns": 30,
+  "workspace": {
+    "knowledge_index": "/tmp/opencode/linux-kernel-bench/.replen/knowledge/index.sqlite",
+    "naive_db": "/tmp/opencode/linux-kernel-bench/.replen/bench/naive.sqlite",
+    "workspace": "/tmp/opencode/linux-kernel-bench"
+  }
+}

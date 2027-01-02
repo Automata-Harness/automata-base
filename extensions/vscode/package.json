@@ -1,0 +1,99 @@
+{
+  "name": "replen-vscode",
+  "displayName": "Replen",
+  "description": "Run Replen coding sessions in VS Code with streaming output, diff review, file context and host approvals.",
+  "version": "0.1.0",
+  "publisher": "replen-harness",
+  "license": "MIT OR Apache-2.0",
+  "engines": {
+    "vscode": "^1.90.0"
+  },
+  "categories": [
+    "Programming Languages",
+    "Other"
+  ],
+  "main": "./src/extension.js",
+  "activationEvents": [
+    "onCommand:replen.openPanel",
+    "onCommand:replen.sendPrompt",
+    "onCommand:replen.askSelection",
+    "onCommand:replen.runInTerminal"
+  ],
+  "contributes": {
+    "commands": [
+      {
+        "command": "replen.openPanel",
+        "title": "Replen: Open Panel"
+      },
+      {
+        "command": "replen.sendPrompt",
+        "title": "Replen: Send Prompt"
+      },
+      {
+        "command": "replen.askSelection",
+        "title": "Replen: Ask About Selection"
+      },
+      {
+        "command": "replen.cancelRun",
+        "title": "Replen: Cancel Run"
+      },
+      {
+        "command": "replen.openDiff",
+        "title": "Replen: Open Diff View"
+      },
+      {
+        "command": "replen.reviewTrust",
+        "title": "Replen: Review Workspace Trust"
+      },
+      {
+        "command": "replen.runInTerminal",
+        "title": "Replen: Run Task in Terminal"
+      },
+      {
+        "command": "replen.showDiagnostics",
+        "title": "Replen: Show Diagnostics"
+      }
+    ],
+    "configuration": {
+      "title": "Replen",
+      "properties": {
+        "replen.socketPath": {
+          "type": "string",
+          "default": "",
+          "description": "Explicit daemon Unix socket path. Empty discovers from workspace config."
+        },
+        "replen.session": {
+          "type": "string",
+          "default": "",
+          "description": "Session id to resume; empty uses session.ensure."
+        },
+        "replen.executable": {
+          "type": "string",
+          "default": "replen",
+          "description": "CLI executable used by Run Task in Terminal."
+        }
+      }
+    },
+    "menus": {
+      "editor/context": [
+        {
+          "command": "replen.askSelection",
+          "when": "editorHasSelection",
+          "group": "replen@1"
+        }
+      ],
+      "editor/title": [
+        {
+          "command": "replen.askSelection",
+          "when": "editorHasSelection",
+          "group": "navigation@9"
+        }
+      ]
+    }
+  },
+  "scripts": {
+    "test": "node --test test/*.test.js",
+    "package": "python3 scripts/package_vsix.py",
+    "lint": "node --check src/client.js src/socket.js src/adapter.js src/webview.js src/controller.js src/extension.js"
+  }
+}

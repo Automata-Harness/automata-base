@@ -1,0 +1,22 @@
+# Workspace TOML parity fixture for the OpenCode and PI provider templates.
+[providers.catalog.refuseless]
+kind = "openai"
+base_url = "https://api.refuseless.com/v1"
+default_model = "deepseek-v4.1-flash-fast"
+
+[routing]
+approved = ["refuseless"]
+
+[routing.models."deepseek-v4.1-flash-fast"]
+provider = "refuseless"
+model = "deepseek-v4.1-flash-fast"
+context = 1048576
+vision = true
+efforts = ["off", "low", "high", "max"]
+
+[routing.models."glm-5.3-abliterated"]
+provider = "refuseless"
+model = "glm-5.3-abliterated"
+context = 1048576
+vision = false
+efforts = ["off", "low", "high", "max"]

@@ -1,0 +1,4535 @@
+{
+  "aggregates": {
+    "arms": {
+      "knowledge": {
+        "calls_per_success": 68.0,
+        "exit_nonzero": 0,
+        "failure_classes": {
+          "agent_argument": 1,
+          "capability": 22,
+          "cell_python": 9,
+          "policy": 11,
+          "repl_tool": 1
+        },
+        "inner_tool_calls": 64,
+        "inner_tool_failure_rate": 0.0156,
+        "inner_tool_failures": 1,
+        "mean_cache_read_tokens": 146968.0,
+        "mean_calls": 21.25,
+        "mean_inner_calls": 18.75,
+        "mean_input_tokens": 185980.5,
+        "mean_model_calls": 19.88,
+        "mean_output_tokens": 11104.25,
+        "mean_reasoning_tokens": 9366.25,
+        "mean_repl_calls": 21.25,
+        "mean_retrieval_calls": 4.0,
+        "mean_tokens": 436269.0,
+        "mean_tokens_on_success": 169579.2,
+        "mean_turns": 19.88,
+        "repl_calls": 340,
+        "repl_calls_per_success": 68.0,
+        "repl_failure_rate": 0.1265,
+        "repl_failures": 43,
+        "step_success_rate": 0.4571,
+        "step_successes": 16,
+        "step_total": 35,
+        "success_rate": 0.3125,
+        "success_with_failure": 4,
+        "successes": 5,
+        "tasks": 16,
+        "tasks_affected_rate": 0.875,
+        "tasks_with_any_failure": 14,
+        "tasks_with_inner_failure": 1,
+        "tasks_with_repl_failure": 14,
+        "timed_out": 0,
+        "tokens_per_success": 1396060.8,
+        "total_inner_calls": 300,
+        "total_repl_calls": 340,
+        "total_retrieval_calls": 64,
+        "total_tokens": 6980304,
+        "weighted_tokens": 6980304
+      },
+      "naive_db": {
+        "calls_per_success": 53.67,
+        "exit_nonzero": 0,
+        "failure_classes": {
+          "capability": 25,
+          "cell_python": 8,
+          "policy": 13
+        },
+        "inner_tool_calls": 76,
+        "inner_tool_failure_rate": 0.0,
+        "inner_tool_failures": 0,
+        "mean_cache_read_tokens": 120488.0,
+        "mean_calls": 20.12,
+        "mean_inner_calls": 16.88,
+        "mean_input_tokens": 153717.5,
+        "mean_model_calls": 20.56,
+        "mean_output_tokens": 12388.56,
+        "mean_reasoning_tokens": 10622.62,
+        "mean_repl_calls": 20.12,
+        "mean_retrieval_calls": 4.31,
+        "mean_tokens": 402068.75,
+        "mean_tokens_on_success": 200685.33,
+        "mean_turns": 20.56,
+        "repl_calls": 322,
+        "repl_calls_per_success": 53.67,
+        "repl_failure_rate": 0.1429,
+        "repl_failures": 46,
+        "step_success_rate": 0.6,
+        "step_successes": 21,
+        "step_total": 35,
+        "success_rate": 0.375,
+        "success_with_failure": 4,
+        "successes": 6,
+        "tasks": 16,
+        "tasks_affected_rate": 0.875,
+        "tasks_with_any_failure": 14,
+        "tasks_with_inner_failure": 0,
+        "tasks_with_repl_failure": 14,
+        "timed_out": 0,
+        "tokens_per_success": 1072183.33,
+        "total_inner_calls": 270,
+        "total_repl_calls": 322,
+        "total_retrieval_calls": 69,
+        "total_tokens": 6433100,
+        "weighted_tokens": 6433100
+      },
+      "naive_grep": {
+        "calls_per_success": 44.17,
+        "exit_nonzero": 1,
+        "failure_classes": {
+          "capability": 31,
+          "cell_python": 1,
+          "policy": 4
+        },
+        "inner_tool_calls": 0,
+        "inner_tool_failure_rate": 0.0,
+        "inner_tool_failures": 0,
+        "mean_cache_read_tokens": 93596.0,
+        "mean_calls": 16.56,
+        "mean_inner_calls": 18.25,
+        "mean_input_tokens": 130672.56,
+        "mean_model_calls": 17.06,
+        "mean_output_tokens": 10166.06,
+        "mean_reasoning_tokens": 8728.69,
+        "mean_repl_calls": 16.56,
+        "mean_retrieval_calls": 0.0,
+        "mean_tokens": 363895.0,
+        "mean_tokens_on_success": 124126.67,
+        "mean_turns": 17.06,
+        "repl_calls": 265,
+        "repl_calls_per_success": 44.17,
+        "repl_failure_rate": 0.1358,
+        "repl_failures": 36,
+        "step_success_rate": 0.6571,
+        "step_successes": 23,
+        "step_total": 35,
+        "success_rate": 0.375,
+        "success_with_failure": 5,
+        "successes": 6,
+        "tasks": 16,
+        "tasks_affected_rate": 0.6875,
+        "tasks_with_any_failure": 11,
+        "tasks_with_inner_failure": 0,
+        "tasks_with_repl_failure": 11,
+        "timed_out": 1,
+        "tokens_per_success": 970386.67,
+        "total_inner_calls": 292,
+        "total_repl_calls": 265,
+        "total_retrieval_calls": 0,
+        "total_tokens": 5822320,
+        "weighted_tokens": 5822320
+      }
+    },
+    "by_category": {
+      "call-chain": {
+        "knowledge": {
+          "calls_per_success": 22.67,
+          "inner_tool_failures": 0,
+          "mean_calls": 17.0,
+          "mean_tokens": 234883.0,
+          "repl_failures": 5,
+          "success_rate": 0.75,
+          "successes": 3,
+          "tasks": 4,
+          "tasks_with_any_failure": 3,
+          "tokens_per_success": 313177.33
+        },
+        "naive_db": {
+          "calls_per_success": 18.5,
+          "inner_tool_failures": 0,
+          "mean_calls": 18.5,
+          "mean_tokens": 250381.0,
+          "repl_failures": 8,
+          "success_rate": 1.0,
+          "successes": 4,
+          "tasks": 4,
+          "tasks_with_any_failure": 4,
+          "tokens_per_success": 250381.0
+        },
+        "naive_grep": {
+          "calls_per_success": 18.0,
+          "inner_tool_failures": 0,
+          "mean_calls": 13.5,
+          "mean_tokens": 125910.0,
+          "repl_failures": 10,
+          "success_rate": 0.75,
+          "successes": 3,
+          "tasks": 4,
+          "tasks_with_any_failure": 3,
+          "tokens_per_success": 167880.0
+        }
+      },
+      "comprehension": {
+        "knowledge": {
+          "calls_per_success": null,
+          "inner_tool_failures": 0,
+          "mean_calls": 24.0,
+          "mean_tokens": 357444.0,
+          "repl_failures": 5,
+          "success_rate": 0.0,
+          "successes": 0,
+          "tasks": 1,
+          "tasks_with_any_failure": 1,
+          "tokens_per_success": null
+        },
+        "naive_db": {
+          "calls_per_success": null,
+          "inner_tool_failures": 0,
+          "mean_calls": 24.0,
+          "mean_tokens": 284236.0,
+          "repl_failures": 2,
+          "success_rate": 0.0,
+          "successes": 0,
+          "tasks": 1,
+          "tasks_with_any_failure": 1,
+          "tokens_per_success": null
+        },
+        "naive_grep": {
+          "calls_per_success": 13.0,
+          "inner_tool_failures": 0,
+          "mean_calls": 13.0,
+          "mean_tokens": 149568.0,
+          "repl_failures": 1,
+          "success_rate": 1.0,
+          "successes": 1,
+          "tasks": 1,
+          "tasks_with_any_failure": 1,
+          "tokens_per_success": 149568.0
+        }
+      },
+      "crash-patch": {
+        "knowledge": {
+          "calls_per_success": null,
+          "inner_tool_failures": 0,
+          "mean_calls": 24.0,
+          "mean_tokens": 703614.67,
+          "repl_failures": 7,
+          "success_rate": 0.0,
+          "successes": 0,
+          "tasks": 3,
+          "tasks_with_any_failure": 3,
+          "tokens_per_success": null
+        },
+        "naive_db": {
+          "calls_per_success": null,
+          "inner_tool_failures": 0,
+          "mean_calls": 24.0,
+          "mean_tokens": 944434.67,
+          "repl_failures": 10,
+          "success_rate": 0.0,
+          "successes": 0,
+          "tasks": 3,
+          "tasks_with_any_failure": 3,
+          "tokens_per_success": null
+        },
+        "naive_grep": {
+          "calls_per_success": null,
+          "inner_tool_failures": 0,
+          "mean_calls": 24.0,
+          "mean_tokens": 767504.0,
+          "repl_failures": 11,
+          "success_rate": 0.0,
+          "successes": 0,
+          "tasks": 3,
+          "tasks_with_any_failure": 3,
+          "tokens_per_success": null
+        }
+      },
+      "fault-localization": {
+        "knowledge": {
+          "calls_per_success": null,
+          "inner_tool_failures": 0,
+          "mean_calls": 29.75,
+          "mean_tokens": 678007.0,
+          "repl_failures": 13,
+          "success_rate": 0.0,
+          "successes": 0,
+          "tasks": 4,
+          "tasks_with_any_failure": 4,
+          "tokens_per_success": null
+        },
+        "naive_db": {
+          "calls_per_success": null,
+          "inner_tool_failures": 0,
+          "mean_calls": 24.0,
+          "mean_tokens": 399143.0,
+          "repl_failures": 17,
+          "success_rate": 0.0,
+          "successes": 0,
+          "tasks": 4,
+          "tasks_with_any_failure": 4,
+          "tokens_per_success": null
+        },
+        "naive_grep": {
+          "calls_per_success": null,
+          "inner_tool_failures": 0,
+          "mean_calls": 18.0,
+          "mean_tokens": 590322.0,
+          "repl_failures": 9,
+          "success_rate": 0.0,
+          "successes": 0,
+          "tasks": 4,
+          "tasks_with_any_failure": 2,
+          "tokens_per_success": null
+        }
+      },
+      "retrieval": {
+        "knowledge": {
+          "calls_per_success": 28.5,
+          "inner_tool_failures": 1,
+          "mean_calls": 14.25,
+          "mean_tokens": 215114.0,
+          "repl_failures": 13,
+          "success_rate": 0.5,
+          "successes": 2,
+          "tasks": 4,
+          "tasks_with_any_failure": 3,
+          "tokens_per_success": 430228.0
+        },
+        "naive_db": {
+          "calls_per_success": 28.0,
+          "inner_tool_failures": 0,
+          "mean_calls": 14.0,
+          "mean_tokens": 179366.0,
+          "repl_failures": 9,
+          "success_rate": 0.5,
+          "successes": 2,
+          "tasks": 4,
+          "tasks_with_any_failure": 2,
+          "tokens_per_success": 358732.0
+        },
+        "naive_grep": {
+          "calls_per_success": 27.0,
+          "inner_tool_failures": 0,
+          "mean_calls": 13.5,
+          "mean_tokens": 126328.0,
+          "repl_failures": 5,
+          "success_rate": 0.5,
+          "successes": 2,
+          "tasks": 4,
+          "tasks_with_any_failure": 2,
+          "tokens_per_success": 252656.0
+        }
+      }
+    }
+  },
+  "effort": "max",
+  "elapsed_s": 1525.1,
+  "label": "harness-iteration1",
+  "model": "deepseek-v4.1-flash-1214",
+  "provider": "refuseless",
+  "rows": [
+    {
+      "arm": "knowledge",
+      "category": "call-chain",
+      "elapsed_s": 43.15,
+      "exit_code": 1,
+      "label": "harness-iteration1",
+      "metrics": {
+        "answer_chars": 168,
+        "cache_read_tokens": 38208,
+        "failure_classes": {
+          "cell_python": 1
+        },
+        "inner_calls": {
+          "ai": 10,
+          "bash": 0,
+          "details": {
+            "ai.capability.describe": 1,
+            "ai.fs.read": 9,
+            "tools.knowledge.search": 2
+          },
+          "retrieval": 2,
+          "tools": 2
+        },
+        "inner_tool_by_binding": {
+          "tools.knowledge.search": {
+            "completed": 2,
+            "failed": 0
+          }
+        },
+        "inner_tool_calls": 2,
+        "inner_tool_completed": 2,
+        "inner_tool_failures": 0,
+        "input_tokens": 54599,
+        "model_calls": 12,
+        "output_tokens": 2519,
+        "package_events": [],
+        "reasoning_tokens": 1435,
+        "repl_calls": 15,
+        "repl_failures": 1,
+        "score": {
+          "details": [
+            {
+              "expected": "copy_process",
+              "index": 0,
+              "ok": true,
+              "predicted": ["copy_process", "kernel/fork.c", 2118]
+            },
+            {
+              "expected": "kernel_clone",
+              "index": 1,
+              "ok": true,
+              "predicted": ["kernel_clone", "kernel/fork.c", 2745]
+            },
+            {
+              "expected": "do_execveat_common",
+              "index": 2,
+              "ok": true,
+              "predicted": ["do_execveat_common", "fs/exec.c", 1876]
+            },
+            {
+              "expected": "bprm_execve",
+              "index": 3,
+              "ok": true,
+              "predicted": ["bprm_execve", "fs/exec.c", 1821]
+            },
+            {
+              "expected": "begin_new_exec",
+              "index": 4,
+              "ok": true,
+              "predicted": ["begin_new_exec", "fs/exec.c", 1222]
+            }
+          ],
+          "f1": 1.0,
+          "precision": 1.0,
+          "predicted": [
+            ["copy_process", "kernel/fork.c", 2118],
+            ["kernel_clone", "kernel/fork.c", 2745],
+            ["do_execveat_common", "fs/exec.c", 1876],
+            ["bprm_execve", "fs/exec.c", 1821],
+            ["begin_new_exec", "fs/exec.c", 1222]
+          ],
+          "recall": 1.0,
+          "step_successes": 5,
+          "step_total": 5,
+          "success": true
+        },
+        "stop": "stop.answer",
+        "success": true,
+        "tokens": 134000,
+        "tool_failures": [
+          {
+            "binding": "repl",
+            "class": "cell_python",
+            "detail": "cell-9 error cell_error: AttributeError: 'dict' object has no attribute 'text'",
+            "layer": "repl_cell"
+          }
+        ],
+        "turns": 12,
+        "weighted_tokens": 134000
+      },
+      "replicate": 1,
+      "run_dir": "/tmp/opencode/knowledge-harness-runs/harness-iteration1/chain-fork-exec__knowledge__r1",
+      "task": "chain-fork-exec",
+      "timed_out": false
+    },
+    {
+      "arm": "naive_db",
+      "category": "call-chain",
+      "elapsed_s": 58.33,
+      "exit_code": 1,
+      "label": "harness-iteration1",
+      "metrics": {
+        "answer_chars": 803,
+        "cache_read_tokens": 105984,
+        "failure_classes": {
+          "capability": 1,
+          "cell_python": 1,
+          "policy": 1
+        },
+        "inner_calls": {
+          "ai": 8,
+          "bash": 0,
+          "details": {
+            "ai.capability.describe": 1,
+            "ai.fs.read": 7,
+            "tools.naive_db.search": 7
+          },
+          "retrieval": 7,
+          "tools": 7
+        },
+        "inner_tool_by_binding": {
+          "tools.naive_db.search": {
+            "completed": 11,
+            "failed": 0
+          }
+        },
+        "inner_tool_calls": 11,
+        "inner_tool_completed": 11,
+        "inner_tool_failures": 0,
+        "input_tokens": 133364,
+        "model_calls": 22,
+        "output_tokens": 3638,
+        "package_events": [],
+        "reasoning_tokens": 1412,
+        "repl_calls": 21,
+        "repl_failures": 3,
+        "score": {
+          "details": [
+            {
+              "expected": "copy_process",
+              "index": 0,
+              "ok": true,
+              "predicted": ["copy_process", "kernel/fork.c", 2118]
+            },
+            {
+              "expected": "kernel_clone",
+              "index": 1,
+              "ok": true,
+              "predicted": ["kernel_clone", "kernel/fork.c", 2745]
+            },
+            {
+              "expected": "do_execveat_common",
+              "index": 2,
+              "ok": true,
+              "predicted": ["do_execveat_common", "fs/exec.c", 1876]
+            },
+            {
+              "expected": "bprm_execve",
+              "index": 3,
+              "ok": true,
+              "predicted": ["bprm_execve", "fs/exec.c", 1821]
+            },
+            {
+              "expected": "begin_new_exec",
+              "index": 4,
+              "ok": true,
+              "predicted": ["begin_new_exec", "fs/exec.c", 1222]
+            }
+          ],
+          "f1": 1.0,
+          "precision": 1.0,
+          "predicted": [
+            ["copy_process", "kernel/fork.c", 2118],
+            ["kernel_clone", "kernel/fork.c", 2745],
+            ["do_execveat_common", "fs/exec.c", 1876],
+            ["bprm_execve", "fs/exec.c", 1821],
+            ["begin_new_exec", "fs/exec.c", 1222]
+          ],
+          "recall": 1.0,
+          "step_successes": 5,
+          "step_total": 5,
+          "success": true
+        },
+        "stop": "stop.answer",
+        "success": true,
+        "tokens": 259160,
+        "tool_failures": [
+          {
+            "binding": "repl",
+            "class": "cell_python",
+            "detail": "cell-4 error cell_error: SyntaxError: invalid syntax (<cell>, line 3)",
+            "layer": "repl_cell"
+          },
+          {
+            "binding": "repl",
+            "class": "capability",
+            "detail": "cell-5 error cell_error: CapabilityError: tool.invalid_argument: `value` is refused: it must be a string, not dict",
+            "layer": "repl_cell"
+          },
+          {
+            "binding": "repl",
+            "class": "policy",
+            "detail": "cell-16 error cell_error: PolicyError: permission.denied: `subprocess` is refused in a cell (process): the host owns the process group, so a command a cell starts is a command the kernel's teardown reaches; use `bash()`",
+            "layer": "repl_cell"
+          }
+        ],
+        "turns": 22,
+        "weighted_tokens": 259160
+      },
+      "replicate": 1,
+      "run_dir": "/tmp/opencode/knowledge-harness-runs/harness-iteration1/chain-fork-exec__naive_db__r1",
+      "task": "chain-fork-exec",
+      "timed_out": false
+    },
+    {
+      "arm": "naive_grep",
+      "category": "call-chain",
+      "elapsed_s": 36.83,
+      "exit_code": 0,
+      "label": "harness-iteration1",
+      "metrics": {
+        "answer_chars": 168,
+        "cache_read_tokens": 34304,
+        "failure_classes": {},
+        "inner_calls": {
+          "ai": 1,
+          "bash": 14,
+          "details": {
+            "ai.fs.read": 1,
+            "bash": 14
+          },
+          "retrieval": 0,
+          "tools": 0
+        },
+        "inner_tool_by_binding": {},
+        "inner_tool_calls": 0,
+        "inner_tool_completed": 0,
+        "inner_tool_failures": 0,
+        "input_tokens": 45589,
+        "model_calls": 16,
+        "output_tokens": 3055,
+        "package_events": [],
+        "reasoning_tokens": 1825,
+        "repl_calls": 15,
+        "repl_failures": 0,
+        "score": {
+          "details": [
+            {
+              "expected": "copy_process",
+              "index": 0,
+              "ok": true,
+              "predicted": ["copy_process", "kernel/fork.c", 2118]
+            },
+            {
+              "expected": "kernel_clone",
+              "index": 1,
+              "ok": true,
+              "predicted": ["kernel_clone", "kernel/fork.c", 2745]
+            },
+            {
+              "expected": "do_execveat_common",
+              "index": 2,
+              "ok": true,
+              "predicted": ["do_execveat_common", "fs/exec.c", 1876]
+            },
+            {
+              "expected": "bprm_execve",
+              "index": 3,
+              "ok": true,
+              "predicted": ["bprm_execve", "fs/exec.c", 1821]
+            },
+            {
+              "expected": "begin_new_exec",
+              "index": 4,
+              "ok": true,
+              "predicted": ["begin_new_exec", "fs/exec.c", 1222]
+            }
+          ],
+          "f1": 1.0,
+          "precision": 1.0,
+          "predicted": [
+            ["copy_process", "kernel/fork.c", 2118],
+            ["kernel_clone", "kernel/fork.c", 2745],
+            ["do_execveat_common", "fs/exec.c", 1876],
+            ["bprm_execve", "fs/exec.c", 1821],
+            ["begin_new_exec", "fs/exec.c", 1222]
+          ],
+          "recall": 1.0,
+          "step_successes": 5,
+          "step_total": 5,
+          "success": true
+        },
+        "stop": "stop.answer",
+        "success": true,
+        "tokens": 116104,
+        "tool_failures": [],
+        "turns": 16,
+        "weighted_tokens": 116104
+      },
+      "replicate": 1,
+      "run_dir": "/tmp/opencode/knowledge-harness-runs/harness-iteration1/chain-fork-exec__naive_grep__r1",
+      "task": "chain-fork-exec",
+      "timed_out": false
+    },
+    {
+      "arm": "knowledge",
+      "category": "call-chain",
+      "elapsed_s": 79.06,
+      "exit_code": 1,
+      "label": "harness-iteration1",
+      "metrics": {
+        "answer_chars": 0,
+        "cache_read_tokens": 175808,
+        "failure_classes": {
+          "cell_python": 1,
+          "policy": 1
+        },
+        "inner_calls": {
+          "ai": 13,
+          "bash": 2,
+          "details": {
+            "ai.capability.describe": 4,
+            "ai.capability.list": 1,
+            "ai.fs.read": 8,
+            "bash": 2,
+            "tools.knowledge.search": 3,
+            "tools.search.grep": 1
+          },
+          "retrieval": 3,
+          "tools": 4
+        },
+        "inner_tool_by_binding": {
+          "tools.knowledge.search": {
+            "completed": 5,
+            "failed": 0
+          }
+        },
+        "inner_tool_calls": 5,
+        "inner_tool_completed": 5,
+        "inner_tool_failures": 0,
+        "input_tokens": 213628,
+        "model_calls": 24,
+        "output_tokens": 6247,
+        "package_events": [],
+        "reasoning_tokens": 3610,
+        "repl_calls": 24,
+        "repl_failures": 2,
+        "score": {
+          "details": [
+            {
+              "expected": "do_sys_openat2",
+              "index": 0,
+              "ok": false,
+              "predicted": null
+            },
+            {
+              "expected": "do_filp_open",
+              "index": 1,
+              "ok": false,
+              "predicted": null
+            },
+            {
+              "expected": "path_openat",
+              "index": 2,
+              "ok": false,
+              "predicted": null
+            },
+            {
+              "expected": "do_open",
+              "index": 3,
+              "ok": false,
+              "predicted": null
+            },
+            {
+              "expected": "do_dentry_open",
+              "index": 4,
+              "ok": false,
+              "predicted": null
+            }
+          ],
+          "f1": 0.0,
+          "precision": 0.0,
+          "predicted": [],
+          "recall": 0.0,
+          "step_successes": 0,
+          "step_total": 5,
+          "success": false
+        },
+        "stop": "stop.limit.turns",
+        "success": false,
+        "tokens": 402052,
+        "tool_failures": [
+          {
+            "binding": "repl",
+            "class": "policy",
+            "detail": "cell-2 error cell_error: PolicyError: permission.denied: `print` is refused in a cell: a cell's output is a typed display fact the client renders, not bytes on stdout; use `show(text)` or `show(Diff(path, hunks))`; raw `ui.` methods remain",
+            "layer": "repl_cell"
+          },
+          {
+            "binding": "repl",
+            "class": "cell_python",
+            "detail": "cell-17 error cell_error: AttributeError: search",
+            "layer": "repl_cell"
+          }
+        ],
+        "turns": 24,
+        "weighted_tokens": 402052
+      },
+      "replicate": 1,
+      "run_dir": "/tmp/opencode/knowledge-harness-runs/harness-iteration1/chain-open__knowledge__r1",
+      "task": "chain-open",
+      "timed_out": false
+    },
+    {
+      "arm": "naive_db",
+      "category": "call-chain",
+      "elapsed_s": 50.58,
+      "exit_code": 1,
+      "label": "harness-iteration1",
+      "metrics": {
+        "answer_chars": 434,
+        "cache_read_tokens": 57856,
+        "failure_classes": {
+          "policy": 1
+        },
+        "inner_calls": {
+          "ai": 8,
+          "bash": 0,
+          "details": {
+            "ai.capability.describe": 1,
+            "ai.fs.read": 7,
+            "tools.naive_db.search": 4
+          },
+          "retrieval": 4,
+          "tools": 4
+        },
+        "inner_tool_by_binding": {
+          "tools.naive_db.search": {
+            "completed": 4,
+            "failed": 0
+          }
+        },
+        "inner_tool_calls": 4,
+        "inner_tool_completed": 4,
+        "inner_tool_failures": 0,
+        "input_tokens": 92052,
+        "model_calls": 18,
+        "output_tokens": 3803,
+        "package_events": [],
+        "reasoning_tokens": 2017,
+        "repl_calls": 17,
+        "repl_failures": 1,
+        "score": {
+          "details": [
+            {
+              "expected": "do_sys_openat2",
+              "index": 0,
+              "ok": true,
+              "predicted": ["do_sys_openat2", "fs/open.c", 1399]
+            },
+            {
+              "expected": "do_filp_open",
+              "index": 1,
+              "ok": true,
+              "predicted": ["do_filp_open", "fs/namei.c", 3952]
+            },
+            {
+              "expected": "path_openat",
+              "index": 2,
+              "ok": true,
+              "predicted": ["path_openat", "fs/namei.c", 3913]
+            },
+            {
+              "expected": "do_open",
+              "index": 3,
+              "ok": true,
+              "predicted": ["do_open", "fs/namei.c", 3730]
+            },
+            {
+              "expected": "do_dentry_open",
+              "index": 4,
+              "ok": true,
+              "predicted": ["do_dentry_open", "fs/open.c", 907]
+            }
+          ],
+          "f1": 1.0,
+          "precision": 1.0,
+          "predicted": [
+            ["do_sys_openat2", "fs/open.c", 1399],
+            ["do_filp_open", "fs/namei.c", 3952],
+            ["path_openat", "fs/namei.c", 3913],
+            ["do_open", "fs/namei.c", 3730],
+            ["do_dentry_open", "fs/open.c", 907]
+          ],
+          "recall": 1.0,
+          "step_successes": 5,
+          "step_total": 5,
+          "success": true
+        },
+        "stop": "stop.answer",
+        "success": true,
+        "tokens": 240276,
+        "tool_failures": [
+          {
+            "binding": "repl",
+            "class": "policy",
+            "detail": "cell-11 error cell_error: PolicyError: permission.denied: `print` is refused in a cell: a cell's output is a typed display fact the client renders, not bytes on stdout; use `show(text)` or `show(Diff(path, hunks))`; raw `ui.` methods remain",
+            "layer": "repl_cell"
+          }
+        ],
+        "turns": 18,
+        "weighted_tokens": 240276
+      },
+      "replicate": 1,
+      "run_dir": "/tmp/opencode/knowledge-harness-runs/harness-iteration1/chain-open__naive_db__r1",
+      "task": "chain-open",
+      "timed_out": false
+    },
+    {
+      "arm": "naive_grep",
+      "category": "call-chain",
+      "elapsed_s": 20.91,
+      "exit_code": 1,
+      "label": "harness-iteration1",
+      "metrics": {
+        "answer_chars": 1244,
+        "cache_read_tokens": 7360,
+        "failure_classes": {
+          "capability": 3
+        },
+        "inner_calls": {
+          "ai": 3,
+          "bash": 4,
+          "details": {
+            "ai.fs.read": 3,
+            "bash": 4
+          },
+          "retrieval": 0,
+          "tools": 0
+        },
+        "inner_tool_by_binding": {},
+        "inner_tool_calls": 0,
+        "inner_tool_completed": 0,
+        "inner_tool_failures": 0,
+        "input_tokens": 19443,
+        "model_calls": 8,
+        "output_tokens": 1859,
+        "package_events": [],
+        "reasoning_tokens": 529,
+        "repl_calls": 7,
+        "repl_failures": 3,
+        "score": {
+          "details": [
+            {
+              "expected": "do_sys_openat2",
+              "index": 0,
+              "ok": true,
+              "predicted": ["do_sys_openat2", "fs/open.c", 1399]
+            },
+            {
+              "expected": "do_filp_open",
+              "index": 1,
+              "ok": true,
+              "predicted": ["do_filp_open", "fs/namei.c", 3952]
+            },
+            {
+              "expected": "path_openat",
+              "index": 2,
+              "ok": true,
+              "predicted": ["path_openat", "fs/namei.c", 3913]
+            },
+            {
+              "expected": "do_open",
+              "index": 3,
+              "ok": true,
+              "predicted": ["do_open", "fs/namei.c", 3730]
+            },
+            {
+              "expected": "do_dentry_open",
+              "index": 4,
+              "ok": true,
+              "predicted": ["do_dentry_open", "fs/open.c", 907]
+            }
+          ],
+          "f1": 1.0,
+          "precision": 1.0,
+          "predicted": [
+            ["do_sys_openat2", "fs/open.c", 1399],
+            ["do_filp_open", "fs/namei.c", 3952],
+            ["path_openat", "fs/namei.c", 3913],
+            ["do_open", "fs/namei.c", 3730],
+            ["do_dentry_open", "fs/open.c", 907]
+          ],
+          "recall": 1.0,
+          "step_successes": 5,
+          "step_total": 5,
+          "success": true
+        },
+        "stop": "stop.answer",
+        "success": true,
+        "tokens": 78000,
+        "tool_failures": [
+          {
+            "binding": "repl",
+            "class": "capability",
+            "detail": "cell-2 error cell_error: CapabilityError: tool.invalid_argument: `value` is refused: it must be a string, not dict",
+            "layer": "repl_cell"
+          },
+          {
+            "binding": "repl",
+            "class": "capability",
+            "detail": "cell-3 error cell_error: CapabilityError: tool.invalid_argument: `value` is refused: it must be a string, not type",
+            "layer": "repl_cell"
+          },
+          {
+            "binding": "repl",
+            "class": "capability",
+            "detail": "cell-5 error cell_error: CapabilityError: tool.invalid_argument: `value` is refused: it must be a list of lines, not str",
+            "layer": "repl_cell"
+          }
+        ],
+        "turns": 8,
+        "weighted_tokens": 78000
+      },
+      "replicate": 1,
+      "run_dir": "/tmp/opencode/knowledge-harness-runs/harness-iteration1/chain-open__naive_grep__r1",
+      "task": "chain-open",
+      "timed_out": false
+    },
+    {
+      "arm": "knowledge",
+      "category": "call-chain",
+      "elapsed_s": 63.0,
+      "exit_code": 1,
+      "label": "harness-iteration1",
+      "metrics": {
+        "answer_chars": 738,
+        "cache_read_tokens": 90368,
+        "failure_classes": {
+          "capability": 2
+        },
+        "inner_calls": {
+          "ai": 13,
+          "bash": 0,
+          "details": {
+            "ai.capability.describe": 2,
+            "ai.capability.list": 1,
+            "ai.fs.read": 3,
+            "ai.knowledge.symbol_get": 1,
+            "ai.search.grep": 6,
+            "tools.knowledge.search": 4
+          },
+          "retrieval": 4,
+          "tools": 4
+        },
+        "inner_tool_by_binding": {
+          "tools.knowledge.search": {
+            "completed": 4,
+            "failed": 0
+          }
+        },
+        "inner_tool_calls": 4,
+        "inner_tool_completed": 4,
+        "inner_tool_failures": 0,
+        "input_tokens": 110918,
+        "model_calls": 16,
+        "output_tokens": 3256,
+        "package_events": [],
+        "reasoning_tokens": 1476,
+        "repl_calls": 15,
+        "repl_failures": 2,
+        "score": {
+          "details": [
+            {
+              "expected": "schedule",
+              "index": 0,
+              "ok": true,
+              "predicted": ["schedule", "kernel/sched/core.c", 6775]
+            },
+            {
+              "expected": "__schedule",
+              "index": 1,
+              "ok": true,
+              "predicted": ["__schedule", "kernel/sched/core.c", 6548]
+            },
+            {
+              "expected": "finish_task_switch",
+              "index": 2,
+              "ok": true,
+              "predicted": ["finish_task_switch", "kernel/sched/core.c", 5159]
+            },
+            {
+              "expected": "try_to_wake_up",
+              "index": 3,
+              "ok": true,
+              "predicted": ["try_to_wake_up", "kernel/sched/core.c", 4127]
+            }
+          ],
+          "f1": 1.0,
+          "precision": 1.0,
+          "predicted": [
+            ["schedule", "kernel/sched/core.c", 6775],
+            ["__schedule", "kernel/sched/core.c", 6548],
+            ["finish_task_switch", "kernel/sched/core.c", 5159],
+            ["try_to_wake_up", "kernel/sched/core.c", 4127]
+          ],
+          "recall": 1.0,
+          "step_successes": 4,
+          "step_total": 4,
+          "success": true
+        },
+        "stop": "stop.answer",
+        "success": true,
+        "tokens": 211640,
+        "tool_failures": [
+          {
+            "binding": "repl",
+            "class": "capability",
+            "detail": "cell-4 error cell_error: CapabilityError: tool.invalid_argument: `value` is refused: it must be a string, not dict",
+            "layer": "repl_cell"
+          },
+          {
+            "binding": "repl",
+            "class": "capability",
+            "detail": "cell-13 error cell_error: CapabilityError: tool.invalid_argument: `search.grep` takes no argument `context`; it takes [pattern, path, glob, case_sensitive, max_matches]\n\nai.search.grep(pattern: str, path: str | None = None, glob: str | None = None, case_sensitive: bool | None = None, max_matches: int | None = None) -> dict[str, object]\nSearch a tree for a regular expression and return the matching lines in a fixed order.\nDeferral: never (runs in the cell); cancellable: no.\n\nIn process, through the crates ripgrep is built from: `grep-regex` compiles the pattern and `grep-searcher` searches with it, over `ignore`'s walk run in parallel. No `rg`, no `find`, no process spawned. `.gitignore` and `.ignore` decide what is searched, hidden files are skipped, and a binary file is skipped and counted rather than read.\n\n`pattern` is a regular expression in the dialect `rg` speaks: `\\bword\\b` for a whole word, `foo|bar` for alternation, `^` and `$` for anchors, `\\d+` and `\\p{Greek}` for classes and properties. A pattern that does not compile is `tool.invalid_argument` naming the pattern, never a literal search that quietly matches nothing.\n\n`case_sensitive` defaults to true. `glob` narrows which files are searched, with gitignore semantics: `*.rs` is every Rust file at any depth, `src/**` is everything under `src`, and a leading `!` excludes. It only narrows: a pattern never un-ignores a file `.gitignore` excluded.\n\nOne match per line is reported, at the first position the expression matches on it, which is what `rg` does without `-o`.\n\nThe result is `{pattern, path, count, truncated, stopped, files_searched, files_skipped_binary, files_skipped_denied, files_skipped_escaped, matches}`, each match `{path, line, column, text, hash}` with `line` and `column` 1-based and `column` a byte offset within the line. `files_skipped_binary` counts the files that are not text this search can read: past the size cap, holding a NUL, or not valid UTF-8. `files_skipped_denied` counts a candidate the policy refused or the single-name rule refused (a hardlink is a second name for one inode, so the name is inside the tree and its bytes are not); `files_skipped_escaped` counts a candidate containment refused because a link points outside the tree. `text` is clipped to 200 characters. The order is by path, then line, then column, so the same query over the same tree returns the same sequence twice.\n\n`max_matches` defaults to 50, and the result also stops at the frame budget; `stopped` says which bound was hit, so `truncated` is never a mystery. The bound is applied after the sort and not during the walk, because stopping the walk early would make which matches came back depend on the thread schedule.\n\nArgs:\n    pattern: The regular expression to find, in `rg`'s dialect.\n    path: The directory to search; the workspace root by default.\n    glob: A glob narrowing which files are searched, as `rg -g` takes it.\n    case_sensitive: Match case exactly; true by default.\n    max_matches: How many matches to return; 50 by default.\n\nReturns:\n    The matches in path, line, column order, and what the walk skipped.",
+            "layer": "repl_cell"
+          }
+        ],
+        "turns": 16,
+        "weighted_tokens": 211640
+      },
+      "replicate": 1,
+      "run_dir": "/tmp/opencode/knowledge-harness-runs/harness-iteration1/chain-sched__knowledge__r1",
+      "task": "chain-sched",
+      "timed_out": false
+    },
+    {
+      "arm": "naive_db",
+      "category": "call-chain",
+      "elapsed_s": 66.25,
+      "exit_code": 1,
+      "label": "harness-iteration1",
+      "metrics": {
+        "answer_chars": 808,
+        "cache_read_tokens": 81344,
+        "failure_classes": {
+          "capability": 1,
+          "cell_python": 1,
+          "policy": 1
+        },
+        "inner_calls": {
+          "ai": 9,
+          "bash": 0,
+          "details": {
+            "ai.capability.describe": 1,
+            "ai.fs.read": 8,
+            "tools.naive_db.search": 4
+          },
+          "retrieval": 4,
+          "tools": 4
+        },
+        "inner_tool_by_binding": {
+          "tools.naive_db.search": {
+            "completed": 4,
+            "failed": 0
+          }
+        },
+        "inner_tool_calls": 4,
+        "inner_tool_completed": 4,
+        "inner_tool_failures": 0,
+        "input_tokens": 118884,
+        "model_calls": 21,
+        "output_tokens": 4224,
+        "package_events": [],
+        "reasoning_tokens": 2140,
+        "repl_calls": 20,
+        "repl_failures": 3,
+        "score": {
+          "details": [
+            {
+              "expected": "schedule",
+              "index": 0,
+              "ok": true,
+              "predicted": ["schedule", "kernel/sched/core.c", 6775]
+            },
+            {
+              "expected": "__schedule",
+              "index": 1,
+              "ok": true,
+              "predicted": ["__schedule", "kernel/sched/core.c", 6548]
+            },
+            {
+              "expected": "finish_task_switch",
+              "index": 2,
+              "ok": true,
+              "predicted": ["finish_task_switch", "kernel/sched/core.c", 5159]
+            },
+            {
+              "expected": "try_to_wake_up",
+              "index": 3,
+              "ok": true,
+              "predicted": ["try_to_wake_up", "kernel/sched/core.c", 4127]
+            }
+          ],
+          "f1": 1.0,
+          "precision": 1.0,
+          "predicted": [
+            ["schedule", "kernel/sched/core.c", 6775],
+            ["__schedule", "kernel/sched/core.c", 6548],
+            ["finish_task_switch", "kernel/sched/core.c", 5159],
+            ["try_to_wake_up", "kernel/sched/core.c", 4127]
+          ],
+          "recall": 1.0,
+          "step_successes": 4,
+          "step_total": 4,
+          "success": true
+        },
+        "stop": "stop.answer",
+        "success": true,
+        "tokens": 282192,
+        "tool_failures": [
+          {
+            "binding": "repl",
+            "class": "capability",
+            "detail": "cell-3 error cell_error: CapabilityError: tool.invalid_argument: `value` is refused: it must be a string, not list",
+            "layer": "repl_cell"
+          },
+          {
+            "binding": "repl",
+            "class": "cell_python",
+            "detail": "cell-12 error cell_error: SyntaxError: invalid syntax (<cell>, line 5)",
+            "layer": "repl_cell"
+          },
+          {
+            "binding": "repl",
+            "class": "policy",
+            "detail": "cell-16 error cell_error: PolicyError: permission.denied: `print` is refused in a cell: a cell's output is a typed display fact the client renders, not bytes on stdout; use `show(text)` or `show(Diff(path, hunks))`; raw `ui.` methods remain",
+            "layer": "repl_cell"
+          }
+        ],
+        "turns": 21,
+        "weighted_tokens": 282192
+      },
+      "replicate": 1,
+      "run_dir": "/tmp/opencode/knowledge-harness-runs/harness-iteration1/chain-sched__naive_db__r1",
+      "task": "chain-sched",
+      "timed_out": false
+    },
+    {
+      "arm": "naive_grep",
+      "category": "call-chain",
+      "elapsed_s": 64.33,
+      "exit_code": 1,
+      "label": "harness-iteration1",
+      "metrics": {
+        "answer_chars": 0,
+        "cache_read_tokens": 69824,
+        "failure_classes": {
+          "capability": 4,
+          "policy": 1
+        },
+        "inner_calls": {
+          "ai": 6,
+          "bash": 15,
+          "details": {
+            "ai.capability.describe": 1,
+            "ai.capability.list": 2,
+            "ai.fs.read": 3,
+            "bash": 15
+          },
+          "retrieval": 0,
+          "tools": 0
+        },
+        "inner_tool_by_binding": {},
+        "inner_tool_calls": 0,
+        "inner_tool_completed": 0,
+        "inner_tool_failures": 0,
+        "input_tokens": 87787,
+        "model_calls": 24,
+        "output_tokens": 3966,
+        "package_events": [],
+        "reasoning_tokens": 1867,
+        "repl_calls": 24,
+        "repl_failures": 5,
+        "score": {
+          "details": [
+            {
+              "expected": "schedule",
+              "index": 0,
+              "ok": false,
+              "predicted": null
+            },
+            {
+              "expected": "__schedule",
+              "index": 1,
+              "ok": false,
+              "predicted": null
+            },
+            {
+              "expected": "finish_task_switch",
+              "index": 2,
+              "ok": false,
+              "predicted": null
+            },
+            {
+              "expected": "try_to_wake_up",
+              "index": 3,
+              "ok": false,
+              "predicted": null
+            }
+          ],
+          "f1": 0.0,
+          "precision": 0.0,
+          "predicted": [],
+          "recall": 0.0,
+          "step_successes": 0,
+          "step_total": 4,
+          "success": false
+        },
+        "stop": "stop.limit.turns",
+        "success": false,
+        "tokens": 189268,
+        "tool_failures": [
+          {
+            "binding": "repl",
+            "class": "capability",
+            "detail": "cell-3 error cell_error: CapabilityError: tool.invalid_argument: `value` is refused: it must be a string, not type",
+            "layer": "repl_cell"
+          },
+          {
+            "binding": "repl",
+            "class": "policy",
+            "detail": "cell-5 error cell_error: PolicyError: permission.denied: `builtins` is refused in a cell (introspection): the module the removed names would come back from; use the names a cell has are the ones it is given",
+            "layer": "repl_cell"
+          },
+          {
+            "binding": "repl",
+            "class": "capability",
+            "detail": "cell-6 error cell_error: CapabilityError: tool.invalid_argument: this show is 19362 characters, past the 16384-character display cap; write the full text to an artifact and send ui.note with its path",
+            "layer": "repl_cell"
+          },
+          {
+            "binding": "repl",
+            "class": "capability",
+            "detail": "cell-7 error cell_error: CapabilityError: tool.unknown: `bash` is not a capability this host declares",
+            "layer": "repl_cell"
+          },
+          {
+            "binding": "repl",
+            "class": "capability",
+            "detail": "cell-16 error cell_error: CapabilityError: tool.invalid_argument: `value` is refused: it must be a string, not dict",
+            "layer": "repl_cell"
+          }
+        ],
+        "turns": 24,
+        "weighted_tokens": 189268
+      },
+      "replicate": 1,
+      "run_dir": "/tmp/opencode/knowledge-harness-runs/harness-iteration1/chain-sched__naive_grep__r1",
+      "task": "chain-sched",
+      "timed_out": false
+    },
+    {
+      "arm": "knowledge",
+      "category": "call-chain",
+      "elapsed_s": 47.43,
+      "exit_code": 0,
+      "label": "harness-iteration1",
+      "metrics": {
+        "answer_chars": 842,
+        "cache_read_tokens": 52608,
+        "failure_classes": {},
+        "inner_calls": {
+          "ai": 4,
+          "bash": 10,
+          "details": {
+            "ai.fs.read": 4,
+            "bash": 10,
+            "tools.knowledge.search": 3
+          },
+          "retrieval": 3,
+          "tools": 3
+        },
+        "inner_tool_by_binding": {
+          "tools.knowledge.search": {
+            "completed": 3,
+            "failed": 0
+          }
+        },
+        "inner_tool_calls": 3,
+        "inner_tool_completed": 3,
+        "inner_tool_failures": 0,
+        "input_tokens": 77036,
+        "model_calls": 14,
+        "output_tokens": 3460,
+        "package_events": [],
+        "reasoning_tokens": 2141,
+        "repl_calls": 14,
+        "repl_failures": 0,
+        "score": {
+          "details": [
+            {
+              "expected": "sock_sendmsg",
+              "index": 0,
+              "ok": true,
+              "predicted": ["sock_sendmsg", "net/socket.c", 755]
+            },
+            {
+              "expected": "__sock_sendmsg",
+              "index": 1,
+              "ok": true,
+              "predicted": ["__sock_sendmsg", "net/socket.c", 739]
+            },
+            {
+              "expected": "sock_sendmsg_nosec",
+              "index": 2,
+              "ok": true,
+              "predicted": ["sock_sendmsg_nosec", "net/socket.c", 727]
+            },
+            {
+              "expected": "security_socket_sendmsg",
+              "index": 3,
+              "ok": true,
+              "predicted": ["security_socket_sendmsg", "security/security.c", 4641]
+            },
+            {
+              "expected": "tcp_sendmsg",
+              "index": 4,
+              "ok": true,
+              "predicted": ["tcp_sendmsg", "net/ipv4/tcp.c", 1352]
+            }
+          ],
+          "f1": 1.0,
+          "precision": 1.0,
+          "predicted": [
+            ["sock_sendmsg", "net/socket.c", 755],
+            ["__sock_sendmsg", "net/socket.c", 739],
+            ["sock_sendmsg_nosec", "net/socket.c", 727],
+            ["security_socket_sendmsg", "security/security.c", 4641],
+            ["tcp_sendmsg", "net/ipv4/tcp.c", 1352]
+          ],
+          "recall": 1.0,
+          "step_successes": 5,
+          "step_total": 5,
+          "success": true
+        },
+        "stop": "stop.answer",
+        "success": true,
+        "tokens": 191840,
+        "tool_failures": [],
+        "turns": 14,
+        "weighted_tokens": 191840
+      },
+      "replicate": 1,
+      "run_dir": "/tmp/opencode/knowledge-harness-runs/harness-iteration1/chain-socket-send__knowledge__r1",
+      "task": "chain-socket-send",
+      "timed_out": false
+    },
+    {
+      "arm": "naive_db",
+      "category": "call-chain",
+      "elapsed_s": 44.53,
+      "exit_code": 1,
+      "label": "harness-iteration1",
+      "metrics": {
+        "answer_chars": 1026,
+        "cache_read_tokens": 83136,
+        "failure_classes": {
+          "policy": 1
+        },
+        "inner_calls": {
+          "ai": 10,
+          "bash": 0,
+          "details": {
+            "ai.capability.describe": 1,
+            "ai.fs.read": 9,
+            "tools.naive_db.search": 4
+          },
+          "retrieval": 4,
+          "tools": 4
+        },
+        "inner_tool_by_binding": {
+          "tools.naive_db.search": {
+            "completed": 4,
+            "failed": 0
+          }
+        },
+        "inner_tool_calls": 4,
+        "inner_tool_completed": 4,
+        "inner_tool_failures": 0,
+        "input_tokens": 107624,
+        "model_calls": 17,
+        "output_tokens": 3234,
+        "package_events": [],
+        "reasoning_tokens": 1416,
+        "repl_calls": 16,
+        "repl_failures": 1,
+        "score": {
+          "details": [
+            {
+              "expected": "sock_sendmsg",
+              "index": 0,
+              "ok": true,
+              "predicted": ["sock_sendmsg", "net/socket.c", 755]
+            },
+            {
+              "expected": "__sock_sendmsg",
+              "index": 1,
+              "ok": true,
+              "predicted": ["__sock_sendmsg", "net/socket.c", 739]
+            },
+            {
+              "expected": "sock_sendmsg_nosec",
+              "index": 2,
+              "ok": true,
+              "predicted": ["sock_sendmsg_nosec", "net/socket.c", 727]
+            },
+            {
+              "expected": "security_socket_sendmsg",
+              "index": 3,
+              "ok": true,
+              "predicted": ["security_socket_sendmsg", "security/security.c", 4641]
+            },
+            {
+              "expected": "tcp_sendmsg",
+              "index": 4,
+              "ok": true,
+              "predicted": ["tcp_sendmsg", "net/ipv4/tcp.c", 1352]
+            }
+          ],
+          "f1": 1.0,
+          "precision": 1.0,
+          "predicted": [
+            ["sock_sendmsg", "net/socket.c", 755],
+            ["__sock_sendmsg", "net/socket.c", 739],
+            ["sock_sendmsg_nosec", "net/socket.c", 727],
+            ["security_socket_sendmsg", "security/security.c", 4641],
+            ["tcp_sendmsg", "net/ipv4/tcp.c", 1352]
+          ],
+          "recall": 1.0,
+          "step_successes": 5,
+          "step_total": 5,
+          "success": true
+        },
+        "stop": "stop.answer",
+        "success": true,
+        "tokens": 219896,
+        "tool_failures": [
+          {
+            "binding": "repl",
+            "class": "policy",
+            "detail": "cell-9 error cell_error: PolicyError: permission.denied: `print` is refused in a cell: a cell's output is a typed display fact the client renders, not bytes on stdout; use `show(text)` or `show(Diff(path, hunks))`; raw `ui.` methods remain",
+            "layer": "repl_cell"
+          }
+        ],
+        "turns": 17,
+        "weighted_tokens": 219896
+      },
+      "replicate": 1,
+      "run_dir": "/tmp/opencode/knowledge-harness-runs/harness-iteration1/chain-socket-send__naive_db__r1",
+      "task": "chain-socket-send",
+      "timed_out": false
+    },
+    {
+      "arm": "naive_grep",
+      "category": "call-chain",
+      "elapsed_s": 37.91,
+      "exit_code": 1,
+      "label": "harness-iteration1",
+      "metrics": {
+        "answer_chars": 192,
+        "cache_read_tokens": 27136,
+        "failure_classes": {
+          "capability": 1,
+          "cell_python": 1
+        },
+        "inner_calls": {
+          "ai": 4,
+          "bash": 4,
+          "details": {
+            "ai.fs.read": 4,
+            "bash": 4
+          },
+          "retrieval": 0,
+          "tools": 0
+        },
+        "inner_tool_by_binding": {},
+        "inner_tool_calls": 0,
+        "inner_tool_completed": 0,
+        "inner_tool_failures": 0,
+        "input_tokens": 44377,
+        "model_calls": 9,
+        "output_tokens": 2014,
+        "package_events": [],
+        "reasoning_tokens": 1109,
+        "repl_calls": 8,
+        "repl_failures": 2,
+        "score": {
+          "details": [
+            {
+              "expected": "sock_sendmsg",
+              "index": 0,
+              "ok": true,
+              "predicted": ["sock_sendmsg", "net/socket.c", 755]
+            },
+            {
+              "expected": "__sock_sendmsg",
+              "index": 1,
+              "ok": true,
+              "predicted": ["__sock_sendmsg", "net/socket.c", 739]
+            },
+            {
+              "expected": "sock_sendmsg_nosec",
+              "index": 2,
+              "ok": true,
+              "predicted": ["sock_sendmsg_nosec", "net/socket.c", 727]
+            },
+            {
+              "expected": "security_socket_sendmsg",
+              "index": 3,
+              "ok": true,
+              "predicted": ["security_socket_sendmsg", "security/security.c", 4641]
+            },
+            {
+              "expected": "tcp_sendmsg",
+              "index": 4,
+              "ok": true,
+              "predicted": ["tcp_sendmsg", "net/ipv4/tcp.c", 1352]
+            }
+          ],
+          "f1": 1.0,
+          "precision": 1.0,
+          "predicted": [
+            ["sock_sendmsg", "net/socket.c", 755],
+            ["__sock_sendmsg", "net/socket.c", 739],
+            ["sock_sendmsg_nosec", "net/socket.c", 727],
+            ["security_socket_sendmsg", "security/security.c", 4641],
+            ["tcp_sendmsg", "net/ipv4/tcp.c", 1352]
+          ],
+          "recall": 1.0,
+          "step_successes": 5,
+          "step_total": 5,
+          "success": true
+        },
+        "stop": "stop.answer",
+        "success": true,
+        "tokens": 120268,
+        "tool_failures": [
+          {
+            "binding": "repl",
+            "class": "cell_python",
+            "detail": "cell-3 error cell_error: TypeError: can only concatenate str (not \"dict\") to str",
+            "layer": "repl_cell"
+          },
+          {
+            "binding": "repl",
+            "class": "capability",
+            "detail": "cell-4 error cell_error: CapabilityError: tool.invalid_argument: `value` is refused: pass a string or a Diff, Table or Tree; other values need an explicit kind (json, log)",
+            "layer": "repl_cell"
+          }
+        ],
+        "turns": 9,
+        "weighted_tokens": 120268
+      },
+      "replicate": 1,
+      "run_dir": "/tmp/opencode/knowledge-harness-runs/harness-iteration1/chain-socket-send__naive_grep__r1",
+      "task": "chain-socket-send",
+      "timed_out": false
+    },
+    {
+      "arm": "knowledge",
+      "category": "comprehension",
+      "elapsed_s": 82.64,
+      "exit_code": 1,
+      "label": "harness-iteration1",
+      "metrics": {
+        "answer_chars": 0,
+        "cache_read_tokens": 129920,
+        "failure_classes": {
+          "capability": 2,
+          "cell_python": 2,
+          "policy": 1
+        },
+        "inner_calls": {
+          "ai": 17,
+          "bash": 0,
+          "details": {
+            "ai.capability.describe": 1,
+            "ai.capability.list": 1,
+            "ai.fs.read": 13,
+            "ai.search.grep": 2,
+            "tools.knowledge.search": 8,
+            "tools.knowledge.symbol_search": 1
+          },
+          "retrieval": 9,
+          "tools": 9
+        },
+        "inner_tool_by_binding": {
+          "tools.knowledge.search": {
+            "completed": 8,
+            "failed": 0
+          }
+        },
+        "inner_tool_calls": 8,
+        "inner_tool_completed": 8,
+        "inner_tool_failures": 0,
+        "input_tokens": 173808,
+        "model_calls": 24,
+        "output_tokens": 4331,
+        "package_events": [],
+        "reasoning_tokens": 2317,
+        "repl_calls": 24,
+        "repl_failures": 5,
+        "score": {
+          "expected": [
+            ["ext4_file_operations", "fs/ext4/file.c"],
+            ["ext4_file_read_iter", "fs/ext4/file.c"],
+            ["file_operations", "include/linux/fs.h"],
+            ["vfs_read", "fs/read_write.c"]
+          ],
+          "f1": 0.0,
+          "precision": 0.0,
+          "predicted": [],
+          "recall": 0.0,
+          "step_successes": 0,
+          "step_total": 4,
+          "success": false
+        },
+        "stop": "stop.limit.turns",
+        "success": false,
+        "tokens": 357444,
+        "tool_failures": [
+          {
+            "binding": "repl",
+            "class": "capability",
+            "detail": "cell-5 error cell_error: CapabilityError: tool.invalid_argument: `value` is refused: it must be a string, not dict",
+            "layer": "repl_cell"
+          },
+          {
+            "binding": "repl",
+            "class": "policy",
+            "detail": "cell-7 error cell_error: PolicyError: permission.denied: `print` is refused in a cell: a cell's output is a typed display fact the client renders, not bytes on stdout; use `show(text)` or `show(Diff(path, hunks))`; raw `ui.` methods remain",
+            "layer": "repl_cell"
+          },
+          {
+            "binding": "repl",
+            "class": "cell_python",
+            "detail": "cell-8 error cell_error: NameError: name 't' is not defined",
+            "layer": "repl_cell"
+          },
+          {
+            "binding": "repl",
+            "class": "capability",
+            "detail": "cell-13 error cell_error: CapabilityError: tool.invalid_argument: `search.grep` takes no argument `paths`; it takes [pattern, path, glob, case_sensitive, max_matches]\n\nai.search.grep(pattern: str, path: str | None = None, glob: str | None = None, case_sensitive: bool | None = None, max_matches: int | None = None) -> dict[str, object]\nSearch a tree for a regular expression and return the matching lines in a fixed order.\nDeferral: never (runs in the cell); cancellable: no.\n\nIn process, through the crates ripgrep is built from: `grep-regex` compiles the pattern and `grep-searcher` searches with it, over `ignore`'s walk run in parallel. No `rg`, no `find`, no process spawned. `.gitignore` and `.ignore` decide what is searched, hidden files are skipped, and a binary file is skipped and counted rather than read.\n\n`pattern` is a regular expression in the dialect `rg` speaks: `\\bword\\b` for a whole word, `foo|bar` for alternation, `^` and `$` for anchors, `\\d+` and `\\p{Greek}` for classes and properties. A pattern that does not compile is `tool.invalid_argument` naming the pattern, never a literal search that quietly matches nothing.\n\n`case_sensitive` defaults to true. `glob` narrows which files are searched, with gitignore semantics: `*.rs` is every Rust file at any depth, `src/**` is everything under `src`, and a leading `!` excludes. It only narrows: a pattern never un-ignores a file `.gitignore` excluded.\n\nOne match per line is reported, at the first position the expression matches on it, which is what `rg` does without `-o`.\n\nThe result is `{pattern, path, count, truncated, stopped, files_searched, files_skipped_binary, files_skipped_denied, files_skipped_escaped, matches}`, each match `{path, line, column, text, hash}` with `line` and `column` 1-based and `column` a byte offset within the line. `files_skipped_binary` counts the files that are not text this search can read: past the size cap, holding a NUL, or not valid UTF-8. `files_skipped_denied` counts a candidate the policy refused or the single-name rule refused (a hardlink is a second name for one inode, so the name is inside the tree and its bytes are not); `files_skipped_escaped` counts a candidate containment refused because a link points outside the tree. `text` is clipped to 200 characters. The order is by path, then line, then column, so the same query over the same tree returns the same sequence twice.\n\n`max_matches` defaults to 50, and the result also stops at the frame budget; `stopped` says which bound was hit, so `truncated` is never a mystery. The bound is applied after the sort and not during the walk, because stopping the walk early would make which matches came back depend on the thread schedule.\n\nArgs:\n    pattern: The regular expression to find, in `rg`'s dialect.\n    path: The directory to search; the workspace root by default.\n    glob: A glob narrowing which files are searched, as `rg -g` takes it.\n    case_sensitive: Match case exactly; true by default.\n    max_matches: How many matches to return; 50 by default.\n\nReturns:\n    The matches in path, line, column order, and what the walk skipped.",
+            "layer": "repl_cell"
+          },
+          {
+            "binding": "repl",
+            "class": "cell_python",
+            "detail": "cell-16 error cell_error: AttributeError: symbol_search",
+            "layer": "repl_cell"
+          }
+        ],
+        "turns": 24,
+        "weighted_tokens": 357444
+      },
+      "replicate": 1,
+      "run_dir": "/tmp/opencode/knowledge-harness-runs/harness-iteration1/explain-vfs-read-ext4__knowledge__r1",
+      "task": "explain-vfs-read-ext4",
+      "timed_out": false
+    },
+    {
+      "arm": "naive_db",
+      "category": "comprehension",
+      "elapsed_s": 83.54,
+      "exit_code": 1,
+      "label": "harness-iteration1",
+      "metrics": {
+        "answer_chars": 143,
+        "cache_read_tokens": 120512,
+        "failure_classes": {
+          "capability": 1,
+          "cell_python": 1
+        },
+        "inner_calls": {
+          "ai": 13,
+          "bash": 0,
+          "details": {
+            "ai.capability.list": 1,
+            "ai.fs.read": 11,
+            "ai.knowledge.symbol_get": 1,
+            "tools.naive_db.search": 9
+          },
+          "retrieval": 9,
+          "tools": 9
+        },
+        "inner_tool_by_binding": {
+          "tools.naive_db.search": {
+            "completed": 9,
+            "failed": 0
+          }
+        },
+        "inner_tool_calls": 9,
+        "inner_tool_completed": 9,
+        "inner_tool_failures": 0,
+        "input_tokens": 144805,
+        "model_calls": 24,
+        "output_tokens": 5546,
+        "package_events": [],
+        "reasoning_tokens": 3775,
+        "repl_calls": 24,
+        "repl_failures": 2,
+        "score": {
+          "expected": [
+            ["ext4_file_operations", "fs/ext4/file.c"],
+            ["ext4_file_read_iter", "fs/ext4/file.c"],
+            ["file_operations", "include/linux/fs.h"],
+            ["vfs_read", "fs/read_write.c"]
+          ],
+          "f1": 0.0,
+          "precision": 0.0,
+          "predicted": [],
+          "recall": 0.0,
+          "step_successes": 0,
+          "step_total": 4,
+          "success": false
+        },
+        "stop": "stop.limit.turns",
+        "success": false,
+        "tokens": 284236,
+        "tool_failures": [
+          {
+            "binding": "repl",
+            "class": "capability",
+            "detail": "cell-11 error cell_error: CapabilityError: tool.invalid_argument: `value` is refused: it must be a string, not tuple",
+            "layer": "repl_cell"
+          },
+          {
+            "binding": "repl",
+            "class": "cell_python",
+            "detail": "cell-24 error cell_error: TypeError: symbol_get() got an unexpected keyword argument 'symbol'",
+            "layer": "repl_cell"
+          }
+        ],
+        "turns": 24,
+        "weighted_tokens": 284236
+      },
+      "replicate": 1,
+      "run_dir": "/tmp/opencode/knowledge-harness-runs/harness-iteration1/explain-vfs-read-ext4__naive_db__r1",
+      "task": "explain-vfs-read-ext4",
+      "timed_out": false
+    },
+    {
+      "arm": "naive_grep",
+      "category": "comprehension",
+      "elapsed_s": 31.85,
+      "exit_code": 1,
+      "label": "harness-iteration1",
+      "metrics": {
+        "answer_chars": 1323,
+        "cache_read_tokens": 57728,
+        "failure_classes": {
+          "capability": 1
+        },
+        "inner_calls": {
+          "ai": 2,
+          "bash": 13,
+          "details": {
+            "ai.capability.list": 1,
+            "ai.fs.read": 1,
+            "bash": 13
+          },
+          "retrieval": 0,
+          "tools": 0
+        },
+        "inner_tool_by_binding": {},
+        "inner_tool_calls": 0,
+        "inner_tool_completed": 0,
+        "inner_tool_failures": 0,
+        "input_tokens": 74334,
+        "model_calls": 14,
+        "output_tokens": 2118,
+        "package_events": [],
+        "reasoning_tokens": 617,
+        "repl_calls": 13,
+        "repl_failures": 1,
+        "score": {
+          "expected": [
+            ["ext4_file_operations", "fs/ext4/file.c"],
+            ["ext4_file_read_iter", "fs/ext4/file.c"],
+            ["file_operations", "include/linux/fs.h"],
+            ["vfs_read", "fs/read_write.c"]
+          ],
+          "f1": 1.0,
+          "precision": 1.0,
+          "predicted": [
+            ["ext4_file_operations", "fs/ext4/file.c"],
+            ["ext4_file_read_iter", "fs/ext4/file.c"],
+            ["file_operations", "include/linux/fs.h"],
+            ["vfs_read", "fs/read_write.c"]
+          ],
+          "recall": 1.0,
+          "step_successes": 4,
+          "step_total": 4,
+          "success": true
+        },
+        "stop": "stop.answer",
+        "success": true,
+        "tokens": 149568,
+        "tool_failures": [
+          {
+            "binding": "repl",
+            "class": "capability",
+            "detail": "cell-2 error cell_error: CapabilityError: tool.invalid_argument: `value` is refused: pass a string or a Diff, Table or Tree; other values need an explicit kind (json, log)",
+            "layer": "repl_cell"
+          }
+        ],
+        "turns": 14,
+        "weighted_tokens": 149568
+      },
+      "replicate": 1,
+      "run_dir": "/tmp/opencode/knowledge-harness-runs/harness-iteration1/explain-vfs-read-ext4__naive_grep__r1",
+      "task": "explain-vfs-read-ext4",
+      "timed_out": false
+    },
+    {
+      "arm": "knowledge",
+      "category": "fault-localization",
+      "elapsed_s": 88.6,
+      "exit_code": 1,
+      "label": "harness-iteration1",
+      "metrics": {
+        "answer_chars": 0,
+        "cache_read_tokens": 163840,
+        "failure_classes": {
+          "capability": 2,
+          "cell_python": 1
+        },
+        "inner_calls": {
+          "ai": 22,
+          "bash": 2,
+          "details": {
+            "ai.capability.describe": 1,
+            "ai.capability.list": 2,
+            "ai.fs.read": 19,
+            "bash": 2,
+            "tools.knowledge.search": 4
+          },
+          "retrieval": 4,
+          "tools": 4
+        },
+        "inner_tool_by_binding": {
+          "tools.knowledge.search": {
+            "completed": 4,
+            "failed": 0
+          }
+        },
+        "inner_tool_calls": 4,
+        "inner_tool_completed": 4,
+        "inner_tool_failures": 0,
+        "input_tokens": 217596,
+        "model_calls": 24,
+        "output_tokens": 5439,
+        "package_events": [],
+        "reasoning_tokens": 3555,
+        "repl_calls": 24,
+        "repl_failures": 3,
+        "score": {
+          "expected": [["ieee80211_recalc_txpower", "net/mac80211/iface.c"]],
+          "f1": 0.0,
+          "precision": 0.0,
+          "predicted": [],
+          "recall": 0.0,
+          "step_successes": 0,
+          "step_total": 1,
+          "success": false
+        },
+        "stop": "stop.limit.turns",
+        "success": false,
+        "tokens": 444132,
+        "tool_failures": [
+          {
+            "binding": "repl",
+            "class": "capability",
+            "detail": "cell-2 error cell_error: CapabilityError: tool.invalid_argument: `value` is refused: pass a string or a Diff, Table or Tree; other values need an explicit kind (json, log)",
+            "layer": "repl_cell"
+          },
+          {
+            "binding": "repl",
+            "class": "capability",
+            "detail": "cell-3 error cell_error: CapabilityError: tool.invalid_argument: `value` is refused: it must be a string, not dict",
+            "layer": "repl_cell"
+          },
+          {
+            "binding": "repl",
+            "class": "cell_python",
+            "detail": "cell-18 error cell_error: TypeError: string indices must be integers, not 'str'",
+            "layer": "repl_cell"
+          }
+        ],
+        "turns": 24,
+        "weighted_tokens": 444132
+      },
+      "replicate": 1,
+      "run_dir": "/tmp/opencode/knowledge-harness-runs/harness-iteration1/fl-101521__knowledge__r1",
+      "task": "fl-101521",
+      "timed_out": false
+    },
+    {
+      "arm": "naive_db",
+      "category": "fault-localization",
+      "elapsed_s": 70.59,
+      "exit_code": 1,
+      "label": "harness-iteration1",
+      "metrics": {
+        "answer_chars": 0,
+        "cache_read_tokens": 131840,
+        "failure_classes": {
+          "capability": 2,
+          "policy": 1
+        },
+        "inner_calls": {
+          "ai": 21,
+          "bash": 0,
+          "details": {
+            "ai.capability.describe": 1,
+            "ai.capability.list": 1,
+            "ai.fs.read": 19,
+            "tools.naive_db.search": 3
+          },
+          "retrieval": 3,
+          "tools": 3
+        },
+        "inner_tool_by_binding": {
+          "tools.naive_db.search": {
+            "completed": 3,
+            "failed": 0
+          }
+        },
+        "inner_tool_calls": 3,
+        "inner_tool_completed": 3,
+        "inner_tool_failures": 0,
+        "input_tokens": 165184,
+        "model_calls": 24,
+        "output_tokens": 4328,
+        "package_events": [],
+        "reasoning_tokens": 2520,
+        "repl_calls": 24,
+        "repl_failures": 3,
+        "score": {
+          "expected": [["ieee80211_recalc_txpower", "net/mac80211/iface.c"]],
+          "f1": 0.0,
+          "precision": 0.0,
+          "predicted": [],
+          "recall": 0.0,
+          "step_successes": 0,
+          "step_total": 1,
+          "success": false
+        },
+        "stop": "stop.limit.turns",
+        "success": false,
+        "tokens": 317152,
+        "tool_failures": [
+          {
+            "binding": "repl",
+            "class": "capability",
+            "detail": "cell-2 error cell_error: CapabilityError: tool.invalid_argument: `value` is refused: pass a string or a Diff, Table or Tree; other values need an explicit kind (json, log)",
+            "layer": "repl_cell"
+          },
+          {
+            "binding": "repl",
+            "class": "policy",
+            "detail": "cell-9 error cell_error: PolicyError: permission.denied: `__dict__` is refused in a cell: `x.__dict__` is a namespace, and for a module it is every name the module holds - including the ones this package installed; use the attribute you want, by name",
+            "layer": "repl_cell"
+          },
+          {
+            "binding": "repl",
+            "class": "capability",
+            "detail": "cell-18 error cell_error: CapabilityError: tool.invalid_argument: `limit` is refused: 70000 bytes is past the 4096-byte slice cap; read again at another offset for more",
+            "layer": "repl_cell"
+          }
+        ],
+        "turns": 24,
+        "weighted_tokens": 317152
+      },
+      "replicate": 1,
+      "run_dir": "/tmp/opencode/knowledge-harness-runs/harness-iteration1/fl-101521__naive_db__r1",
+      "task": "fl-101521",
+      "timed_out": false
+    },
+    {
+      "arm": "naive_grep",
+      "category": "fault-localization",
+      "elapsed_s": 135.62,
+      "exit_code": 1,
+      "label": "harness-iteration1",
+      "metrics": {
+        "answer_chars": 0,
+        "cache_read_tokens": 298880,
+        "failure_classes": {},
+        "inner_calls": {
+          "ai": 0,
+          "bash": 24,
+          "details": {
+            "bash": 24
+          },
+          "retrieval": 0,
+          "tools": 0
+        },
+        "inner_tool_by_binding": {},
+        "inner_tool_calls": 0,
+        "inner_tool_completed": 0,
+        "inner_tool_failures": 0,
+        "input_tokens": 485929,
+        "model_calls": 24,
+        "output_tokens": 14586,
+        "package_events": [],
+        "reasoning_tokens": 11856,
+        "repl_calls": 24,
+        "repl_failures": 0,
+        "score": {
+          "expected": [["ieee80211_recalc_txpower", "net/mac80211/iface.c"]],
+          "f1": 0.0,
+          "precision": 0.0,
+          "predicted": [],
+          "recall": 0.0,
+          "step_successes": 0,
+          "step_total": 1,
+          "success": false
+        },
+        "stop": "stop.limit.turns",
+        "success": false,
+        "tokens": 1222108,
+        "tool_failures": [],
+        "turns": 24,
+        "weighted_tokens": 1222108
+      },
+      "replicate": 1,
+      "run_dir": "/tmp/opencode/knowledge-harness-runs/harness-iteration1/fl-101521__naive_grep__r1",
+      "task": "fl-101521",
+      "timed_out": false
+    },
+    {
+      "arm": "knowledge",
+      "category": "fault-localization",
+      "elapsed_s": 57.74,
+      "exit_code": 1,
+      "label": "harness-iteration1",
+      "metrics": {
+        "answer_chars": 0,
+        "cache_read_tokens": 91776,
+        "failure_classes": {
+          "capability": 3,
+          "policy": 2
+        },
+        "inner_calls": {
+          "ai": 16,
+          "bash": 0,
+          "details": {
+            "ai.capability.describe": 1,
+            "ai.fs.read": 15,
+            "tools.knowledge.search": 3
+          },
+          "retrieval": 3,
+          "tools": 3
+        },
+        "inner_tool_by_binding": {
+          "tools.knowledge.search": {
+            "completed": 3,
+            "failed": 0
+          }
+        },
+        "inner_tool_calls": 3,
+        "inner_tool_completed": 3,
+        "inner_tool_failures": 0,
+        "input_tokens": 110608,
+        "model_calls": 24,
+        "output_tokens": 3472,
+        "package_events": [],
+        "reasoning_tokens": 1558,
+        "repl_calls": 24,
+        "repl_failures": 5,
+        "score": {
+          "expected": [["dev_ioctl", "net/core/dev_ioctl.c"]],
+          "f1": 0.0,
+          "precision": 0.0,
+          "predicted": [],
+          "recall": 0.0,
+          "step_successes": 0,
+          "step_total": 1,
+          "success": false
+        },
+        "stop": "stop.limit.turns",
+        "success": false,
+        "tokens": 208768,
+        "tool_failures": [
+          {
+            "binding": "repl",
+            "class": "policy",
+            "detail": "cell-2 error cell_error: PolicyError: permission.denied: `pathlib` is refused in a cell (filesystem): every method on a `Path` opens, stats or walks; use `ai.fs`",
+            "layer": "repl_cell"
+          },
+          {
+            "binding": "repl",
+            "class": "capability",
+            "detail": "cell-3 error cell_error: CapabilityError: tool.invalid_argument: `value` is refused: pass a string or a Diff, Table or Tree; other values need an explicit kind (json, log)",
+            "layer": "repl_cell"
+          },
+          {
+            "binding": "repl",
+            "class": "capability",
+            "detail": "cell-4 error cell_error: CapabilityError: tool.invalid_argument: `value` is refused: it must be a string, not dict",
+            "layer": "repl_cell"
+          },
+          {
+            "binding": "repl",
+            "class": "capability",
+            "detail": "cell-5 error cell_error: CapabilityError: tool.invalid_argument: `value` is refused: it must be a string, not list",
+            "layer": "repl_cell"
+          },
+          {
+            "binding": "repl",
+            "class": "policy",
+            "detail": "cell-17 error cell_error: PolicyError: permission.denied: `print` is refused in a cell: a cell's output is a typed display fact the client renders, not bytes on stdout; use `show(text)` or `show(Diff(path, hunks))`; raw `ui.` methods remain",
+            "layer": "repl_cell"
+          }
+        ],
+        "turns": 24,
+        "weighted_tokens": 208768
+      },
+      "replicate": 1,
+      "run_dir": "/tmp/opencode/knowledge-harness-runs/harness-iteration1/fl-195869__knowledge__r1",
+      "task": "fl-195869",
+      "timed_out": false
+    },
+    {
+      "arm": "naive_db",
+      "category": "fault-localization",
+      "elapsed_s": 67.28,
+      "exit_code": 1,
+      "label": "harness-iteration1",
+      "metrics": {
+        "answer_chars": 0,
+        "cache_read_tokens": 109184,
+        "failure_classes": {
+          "capability": 3,
+          "policy": 1
+        },
+        "inner_calls": {
+          "ai": 24,
+          "bash": 0,
+          "details": {
+            "ai.capability.describe": 2,
+            "ai.capability.list": 1,
+            "ai.fs.read": 21,
+            "tools.naive_db.search": 4
+          },
+          "retrieval": 4,
+          "tools": 4
+        },
+        "inner_tool_by_binding": {
+          "tools.naive_db.search": {
+            "completed": 3,
+            "failed": 0
+          }
+        },
+        "inner_tool_calls": 3,
+        "inner_tool_completed": 3,
+        "inner_tool_failures": 0,
+        "input_tokens": 151377,
+        "model_calls": 24,
+        "output_tokens": 7098,
+        "package_events": [],
+        "reasoning_tokens": 4608,
+        "repl_calls": 24,
+        "repl_failures": 4,
+        "score": {
+          "expected": [["dev_ioctl", "net/core/dev_ioctl.c"]],
+          "f1": 0.0,
+          "precision": 0.0,
+          "predicted": [],
+          "recall": 0.0,
+          "step_successes": 0,
+          "step_total": 1,
+          "success": false
+        },
+        "stop": "stop.limit.turns",
+        "success": false,
+        "tokens": 363132,
+        "tool_failures": [
+          {
+            "binding": "repl",
+            "class": "capability",
+            "detail": "cell-2 error cell_error: CapabilityError: tool.invalid_argument: `value` is refused: it must be a string, not dict",
+            "layer": "repl_cell"
+          },
+          {
+            "binding": "repl",
+            "class": "capability",
+            "detail": "cell-9 error cell_error: CapabilityError: tool.invalid_argument: `value` is refused: it must be a string, not dict",
+            "layer": "repl_cell"
+          },
+          {
+            "binding": "repl",
+            "class": "capability",
+            "detail": "cell-15 error cell_error: CapabilityError: tool.invalid_argument: `limit` is refused: 6000 bytes is past the 4096-byte slice cap; read again at another offset for more",
+            "layer": "repl_cell"
+          },
+          {
+            "binding": "repl",
+            "class": "policy",
+            "detail": "cell-18 error cell_error: PolicyError: permission.denied: `print` is refused in a cell: a cell's output is a typed display fact the client renders, not bytes on stdout; use `show(text)` or `show(Diff(path, hunks))`; raw `ui.` methods remain",
+            "layer": "repl_cell"
+          }
+        ],
+        "turns": 24,
+        "weighted_tokens": 363132
+      },
+      "replicate": 1,
+      "run_dir": "/tmp/opencode/knowledge-harness-runs/harness-iteration1/fl-195869__naive_db__r1",
+      "task": "fl-195869",
+      "timed_out": false
+    },
+    {
+      "arm": "naive_grep",
+      "category": "fault-localization",
+      "elapsed_s": 360.1,
+      "exit_code": -1,
+      "label": "harness-iteration1",
+      "metrics": {
+        "answer_chars": 0,
+        "cache_read_tokens": 0,
+        "failure_classes": {},
+        "inner_calls": {
+          "ai": 0,
+          "bash": 37,
+          "details": {
+            "bash": 37
+          },
+          "retrieval": 0,
+          "tools": 0
+        },
+        "inner_tool_by_binding": {},
+        "inner_tool_calls": 0,
+        "inner_tool_completed": 0,
+        "inner_tool_failures": 0,
+        "input_tokens": 0,
+        "model_calls": 0,
+        "output_tokens": 0,
+        "package_events": [],
+        "reasoning_tokens": 0,
+        "repl_calls": 0,
+        "repl_failures": 0,
+        "score": {
+          "expected": [["dev_ioctl", "net/core/dev_ioctl.c"]],
+          "f1": 0.0,
+          "precision": 0.0,
+          "predicted": [],
+          "recall": 0.0,
+          "step_successes": 0,
+          "step_total": 1,
+          "success": false
+        },
+        "stop": "",
+        "success": false,
+        "tokens": 0,
+        "tool_failures": [],
+        "turns": 0,
+        "weighted_tokens": 0
+      },
+      "replicate": 1,
+      "run_dir": "/tmp/opencode/knowledge-harness-runs/harness-iteration1/fl-195869__naive_grep__r1",
+      "task": "fl-195869",
+      "timed_out": true
+    },
+    {
+      "arm": "knowledge",
+      "category": "fault-localization",
+      "elapsed_s": 195.77,
+      "exit_code": 1,
+      "label": "harness-iteration1",
+      "metrics": {
+        "answer_chars": 0,
+        "cache_read_tokens": 317056,
+        "failure_classes": {
+          "cell_python": 1,
+          "policy": 1
+        },
+        "inner_calls": {
+          "ai": 5,
+          "bash": 3,
+          "details": {
+            "ai.capability.describe": 1,
+            "ai.capability.list": 1,
+            "ai.fs.read": 3,
+            "bash": 3,
+            "tools.knowledge.context_for_task": 1,
+            "tools.knowledge.notes_for_symbol": 1,
+            "tools.knowledge.search": 4
+          },
+          "retrieval": 6,
+          "tools": 6
+        },
+        "inner_tool_by_binding": {
+          "tools.knowledge.search": {
+            "completed": 4,
+            "failed": 0
+          }
+        },
+        "inner_tool_calls": 4,
+        "inner_tool_completed": 4,
+        "inner_tool_failures": 0,
+        "input_tokens": 352434,
+        "model_calls": 24,
+        "output_tokens": 42847,
+        "package_events": [],
+        "reasoning_tokens": 41152,
+        "repl_calls": 24,
+        "repl_failures": 2,
+        "score": {
+          "expected": [["netlink_dump", "net/netlink/af_netlink.c"]],
+          "f1": 0.0,
+          "precision": 0.0,
+          "predicted": [],
+          "recall": 0.0,
+          "step_successes": 0,
+          "step_total": 1,
+          "success": false
+        },
+        "stop": "stop.limit.turns",
+        "success": false,
+        "tokens": 972732,
+        "tool_failures": [
+          {
+            "binding": "repl",
+            "class": "policy",
+            "detail": "cell-8 error cell_error: PolicyError: permission.denied: `print` is refused in a cell: a cell's output is a typed display fact the client renders, not bytes on stdout; use `show(text)` or `show(Diff(path, hunks))`; raw `ui.` methods remain",
+            "layer": "repl_cell"
+          },
+          {
+            "binding": "repl",
+            "class": "cell_python",
+            "detail": "cell-23 error cell_error: AttributeError: notes_for_symbol",
+            "layer": "repl_cell"
+          }
+        ],
+        "turns": 24,
+        "weighted_tokens": 972732
+      },
+      "replicate": 1,
+      "run_dir": "/tmp/opencode/knowledge-harness-runs/harness-iteration1/fl-4249__knowledge__r1",
+      "task": "fl-4249",
+      "timed_out": false
+    },
+    {
+      "arm": "naive_db",
+      "category": "fault-localization",
+      "elapsed_s": 72.78,
+      "exit_code": 1,
+      "label": "harness-iteration1",
+      "metrics": {
+        "answer_chars": 0,
+        "cache_read_tokens": 167040,
+        "failure_classes": {
+          "capability": 3,
+          "cell_python": 1,
+          "policy": 2
+        },
+        "inner_calls": {
+          "ai": 15,
+          "bash": 0,
+          "details": {
+            "ai.capability.describe": 1,
+            "ai.fs.read": 14,
+            "tools.naive_db.search": 3
+          },
+          "retrieval": 3,
+          "tools": 3
+        },
+        "inner_tool_by_binding": {
+          "tools.naive_db.search": {
+            "completed": 3,
+            "failed": 0
+          }
+        },
+        "inner_tool_calls": 3,
+        "inner_tool_completed": 3,
+        "inner_tool_failures": 0,
+        "input_tokens": 248837,
+        "model_calls": 24,
+        "output_tokens": 7519,
+        "package_events": [],
+        "reasoning_tokens": 5560,
+        "repl_calls": 24,
+        "repl_failures": 6,
+        "score": {
+          "expected": [["netlink_dump", "net/netlink/af_netlink.c"]],
+          "f1": 0.0,
+          "precision": 0.0,
+          "predicted": [],
+          "recall": 0.0,
+          "step_successes": 0,
+          "step_total": 1,
+          "success": false
+        },
+        "stop": "stop.limit.turns",
+        "success": false,
+        "tokens": 584456,
+        "tool_failures": [
+          {
+            "binding": "repl",
+            "class": "capability",
+            "detail": "cell-3 error cell_error: CapabilityError: tool.invalid_argument: `value` is refused: pass a string or a Diff, Table or Tree; other values need an explicit kind (json, log)",
+            "layer": "repl_cell"
+          },
+          {
+            "binding": "repl",
+            "class": "capability",
+            "detail": "cell-4 error cell_error: CapabilityError: tool.invalid_argument: `value` is refused: it must be a list of lines, not dict",
+            "layer": "repl_cell"
+          },
+          {
+            "binding": "repl",
+            "class": "policy",
+            "detail": "cell-5 error cell_error: PolicyError: permission.denied: `__future__` is refused in a cell: the cell language has an allowlist of pure standard modules and this one is not on it; use `ai` for anything that touches the world; a pure module you need is a gap worth reporting",
+            "layer": "repl_cell"
+          },
+          {
+            "binding": "repl",
+            "class": "cell_python",
+            "detail": "cell-6 error cell_error: TypeError: '_Ui' object is not callable",
+            "layer": "repl_cell"
+          },
+          {
+            "binding": "repl",
+            "class": "capability",
+            "detail": "cell-9 error cell_error: CapabilityError: tool.invalid_argument: `value` is refused: it must be a list of lines, not str",
+            "layer": "repl_cell"
+          },
+          {
+            "binding": "repl",
+            "class": "policy",
+            "detail": "cell-22 error cell_error: PolicyError: permission.denied: `print` is refused in a cell: a cell's output is a typed display fact the client renders, not bytes on stdout; use `show(text)` or `show(Diff(path, hunks))`; raw `ui.` methods remain",
+            "layer": "repl_cell"
+          }
+        ],
+        "turns": 24,
+        "weighted_tokens": 584456
+      },
+      "replicate": 1,
+      "run_dir": "/tmp/opencode/knowledge-harness-runs/harness-iteration1/fl-4249__naive_db__r1",
+      "task": "fl-4249",
+      "timed_out": false
+    },
+    {
+      "arm": "naive_grep",
+      "category": "fault-localization",
+      "elapsed_s": 118.52,
+      "exit_code": 1,
+      "label": "harness-iteration1",
+      "metrics": {
+        "answer_chars": 0,
+        "cache_read_tokens": 110976,
+        "failure_classes": {
+          "capability": 6,
+          "policy": 1
+        },
+        "inner_calls": {
+          "ai": 5,
+          "bash": 20,
+          "details": {
+            "ai.capability.list": 2,
+            "ai.fs.list": 1,
+            "ai.fs.read": 2,
+            "bash": 20
+          },
+          "retrieval": 0,
+          "tools": 0
+        },
+        "inner_tool_by_binding": {},
+        "inner_tool_calls": 0,
+        "inner_tool_completed": 0,
+        "inner_tool_failures": 0,
+        "input_tokens": 162349,
+        "model_calls": 24,
+        "output_tokens": 22474,
+        "package_events": [],
+        "reasoning_tokens": 20512,
+        "repl_calls": 24,
+        "repl_failures": 7,
+        "score": {
+          "expected": [["netlink_dump", "net/netlink/af_netlink.c"]],
+          "f1": 0.0,
+          "precision": 0.0,
+          "predicted": [],
+          "recall": 0.0,
+          "step_successes": 0,
+          "step_total": 1,
+          "success": false
+        },
+        "stop": "stop.limit.turns",
+        "success": false,
+        "tokens": 586156,
+        "tool_failures": [
+          {
+            "binding": "repl",
+            "class": "capability",
+            "detail": "cell-1 error cell_error: CapabilityError: tool.invalid_argument: `value` is refused: it must be a list of lines, not str",
+            "layer": "repl_cell"
+          },
+          {
+            "binding": "repl",
+            "class": "capability",
+            "detail": "cell-3 error cell_error: CapabilityError: tool.invalid_argument: `value` is refused: it must be a list of lines, not str",
+            "layer": "repl_cell"
+          },
+          {
+            "binding": "repl",
+            "class": "policy",
+            "detail": "cell-4 error cell_error: PolicyError: permission.denied: `print` is refused in a cell: a cell's output is a typed display fact the client renders, not bytes on stdout; use `show(text)` or `show(Diff(path, hunks))`; raw `ui.` methods remain",
+            "layer": "repl_cell"
+          },
+          {
+            "binding": "repl",
+            "class": "capability",
+            "detail": "cell-7 error cell_error: CapabilityError: path.invalid: /tmp/opencode/knowledge-harness-bundles/workspaces/naive_grep/.replen/sessions/27426fd23fc0/out/5 is refused: it is a directory; use fs.list to enumerate it",
+            "layer": "repl_cell"
+          },
+          {
+            "binding": "repl",
+            "class": "capability",
+            "detail": "cell-8 error cell_error: CapabilityError: path.outside_workspace: /tmp/o1.txt resolves outside the workspace root /tmp/opencode/knowledge-harness-bundles/workspaces/naive_grep; name a path inside the workspace",
+            "layer": "repl_cell"
+          },
+          {
+            "binding": "repl",
+            "class": "capability",
+            "detail": "cell-10 error cell_error: CapabilityError: tool.invalid_argument: `value` is refused: pass a string or a Diff, Table or Tree; other values need an explicit kind (json, log)",
+            "layer": "repl_cell"
+          },
+          {
+            "binding": "repl",
+            "class": "capability",
+            "detail": "cell-11 error cell_error: CapabilityError: tool.invalid_argument: this show is 19362 characters, past the 16384-character display cap; write the full text to an artifact and send ui.note with its path",
+            "layer": "repl_cell"
+          }
+        ],
+        "turns": 24,
+        "weighted_tokens": 586156
+      },
+      "replicate": 1,
+      "run_dir": "/tmp/opencode/knowledge-harness-runs/harness-iteration1/fl-4249__naive_grep__r1",
+      "task": "fl-4249",
+      "timed_out": false
+    },
+    {
+      "arm": "knowledge",
+      "category": "fault-localization",
+      "elapsed_s": 200.71,
+      "exit_code": 1,
+      "label": "harness-iteration1",
+      "metrics": {
+        "answer_chars": 0,
+        "cache_read_tokens": 433792,
+        "failure_classes": {
+          "capability": 3
+        },
+        "inner_calls": {
+          "ai": 11,
+          "bash": 33,
+          "details": {
+            "ai.fs.read": 11,
+            "bash": 33,
+            "tools.knowledge.search": 3
+          },
+          "retrieval": 3,
+          "tools": 3
+        },
+        "inner_tool_by_binding": {
+          "tools.knowledge.search": {
+            "completed": 3,
+            "failed": 0
+          }
+        },
+        "inner_tool_calls": 3,
+        "inner_tool_completed": 3,
+        "inner_tool_failures": 0,
+        "input_tokens": 522873,
+        "model_calls": 24,
+        "output_tokens": 24690,
+        "package_events": [],
+        "reasoning_tokens": 21407,
+        "repl_calls": 47,
+        "repl_failures": 3,
+        "score": {
+          "expected": [["nfs4_map_errors", "fs/nfs/nfs4proc.c"]],
+          "f1": 0.0,
+          "precision": 0.0,
+          "predicted": [],
+          "recall": 0.0,
+          "step_successes": 0,
+          "step_total": 1,
+          "success": false
+        },
+        "stop": "stop.limit.turns",
+        "success": false,
+        "tokens": 1086396,
+        "tool_failures": [
+          {
+            "binding": "repl",
+            "class": "capability",
+            "detail": "cell-2 error cell_error: CapabilityError: tool.invalid_argument: `value` is refused: pass a string or a Diff, Table or Tree; other values need an explicit kind (json, log)",
+            "layer": "repl_cell"
+          },
+          {
+            "binding": "repl",
+            "class": "capability",
+            "detail": "cell-3 error cell_error: CapabilityError: tool.invalid_argument: `value` is refused: pass a string or a Diff, Table or Tree; other values need an explicit kind (json, log)",
+            "layer": "repl_cell"
+          },
+          {
+            "binding": "repl",
+            "class": "capability",
+            "detail": "cell-8 error cell_error: CapabilityError: tool.invalid_argument: `limit` is refused: 6000 bytes is past the 4096-byte slice cap; read again at another offset for more",
+            "layer": "repl_cell"
+          }
+        ],
+        "turns": 24,
+        "weighted_tokens": 1086396
+      },
+      "replicate": 1,
+      "run_dir": "/tmp/opencode/knowledge-harness-runs/harness-iteration1/fl-43286__knowledge__r1",
+      "task": "fl-43286",
+      "timed_out": false
+    },
+    {
+      "arm": "naive_db",
+      "category": "fault-localization",
+      "elapsed_s": 62.95,
+      "exit_code": 1,
+      "label": "harness-iteration1",
+      "metrics": {
+        "answer_chars": 0,
+        "cache_read_tokens": 96960,
+        "failure_classes": {
+          "capability": 1,
+          "cell_python": 2,
+          "policy": 1
+        },
+        "inner_calls": {
+          "ai": 13,
+          "bash": 0,
+          "details": {
+            "ai.fs.read": 13,
+            "tools.naive_db.search": 4
+          },
+          "retrieval": 4,
+          "tools": 4
+        },
+        "inner_tool_by_binding": {
+          "tools.naive_db.search": {
+            "completed": 3,
+            "failed": 0
+          }
+        },
+        "inner_tool_calls": 3,
+        "inner_tool_completed": 3,
+        "inner_tool_failures": 0,
+        "input_tokens": 142283,
+        "model_calls": 24,
+        "output_tokens": 4465,
+        "package_events": [],
+        "reasoning_tokens": 2464,
+        "repl_calls": 24,
+        "repl_failures": 4,
+        "score": {
+          "expected": [["nfs4_map_errors", "fs/nfs/nfs4proc.c"]],
+          "f1": 0.0,
+          "precision": 0.0,
+          "predicted": [],
+          "recall": 0.0,
+          "step_successes": 0,
+          "step_total": 1,
+          "success": false
+        },
+        "stop": "stop.limit.turns",
+        "success": false,
+        "tokens": 331832,
+        "tool_failures": [
+          {
+            "binding": "repl",
+            "class": "cell_python",
+            "detail": "cell-7 error cell_error: SyntaxError: invalid syntax (<cell>, line 1)",
+            "layer": "repl_cell"
+          },
+          {
+            "binding": "repl",
+            "class": "cell_python",
+            "detail": "cell-10 error cell_error: SyntaxError: unmatched ']' (<cell>, line 2)",
+            "layer": "repl_cell"
+          },
+          {
+            "binding": "repl",
+            "class": "capability",
+            "detail": "cell-11 error cell_error: CapabilityError: tool.invalid_argument: `limit` is refused: 5000 bytes is past the 4096-byte slice cap; read again at another offset for more",
+            "layer": "repl_cell"
+          },
+          {
+            "binding": "repl",
+            "class": "policy",
+            "detail": "cell-17 error cell_error: PolicyError: permission.denied: `print` is refused in a cell: a cell's output is a typed display fact the client renders, not bytes on stdout; use `show(text)` or `show(Diff(path, hunks))`; raw `ui.` methods remain",
+            "layer": "repl_cell"
+          }
+        ],
+        "turns": 24,
+        "weighted_tokens": 331832
+      },
+      "replicate": 1,
+      "run_dir": "/tmp/opencode/knowledge-harness-runs/harness-iteration1/fl-43286__naive_db__r1",
+      "task": "fl-43286",
+      "timed_out": false
+    },
+    {
+      "arm": "naive_grep",
+      "category": "fault-localization",
+      "elapsed_s": 83.73,
+      "exit_code": 1,
+      "label": "harness-iteration1",
+      "metrics": {
+        "answer_chars": 0,
+        "cache_read_tokens": 168000,
+        "failure_classes": {
+          "capability": 1,
+          "policy": 1
+        },
+        "inner_calls": {
+          "ai": 4,
+          "bash": 20,
+          "details": {
+            "ai.capability.list": 3,
+            "ai.fs.read": 1,
+            "bash": 20
+          },
+          "retrieval": 0,
+          "tools": 0
+        },
+        "inner_tool_by_binding": {},
+        "inner_tool_calls": 0,
+        "inner_tool_completed": 0,
+        "inner_tool_failures": 0,
+        "input_tokens": 229714,
+        "model_calls": 24,
+        "output_tokens": 11514,
+        "package_events": [],
+        "reasoning_tokens": 9485,
+        "repl_calls": 24,
+        "repl_failures": 2,
+        "score": {
+          "expected": [["nfs4_map_errors", "fs/nfs/nfs4proc.c"]],
+          "f1": 0.0,
+          "precision": 0.0,
+          "predicted": [],
+          "recall": 0.0,
+          "step_successes": 0,
+          "step_total": 1,
+          "success": false
+        },
+        "stop": "stop.limit.turns",
+        "success": false,
+        "tokens": 553024,
+        "tool_failures": [
+          {
+            "binding": "repl",
+            "class": "capability",
+            "detail": "cell-4 error cell_error: CapabilityError: tool.invalid_argument: `value` is refused: it must be a string, not dict",
+            "layer": "repl_cell"
+          },
+          {
+            "binding": "repl",
+            "class": "policy",
+            "detail": "cell-7 error cell_error: PolicyError: permission.denied: `BashHandle.stdout` is refused in a cell: a handle is nine names - four calls and five values - and not the object behind them: the module that builds it, the record it reads and the process it started are the runtime's; use `poll()`, `wait()`, `tail()`, `kill()`, `pid`, `pgid`, `dir`, `stdout_path` or `stderr_path`",
+            "layer": "repl_cell"
+          }
+        ],
+        "turns": 24,
+        "weighted_tokens": 553024
+      },
+      "replicate": 1,
+      "run_dir": "/tmp/opencode/knowledge-harness-runs/harness-iteration1/fl-43286__naive_grep__r1",
+      "task": "fl-43286",
+      "timed_out": false
+    },
+    {
+      "arm": "knowledge",
+      "category": "retrieval",
+      "elapsed_s": 63.07,
+      "exit_code": 1,
+      "label": "harness-iteration1",
+      "metrics": {
+        "answer_chars": 218,
+        "cache_read_tokens": 104192,
+        "failure_classes": {
+          "capability": 3,
+          "cell_python": 1
+        },
+        "inner_calls": {
+          "ai": 12,
+          "bash": 0,
+          "details": {
+            "ai.fs.read": 12,
+            "tools.knowledge.search": 3
+          },
+          "retrieval": 3,
+          "tools": 3
+        },
+        "inner_tool_by_binding": {
+          "tools.knowledge.search": {
+            "completed": 3,
+            "failed": 0
+          }
+        },
+        "inner_tool_calls": 3,
+        "inner_tool_completed": 3,
+        "inner_tool_failures": 0,
+        "input_tokens": 119199,
+        "model_calls": 20,
+        "output_tokens": 2686,
+        "package_events": [],
+        "reasoning_tokens": 1101,
+        "repl_calls": 19,
+        "repl_failures": 4,
+        "score": {
+          "expected": [["ext4_file_operations", "fs/ext4/file.c"]],
+          "f1": 1.0,
+          "precision": 1.0,
+          "predicted": [["ext4_file_operations", "fs/ext4/file.c"]],
+          "recall": 1.0,
+          "step_successes": 1,
+          "step_total": 1,
+          "success": true
+        },
+        "stop": "stop.answer",
+        "success": true,
+        "tokens": 196452,
+        "tool_failures": [
+          {
+            "binding": "repl",
+            "class": "capability",
+            "detail": "cell-4 error cell_error: CapabilityError: tool.invalid_argument: `value` is refused: pass a string or a Diff, Table or Tree; other values need an explicit kind (json, log)",
+            "layer": "repl_cell"
+          },
+          {
+            "binding": "repl",
+            "class": "capability",
+            "detail": "cell-6 error cell_error: CapabilityError: tool.invalid_argument: `value` is refused: it must be a string, not dict",
+            "layer": "repl_cell"
+          },
+          {
+            "binding": "repl",
+            "class": "cell_python",
+            "detail": "cell-7 error cell_error: NameError: name 'display' is not defined",
+            "layer": "repl_cell"
+          },
+          {
+            "binding": "repl",
+            "class": "capability",
+            "detail": "cell-15 error cell_error: CapabilityError: tool.invalid_argument: `limit` is refused: 100000 bytes is past the 4096-byte slice cap; read again at another offset for more",
+            "layer": "repl_cell"
+          }
+        ],
+        "turns": 20,
+        "weighted_tokens": 196452
+      },
+      "replicate": 1,
+      "run_dir": "/tmp/opencode/knowledge-harness-runs/harness-iteration1/kb-callers-ext4-read-iter__knowledge__r1",
+      "task": "kb-callers-ext4-read-iter",
+      "timed_out": false
+    },
+    {
+      "arm": "naive_db",
+      "category": "retrieval",
+      "elapsed_s": 44.26,
+      "exit_code": 0,
+      "label": "harness-iteration1",
+      "metrics": {
+        "answer_chars": 322,
+        "cache_read_tokens": 42944,
+        "failure_classes": {},
+        "inner_calls": {
+          "ai": 4,
+          "bash": 0,
+          "details": {
+            "ai.capability.describe": 1,
+            "ai.fs.read": 3,
+            "tools.naive_db.search": 4
+          },
+          "retrieval": 4,
+          "tools": 4
+        },
+        "inner_tool_by_binding": {
+          "tools.naive_db.search": {
+            "completed": 4,
+            "failed": 0
+          }
+        },
+        "inner_tool_calls": 4,
+        "inner_tool_completed": 4,
+        "inner_tool_failures": 0,
+        "input_tokens": 57701,
+        "model_calls": 13,
+        "output_tokens": 4230,
+        "package_events": [],
+        "reasoning_tokens": 3254,
+        "repl_calls": 12,
+        "repl_failures": 0,
+        "score": {
+          "expected": [["ext4_file_operations", "fs/ext4/file.c"]],
+          "f1": 1.0,
+          "precision": 1.0,
+          "predicted": [["ext4_file_operations", "fs/ext4/file.c"]],
+          "recall": 1.0,
+          "step_successes": 1,
+          "step_total": 1,
+          "success": true
+        },
+        "stop": "stop.answer",
+        "success": true,
+        "tokens": 152732,
+        "tool_failures": [],
+        "turns": 13,
+        "weighted_tokens": 152732
+      },
+      "replicate": 1,
+      "run_dir": "/tmp/opencode/knowledge-harness-runs/harness-iteration1/kb-callers-ext4-read-iter__naive_db__r1",
+      "task": "kb-callers-ext4-read-iter",
+      "timed_out": false
+    },
+    {
+      "arm": "naive_grep",
+      "category": "retrieval",
+      "elapsed_s": 54.82,
+      "exit_code": 1,
+      "label": "harness-iteration1",
+      "metrics": {
+        "answer_chars": 267,
+        "cache_read_tokens": 71424,
+        "failure_classes": {
+          "capability": 4
+        },
+        "inner_calls": {
+          "ai": 7,
+          "bash": 11,
+          "details": {
+            "ai.capability.list": 4,
+            "ai.fs.read": 3,
+            "bash": 11
+          },
+          "retrieval": 0,
+          "tools": 0
+        },
+        "inner_tool_by_binding": {},
+        "inner_tool_calls": 0,
+        "inner_tool_completed": 0,
+        "inner_tool_failures": 0,
+        "input_tokens": 94259,
+        "model_calls": 21,
+        "output_tokens": 2780,
+        "package_events": [],
+        "reasoning_tokens": 1388,
+        "repl_calls": 20,
+        "repl_failures": 4,
+        "score": {
+          "expected": [["ext4_file_operations", "fs/ext4/file.c"]],
+          "f1": 1.0,
+          "precision": 1.0,
+          "predicted": [["ext4_file_operations", "fs/ext4/file.c"]],
+          "recall": 1.0,
+          "step_successes": 1,
+          "step_total": 1,
+          "success": true
+        },
+        "stop": "stop.answer",
+        "success": true,
+        "tokens": 196124,
+        "tool_failures": [
+          {
+            "binding": "repl",
+            "class": "capability",
+            "detail": "cell-2 error cell_error: CapabilityError: tool.invalid_argument: `value` is refused: it must be a string, not int",
+            "layer": "repl_cell"
+          },
+          {
+            "binding": "repl",
+            "class": "capability",
+            "detail": "cell-5 error cell_error: CapabilityError: tool.invalid_argument: this show is 19319 characters, past the 16384-character display cap; write the full text to an artifact and send ui.note with its path",
+            "layer": "repl_cell"
+          },
+          {
+            "binding": "repl",
+            "class": "capability",
+            "detail": "cell-6 error cell_error: CapabilityError: tool.invalid_argument: `value` is refused: it must be a string, not list",
+            "layer": "repl_cell"
+          },
+          {
+            "binding": "repl",
+            "class": "capability",
+            "detail": "cell-13 error cell_error: CapabilityError: tool.invalid_argument: `value` is refused: it must be a string, not dict",
+            "layer": "repl_cell"
+          }
+        ],
+        "turns": 21,
+        "weighted_tokens": 196124
+      },
+      "replicate": 1,
+      "run_dir": "/tmp/opencode/knowledge-harness-runs/harness-iteration1/kb-callers-ext4-read-iter__naive_grep__r1",
+      "task": "kb-callers-ext4-read-iter",
+      "timed_out": false
+    },
+    {
+      "arm": "knowledge",
+      "category": "retrieval",
+      "elapsed_s": 110.57,
+      "exit_code": 1,
+      "label": "harness-iteration1",
+      "metrics": {
+        "answer_chars": 0,
+        "cache_read_tokens": 189696,
+        "failure_classes": {
+          "agent_argument": 1,
+          "capability": 1,
+          "cell_python": 1,
+          "policy": 3,
+          "repl_tool": 1
+        },
+        "inner_calls": {
+          "ai": 9,
+          "bash": 0,
+          "details": {
+            "ai.capability.describe": 4,
+            "ai.capability.list": 1,
+            "ai.fs.read": 2,
+            "ai.knowledge.index_status": 1,
+            "ai.knowledge.symbol_get": 1,
+            "tools.knowledge.callers": 1,
+            "tools.knowledge.node": 3,
+            "tools.knowledge.search": 7,
+            "tools.knowledge.status": 1
+          },
+          "retrieval": 12,
+          "tools": 12
+        },
+        "inner_tool_by_binding": {
+          "tools.knowledge.node": {
+            "completed": 2,
+            "failed": 1
+          },
+          "tools.knowledge.search": {
+            "completed": 9,
+            "failed": 0
+          },
+          "tools.knowledge.status": {
+            "completed": 1,
+            "failed": 0
+          }
+        },
+        "inner_tool_calls": 13,
+        "inner_tool_completed": 12,
+        "inner_tool_failures": 1,
+        "input_tokens": 253928,
+        "model_calls": 24,
+        "output_tokens": 7519,
+        "package_events": [],
+        "reasoning_tokens": 5891,
+        "repl_calls": 24,
+        "repl_failures": 6,
+        "score": {
+          "expected": [
+            ["ksys_pread64", "fs/read_write.c"],
+            ["ksys_read", "fs/read_write.c"]
+          ],
+          "f1": 0.0,
+          "precision": 0.0,
+          "predicted": [],
+          "recall": 0.0,
+          "step_successes": 0,
+          "step_total": 2,
+          "success": false
+        },
+        "stop": "stop.limit.turns",
+        "success": false,
+        "tokens": 536852,
+        "tool_failures": [
+          {
+            "binding": "repl",
+            "class": "cell_python",
+            "detail": "cell-3 error cell_error: AttributeError: callers",
+            "layer": "repl_cell"
+          },
+          {
+            "binding": "repl",
+            "class": "capability",
+            "detail": "cell-9 error cell_error: CapabilityError: tool.failed: this workspace has no index at /tmp/opencode/knowledge-harness-bundles/workspaces/knowledge/.replen/index/graph.db; it is derived and `replen-index` builds it",
+            "layer": "repl_cell"
+          },
+          {
+            "binding": "tools.knowledge.node",
+            "class": "repl_tool",
+            "detail": "cell-14 error cell_error: ReplToolError: tools.knowledge.node: TypeError: node() got an unexpected keyword argument 'id'\n\nusage: node(target_id: 'str', depth: 'int' = 0, budget_tokens: 'int' = 1200) -> 'dict[str, Any]'\nReturn target metadata, brief, labels, links and child pointers. No file content.",
+            "layer": "repl_cell"
+          },
+          {
+            "binding": "repl",
+            "class": "policy",
+            "detail": "cell-17 error cell_error: PolicyError: permission.denied: `inspect` is refused in a cell (introspection): it reads frames, code objects and signatures; use return the value as the cell's last expression",
+            "layer": "repl_cell"
+          },
+          {
+            "binding": "repl",
+            "class": "policy",
+            "detail": "cell-18 error cell_error: PolicyError: permission.denied: `print` is refused in a cell: a cell's output is a typed display fact the client renders, not bytes on stdout; use `show(text)` or `show(Diff(path, hunks))`; raw `ui.` methods remain",
+            "layer": "repl_cell"
+          },
+          {
+            "binding": "repl",
+            "class": "policy",
+            "detail": "cell-24 error cell_error: PolicyError: permission.denied: `__dict__` is refused in a cell: `x.__dict__` is a namespace, and for a module it is every name the module holds - including the ones this package installed; use the attribute you want, by name",
+            "layer": "repl_cell"
+          },
+          {
+            "binding": "tools.knowledge.node",
+            "class": "agent_argument",
+            "detail": "TypeError: node() got an unexpected keyword argument 'id'\n\nusage: node(target_id: 'str', depth: 'int' = 0, budget_tokens: 'int' = 1200) -> 'dict[str, Any]'\nReturn target metadata, brief, labels, links and child pointers. No file content.",
+            "layer": "repl_tool"
+          }
+        ],
+        "turns": 24,
+        "weighted_tokens": 536852
+      },
+      "replicate": 1,
+      "run_dir": "/tmp/opencode/knowledge-harness-runs/harness-iteration1/kb-callers-vfs-read__knowledge__r1",
+      "task": "kb-callers-vfs-read",
+      "timed_out": false
+    },
+    {
+      "arm": "naive_db",
+      "category": "retrieval",
+      "elapsed_s": 85.04,
+      "exit_code": 1,
+      "label": "harness-iteration1",
+      "metrics": {
+        "answer_chars": 81,
+        "cache_read_tokens": 228352,
+        "failure_classes": {
+          "capability": 3,
+          "cell_python": 1
+        },
+        "inner_calls": {
+          "ai": 20,
+          "bash": 0,
+          "details": {
+            "ai.capability.describe": 2,
+            "ai.capability.list": 1,
+            "ai.fs.list": 2,
+            "ai.fs.read": 5,
+            "ai.knowledge.callers": 1,
+            "ai.knowledge.symbol_search": 1,
+            "ai.search.glob": 1,
+            "ai.search.grep": 7,
+            "tools.naive_db.search": 4
+          },
+          "retrieval": 4,
+          "tools": 4
+        },
+        "inner_tool_by_binding": {
+          "tools.naive_db.search": {
+            "completed": 8,
+            "failed": 0
+          }
+        },
+        "inner_tool_calls": 8,
+        "inner_tool_completed": 8,
+        "inner_tool_failures": 0,
+        "input_tokens": 249801,
+        "model_calls": 24,
+        "output_tokens": 9134,
+        "package_events": [],
+        "reasoning_tokens": 6816,
+        "repl_calls": 24,
+        "repl_failures": 4,
+        "score": {
+          "expected": [
+            ["ksys_pread64", "fs/read_write.c"],
+            ["ksys_read", "fs/read_write.c"]
+          ],
+          "f1": 0.0,
+          "precision": 0.0,
+          "predicted": [],
+          "recall": 0.0,
+          "step_successes": 0,
+          "step_total": 2,
+          "success": false
+        },
+        "stop": "stop.limit.turns",
+        "success": false,
+        "tokens": 423756,
+        "tool_failures": [
+          {
+            "binding": "repl",
+            "class": "capability",
+            "detail": "cell-6 error cell_error: CapabilityError: tool.failed: this workspace has no index at /tmp/opencode/knowledge-harness-bundles/workspaces/naive_db/.replen/index/graph.db; it is derived and `replen-index` builds it",
+            "layer": "repl_cell"
+          },
+          {
+            "binding": "repl",
+            "class": "capability",
+            "detail": "cell-10 error cell_error: CapabilityError: tool.invalid_argument: `search.grep` takes no argument `fixed`; it takes [pattern, path, glob, case_sensitive, max_matches]\n\nai.search.grep(pattern: str, path: str | None = None, glob: str | None = None, case_sensitive: bool | None = None, max_matches: int | None = None) -> dict[str, object]\nSearch a tree for a regular expression and return the matching lines in a fixed order.\nDeferral: never (runs in the cell); cancellable: no.\n\nIn process, through the crates ripgrep is built from: `grep-regex` compiles the pattern and `grep-searcher` searches with it, over `ignore`'s walk run in parallel. No `rg`, no `find`, no process spawned. `.gitignore` and `.ignore` decide what is searched, hidden files are skipped, and a binary file is skipped and counted rather than read.\n\n`pattern` is a regular expression in the dialect `rg` speaks: `\\bword\\b` for a whole word, `foo|bar` for alternation, `^` and `$` for anchors, `\\d+` and `\\p{Greek}` for classes and properties. A pattern that does not compile is `tool.invalid_argument` naming the pattern, never a literal search that quietly matches nothing.\n\n`case_sensitive` defaults to true. `glob` narrows which files are searched, with gitignore semantics: `*.rs` is every Rust file at any depth, `src/**` is everything under `src`, and a leading `!` excludes. It only narrows: a pattern never un-ignores a file `.gitignore` excluded.\n\nOne match per line is reported, at the first position the expression matches on it, which is what `rg` does without `-o`.\n\nThe result is `{pattern, path, count, truncated, stopped, files_searched, files_skipped_binary, files_skipped_denied, files_skipped_escaped, matches}`, each match `{path, line, column, text, hash}` with `line` and `column` 1-based and `column` a byte offset within the line. `files_skipped_binary` counts the files that are not text this search can read: past the size cap, holding a NUL, or not valid UTF-8. `files_skipped_denied` counts a candidate the policy refused or the single-name rule refused (a hardlink is a second name for one inode, so the name is inside the tree and its bytes are not); `files_skipped_escaped` counts a candidate containment refused because a link points outside the tree. `text` is clipped to 200 characters. The order is by path, then line, then column, so the same query over the same tree returns the same sequence twice.\n\n`max_matches` defaults to 50, and the result also stops at the frame budget; `stopped` says which bound was hit, so `truncated` is never a mystery. The bound is applied after the sort and not during the walk, because stopping the walk early would make which matches came back depend on the thread schedule.\n\nArgs:\n    pattern: The regular expression to find, in `rg`'s dialect.\n    path: The directory to search; the workspace root by default.\n    glob: A glob narrowing which files are searched, as `rg -g` takes it.\n    case_sensitive: Match case exactly; true by default.\n    max_matches: How many matches to return; 50 by default.\n\nReturns:\n    The matches in path, line, column order, and what the walk skipped.",
+            "layer": "repl_cell"
+          },
+          {
+            "binding": "repl",
+            "class": "capability",
+            "detail": "cell-15 error cell_error: CapabilityError: tool.invalid_argument: `value.rows[0]` is refused: it must be a list, not dict",
+            "layer": "repl_cell"
+          },
+          {
+            "binding": "repl",
+            "class": "cell_python",
+            "detail": "cell-16 error cell_error: TypeError: Table.__init__() got an unexpected keyword argument 'columns'",
+            "layer": "repl_cell"
+          }
+        ],
+        "turns": 24,
+        "weighted_tokens": 423756
+      },
+      "replicate": 1,
+      "run_dir": "/tmp/opencode/knowledge-harness-runs/harness-iteration1/kb-callers-vfs-read__naive_db__r1",
+      "task": "kb-callers-vfs-read",
+      "timed_out": false
+    },
+    {
+      "arm": "naive_grep",
+      "category": "retrieval",
+      "elapsed_s": 55.28,
+      "exit_code": 0,
+      "label": "harness-iteration1",
+      "metrics": {
+        "answer_chars": 551,
+        "cache_read_tokens": 46144,
+        "failure_classes": {},
+        "inner_calls": {
+          "ai": 2,
+          "bash": 11,
+          "details": {
+            "ai.fs.read": 2,
+            "bash": 11
+          },
+          "retrieval": 0,
+          "tools": 0
+        },
+        "inner_tool_by_binding": {},
+        "inner_tool_calls": 0,
+        "inner_tool_completed": 0,
+        "inner_tool_failures": 0,
+        "input_tokens": 72507,
+        "model_calls": 16,
+        "output_tokens": 3180,
+        "package_events": [],
+        "reasoning_tokens": 1749,
+        "repl_calls": 15,
+        "repl_failures": 0,
+        "score": {
+          "expected": [
+            ["ksys_pread64", "fs/read_write.c"],
+            ["ksys_read", "fs/read_write.c"]
+          ],
+          "f1": 0.8,
+          "precision": 0.6667,
+          "predicted": [
+            ["ksys_pread64", "fs/read_write.c"],
+            ["ksys_read", "fs/read_write.c"],
+            ["read_code", "fs/exec.c"]
+          ],
+          "recall": 1.0,
+          "step_successes": 2,
+          "step_total": 2,
+          "success": false
+        },
+        "stop": "stop.answer",
+        "success": false,
+        "tokens": 189756,
+        "tool_failures": [],
+        "turns": 16,
+        "weighted_tokens": 189756
+      },
+      "replicate": 1,
+      "run_dir": "/tmp/opencode/knowledge-harness-runs/harness-iteration1/kb-callers-vfs-read__naive_grep__r1",
+      "task": "kb-callers-vfs-read",
+      "timed_out": false
+    },
+    {
+      "arm": "knowledge",
+      "category": "retrieval",
+      "elapsed_s": 9.72,
+      "exit_code": 0,
+      "label": "harness-iteration1",
+      "metrics": {
+        "answer_chars": 55,
+        "cache_read_tokens": 3456,
+        "failure_classes": {},
+        "inner_calls": {
+          "ai": 1,
+          "bash": 0,
+          "details": {
+            "ai.fs.read": 1,
+            "tools.knowledge.search": 1
+          },
+          "retrieval": 1,
+          "tools": 1
+        },
+        "inner_tool_by_binding": {
+          "tools.knowledge.search": {
+            "completed": 1,
+            "failed": 0
+          }
+        },
+        "inner_tool_calls": 1,
+        "inner_tool_completed": 1,
+        "inner_tool_failures": 0,
+        "input_tokens": 5232,
+        "model_calls": 3,
+        "output_tokens": 219,
+        "package_events": [],
+        "reasoning_tokens": 86,
+        "repl_calls": 2,
+        "repl_failures": 0,
+        "score": {
+          "expected": [["file_operations", "include/linux/fs.h"]],
+          "f1": 0.0,
+          "precision": 0.0,
+          "predicted": [["struct file_operations", "include/linux/fs.h"]],
+          "recall": 0.0,
+          "step_successes": 0,
+          "step_total": 1,
+          "success": false
+        },
+        "stop": "stop.answer",
+        "success": false,
+        "tokens": 13188,
+        "tool_failures": [],
+        "turns": 3,
+        "weighted_tokens": 13188
+      },
+      "replicate": 1,
+      "run_dir": "/tmp/opencode/knowledge-harness-runs/harness-iteration1/kb-struct-file-operations__knowledge__r1",
+      "task": "kb-struct-file-operations",
+      "timed_out": false
+    },
+    {
+      "arm": "naive_db",
+      "category": "retrieval",
+      "elapsed_s": 47.39,
+      "exit_code": 1,
+      "label": "harness-iteration1",
+      "metrics": {
+        "answer_chars": 140,
+        "cache_read_tokens": 45824,
+        "failure_classes": {
+          "capability": 4,
+          "policy": 1
+        },
+        "inner_calls": {
+          "ai": 8,
+          "bash": 0,
+          "details": {
+            "ai.fs.grep": 1,
+            "ai.fs.read": 5,
+            "ai.search.grep": 2,
+            "tools.naive_db.search": 2
+          },
+          "retrieval": 2,
+          "tools": 2
+        },
+        "inner_tool_by_binding": {
+          "tools.naive_db.search": {
+            "completed": 2,
+            "failed": 0
+          }
+        },
+        "inner_tool_calls": 2,
+        "inner_tool_completed": 2,
+        "inner_tool_failures": 0,
+        "input_tokens": 52852,
+        "model_calls": 15,
+        "output_tokens": 1432,
+        "package_events": [],
+        "reasoning_tokens": 441,
+        "repl_calls": 14,
+        "repl_failures": 5,
+        "score": {
+          "expected": [["file_operations", "include/linux/fs.h"]],
+          "f1": 0.0,
+          "precision": 0.0,
+          "predicted": [["struct file_operations", "include/linux/fs.h"]],
+          "recall": 0.0,
+          "step_successes": 0,
+          "step_total": 1,
+          "success": false
+        },
+        "stop": "stop.answer",
+        "success": false,
+        "tokens": 91120,
+        "tool_failures": [
+          {
+            "binding": "repl",
+            "class": "policy",
+            "detail": "cell-4 error cell_error: PolicyError: permission.denied: `print` is refused in a cell: a cell's output is a typed display fact the client renders, not bytes on stdout; use `show(text)` or `show(Diff(path, hunks))`; raw `ui.` methods remain",
+            "layer": "repl_cell"
+          },
+          {
+            "binding": "repl",
+            "class": "capability",
+            "detail": "cell-5 error cell_error: CapabilityError: tool.invalid_argument: `value` is refused: it must not be empty",
+            "layer": "repl_cell"
+          },
+          {
+            "binding": "repl",
+            "class": "capability",
+            "detail": "cell-6 error cell_error: CapabilityError: tool.invalid_argument: `value` is refused: pass a string or a Diff, Table or Tree; other values need an explicit kind (json, log)",
+            "layer": "repl_cell"
+          },
+          {
+            "binding": "repl",
+            "class": "capability",
+            "detail": "cell-9 error cell_error: CapabilityError: tool.unknown: `fs.grep` is not a capability this host declares; it declares [capability.describe, capability.list, error.catalog, fs.edit, fs.list, fs.multi_edit, fs.read, fs.remove, fs.stat, fs.write, knowledge.callees, knowledge.callers, knowledge.context_for_symbol, knowledge.context_for_task, knowledge.impact, knowledge.index_status, knowledge.notes_for_symbol, knowledge.refs, knowledge.symbol_get, knowledge.symbol_search, knowledge.symbols_of, knowledge.tests_for_diff, knowledge.tests_of, labels.suggest, lsp.call_hierarchy, lsp.code_actions, lsp.definition, lsp.diagnostics, lsp.hover, lsp.implementation, lsp.references, lsp.rename, lsp.server_status, lsp.symbols, proc.bash, proc.cancel, proc.run, search.ast_rewrite, search.ast_search, search.glob, search.grep, skill.call, skills.activate, skills.deactivate, skills.promote, skills.reject, skills.scaffold, skills.test, skills.validate]",
+            "layer": "repl_cell"
+          },
+          {
+            "binding": "repl",
+            "class": "capability",
+            "detail": "cell-11 error cell_error: CapabilityError: tool.invalid_argument: `pattern` is refused: `struct file_operations {` is not a regular expression: regex parse error:\n    (?:struct file_operations {)\n                               ^\nerror: repetition quantifier expects a valid decimal",
+            "layer": "repl_cell"
+          }
+        ],
+        "turns": 15,
+        "weighted_tokens": 91120
+      },
+      "replicate": 1,
+      "run_dir": "/tmp/opencode/knowledge-harness-runs/harness-iteration1/kb-struct-file-operations__naive_db__r1",
+      "task": "kb-struct-file-operations",
+      "timed_out": false
+    },
+    {
+      "arm": "naive_grep",
+      "category": "retrieval",
+      "elapsed_s": 20.8,
+      "exit_code": 0,
+      "label": "harness-iteration1",
+      "metrics": {
+        "answer_chars": 151,
+        "cache_read_tokens": 10304,
+        "failure_classes": {},
+        "inner_calls": {
+          "ai": 1,
+          "bash": 5,
+          "details": {
+            "ai.fs.read": 1,
+            "bash": 5
+          },
+          "retrieval": 0,
+          "tools": 0
+        },
+        "inner_tool_by_binding": {},
+        "inner_tool_calls": 0,
+        "inner_tool_completed": 0,
+        "inner_tool_failures": 0,
+        "input_tokens": 14243,
+        "model_calls": 8,
+        "output_tokens": 723,
+        "package_events": [],
+        "reasoning_tokens": 224,
+        "repl_calls": 7,
+        "repl_failures": 0,
+        "score": {
+          "expected": [["file_operations", "include/linux/fs.h"]],
+          "f1": 0.0,
+          "precision": 0.0,
+          "predicted": [["struct file_operations", "include/linux/fs.h"]],
+          "recall": 0.0,
+          "step_successes": 0,
+          "step_total": 1,
+          "success": false
+        },
+        "stop": "stop.answer",
+        "success": false,
+        "tokens": 34736,
+        "tool_failures": [],
+        "turns": 8,
+        "weighted_tokens": 34736
+      },
+      "replicate": 1,
+      "run_dir": "/tmp/opencode/knowledge-harness-runs/harness-iteration1/kb-struct-file-operations__naive_grep__r1",
+      "task": "kb-struct-file-operations",
+      "timed_out": false
+    },
+    {
+      "arm": "knowledge",
+      "category": "retrieval",
+      "elapsed_s": 33.82,
+      "exit_code": 1,
+      "label": "harness-iteration1",
+      "metrics": {
+        "answer_chars": 249,
+        "cache_read_tokens": 26368,
+        "failure_classes": {
+          "capability": 2,
+          "policy": 1
+        },
+        "inner_calls": {
+          "ai": 10,
+          "bash": 0,
+          "details": {
+            "ai.capability.describe": 2,
+            "ai.fs.read": 8,
+            "tools.knowledge.search": 1
+          },
+          "retrieval": 1,
+          "tools": 1
+        },
+        "inner_tool_by_binding": {
+          "tools.knowledge.search": {
+            "completed": 1,
+            "failed": 0
+          }
+        },
+        "inner_tool_calls": 1,
+        "inner_tool_completed": 1,
+        "inner_tool_failures": 0,
+        "input_tokens": 37908,
+        "model_calls": 13,
+        "output_tokens": 3453,
+        "package_events": [],
+        "reasoning_tokens": 2417,
+        "repl_calls": 12,
+        "repl_failures": 3,
+        "score": {
+          "expected": [["vfs_read", "fs/read_write.c"]],
+          "f1": 1.0,
+          "precision": 1.0,
+          "predicted": [["vfs_read", "fs/read_write.c"]],
+          "recall": 1.0,
+          "step_successes": 1,
+          "step_total": 1,
+          "success": true
+        },
+        "stop": "stop.answer",
+        "success": true,
+        "tokens": 113964,
+        "tool_failures": [
+          {
+            "binding": "repl",
+            "class": "policy",
+            "detail": "cell-4 error cell_error: PolicyError: permission.denied: `print` is refused in a cell: a cell's output is a typed display fact the client renders, not bytes on stdout; use `show(text)` or `show(Diff(path, hunks))`; raw `ui.` methods remain",
+            "layer": "repl_cell"
+          },
+          {
+            "binding": "repl",
+            "class": "capability",
+            "detail": "cell-7 error cell_error: CapabilityError: tool.invalid_argument: `value` is refused: it must be a string, not dict",
+            "layer": "repl_cell"
+          },
+          {
+            "binding": "repl",
+            "class": "capability",
+            "detail": "cell-10 error cell_error: CapabilityError: tool.invalid_argument: `limit` is refused: 1000000 bytes is past the 4096-byte slice cap; read again at another offset for more",
+            "layer": "repl_cell"
+          }
+        ],
+        "turns": 13,
+        "weighted_tokens": 113964
+      },
+      "replicate": 1,
+      "run_dir": "/tmp/opencode/knowledge-harness-runs/harness-iteration1/kb-symbol-vfs-read__knowledge__r1",
+      "task": "kb-symbol-vfs-read",
+      "timed_out": false
+    },
+    {
+      "arm": "naive_db",
+      "category": "retrieval",
+      "elapsed_s": 14.05,
+      "exit_code": 0,
+      "label": "harness-iteration1",
+      "metrics": {
+        "answer_chars": 275,
+        "cache_read_tokens": 15808,
+        "failure_classes": {},
+        "inner_calls": {
+          "ai": 1,
+          "bash": 3,
+          "details": {
+            "ai.fs.read": 1,
+            "bash": 3,
+            "tools.naive_db.search": 2
+          },
+          "retrieval": 2,
+          "tools": 2
+        },
+        "inner_tool_by_binding": {
+          "tools.naive_db.search": {
+            "completed": 2,
+            "failed": 0
+          }
+        },
+        "inner_tool_calls": 2,
+        "inner_tool_completed": 2,
+        "inner_tool_failures": 0,
+        "input_tokens": 21902,
+        "model_calls": 7,
+        "output_tokens": 806,
+        "package_events": [],
+        "reasoning_tokens": 326,
+        "repl_calls": 6,
+        "repl_failures": 0,
+        "score": {
+          "expected": [["vfs_read", "fs/read_write.c"]],
+          "f1": 1.0,
+          "precision": 1.0,
+          "predicted": [["vfs_read", "fs/read_write.c"]],
+          "recall": 1.0,
+          "step_successes": 1,
+          "step_total": 1,
+          "success": true
+        },
+        "stop": "stop.answer",
+        "success": true,
+        "tokens": 49856,
+        "tool_failures": [],
+        "turns": 7,
+        "weighted_tokens": 49856
+      },
+      "replicate": 1,
+      "run_dir": "/tmp/opencode/knowledge-harness-runs/harness-iteration1/kb-symbol-vfs-read__naive_db__r1",
+      "task": "kb-symbol-vfs-read",
+      "timed_out": false
+    },
+    {
+      "arm": "naive_grep",
+      "category": "retrieval",
+      "elapsed_s": 40.37,
+      "exit_code": 1,
+      "label": "harness-iteration1",
+      "metrics": {
+        "answer_chars": 95,
+        "cache_read_tokens": 24832,
+        "failure_classes": {
+          "capability": 1
+        },
+        "inner_calls": {
+          "ai": 1,
+          "bash": 9,
+          "details": {
+            "ai.fs.read": 1,
+            "bash": 9
+          },
+          "retrieval": 0,
+          "tools": 0
+        },
+        "inner_tool_by_binding": {},
+        "inner_tool_calls": 0,
+        "inner_tool_completed": 0,
+        "inner_tool_failures": 0,
+        "input_tokens": 35031,
+        "model_calls": 13,
+        "output_tokens": 1589,
+        "package_events": [],
+        "reasoning_tokens": 695,
+        "repl_calls": 12,
+        "repl_failures": 1,
+        "score": {
+          "expected": [["vfs_read", "fs/read_write.c"]],
+          "f1": 1.0,
+          "precision": 1.0,
+          "predicted": [["vfs_read", "fs/read_write.c"]],
+          "recall": 1.0,
+          "step_successes": 1,
+          "step_total": 1,
+          "success": true
+        },
+        "stop": "stop.answer",
+        "success": true,
+        "tokens": 84696,
+        "tool_failures": [
+          {
+            "binding": "repl",
+            "class": "capability",
+            "detail": "cell-4 error cell_error: CapabilityError: tool.invalid_argument: `value` is refused: pass a string or a Diff, Table or Tree; other values need an explicit kind (json, log)",
+            "layer": "repl_cell"
+          }
+        ],
+        "turns": 13,
+        "weighted_tokens": 84696
+      },
+      "replicate": 1,
+      "run_dir": "/tmp/opencode/knowledge-harness-runs/harness-iteration1/kb-symbol-vfs-read__naive_grep__r1",
+      "task": "kb-symbol-vfs-read",
+      "timed_out": false
+    },
+    {
+      "arm": "knowledge",
+      "category": "crash-patch",
+      "elapsed_s": 108.78,
+      "exit_code": 1,
+      "label": "harness-iteration1",
+      "metrics": {
+        "answer_chars": 0,
+        "cache_read_tokens": 142336,
+        "failure_classes": {
+          "capability": 2,
+          "cell_python": 1
+        },
+        "inner_calls": {
+          "ai": 6,
+          "bash": 1,
+          "details": {
+            "ai.fs.read": 6,
+            "bash": 1,
+            "tools.knowledge.search": 2
+          },
+          "retrieval": 2,
+          "tools": 2
+        },
+        "inner_tool_by_binding": {
+          "tools.knowledge.search": {
+            "completed": 2,
+            "failed": 0
+          }
+        },
+        "inner_tool_calls": 2,
+        "inner_tool_completed": 2,
+        "inner_tool_failures": 0,
+        "input_tokens": 196599,
+        "model_calls": 24,
+        "output_tokens": 15585,
+        "package_events": [],
+        "reasoning_tokens": 13729,
+        "repl_calls": 24,
+        "repl_failures": 3,
+        "score": {
+          "diff_files": [],
+          "diff_ok": false,
+          "diff_present": false,
+          "diff_touches_expected": false,
+          "expected": [["tcf_ctinfo_search", "net/sched/act_ctinfo.c"]],
+          "f1": 0.0,
+          "precision": 0.0,
+          "predicted": [],
+          "recall": 0.0,
+          "step_successes": 0,
+          "step_total": 1,
+          "success": false
+        },
+        "stop": "stop.limit.turns",
+        "success": false,
+        "tokens": 546408,
+        "tool_failures": [
+          {
+            "binding": "repl",
+            "class": "cell_python",
+            "detail": "cell-5 error cell_error: TypeError: show() got an unexpected keyword argument 'label'",
+            "layer": "repl_cell"
+          },
+          {
+            "binding": "repl",
+            "class": "capability",
+            "detail": "cell-6 error cell_error: CapabilityError: tool.invalid_argument: `value` is refused: it must not be empty",
+            "layer": "repl_cell"
+          },
+          {
+            "binding": "repl",
+            "class": "capability",
+            "detail": "cell-8 error cell_error: CapabilityError: tool.invalid_argument: `value` is refused: it must not be empty",
+            "layer": "repl_cell"
+          }
+        ],
+        "turns": 24,
+        "weighted_tokens": 546408
+      },
+      "replicate": 1,
+      "run_dir": "/tmp/opencode/knowledge-harness-runs/harness-iteration1/syz-act-ctinfo-search__knowledge__r1",
+      "task": "syz-act-ctinfo-search",
+      "timed_out": false
+    },
+    {
+      "arm": "naive_db",
+      "category": "crash-patch",
+      "elapsed_s": 112.7,
+      "exit_code": 1,
+      "label": "harness-iteration1",
+      "metrics": {
+        "answer_chars": 59,
+        "cache_read_tokens": 151552,
+        "failure_classes": {
+          "capability": 2,
+          "policy": 2
+        },
+        "inner_calls": {
+          "ai": 12,
+          "bash": 0,
+          "details": {
+            "ai.fs.read": 12,
+            "tools.naive_db.search": 8
+          },
+          "retrieval": 8,
+          "tools": 8
+        },
+        "inner_tool_by_binding": {
+          "tools.naive_db.search": {
+            "completed": 9,
+            "failed": 0
+          }
+        },
+        "inner_tool_calls": 9,
+        "inner_tool_completed": 9,
+        "inner_tool_failures": 0,
+        "input_tokens": 181954,
+        "model_calls": 24,
+        "output_tokens": 17329,
+        "package_events": [],
+        "reasoning_tokens": 15443,
+        "repl_calls": 24,
+        "repl_failures": 4,
+        "score": {
+          "diff_files": [],
+          "diff_ok": false,
+          "diff_present": false,
+          "diff_touches_expected": false,
+          "expected": [["tcf_ctinfo_search", "net/sched/act_ctinfo.c"]],
+          "f1": 0.0,
+          "precision": 0.0,
+          "predicted": [],
+          "recall": 0.0,
+          "step_successes": 0,
+          "step_total": 1,
+          "success": false
+        },
+        "stop": "stop.limit.turns",
+        "success": false,
+        "tokens": 481108,
+        "tool_failures": [
+          {
+            "binding": "repl",
+            "class": "capability",
+            "detail": "cell-5 error cell_error: CapabilityError: tool.invalid_argument: `value` is refused: it must be a list of lines, not str",
+            "layer": "repl_cell"
+          },
+          {
+            "binding": "repl",
+            "class": "policy",
+            "detail": "cell-8 error cell_error: PolicyError: permission.denied: `print` is refused in a cell: a cell's output is a typed display fact the client renders, not bytes on stdout; use `show(text)` or `show(Diff(path, hunks))`; raw `ui.` methods remain",
+            "layer": "repl_cell"
+          },
+          {
+            "binding": "repl",
+            "class": "capability",
+            "detail": "cell-9 error cell_error: CapabilityError: tool.invalid_argument: `limit` is refused: 100000 bytes is past the 4096-byte slice cap; read again at another offset for more",
+            "layer": "repl_cell"
+          },
+          {
+            "binding": "repl",
+            "class": "policy",
+            "detail": "cell-13 error cell_error: PolicyError: permission.denied: `print` is refused in a cell: a cell's output is a typed display fact the client renders, not bytes on stdout; use `show(text)` or `show(Diff(path, hunks))`; raw `ui.` methods remain",
+            "layer": "repl_cell"
+          }
+        ],
+        "turns": 24,
+        "weighted_tokens": 481108
+      },
+      "replicate": 1,
+      "run_dir": "/tmp/opencode/knowledge-harness-runs/harness-iteration1/syz-act-ctinfo-search__naive_db__r1",
+      "task": "syz-act-ctinfo-search",
+      "timed_out": false
+    },
+    {
+      "arm": "naive_grep",
+      "category": "crash-patch",
+      "elapsed_s": 94.35,
+      "exit_code": 1,
+      "label": "harness-iteration1",
+      "metrics": {
+        "answer_chars": 0,
+        "cache_read_tokens": 133056,
+        "failure_classes": {
+          "capability": 4
+        },
+        "inner_calls": {
+          "ai": 5,
+          "bash": 18,
+          "details": {
+            "ai.fs.read": 5,
+            "bash": 18
+          },
+          "retrieval": 0,
+          "tools": 0
+        },
+        "inner_tool_by_binding": {},
+        "inner_tool_calls": 0,
+        "inner_tool_completed": 0,
+        "inner_tool_failures": 0,
+        "input_tokens": 154729,
+        "model_calls": 24,
+        "output_tokens": 14937,
+        "package_events": [],
+        "reasoning_tokens": 13164,
+        "repl_calls": 24,
+        "repl_failures": 4,
+        "score": {
+          "diff_files": [],
+          "diff_ok": false,
+          "diff_present": false,
+          "diff_touches_expected": false,
+          "expected": [["tcf_ctinfo_search", "net/sched/act_ctinfo.c"]],
+          "f1": 0.0,
+          "precision": 0.0,
+          "predicted": [],
+          "recall": 0.0,
+          "step_successes": 0,
+          "step_total": 1,
+          "success": false
+        },
+        "stop": "stop.limit.turns",
+        "success": false,
+        "tokens": 398992,
+        "tool_failures": [
+          {
+            "binding": "repl",
+            "class": "capability",
+            "detail": "cell-2 error cell_error: CapabilityError: tool.invalid_argument: `value` is refused: it must be a string, not dict",
+            "layer": "repl_cell"
+          },
+          {
+            "binding": "repl",
+            "class": "capability",
+            "detail": "cell-4 error cell_error: CapabilityError: tool.invalid_argument: `value` is refused: pass a string or a Diff, Table or Tree; other values need an explicit kind (json, log)",
+            "layer": "repl_cell"
+          },
+          {
+            "binding": "repl",
+            "class": "capability",
+            "detail": "cell-6 error cell_error: CapabilityError: tool.invalid_argument: this show is 22996 characters, past the 16384-character display cap; write the full text to an artifact and send ui.note with its path",
+            "layer": "repl_cell"
+          },
+          {
+            "binding": "repl",
+            "class": "capability",
+            "detail": "cell-11 error cell_error: CapabilityError: tool.invalid_argument: `value` is refused: it must not be empty",
+            "layer": "repl_cell"
+          }
+        ],
+        "turns": 24,
+        "weighted_tokens": 398992
+      },
+      "replicate": 1,
+      "run_dir": "/tmp/opencode/knowledge-harness-runs/harness-iteration1/syz-act-ctinfo-search__naive_grep__r1",
+      "task": "syz-act-ctinfo-search",
+      "timed_out": false
+    },
+    {
+      "arm": "knowledge",
+      "category": "crash-patch",
+      "elapsed_s": 190.54,
+      "exit_code": 1,
+      "label": "harness-iteration1",
+      "metrics": {
+        "answer_chars": 0,
+        "cache_read_tokens": 168192,
+        "failure_classes": {
+          "policy": 1
+        },
+        "inner_calls": {
+          "ai": 15,
+          "bash": 1,
+          "details": {
+            "ai.capability.describe": 1,
+            "ai.fs.read": 14,
+            "bash": 1,
+            "tools.knowledge.search": 5
+          },
+          "retrieval": 5,
+          "tools": 5
+        },
+        "inner_tool_by_binding": {
+          "tools.knowledge.search": {
+            "completed": 5,
+            "failed": 0
+          }
+        },
+        "inner_tool_calls": 5,
+        "inner_tool_completed": 5,
+        "inner_tool_failures": 0,
+        "input_tokens": 264248,
+        "model_calls": 24,
+        "output_tokens": 21676,
+        "package_events": [],
+        "reasoning_tokens": 19880,
+        "repl_calls": 24,
+        "repl_failures": 1,
+        "score": {
+          "diff_files": [],
+          "diff_ok": false,
+          "diff_present": false,
+          "diff_touches_expected": false,
+          "expected": [["nft_tunnel_get_init", "net/netfilter/nft_tunnel.c"]],
+          "f1": 0.0,
+          "precision": 0.0,
+          "predicted": [],
+          "recall": 0.0,
+          "step_successes": 0,
+          "step_total": 1,
+          "success": false
+        },
+        "stop": "stop.limit.turns",
+        "success": false,
+        "tokens": 812528,
+        "tool_failures": [
+          {
+            "binding": "repl",
+            "class": "policy",
+            "detail": "cell-15 error cell_error: PolicyError: permission.denied: `print` is refused in a cell: a cell's output is a typed display fact the client renders, not bytes on stdout; use `show(text)` or `show(Diff(path, hunks))`; raw `ui.` methods remain",
+            "layer": "repl_cell"
+          }
+        ],
+        "turns": 24,
+        "weighted_tokens": 812528
+      },
+      "replicate": 1,
+      "run_dir": "/tmp/opencode/knowledge-harness-runs/harness-iteration1/syz-nft-tunnel-get-init__knowledge__r1",
+      "task": "syz-nft-tunnel-get-init",
+      "timed_out": false
+    },
+    {
+      "arm": "naive_db",
+      "category": "crash-patch",
+      "elapsed_s": 176.45,
+      "exit_code": 1,
+      "label": "harness-iteration1",
+      "metrics": {
+        "answer_chars": 68,
+        "cache_read_tokens": 210432,
+        "failure_classes": {
+          "capability": 4,
+          "policy": 1
+        },
+        "inner_calls": {
+          "ai": 16,
+          "bash": 2,
+          "details": {
+            "ai.capability.list": 1,
+            "ai.fs.list": 1,
+            "ai.fs.read": 10,
+            "ai.fs.stat": 1,
+            "ai.knowledge.index_status": 1,
+            "ai.search.grep": 2,
+            "bash": 2,
+            "tools.naive_db.search": 1
+          },
+          "retrieval": 1,
+          "tools": 1
+        },
+        "inner_tool_by_binding": {
+          "tools.naive_db.search": {
+            "completed": 1,
+            "failed": 0
+          }
+        },
+        "inner_tool_calls": 1,
+        "inner_tool_completed": 1,
+        "inner_tool_failures": 0,
+        "input_tokens": 243689,
+        "model_calls": 24,
+        "output_tokens": 42630,
+        "package_events": [],
+        "reasoning_tokens": 40728,
+        "repl_calls": 24,
+        "repl_failures": 5,
+        "score": {
+          "diff_files": [],
+          "diff_ok": false,
+          "diff_present": false,
+          "diff_touches_expected": false,
+          "expected": [["nft_tunnel_get_init", "net/netfilter/nft_tunnel.c"]],
+          "f1": 0.0,
+          "precision": 0.0,
+          "predicted": [],
+          "recall": 0.0,
+          "step_successes": 0,
+          "step_total": 1,
+          "success": false
+        },
+        "stop": "stop.limit.turns",
+        "success": false,
+        "tokens": 855020,
+        "tool_failures": [
+          {
+            "binding": "repl",
+            "class": "policy",
+            "detail": "cell-2 error cell_error: PolicyError: permission.denied: `print` is refused in a cell: a cell's output is a typed display fact the client renders, not bytes on stdout; use `show(text)` or `show(Diff(path, hunks))`; raw `ui.` methods remain",
+            "layer": "repl_cell"
+          },
+          {
+            "binding": "repl",
+            "class": "capability",
+            "detail": "cell-3 error cell_error: CapabilityError: tool.invalid_argument: `value` is refused: it must be a string, not dict",
+            "layer": "repl_cell"
+          },
+          {
+            "binding": "repl",
+            "class": "capability",
+            "detail": "cell-10 error cell_error: CapabilityError: tool.invalid_argument: `limit` is refused: 8000 bytes is past the 4096-byte slice cap; read again at another offset for more",
+            "layer": "repl_cell"
+          },
+          {
+            "binding": "repl",
+            "class": "capability",
+            "detail": "cell-20 error cell_error: CapabilityError: path.not_found: .git does not exist under the workspace root",
+            "layer": "repl_cell"
+          },
+          {
+            "binding": "repl",
+            "class": "capability",
+            "detail": "cell-22 error cell_error: CapabilityError: tool.invalid_argument: `search.grep` takes no argument `root`; it takes [pattern, path, glob, case_sensitive, max_matches]\n\nai.search.grep(pattern: str, path: str | None = None, glob: str | None = None, case_sensitive: bool | None = None, max_matches: int | None = None) -> dict[str, object]\nSearch a tree for a regular expression and return the matching lines in a fixed order.\nDeferral: never (runs in the cell); cancellable: no.\n\nIn process, through the crates ripgrep is built from: `grep-regex` compiles the pattern and `grep-searcher` searches with it, over `ignore`'s walk run in parallel. No `rg`, no `find`, no process spawned. `.gitignore` and `.ignore` decide what is searched, hidden files are skipped, and a binary file is skipped and counted rather than read.\n\n`pattern` is a regular expression in the dialect `rg` speaks: `\\bword\\b` for a whole word, `foo|bar` for alternation, `^` and `$` for anchors, `\\d+` and `\\p{Greek}` for classes and properties. A pattern that does not compile is `tool.invalid_argument` naming the pattern, never a literal search that quietly matches nothing.\n\n`case_sensitive` defaults to true. `glob` narrows which files are searched, with gitignore semantics: `*.rs` is every Rust file at any depth, `src/**` is everything under `src`, and a leading `!` excludes. It only narrows: a pattern never un-ignores a file `.gitignore` excluded.\n\nOne match per line is reported, at the first position the expression matches on it, which is what `rg` does without `-o`.\n\nThe result is `{pattern, path, count, truncated, stopped, files_searched, files_skipped_binary, files_skipped_denied, files_skipped_escaped, matches}`, each match `{path, line, column, text, hash}` with `line` and `column` 1-based and `column` a byte offset within the line. `files_skipped_binary` counts the files that are not text this search can read: past the size cap, holding a NUL, or not valid UTF-8. `files_skipped_denied` counts a candidate the policy refused or the single-name rule refused (a hardlink is a second name for one inode, so the name is inside the tree and its bytes are not); `files_skipped_escaped` counts a candidate containment refused because a link points outside the tree. `text` is clipped to 200 characters. The order is by path, then line, then column, so the same query over the same tree returns the same sequence twice.\n\n`max_matches` defaults to 50, and the result also stops at the frame budget; `stopped` says which bound was hit, so `truncated` is never a mystery. The bound is applied after the sort and not during the walk, because stopping the walk early would make which matches came back depend on the thread schedule.\n\nArgs:\n    pattern: The regular expression to find, in `rg`'s dialect.\n    path: The directory to search; the workspace root by default.\n    glob: A glob narrowing which files are searched, as `rg -g` takes it.\n    case_sensitive: Match case exactly; true by default.\n    max_matches: How many matches to return; 50 by default.\n\nReturns:\n    The matches in path, line, column order, and what the walk skipped.",
+            "layer": "repl_cell"
+          }
+        ],
+        "turns": 24,
+        "weighted_tokens": 855020
+      },
+      "replicate": 1,
+      "run_dir": "/tmp/opencode/knowledge-harness-runs/harness-iteration1/syz-nft-tunnel-get-init__naive_db__r1",
+      "task": "syz-nft-tunnel-get-init",
+      "timed_out": false
+    },
+    {
+      "arm": "naive_grep",
+      "category": "crash-patch",
+      "elapsed_s": 249.48,
+      "exit_code": 1,
+      "label": "harness-iteration1",
+      "metrics": {
+        "answer_chars": 63,
+        "cache_read_tokens": 296448,
+        "failure_classes": {
+          "capability": 3,
+          "policy": 1
+        },
+        "inner_calls": {
+          "ai": 4,
+          "bash": 23,
+          "details": {
+            "ai.capability.list": 4,
+            "bash": 23
+          },
+          "retrieval": 0,
+          "tools": 0
+        },
+        "inner_tool_by_binding": {},
+        "inner_tool_calls": 0,
+        "inner_tool_completed": 0,
+        "inner_tool_failures": 0,
+        "input_tokens": 388084,
+        "model_calls": 24,
+        "output_tokens": 66120,
+        "package_events": [],
+        "reasoning_tokens": 64341,
+        "repl_calls": 24,
+        "repl_failures": 4,
+        "score": {
+          "diff_files": [],
+          "diff_ok": false,
+          "diff_present": false,
+          "diff_touches_expected": false,
+          "expected": [["nft_tunnel_get_init", "net/netfilter/nft_tunnel.c"]],
+          "f1": 0.0,
+          "precision": 0.0,
+          "predicted": [],
+          "recall": 0.0,
+          "step_successes": 0,
+          "step_total": 1,
+          "success": false
+        },
+        "stop": "stop.limit.turns",
+        "success": false,
+        "tokens": 1456432,
+        "tool_failures": [
+          {
+            "binding": "repl",
+            "class": "policy",
+            "detail": "cell-2 error cell_error: PolicyError: permission.denied: `subprocess` is refused in a cell (process): the host owns the process group, so a command a cell starts is a command the kernel's teardown reaches; use `bash()`",
+            "layer": "repl_cell"
+          },
+          {
+            "binding": "repl",
+            "class": "capability",
+            "detail": "cell-3 error cell_error: CapabilityError: tool.invalid_argument: `value` is refused: it must be a string, not type",
+            "layer": "repl_cell"
+          },
+          {
+            "binding": "repl",
+            "class": "capability",
+            "detail": "cell-6 error cell_error: CapabilityError: tool.invalid_argument: `value` is refused: it must not be empty",
+            "layer": "repl_cell"
+          },
+          {
+            "binding": "repl",
+            "class": "capability",
+            "detail": "cell-17 error cell_error: CapabilityError: tool.invalid_argument: this show is 18991 characters, past the 16384-character display cap; write the full text to an artifact and send ui.note with its path",
+            "layer": "repl_cell"
+          }
+        ],
+        "turns": 24,
+        "weighted_tokens": 1456432
+      },
+      "replicate": 1,
+      "run_dir": "/tmp/opencode/knowledge-harness-runs/harness-iteration1/syz-nft-tunnel-get-init__naive_grep__r1",
+      "task": "syz-nft-tunnel-get-init",
+      "timed_out": false
+    },
+    {
+      "arm": "knowledge",
+      "category": "crash-patch",
+      "elapsed_s": 149.76,
+      "exit_code": 1,
+      "label": "harness-iteration1",
+      "metrics": {
+        "answer_chars": 0,
+        "cache_read_tokens": 223872,
+        "failure_classes": {
+          "capability": 2,
+          "policy": 1
+        },
+        "inner_calls": {
+          "ai": 16,
+          "bash": 3,
+          "details": {
+            "ai.capability.list": 1,
+            "ai.fs.read": 15,
+            "bash": 3,
+            "tools.knowledge.search": 3
+          },
+          "retrieval": 3,
+          "tools": 3
+        },
+        "inner_tool_by_binding": {
+          "tools.knowledge.search": {
+            "completed": 3,
+            "failed": 0
+          }
+        },
+        "inner_tool_calls": 3,
+        "inner_tool_completed": 3,
+        "inner_tool_failures": 0,
+        "input_tokens": 265074,
+        "model_calls": 24,
+        "output_tokens": 30269,
+        "package_events": [],
+        "reasoning_tokens": 28105,
+        "repl_calls": 24,
+        "repl_failures": 3,
+        "score": {
+          "diff_files": [],
+          "diff_ok": false,
+          "diff_present": false,
+          "diff_touches_expected": false,
+          "expected": [["udf_find_entry", "fs/udf/namei.c"]],
+          "f1": 0.0,
+          "precision": 0.0,
+          "predicted": [],
+          "recall": 0.0,
+          "step_successes": 0,
+          "step_total": 1,
+          "success": false
+        },
+        "stop": "stop.limit.turns",
+        "success": false,
+        "tokens": 751908,
+        "tool_failures": [
+          {
+            "binding": "repl",
+            "class": "policy",
+            "detail": "cell-2 error cell_error: PolicyError: permission.denied: `print` is refused in a cell: a cell's output is a typed display fact the client renders, not bytes on stdout; use `show(text)` or `show(Diff(path, hunks))`; raw `ui.` methods remain",
+            "layer": "repl_cell"
+          },
+          {
+            "binding": "repl",
+            "class": "capability",
+            "detail": "cell-3 error cell_error: CapabilityError: tool.invalid_argument: `value` is refused: pass a string or a Diff, Table or Tree; other values need an explicit kind (json, log)",
+            "layer": "repl_cell"
+          },
+          {
+            "binding": "repl",
+            "class": "capability",
+            "detail": "cell-9 error cell_error: CapabilityError: tool.invalid_argument: `limit` is refused: 8000 bytes is past the 4096-byte slice cap; read again at another offset for more",
+            "layer": "repl_cell"
+          }
+        ],
+        "turns": 24,
+        "weighted_tokens": 751908
+      },
+      "replicate": 1,
+      "run_dir": "/tmp/opencode/knowledge-harness-runs/harness-iteration1/syz-udf-find-entry-oob__knowledge__r1",
+      "task": "syz-udf-find-entry-oob",
+      "timed_out": false
+    },
+    {
+      "arm": "naive_db",
+      "category": "crash-patch",
+      "elapsed_s": 296.03,
+      "exit_code": 1,
+      "label": "harness-iteration1",
+      "metrics": {
+        "answer_chars": 0,
+        "cache_read_tokens": 279040,
+        "failure_classes": {
+          "cell_python": 1
+        },
+        "inner_calls": {
+          "ai": 3,
+          "bash": 11,
+          "details": {
+            "ai.fs.read": 3,
+            "bash": 11,
+            "tools.naive_db.search": 6
+          },
+          "retrieval": 6,
+          "tools": 6
+        },
+        "inner_tool_by_binding": {
+          "tools.naive_db.search": {
+            "completed": 6,
+            "failed": 0
+          }
+        },
+        "inner_tool_calls": 6,
+        "inner_tool_completed": 6,
+        "inner_tool_failures": 0,
+        "input_tokens": 347171,
+        "model_calls": 24,
+        "output_tokens": 78801,
+        "package_events": [],
+        "reasoning_tokens": 77042,
+        "repl_calls": 24,
+        "repl_failures": 1,
+        "score": {
+          "diff_files": [],
+          "diff_ok": false,
+          "diff_present": false,
+          "diff_touches_expected": false,
+          "expected": [["udf_find_entry", "fs/udf/namei.c"]],
+          "f1": 0.0,
+          "precision": 0.0,
+          "predicted": [],
+          "recall": 0.0,
+          "step_successes": 0,
+          "step_total": 1,
+          "success": false
+        },
+        "stop": "stop.limit.turns",
+        "success": false,
+        "tokens": 1497176,
+        "tool_failures": [
+          {
+            "binding": "repl",
+            "class": "cell_python",
+            "detail": "cell-6 error cell_error: TypeError: show() got an unexpected keyword argument 'label'",
+            "layer": "repl_cell"
+          }
+        ],
+        "turns": 24,
+        "weighted_tokens": 1497176
+      },
+      "replicate": 1,
+      "run_dir": "/tmp/opencode/knowledge-harness-runs/harness-iteration1/syz-udf-find-entry-oob__naive_db__r1",
+      "task": "syz-udf-find-entry-oob",
+      "timed_out": false
+    },
+    {
+      "arm": "naive_grep",
+      "category": "crash-patch",
+      "elapsed_s": 80.95,
+      "exit_code": 1,
+      "label": "harness-iteration1",
+      "metrics": {
+        "answer_chars": 0,
+        "cache_read_tokens": 141120,
+        "failure_classes": {
+          "capability": 3
+        },
+        "inner_calls": {
+          "ai": 3,
+          "bash": 16,
+          "details": {
+            "ai.capability.list": 2,
+            "ai.fs.read": 1,
+            "bash": 16
+          },
+          "retrieval": 0,
+          "tools": 0
+        },
+        "inner_tool_by_binding": {},
+        "inner_tool_calls": 0,
+        "inner_tool_completed": 0,
+        "inner_tool_failures": 0,
+        "input_tokens": 182386,
+        "model_calls": 24,
+        "output_tokens": 11742,
+        "package_events": [],
+        "reasoning_tokens": 10298,
+        "repl_calls": 24,
+        "repl_failures": 3,
+        "score": {
+          "diff_files": [],
+          "diff_ok": false,
+          "diff_present": false,
+          "diff_touches_expected": false,
+          "expected": [["udf_find_entry", "fs/udf/namei.c"]],
+          "f1": 0.0,
+          "precision": 0.0,
+          "predicted": [],
+          "recall": 0.0,
+          "step_successes": 0,
+          "step_total": 1,
+          "success": false
+        },
+        "stop": "stop.limit.turns",
+        "success": false,
+        "tokens": 447088,
+        "tool_failures": [
+          {
+            "binding": "repl",
+            "class": "capability",
+            "detail": "cell-3 error cell_error: CapabilityError: tool.invalid_argument: `value` is refused: it must be a string, not dict",
+            "layer": "repl_cell"
+          },
+          {
+            "binding": "repl",
+            "class": "capability",
+            "detail": "cell-4 error cell_error: CapabilityError: tool.invalid_argument: this show is 18948 characters, past the 16384-character display cap; write the full text to an artifact and send ui.note with its path",
+            "layer": "repl_cell"
+          },
+          {
+            "binding": "repl",
+            "class": "capability",
+            "detail": "cell-8 error cell_error: CapabilityError: path.invalid: /tmp/opencode/knowledge-harness-bundles/workspaces/naive_grep/.replen/sessions/ddf1295728ca/out/7 is refused: it is a directory; use fs.list to enumerate it",
+            "layer": "repl_cell"
+          }
+        ],
+        "turns": 24,
+        "weighted_tokens": 447088
+      },
+      "replicate": 1,
+      "run_dir": "/tmp/opencode/knowledge-harness-runs/harness-iteration1/syz-udf-find-entry-oob__naive_grep__r1",
+      "task": "syz-udf-find-entry-oob",
+      "timed_out": false
+    }
+  ],
+  "sources": {
+    "kbench": {
+      "commit": "f89579adcb983a4554649cd4b5ed7974683aad14",
+      "repo": "https://github.com/ajksunkang-aios/KBench"
+    },
+    "kernel": "linux-6.12",
+    "linuxflbench": {
+      "commit": "de65c3958f264137835eb23cacf3591fb89fc09b",
+      "repo": "https://github.com/FudanSELab/LinuxFLBench"
+    },
+    "workspace": "/tmp/opencode/linux-kernel-bench"
+  },
+  "turns": 24,
+  "workspace": {
+    "knowledge_index": "/tmp/opencode/linux-kernel-bench/.replen/knowledge/index.sqlite",
+    "naive_db": "/tmp/opencode/linux-kernel-bench/.replen/bench/naive.sqlite",
+    "workspace": "/tmp/opencode/linux-kernel-bench"
+  }
+}

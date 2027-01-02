@@ -1,0 +1,291 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://replen.local/schemas/repl-terminals/journal.v1.json",
+  "title": "Replen terminal journal record v1",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schema",
+    "seq",
+    "ts_ms",
+    "chat_session_id",
+    "actor",
+    "tool",
+    "terminal_id",
+    "run_id",
+    "args_redacted",
+    "args_digest",
+    "result_digest",
+    "output_digest",
+    "generation",
+    "replay_mode",
+    "fork_of_chat_session_id",
+    "diverged"
+  ],
+  "properties": {
+    "schema": {
+      "const": "replen.terminal-journal.v1"
+    },
+    "seq": {
+      "type": "integer",
+      "minimum": 1
+    },
+    "ts_ms": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "chat_session_id": {
+      "type": "string",
+      "minLength": 1
+    },
+    "actor": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "chat_session_id",
+        "terminal_id"
+      ],
+      "properties": {
+        "chat_session_id": {
+          "type": "string",
+          "minLength": 1
+        },
+        "terminal_id": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "pattern": "^[a-z][a-z0-9_-]{0,31}$"
+        }
+      }
+    },
+    "tool": {
+      "type": "string",
+      "pattern": "^(replen\\.[a-z][a-z0-9_]*\\.[a-z][a-z0-9_]*|terminal_[a-z_]+)$"
+    },
+    "terminal_id": {
+      "type": "string",
+      "pattern": "^[a-z][a-z0-9_-]{0,31}$"
+    },
+    "run_id": {
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "args_redacted": {
+      "type": "object"
+    },
+    "args_digest": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{64}$"
+    },
+    "result_digest": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{64}$"
+    },
+    "output_digest": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "pattern": "^[0-9a-f]{64}$"
+    },
+    "generation": {
+      "type": "string",
+      "minLength": 1
+    },
+    "replay_mode": {
+      "enum": [
+        "none",
+        "exact_recorded",
+        "fork_replay",
+        "live_reexecution"
+      ]
+    },
+    "fork_of_chat_session_id": {
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "diverged": {
+      "type": "boolean"
+    },
+    "kind": {
+      "enum": [
+        "intent",
+        "outcome",
+        "artifact"
+      ]
+    },
+    "layer": {
+      "type": "integer",
+      "minimum": 1,
+      "maximum": 4
+    },
+    "span_id": {
+      "type": "string",
+      "minLength": 1
+    },
+    "parent_seq": {
+      "type": [
+        "integer",
+        "null"
+      ],
+      "minimum": 1
+    },
+    "status": {
+      "enum": [
+        "pending",
+        "ok",
+        "error",
+        "refused",
+        "interrupted",
+        "unknown"
+      ]
+    },
+    "outcome": {
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "origin": {
+      "type": "string",
+      "minLength": 1
+    },
+    "json_tool": {
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "host_call_id": {
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "request_id": {
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "policy_decision": {
+      "enum": [
+        "allow",
+        "deny",
+        "redact"
+      ]
+    },
+    "result_redacted": {},
+    "error_redacted": {
+      "type": [
+        "object",
+        "null"
+      ]
+    },
+    "detail": {
+      "type": "string"
+    },
+    "artifacts": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "sha256",
+          "bytes",
+          "name"
+        ],
+        "properties": {
+          "sha256": {
+            "type": "string",
+            "pattern": "^[0-9a-f]{64}$"
+          },
+          "bytes": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "name": {
+            "type": "string",
+            "minLength": 1
+          }
+        }
+      }
+    },
+    "secret_refs": {
+      "type": "array",
+      "items": {
+        "type": "string",
+        "minLength": 1
+      }
+    },
+    "terminal_digest": {
+      "type": "string"
+    },
+    "env_digest": {
+      "type": "string"
+    },
+    "image_digest": {
+      "type": "string"
+    },
+    "package_digest": {
+      "type": "string"
+    },
+    "workspace_snapshot": {
+      "type": "string"
+    },
+    "recovered": {
+      "type": "boolean"
+    },
+    "transcript": {
+      "type": "array",
+      "items": {
+        "type": "object"
+      }
+    },
+    "generations": {
+      "type": "object",
+      "additionalProperties": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "id",
+          "hash"
+        ],
+        "properties": {
+          "id": {
+            "type": "string",
+            "minLength": 1
+          },
+          "hash": {
+            "type": "string",
+            "pattern": "^[0-9a-f]{64}$"
+          }
+        }
+      }
+    },
+    "runtime_controls": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "random_seed": {
+          "type": [
+            "integer",
+            "null"
+          ]
+        },
+        "fixed_time_ms": {
+          "type": [
+            "integer",
+            "null"
+          ],
+          "minimum": 0
+        }
+      }
+    }
+  }
+}

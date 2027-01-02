@@ -1,5 +1,4 @@
 #!/usr/bin/env python3
-# SPDX-License-Identifier: MIT OR Apache-2.0
 """Self-test for the source-is-release check."""
 
 from __future__ import annotations
@@ -14,7 +13,9 @@ import source_is_release
 def main() -> int:
     cases = [
         ("main", "dev", True),
-        ("main", "release-plz-2026", True),
+        ("main", "release-plz-2026", False),
+        ("main", "release/1.0", False),
+        ("main", "release-1.0", False),
         ("main", "feature/x", False),
         ("dev", "feature/x", True),
     ]

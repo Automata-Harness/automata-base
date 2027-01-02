@@ -15,8 +15,9 @@ fixtures/
 .github/commit-format-grandfathered.txt
 # Prompt sources are byte-pinned by replen-roles fingerprints.
 prompts/
-# Protocol document is byte-pinned by telemetry site tests and the method census.
+# Byte-pinned protocol/API docs and golden snapshots are checked by their tests.
 docs/protocol.md
-# Generated API reference and golden snapshots are byte-pinned by their tests.
 docs/repl-terminal-api.md
 docs/golden/
+# Generated reference pages checked by scripts/docs/generate_references.py.
+docs/references/

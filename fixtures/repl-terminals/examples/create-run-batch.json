@@ -1,0 +1,24 @@
+{
+  "schema": "replen.terminal-batch-example.v1",
+  "calls": [
+    {
+      "tool": "terminal_create",
+      "args": {
+        "id": "main",
+        "kind": "python"
+      }
+    },
+    {
+      "tool": "terminal_run",
+      "args": {
+        "id": "main",
+        "code": "print('hello')"
+      }
+    }
+  ],
+  "expected": {
+    "state": "idle",
+    "run_state": "ok",
+    "cursor": "c0:2"
+  }
+}

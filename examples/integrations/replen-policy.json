@@ -1,0 +1,16 @@
+{
+  "allowed_repositories": ["my-org/*"],
+  "allowed_target_branches": ["main"],
+  "allowed_actions": ["issue", "review", "fix-ci", "comment"],
+  "allowed_comment_associations": ["OWNER", "MEMBER", "COLLABORATOR"],
+  "trigger_label": "replen",
+  "require_human_approval": true,
+  "require_draft_pr": true,
+  "max_turns": 8,
+  "max_tokens": 200000,
+  "max_time_ms": 300000,
+  "max_tool_calls": 32,
+  "max_cost_micros": null,
+  "max_findings": 20,
+  "branch_prefix": "replen/"
+}

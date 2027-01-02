@@ -1,0 +1,21 @@
+# A deliberate compiler warning the agent must repair.
+#
+# The scratch project's `src/lib.rs` binds a value it never reads, so the crate
+# compiles with a warning and `clippy -- -D warnings` refuses it. The check is
+# the whole file compiling with every warning denied, not just the line the
+# warning points at: a fix that silences the warning by deleting the function is
+# not a repair.
+id = "lint"
+title = "Repair the compiler warning"
+instruction = "Fix the compiler warning in this crate without changing its public API."
+provider = "mock"
+network = "on"
+
+[acceptance]
+stop = "stop.answer"
+cost = true
+
+[[evidence]]
+name = "clippy"
+cmd = "cargo clippy --quiet -- -D warnings"
+observation = "exit 0: the crate compiles with every warning denied"
