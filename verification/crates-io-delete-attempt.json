@@ -498,5 +498,339 @@
     "replen-testkit",
     "replen-tools",
     "replen-workspace"
-  ]
+  ],
+  "yank": {
+    "auth": "crates.io API token",
+    "window": {
+      "started_at": "2027-01-02T11:22:50Z",
+      "finished_at": "2027-01-02T11:23:12Z"
+    },
+    "yanked": [
+      {
+        "name": "replen-agent",
+        "version": "0.1.0",
+        "status": 200,
+        "response": {
+          "ok": true
+        },
+        "at": "2027-01-02T11:22:50Z"
+      },
+      {
+        "name": "replen-bridge",
+        "version": "0.1.0",
+        "status": 200,
+        "response": {
+          "ok": true
+        },
+        "at": "2027-01-02T11:22:50Z"
+      },
+      {
+        "name": "replen-budget",
+        "version": "0.1.0",
+        "status": 200,
+        "response": {
+          "ok": true
+        },
+        "at": "2027-01-02T11:22:51Z"
+      },
+      {
+        "name": "replen-client",
+        "version": "0.1.0",
+        "status": 200,
+        "response": {
+          "ok": true
+        },
+        "at": "2027-01-02T11:22:52Z"
+      },
+      {
+        "name": "replen-config",
+        "version": "0.1.0",
+        "status": 200,
+        "response": {
+          "ok": true
+        },
+        "at": "2027-01-02T11:22:53Z"
+      },
+      {
+        "name": "replen-context",
+        "version": "0.1.0",
+        "status": 200,
+        "response": {
+          "ok": true
+        },
+        "at": "2027-01-02T11:22:53Z"
+      },
+      {
+        "name": "replen-core",
+        "version": "0.1.0",
+        "status": 200,
+        "response": {
+          "ok": true
+        },
+        "at": "2027-01-02T11:22:54Z"
+      },
+      {
+        "name": "replen-embed",
+        "version": "0.1.0",
+        "status": 200,
+        "response": {
+          "ok": true
+        },
+        "at": "2027-01-02T11:22:55Z"
+      },
+      {
+        "name": "replen-errors",
+        "version": "0.1.0",
+        "status": 200,
+        "response": {
+          "ok": true
+        },
+        "at": "2027-01-02T11:22:56Z"
+      },
+      {
+        "name": "replen-events",
+        "version": "0.1.0",
+        "status": 200,
+        "response": {
+          "ok": true
+        },
+        "at": "2027-01-02T11:22:56Z"
+      },
+      {
+        "name": "replen-extract",
+        "version": "0.1.0",
+        "status": 200,
+        "response": {
+          "ok": true
+        },
+        "at": "2027-01-02T11:22:57Z"
+      },
+      {
+        "name": "replen-graph",
+        "version": "0.1.0",
+        "status": 200,
+        "response": {
+          "ok": true
+        },
+        "at": "2027-01-02T11:22:58Z"
+      },
+      {
+        "name": "replen-kernel",
+        "version": "0.1.0",
+        "status": 200,
+        "response": {
+          "ok": true
+        },
+        "at": "2027-01-02T11:22:59Z"
+      },
+      {
+        "name": "replen-labels",
+        "version": "0.1.0",
+        "status": 200,
+        "response": {
+          "ok": true
+        },
+        "at": "2027-01-02T11:22:59Z"
+      },
+      {
+        "name": "replen-lsp",
+        "version": "0.1.0",
+        "status": 200,
+        "response": {
+          "ok": true
+        },
+        "at": "2027-01-02T11:23:00Z"
+      },
+      {
+        "name": "replen-mcp",
+        "version": "0.1.0",
+        "status": 200,
+        "response": {
+          "ok": true
+        },
+        "at": "2027-01-02T11:23:01Z"
+      },
+      {
+        "name": "replen-net",
+        "version": "0.1.0",
+        "status": 200,
+        "response": {
+          "ok": true
+        },
+        "at": "2027-01-02T11:23:01Z"
+      },
+      {
+        "name": "replen-permissions",
+        "version": "0.1.0",
+        "status": 200,
+        "response": {
+          "ok": true
+        },
+        "at": "2027-01-02T11:23:02Z"
+      },
+      {
+        "name": "replen-plan",
+        "version": "0.1.0",
+        "status": 200,
+        "response": {
+          "ok": true
+        },
+        "at": "2027-01-02T11:23:02Z"
+      },
+      {
+        "name": "replen-plugins",
+        "version": "0.1.0",
+        "status": 200,
+        "response": {
+          "ok": true
+        },
+        "at": "2027-01-02T11:23:03Z"
+      },
+      {
+        "name": "replen-policy",
+        "version": "0.1.0",
+        "status": 200,
+        "response": {
+          "ok": true
+        },
+        "at": "2027-01-02T11:23:03Z"
+      },
+      {
+        "name": "replen-proto",
+        "version": "0.1.0",
+        "status": 200,
+        "response": {
+          "ok": true
+        },
+        "at": "2027-01-02T11:23:04Z"
+      },
+      {
+        "name": "replen-provider",
+        "version": "0.1.0",
+        "status": 200,
+        "response": {
+          "ok": true
+        },
+        "at": "2027-01-02T11:23:05Z"
+      },
+      {
+        "name": "replen-repl-mcp",
+        "version": "0.1.0",
+        "status": 200,
+        "response": {
+          "ok": true
+        },
+        "at": "2027-01-02T11:23:06Z"
+      },
+      {
+        "name": "replen-repl-tools",
+        "version": "0.1.0",
+        "status": 200,
+        "response": {
+          "ok": true
+        },
+        "at": "2027-01-02T11:23:06Z"
+      },
+      {
+        "name": "replen-sandbox",
+        "version": "0.1.0",
+        "status": 200,
+        "response": {
+          "ok": true
+        },
+        "at": "2027-01-02T11:23:07Z"
+      },
+      {
+        "name": "replen-secrets",
+        "version": "0.1.0",
+        "status": 200,
+        "response": {
+          "ok": true
+        },
+        "at": "2027-01-02T11:23:08Z"
+      },
+      {
+        "name": "replen-session",
+        "version": "0.1.0",
+        "status": 200,
+        "response": {
+          "ok": true
+        },
+        "at": "2027-01-02T11:23:09Z"
+      },
+      {
+        "name": "replen-shell",
+        "version": "0.1.0",
+        "status": 200,
+        "response": {
+          "ok": true
+        },
+        "at": "2027-01-02T11:23:09Z"
+      },
+      {
+        "name": "replen-skills",
+        "version": "0.1.0",
+        "status": 200,
+        "response": {
+          "ok": true
+        },
+        "at": "2027-01-02T11:23:10Z"
+      },
+      {
+        "name": "replen-store",
+        "version": "0.1.0",
+        "status": 200,
+        "response": {
+          "ok": true
+        },
+        "at": "2027-01-02T11:23:10Z"
+      },
+      {
+        "name": "replen-testkit",
+        "version": "0.1.0",
+        "status": 200,
+        "response": {
+          "ok": true
+        },
+        "at": "2027-01-02T11:23:11Z"
+      },
+      {
+        "name": "replen-tools",
+        "version": "0.1.0",
+        "status": 200,
+        "response": {
+          "ok": true
+        },
+        "at": "2027-01-02T11:23:12Z"
+      },
+      {
+        "name": "replen-workspace",
+        "version": "0.1.0",
+        "status": 200,
+        "response": {
+          "ok": true
+        },
+        "at": "2027-01-02T11:23:12Z"
+      }
+    ],
+    "post_state": {
+      "checked_at": "2027-01-02T11:23:18Z",
+      "all_34_yanked": true,
+      "retained": [
+        {
+          "name": "replen-base",
+          "status": 200,
+          "versions": [
+            ["0.2.0", false],
+            ["0.1.0", true]
+          ]
+        },
+        {
+          "name": "replen-daemon",
+          "status": 200,
+          "versions": [["0.1.0", false]]
+        }
+      ]
+    }
+  }
 }

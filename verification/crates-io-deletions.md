@@ -1,7 +1,8 @@
 # crates.io deletions (P4) - PARTIAL / BLOCKED
 
-Status: 33 of 67 retired names permanently deleted; 34 remain blocked by
-the crates.io reverse-dependency guard (exit 2).
+Status: 33 of 67 retired names permanently deleted; the remaining 34 are
+blocked from deletion by the crates.io reverse-dependency guard (exit 2) and
+all 34 are yanked.
 Date: 2027-01-02.
 
 ## Result
@@ -31,7 +32,21 @@ instruction (`0.2.0` is the published restructure release), and crates.io
 offers owners no API or UI to delete a single old version: only whole-crate
 deletion and version yank. Deleting the whole `replen-base` crate would
 also remove `0.2.0` and block reuse of the name for 24 hours, so it was
-not attempted. No state changed for the 34 blocked names.
+not attempted. The 34 blocked deletion attempts changed nothing; the owner
+then requested yanking, recorded below.
+
+## Yanked names (34)
+
+The owner requested yanking all 34 remaining names. Using the crates.io API
+token, `DELETE /api/v1/crates/<name>/0.1.0/yank` returned HTTP 200
+`{"ok":true}` for every one of the 34 names; the window was
+2027-01-02T11:22:50Z to 2027-01-02T11:23:12Z. A post-yank API check at
+2027-01-02T11:23:18Z confirmed all 34 still exist (HTTP 200) and each has
+its single version 0.1.0 marked `yanked: true`. Yanking hides these versions
+from normal Cargo resolution but does not delete the crate names.
+
+The retained `replen-base` 0.2.0 and `replen-daemon` 0.1.0 remain unyanked
+(`yanked: false`); `replen-base` 0.1.0 is yanked (pre-existing state).
 
 ## Retained packages (do not delete)
 
@@ -40,7 +55,9 @@ not attempted. No state changed for the 34 blocked names.
   `replen-base` ^0.2.0).
 
 Both crates and their versions were confirmed present in the post-deletion
-API check (`replen-base`: 0.2.0, 0.1.0; `replen-daemon`: 0.1.0).
+API check (`replen-base`: 0.2.0, 0.1.0; `replen-daemon`: 0.1.0). In the
+post-yank check, `replen-base` 0.2.0 and `replen-daemon` 0.1.0 are unyanked
+and `replen-base` 0.1.0 is yanked.
 
 ## Deleted names (33)
 
@@ -87,7 +104,8 @@ Each `DELETE /api/v1/crates/<name>` returned HTTP 204 and each subsequent
 
 Every `DELETE` returned HTTP 422 with detail naming a remaining reverse
 dependency; the first blocker reported is shown in the table. All 34
-still returned HTTP 200 at the post-state check.
+still returned HTTP 200 at the post-state check. All 34 are now yanked as
+recorded above.
 
 | Crate              | First reported reverse dependency |
 | ------------------ | --------------------------------- |
@@ -214,9 +232,10 @@ Final result is `DELETED` (API 404 after site deletion) or `BLOCKED`
 
 1. The 34 blocked names cannot be permanently deleted through the
    crates.io website while retained `replen-base` 0.1.0 remains published.
-   Options: ask the crates.io team at help@crates.io to remove the old
-   `replen-base` 0.1.0 version (or force-delete the blocked names), yank
-   the 34 names, or accept them as retained retired names.
+   The 34 names are yanked. For permanent deletion, ask the crates.io team
+   at help@crates.io to remove the old `replen-base` 0.1.0 version (or
+   force-delete the blocked names), then delete the remaining names in
+   dependency order, or accept them as retained yanked names.
 2. No single-version deletion exists in the crates.io owner API or UI;
    the crates.io admin tool has a `delete_version` command, so a support
    request is the only path to clear the blocks without removing the
@@ -227,7 +246,7 @@ Final result is `DELETED` (API 404 after site deletion) or `BLOCKED`
 ## Evidence
 
 - verification/crates-io-delete-attempt.json (API token 403, website
-  session 204/422 results, post-state checks)
+  session 204/422 results, yank 200 results, post-state checks)
 - Crates.io API metadata captured before deletion under
   /tmp/opencode/p4-evidence/
 
